@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageEnter } from "@/components/page-enter";
@@ -179,9 +179,70 @@ export function SettingsBoard() {
                 登出
               </Button>
             </div>
+            <PasswordForm />
           </section>
         ) : null}
       </main>
     </PageEnter>
+  );
+}
+
+/** 修改密碼：輸入目前密碼與新密碼（至少 8 字）。 */
+function PasswordForm() {
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setDone(false);
+    if (next !== confirm) {
+      setError("兩次輸入的新密碼不一樣");
+      return;
+    }
+    setBusy(true);
+    try {
+      await api("/api/auth/password", { method: "POST", body: JSON.stringify({ current, next }) });
+      setCurrent("");
+      setNext("");
+      setConfirm("");
+      setDone(true);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "修改失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="glass-card grid gap-3 px-5 py-4" onSubmit={submit}>
+      <p className="text-sm font-medium">修改密碼</p>
+      <label htmlFor="pw-current" className="grid gap-1.5">
+        <span className="text-xs text-muted-foreground">目前密碼</span>
+        <input id="pw-current" type="password" autoComplete="current-password" value={current}
+          onChange={(e) => setCurrent(e.target.value)} className={inputCls} required />
+      </label>
+      <label htmlFor="pw-next" className="grid gap-1.5">
+        <span className="text-xs text-muted-foreground">新密碼（至少 8 個字元）</span>
+        <input id="pw-next" type="password" autoComplete="new-password" minLength={8} value={next}
+          onChange={(e) => setNext(e.target.value)} className={inputCls} required />
+      </label>
+      <label htmlFor="pw-confirm" className="grid gap-1.5">
+        <span className="text-xs text-muted-foreground">再輸入一次新密碼</span>
+        <input id="pw-confirm" type="password" autoComplete="new-password" minLength={8} value={confirm}
+          onChange={(e) => setConfirm(e.target.value)} className={inputCls} required />
+      </label>
+      <div className="flex items-center justify-end gap-3">
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
+        {done ? <p role="status" className="text-sm text-success">密碼已更新</p> : null}
+        <Button type="submit" disabled={busy} className="h-11 rounded-full bg-white px-6 text-black hover:bg-white/90">
+          {busy ? "更新中…" : "更新密碼"}
+        </Button>
+      </div>
+    </form>
   );
 }

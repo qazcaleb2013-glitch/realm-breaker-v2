@@ -26,7 +26,10 @@ async function accessToken(): Promise<string> {
   if (cached && cached.expiresAt > Date.now() + 60_000) return cached.token;
   const email = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
   const key = process.env.GOOGLE_SERVICE_ACCOUNT_KEY?.replace(/\\n/g, "\n");
-  if (!email || !key) throw new Error("尚未設定 Google 服務帳戶（GOOGLE_SERVICE_ACCOUNT_EMAIL／GOOGLE_SERVICE_ACCOUNT_KEY）");
+  if (!email || !key) {
+    const missing = [!email && "GOOGLE_SERVICE_ACCOUNT_EMAIL", !key && "GOOGLE_SERVICE_ACCOUNT_KEY"].filter(Boolean).join("、");
+    throw new Error(`這次部署讀不到 ${missing}。請確認 Vercel 環境變數名稱正確、有勾選 Production，並在新增後重新部署。`);
+  }
   const now = Math.floor(Date.now() / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claim = base64url(
