@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageEnter } from "@/components/page-enter";
@@ -10,6 +10,20 @@ import { ProfileGate, type ProfileResponse } from "@/components/profile-gate";
 import { ReadinessPanel } from "@/components/readiness-panel";
 import { api } from "@/lib/api-client";
 import { MEDICAL_DISCLAIMER } from "@/lib/labels";
+import {
+  PENDING_PREFIX,
+  applyPendingSets,
+  isAlreadyLogged,
+  isNetworkError,
+  isPendingId,
+  loadCachedToday,
+  loadQueue,
+  newLocalId,
+  saveCachedToday,
+  saveQueue,
+  type PendingSet,
+  type SetLogBody,
+} from "@/lib/offline-queue";
 import type { TodayPayload } from "@/lib/session-view";
 
 type SessionResponse = {
@@ -25,9 +39,30 @@ export function StudentBoard() {
   const [remountKey, setRemountKey] = useState(0);
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [profileMode, setProfileMode] = useState<"gate" | "edit" | null>(null);
+  // 離線紀錄
+  const [pending, setPending] = useState<PendingSet[]>([]);
+  const [online, setOnline] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [syncNote, setSyncNote] = useState<string | null>(null);
+  const flushingRef = useRef(false);
+
+  /** 伺服器回來的最新課表：顯示並快取一份，斷網時打開還看得到。 */
+  const accept = useCallback((payload: TodayPayload) => {
+    setData(payload);
+    saveCachedToday(payload);
+  }, []);
 
   const load = useCallback(async () => {
-    const session = await api<SessionResponse>("/api/auth/session");
+    let session: SessionResponse;
+    try {
+      session = await api<SessionResponse>("/api/auth/session");
+    } catch (caught) {
+      const cached = isNetworkError(caught) ? loadCachedToday() : null;
+      if (!cached) throw caught;
+      setData(cached);
+      setOnline(false);
+      return;
+    }
     if (!session.user) {
       router.replace("/");
       return;
@@ -37,7 +72,7 @@ export function StudentBoard() {
       return;
     }
     const payload = await api<TodayPayload>("/api/student/today");
-    setData(payload);
+    accept(payload);
     const prof = await api<ProfileResponse>("/api/student/profile").catch(() => null);
     if (prof) {
       setProfile(prof);
@@ -49,12 +84,84 @@ export function StudentBoard() {
       }
       if (prof.mustSave || (!prof.complete && !later)) setProfileMode((m) => m ?? "gate");
     }
-  }, [router]);
+  }, [router, accept]);
+
+  /** 依序上傳離線時存下的組。斷網就停，下次有網路再繼續。 */
+  const flush = useCallback(async () => {
+    if (flushingRef.current) return;
+    let queue = loadQueue();
+    if (queue.length === 0) return;
+    flushingRef.current = true;
+    setSyncing(true);
+    try {
+      while (queue.length > 0) {
+        const item = queue[0];
+        const body = {
+          prescriptionId: item.prescriptionId,
+          setNo: item.setNo,
+          isWorkingSet: item.isWorkingSet,
+          loadKg: item.loadKg,
+          reps: item.reps,
+          rpe: item.rpe,
+          qualityOk: item.qualityOk,
+          note: item.note,
+          completedAt: item.completedAt,
+        };
+        try {
+          accept(
+            await api<TodayPayload>("/api/student/sets", {
+              method: "POST",
+              body: JSON.stringify(body),
+            }),
+          );
+        } catch (caught) {
+          if (isNetworkError(caught)) {
+            setOnline(false);
+            break;
+          }
+          if (!isAlreadyLogged(caught)) {
+            setSyncNote(
+              `第 ${body.setNo} 組沒有同步成功：${caught instanceof Error ? caught.message : "未知錯誤"}`,
+            );
+          }
+        }
+        queue = queue.slice(1);
+        saveQueue(queue);
+        setPending(queue);
+      }
+      if (queue.length === 0) {
+        accept(await api<TodayPayload>("/api/student/today"));
+      }
+    } catch {
+      /* 最後一次刷新失敗不影響已同步的資料 */
+    } finally {
+      flushingRef.current = false;
+      setSyncing(false);
+    }
+  }, [accept]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the offline queue from localStorage after mount
+    setPending(loadQueue());
+    setOnline(navigator.onLine);
+    const goOnline = () => {
+      setOnline(true);
+      void flush();
+    };
+    const goOffline = () => setOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, [flush]);
 
   useEffect(() => {
     let active = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch session and today's log after paint
     load()
+      .then(() => flush())
       .catch((caught) => {
         if (active) setError(caught instanceof Error ? caught.message : "讀取失敗");
       })
@@ -64,13 +171,13 @@ export function StudentBoard() {
     return () => {
       active = false;
     };
-  }, [load]);
+  }, [load, flush]);
 
   async function run(task: () => Promise<TodayPayload | void>) {
     setBusy(true);
     try {
       const next = await task();
-      if (next) setData(next);
+      if (next) accept(next);
     } finally {
       setBusy(false);
     }
@@ -97,7 +204,50 @@ export function StudentBoard() {
     }
   }
 
-  const loggedSets = data?.lifts.reduce((sum, lift) => sum + lift.sets.length, 0) ?? 0;
+  /** 記一組：有網路直接送；沒網路或送不出去就先存在手機。 */
+  async function logSet(body: SetLogBody) {
+    if (!data) return;
+    const studentId = data.student.id;
+    const enqueue = () => {
+      const queue = [
+        ...loadQueue(),
+        { ...body, localId: newLocalId(), studentId, completedAt: new Date().toISOString() },
+      ];
+      saveQueue(queue);
+      setPending(queue);
+      setOnline(false);
+    };
+    if (!navigator.onLine) {
+      enqueue();
+      return;
+    }
+    setBusy(true);
+    try {
+      accept(
+        await api<TodayPayload>("/api/student/sets", {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
+      );
+    } catch (caught) {
+      if (isNetworkError(caught)) {
+        enqueue();
+        return;
+      }
+      throw caught;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function removePending(id: string) {
+    const queue = loadQueue().filter((item) => PENDING_PREFIX + item.localId !== id);
+    saveQueue(queue);
+    setPending(queue);
+  }
+
+  const view = data ? applyPendingSets(data, pending) : null;
+  const loggedSets = view?.lifts.reduce((sum, lift) => sum + lift.sets.length, 0) ?? 0;
 
   const gate =
     profile && profileMode ? (
@@ -151,7 +301,35 @@ export function StudentBoard() {
             {error}
           </p>
         ) : null}
-        {data ? (
+        {data && (!online || pending.length > 0 || syncNote) ? (
+          <div
+            className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm ring-1 lg:col-span-2 ${
+              online ? "bg-white/[0.04] ring-white/10" : "bg-brand/10 ring-brand/40"
+            }`}
+            role="status"
+          >
+            <span>
+              {!online
+                ? `離線中${pending.length > 0 ? ` · ${pending.length} 組存在手機` : ""}，有網路會自動上傳`
+                : syncing
+                  ? "同步中…"
+                  : pending.length > 0
+                    ? `${pending.length} 組待同步`
+                    : syncNote}
+            </span>
+            {online && !syncing && pending.length > 0 ? (
+              <button type="button" className="h-9 shrink-0 px-2 text-brand" onClick={() => void flush()}>
+                立即同步
+              </button>
+            ) : null}
+            {online && pending.length === 0 && syncNote ? (
+              <button type="button" className="h-9 shrink-0 px-2 text-muted-foreground" onClick={() => setSyncNote(null)}>
+                知道了
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {data && view ? (
           <>
             <CompetitionBanner />
             <div className="ios-stagger lg:sticky lg:top-24 lg:self-start">
@@ -194,27 +372,22 @@ export function StudentBoard() {
                   晨間數據僅紀錄、不限制當日重量。重量以區間開立，可在區間內自選。
                 </p>
               </div>
-              {data.lifts.map((lift) => (
+              {view.lifts.map((lift) => (
                 <LiftCard
                   key={lift.prescription.id}
                   lift={lift}
                   busy={busy}
                   mode="student"
-                  onLog={(body) =>
-                    run(() =>
-                      api<TodayPayload>("/api/student/sets", {
-                        method: "POST",
-                        body: JSON.stringify(body),
-                      }),
-                    )
-                  }
+                  onLog={(body) => logSet(body)}
                   onDeleteSet={(id) =>
-                    run(() =>
-                      api<TodayPayload>("/api/student/sets", {
-                        method: "DELETE",
-                        body: JSON.stringify({ id }),
-                      }),
-                    )
+                    isPendingId(id)
+                      ? Promise.resolve(removePending(id))
+                      : run(() =>
+                          api<TodayPayload>("/api/student/sets", {
+                            method: "DELETE",
+                            body: JSON.stringify({ id }),
+                          }),
+                        )
                   }
                   onReject={(key) =>
                     run(() =>

@@ -4,6 +4,17 @@ import { buildStudentToday } from "@/lib/session-view";
 import { updateDb } from "@/lib/store";
 import { isHalfStepRpe, readInteger, readNumber } from "@/lib/validate";
 
+function readCompletedAt(value: unknown): string {
+  const now = Date.now();
+  if (typeof value === "string") {
+    const time = Date.parse(value);
+    if (Number.isFinite(time) && time <= now + 5 * 60_000 && time >= now - 7 * 24 * 3600_000) {
+      return new Date(time).toISOString();
+    }
+  }
+  return new Date(now).toISOString();
+}
+
 function todayFor(studentId: string) {
   return (db: Parameters<typeof buildStudentToday>[0]) => {
     const view = buildStudentToday(db, studentId);
@@ -28,6 +39,8 @@ export async function POST(request: Request) {
   const note = typeof body.note === "string" ? body.note.trim() : "";
   const qualityOk =
     body.qualityOk === true ? true : body.qualityOk === false ? false : null;
+  // 離線紀錄補傳時帶上實際完成時間；只接受過去 7 天內、不在未來的時間
+  const completedAt = readCompletedAt(body.completedAt);
 
   if (!prescriptionId || setNo === null || setNo < 1 || setNo > 20) {
     return fail("組號不正確");
@@ -60,7 +73,7 @@ export async function POST(request: Request) {
         rpe,
         qualityOk: prescription.scheme === "3mrs" ? qualityOk : null,
         note,
-        completedAt: new Date().toISOString(),
+        completedAt,
       });
       return todayFor(studentId)(db);
     });

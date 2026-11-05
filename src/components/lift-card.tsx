@@ -12,6 +12,7 @@ import {
   volumeModeLabel,
 } from "@/lib/labels";
 import type { SetLog } from "@/lib/domain";
+import { isPendingId } from "@/lib/offline-queue";
 import type { LiftView } from "@/lib/session-view";
 
 export function LiftCard({
@@ -240,6 +241,7 @@ function SetRow({
         {set.note ? <p className="text-xs text-muted-foreground">{set.note}</p> : null}
         <p className="text-[11px] text-muted-foreground">
           {formatTaipeiDateTime(set.completedAt)}
+          {isPendingId(set.id) ? <span className="ml-2 text-brand">存在手機 · 待同步</span> : null}
         </p>
         {error ? (
           <p className="text-xs text-destructive" role="alert">
