@@ -16,13 +16,15 @@ type Row = {
 };
 type ListResponse = { students: Row[]; sheetsConfigured: boolean };
 
-/** 教練首頁上的「學生與試算表」：建立學生帳號、連結試算表、立即同步。 */
+/** 教練首頁上的「學生與試算表」：建立學生帳號、連結試算表、更改、解除連結、立即同步。 */
 export function CoachStudents() {
   const [data, setData] = useState<ListResponse | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setData(await api<ListResponse>("/api/coach/students"));
@@ -33,8 +35,8 @@ export function CoachStudents() {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : "讀取失敗"));
   }, [load]);
 
-  async function sync(studentId: string) {
-    setBusy(studentId);
+  async function sync(studentId: string, savedFirst = false) {
+    setBusy(`sync:${studentId}`);
     setError(null);
     setMessage(null);
     try {
@@ -49,8 +51,29 @@ export function CoachStudents() {
       );
       await load();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "同步失敗");
+      const detail = caught instanceof Error ? caught.message : "同步失敗";
+      setError(savedFirst ? `試算表設定已儲存，但同步失敗：${detail}` : detail);
       await load().catch(() => undefined);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function unlink(student: Row) {
+    setBusy(`unlink:${student.id}`);
+    setError(null);
+    setMessage(null);
+    try {
+      await api("/api/coach/students", {
+        method: "DELETE",
+        body: JSON.stringify({ studentId: student.id }),
+      });
+      setConfirmId(null);
+      setEditingId((current) => (current === student.id ? null : current));
+      setMessage(`已解除${student.name}的試算表連結。帳號仍在，之後可以重新連結。`);
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "解除失敗");
     } finally {
       setBusy(null);
     }
@@ -103,37 +126,120 @@ export function CoachStudents() {
           {data.students.map((student) => (
             <li
               key={student.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/10"
+              className="grid gap-3 rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/10"
             >
-              <div className="min-w-0">
-                <p className="text-sm font-medium">
-                  {student.name}
-                  {student.email ? <span className="ml-2 text-xs text-muted-foreground">{student.email}</span> : null}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {student.sheet
-                    ? `試算表分頁「${student.sheet.tab}」· ${
-                        student.sheet.lastSyncedAt
-                          ? `上次同步 ${formatTaipeiDateTime(student.sheet.lastSyncedAt)}`
-                          : "尚未同步"
-                      }`
-                    : "未連結試算表"}
-                  {student.today ? ` · 今天：${student.today}` : ""}
-                </p>
-                {student.sheet?.lastError ? (
-                  <p className="text-xs text-destructive">{student.sheet.lastError}</p>
-                ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">
+                    {student.name}
+                    {student.email ? <span className="ml-2 text-xs text-muted-foreground">{student.email}</span> : null}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {student.sheet
+                      ? `試算表分頁「${student.sheet.tab}」· ${
+                          student.sheet.lastSyncedAt
+                            ? `上次同步 ${formatTaipeiDateTime(student.sheet.lastSyncedAt)}`
+                            : "尚未同步"
+                        }`
+                      : "未連結試算表"}
+                    {student.today ? ` · 今天：${student.today}` : ""}
+                  </p>
+                  {student.sheet?.lastError ? (
+                    <p className="text-xs text-destructive">{student.sheet.lastError}</p>
+                  ) : null}
+                </div>
+                {student.sheet ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10"
+                      disabled={busy !== null}
+                      onClick={() => void sync(student.id)}
+                    >
+                      {busy === `sync:${student.id}` ? "同步中…" : "立即同步"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10"
+                      disabled={busy !== null}
+                      aria-expanded={editingId === student.id}
+                      onClick={() => {
+                        setConfirmId(null);
+                        setEditingId((current) => (current === student.id ? null : student.id));
+                      }}
+                    >
+                      {editingId === student.id ? "收起" : "更改"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="h-10"
+                      disabled={busy !== null}
+                      onClick={() => {
+                        setEditingId((current) => (current === student.id ? null : current));
+                        setConfirmId((current) => (current === student.id ? null : student.id));
+                      }}
+                    >
+                      刪除
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10"
+                    disabled={busy !== null}
+                    aria-expanded={editingId === student.id}
+                    onClick={() => setEditingId((current) => (current === student.id ? null : student.id))}
+                  >
+                    {editingId === student.id ? "收起" : "連結試算表"}
+                  </Button>
+                )}
               </div>
-              {student.sheet ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10"
+              {editingId === student.id ? (
+                <EditSheetForm
+                  student={student}
                   disabled={busy !== null}
-                  onClick={() => void sync(student.id)}
-                >
-                  {busy === student.id ? "同步中…" : "立即同步"}
-                </Button>
+                  onCancel={() => setEditingId(null)}
+                  onSaved={async (syncAfter, saved) => {
+                    setEditingId(null);
+                    if (syncAfter) {
+                      await sync(student.id, true);
+                      return;
+                    }
+                    setMessage(`已更新${saved.name}的試算表設定（分頁「${saved.tab}」）。請按「立即同步」重新讀取課表。`);
+                    await load();
+                  }}
+                />
+              ) : null}
+              {student.sheet && confirmId === student.id ? (
+                <div className="grid gap-2 rounded-xl bg-destructive/10 px-3 py-3 ring-1 ring-destructive/30">
+                  <p className="text-sm">
+                    確定解除「{student.name}」的試算表連結？帳號與已匯入的課表會保留，只會移除分頁「{student.sheet.tab}」的設定，不會刪除 Google 試算表裡的資料。
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      className="h-10"
+                      disabled={busy !== null}
+                      onClick={() => void unlink(student)}
+                    >
+                      {busy === `unlink:${student.id}` ? "解除中…" : "確定解除"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-10"
+                      disabled={busy !== null}
+                      onClick={() => setConfirmId(null)}
+                    >
+                      取消
+                    </Button>
+                  </div>
+                </div>
               ) : null}
             </li>
           ))}
@@ -195,6 +301,83 @@ function NewStudentForm({ onCreated }: { onCreated: (message: string) => Promise
       <Button type="submit" className="h-11" disabled={busy}>
         {busy ? "建立中…" : "建立帳號並同步課表"}
       </Button>
+    </form>
+  );
+}
+
+function EditSheetForm({
+  student,
+  disabled,
+  onCancel,
+  onSaved,
+}: {
+  student: Row;
+  disabled: boolean;
+  onCancel: () => void;
+  onSaved: (syncAfter: boolean, saved: { name: string; tab: string }) => Promise<void>;
+}) {
+  const [name, setName] = useState(student.name);
+  const [email, setEmail] = useState(student.email ?? "");
+  const [sheetUrl, setSheetUrl] = useState(
+    student.sheet ? `https://docs.google.com/spreadsheets/d/${student.sheet.spreadsheetId}/edit` : "",
+  );
+  const [tab, setTab] = useState(student.sheet?.tab ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(syncAfter: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await api<{ name: string; tab: string }>("/api/coach/students", {
+        method: "PATCH",
+        body: JSON.stringify({ studentId: student.id, name, email, sheetUrl, tab }),
+      });
+      await onSaved(syncAfter, saved);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "儲存失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="grid gap-3 rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10"
+      onSubmit={(event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const submitter = (event.nativeEvent as SubmitEvent).submitter;
+        const syncAfter = submitter instanceof HTMLButtonElement && submitter.value !== "save";
+        void submit(syncAfter);
+      }}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="姓名" value={name} onChange={setName} required />
+        <Field label="Email（登入帳號）" value={email} onChange={setEmail} type="email" required />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Field label="試算表網址" value={sheetUrl} onChange={setSheetUrl} required placeholder="https://docs.google.com/spreadsheets/d/…" />
+        <div className="grid gap-1.5">
+          <Field label="分頁名稱" value={tab} onChange={setTab} required placeholder="例如：境界滅殺者.改" />
+          <p className="text-xs text-muted-foreground">全形句點「．」與其他全形英數標點會自動改成半形。</p>
+        </div>
+      </div>
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" value="sync" className="h-11" disabled={busy || disabled}>
+          {busy ? "儲存中…" : "儲存並同步"}
+        </Button>
+        <Button type="submit" value="save" variant="outline" className="h-11" disabled={busy || disabled}>
+          只儲存
+        </Button>
+        <Button type="button" variant="outline" className="h-11" disabled={busy} onClick={onCancel}>
+          取消
+        </Button>
+      </div>
     </form>
   );
 }

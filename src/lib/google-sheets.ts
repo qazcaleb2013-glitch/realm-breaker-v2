@@ -69,9 +69,31 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
-/** 'A 分頁' → "'A 分頁'"（分頁名有空白或符號時 A1 範圍要加引號） */
+/**
+ * 分頁名稱的全形英數與標點（U+FF01–U+FF5E，含全形句點 U+FF0E「．」）轉成半形，
+ * 表意空白 U+3000 轉成一般空白。中文輸入法全形模式常把「境界滅殺者.改」打成
+ * 「境界滅殺者．改」，Google 會回 Unable to parse range。
+ * 只折這些與 ASCII 對得上的字，不動「。」「、」「・」。
+ */
+export function normalizeSheetTab(tab: string): string {
+  let out = "";
+  for (const ch of tab) {
+    const code = ch.codePointAt(0)!;
+    if (code >= 0xff01 && code <= 0xff5e) out += String.fromCharCode(code - 0xfee0);
+    else if (code === 0x3000) out += " ";
+    else out += ch;
+  }
+  return out.trim();
+}
+
+/** 'A 分頁' → "'A 分頁'"（分頁名有空白或符號時 A1 範圍要加引號）。先正規化全形標點。 */
 export function quoteTab(tab: string): string {
-  return `'${tab.replace(/'/g, "''")}'`;
+  return `'${normalizeSheetTab(tab).replace(/'/g, "''")}'`;
+}
+
+/** 同步讀取用的 A1 範圍，例如 "'境界滅殺者.改'!A1:Z1500"。 */
+export function quotedSheetRange(tab: string, cells: string): string {
+  return `${quoteTab(tab)}!${cells}`;
 }
 
 export async function readSheetValues(spreadsheetId: string, range: string): Promise<string[][]> {

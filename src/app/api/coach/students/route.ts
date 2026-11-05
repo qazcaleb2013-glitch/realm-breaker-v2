@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { requireCoach } from "@/lib/auth";
 import type { User } from "@/lib/domain";
-import { sheetsConfigured, spreadsheetIdFrom } from "@/lib/google-sheets";
+import { normalizeSheetTab, sheetsConfigured, spreadsheetIdFrom } from "@/lib/google-sheets";
 import { hashPassword } from "@/lib/password";
 import { fail, messageOf, readJson } from "@/lib/request";
 import { syncStudentFromSheet } from "@/lib/sheet-sync";
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
   const sheetUrl = typeof body?.sheetUrl === "string" ? body.sheetUrl.trim() : "";
-  const tab = typeof body?.tab === "string" ? body.tab.trim() : "";
+  const tab = normalizeSheetTab(typeof body?.tab === "string" ? body.tab : "");
 
   if (!name || name.length > 50) return fail("請填寫姓名");
   if (!EMAIL_RE.test(email)) return fail("Email 格式不正確");
@@ -87,22 +87,64 @@ export async function POST(request: Request) {
   return Response.json({ studentId: created.studentId, todayKey, syncError });
 }
 
-/** 修改學生的試算表連結。 */
+/** 修改學生的試算表連結（網址、分頁；姓名與 Email 有送才改）。分頁名稱會正規化全形標點。 */
 export async function PATCH(request: Request) {
   const gate = await requireCoach();
   if (gate.error) return gate.error;
   const coachId = gate.id;
   const body = await readJson(request);
   const studentId = typeof body?.studentId === "string" ? body.studentId : "";
+  const name = typeof body?.name === "string" ? body.name.trim() : undefined;
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : undefined;
   const sheetUrl = typeof body?.sheetUrl === "string" ? body.sheetUrl.trim() : "";
-  const tab = typeof body?.tab === "string" ? body.tab.trim() : "";
+  const tab = normalizeSheetTab(typeof body?.tab === "string" ? body.tab : "");
   const spreadsheetId = spreadsheetIdFrom(sheetUrl);
+  if (!studentId) return fail("找不到學員", 404);
+  if (name !== undefined && (!name || name.length > 50)) return fail("請填寫姓名");
+  if (email !== undefined && email !== "" && !EMAIL_RE.test(email)) return fail("Email 格式不正確");
   if (!spreadsheetId) return fail("試算表網址不正確");
   if (!tab) return fail("請填寫分頁名稱");
+
+  const saved = await updateDb(
+    (db): { ok: true; name: string; email: string | null; tab: string } | { ok: false; error: string; status: number } => {
+      const student = db.students.find((s) => s.id === studentId && s.coachId === coachId);
+      if (!student) return { ok: false, error: "找不到學員", status: 404 };
+      const user = db.users.find((u) => u.studentId === student.id && u.role === "student");
+      if (email !== undefined && email !== (user?.email ?? "")) {
+        if (!EMAIL_RE.test(email)) return { ok: false, error: "Email 格式不正確", status: 400 };
+        if (!user) return { ok: false, error: "這位學員沒有登入帳號，無法改 Email", status: 400 };
+        if (db.users.some((u) => u.email === email && u.id !== user.id)) {
+          return { ok: false, error: "這個 Email 已經有帳號了", status: 409 };
+        }
+        user.email = email;
+      }
+      if (name !== undefined) {
+        student.name = name;
+        if (user) user.name = name;
+      }
+      const sameLink = student.sheet?.spreadsheetId === spreadsheetId && student.sheet.tab === tab;
+      if (!sameLink) {
+        student.sheet = { spreadsheetId, tab, lastSyncedAt: null, lastError: null };
+      }
+      return { ok: true, name: student.name, email: user?.email ?? null, tab: student.sheet?.tab ?? tab };
+    },
+  );
+  if (!saved.ok) return fail(saved.error, saved.status);
+  return Response.json(saved);
+}
+
+/** 解除學生與試算表的連結。帳號與已匯入的課表保留，不刪除 Google 試算表。 */
+export async function DELETE(request: Request) {
+  const gate = await requireCoach();
+  if (gate.error) return gate.error;
+  const coachId = gate.id;
+  const body = await readJson(request);
+  const studentId = typeof body?.studentId === "string" ? body.studentId : "";
+  if (!studentId) return fail("找不到學員", 404);
   const ok = await updateDb((db) => {
     const student = db.students.find((s) => s.id === studentId && s.coachId === coachId);
     if (!student) return false;
-    student.sheet = { spreadsheetId, tab, lastSyncedAt: null, lastError: null };
+    delete student.sheet;
     return true;
   });
   if (!ok) return fail("找不到學員", 404);

@@ -92,6 +92,11 @@ describe("write-back", () => {
       { range: "'境界滅殺者.改'!I9", value: 225 },
       { range: "'境界滅殺者.改'!J9", value: 7.5 },
     ]);
+    expect(sheetWritesFor(db, rx.id, "境界滅殺者．改").map((w) => w.range)).toEqual([
+      "'境界滅殺者.改'!G9",
+      "'境界滅殺者.改'!I9",
+      "'境界滅殺者.改'!J9",
+    ]);
     const accessory = db.prescriptions.find((p) => p.exercise === "引體向上")!;
     expect(sheetWritesFor(db, accessory.id, "境界滅殺者.改")).toEqual([
       { range: "'境界滅殺者.改'!G11", value: "" },

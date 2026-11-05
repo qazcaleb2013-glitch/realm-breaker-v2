@@ -2,7 +2,7 @@
  * 試算表同步（伺服器端）：讀課表、寫回組紀錄。純邏輯在 sheet-program.ts。
  */
 import { parseRbProgram } from "@/lib/imports/rb-program-parser";
-import { quoteTab, readSheetValues, sheetsConfigured, writeSheetCells } from "@/lib/google-sheets";
+import { normalizeSheetTab, quotedSheetRange, readSheetValues, sheetsConfigured, writeSheetCells } from "@/lib/google-sheets";
 import { applySheetProgram, sheetWritesFor, type ApplyResult } from "@/lib/sheet-program";
 import { updateDb, viewDb } from "@/lib/store";
 import type { StudentSheetLink } from "@/lib/domain";
@@ -25,12 +25,22 @@ async function recordStatus(studentId: string, patch: Partial<StudentSheetLink>)
   });
 }
 
+/** 讀寫前把存著的全形分頁名改成半形，舊資料不用先手動改也能對上試算表。 */
+async function normalizedLink(studentId: string): Promise<StudentSheetLink | null> {
+  const link = await linkOf(studentId);
+  if (!link) return null;
+  const tab = normalizeSheetTab(link.tab);
+  if (!tab || tab === link.tab) return link;
+  await recordStatus(studentId, { tab });
+  return { ...link, tab };
+}
+
 /** 從試算表讀課表並更新資料庫。失敗時記下錯誤並丟出。 */
 export async function syncStudentFromSheet(studentId: string): Promise<ApplyResult> {
-  const link = await linkOf(studentId);
+  const link = await normalizedLink(studentId);
   if (!link) throw new Error("這位學員沒有連結試算表");
   try {
-    const rows = await readSheetValues(link.spreadsheetId, `${quoteTab(link.tab)}!A1:Z1500`);
+    const rows = await readSheetValues(link.spreadsheetId, quotedSheetRange(link.tab, "A1:Z1500"));
     const program = parseRbProgram(rows);
     if (program.sessions.length === 0) throw new Error(`分頁「${link.tab}」裡找不到 WEEK／DAY 課表`);
     return await updateDb((db) => {
@@ -64,14 +74,12 @@ export async function maybeAutoSync(studentId: string): Promise<void> {
 /** 學生記錄／刪除一組之後，把這個動作的紀錄寫回試算表。失敗不影響網站上的紀錄。 */
 export async function writeBackPrescription(studentId: string, prescriptionId: string): Promise<void> {
   if (!sheetsConfigured()) return;
-  const target = await viewDb((db) => {
-    const link = db.students.find((s) => s.id === studentId)?.sheet;
-    if (!link) return null;
-    return { link, writes: sheetWritesFor(db, prescriptionId, link.tab) };
-  });
-  if (!target || target.writes.length === 0) return;
+  const link = await normalizedLink(studentId);
+  if (!link) return;
+  const writes = await viewDb((db) => sheetWritesFor(db, prescriptionId, link.tab));
+  if (writes.length === 0) return;
   try {
-    await writeSheetCells(target.link.spreadsheetId, target.writes);
+    await writeSheetCells(link.spreadsheetId, writes);
   } catch (error) {
     await recordStatus(studentId, { lastError: `寫回失敗：${messageOf(error)}` });
   }
