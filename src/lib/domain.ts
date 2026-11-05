@@ -1,0 +1,208 @@
+import type { RuleId, VolumeMode } from "@/lib/rules/engine";
+
+export type Role = "student" | "coach";
+export type { VolumeMode };
+export type Phase =
+  | "gpp_bridge"
+  | "high_volume"
+  | "strength_completion"
+  | "base_strength";
+export type Scheme = "standard" | "3mrs";
+
+export type AdjustmentStatus =
+  | "applied"
+  | "pending_review"
+  | "rejected_by_student"
+  | "coach_approved"
+  | "coach_overridden";
+
+export interface User {
+  id: string;
+  email: string;
+  password: string;
+  role: Role;
+  name: string;
+  studentId: string | null;
+  coachId: string | null;
+}
+
+export interface Student {
+  id: string;
+  name: string;
+  coachId: string;
+  trainingAgeMonths: number;
+  bodyweightKgBaseline: number;
+  progressionRule: "B";
+  active: boolean;
+  /** 匯入歷史的說明（例如日期為推估） */
+  historyNote?: string;
+  /** 學員自填基本資料（首次登入表單）。舊資料檔可能沒有此欄位。 */
+  profile?: StudentProfile;
+}
+
+export interface LiftStandard {
+  /** 1RM／PR（kg） */
+  prKg: number | null;
+  /** 3 次組穩態重量（kg） */
+  set3Kg: number | null;
+  /** 5 次組穩態重量（kg） */
+  set5Kg: number | null;
+}
+
+export interface StudentProfile {
+  heightCm: number | null;
+  bodyweightKg: number | null;
+  trainingYears: number | null;
+  /** 工作類型（久坐／站立／體力勞動／輪班／其他：自填） */
+  workType: string;
+  trainingHistory: string;
+  injuryHistory: string;
+  squat: LiftStandard;
+  bench: LiftStandard;
+  deadlift: LiftStandard;
+  /** 學員按下儲存的時間；null 表示尚未儲存過（可能僅為預填） */
+  savedAt: string | null;
+}
+
+export interface Coach {
+  id: string;
+  name: string;
+}
+
+export interface TrainingDay {
+  id: string;
+  studentId: string;
+  coachId: string;
+  date: string;
+  blockName: string;
+  phase: Phase;
+  weekNo: number;
+  dayNo: number;
+  isD2Day: boolean;
+  earlyStopAcceptedIds: string[];
+}
+
+export interface Prescription {
+  id: string;
+  dayId: string;
+  studentId: string;
+  exercise: string;
+  cue: string;
+  order: number;
+  isMainLift: boolean;
+  defaultSets: number;
+  reps: number;
+  loadRangeMinKg: number;
+  loadRangeMaxKg: number;
+  maxExtraSets: number;
+  /** anchored：組數固定。capacity：defaultSets 為最少組數。 */
+  volumeMode: VolumeMode;
+  scheme: Scheme;
+  targetRpe: number;
+  plannedLoadKg: number;
+  previousLoadKg: number | null;
+}
+
+export interface SetLog {
+  id: string;
+  prescriptionId: string;
+  studentId: string;
+  setNo: number;
+  isWorkingSet: boolean;
+  loadKg: number;
+  reps: number;
+  rpe: number;
+  qualityOk: boolean | null;
+  note: string;
+  completedAt: string;
+}
+
+export interface ReadinessEntry {
+  id: string;
+  studentId: string;
+  date: string;
+  /** 睡眠 HRV（ms） */
+  hrvMs: number;
+  /** 靜態心跳（bpm） */
+  restingHrBpm: number;
+  bodyweightKg: number;
+  /** 睡眠時間（小時，可小數） */
+  sleepHours: number;
+  waistCm: number;
+  /** 握力（kg，左右平均或單手） */
+  gripKg: number;
+  /** 步數（健康紀錄手動輸入；日後由 HealthKit／Health Connect 同步） */
+  steps?: number;
+  note: string;
+}
+
+export interface AdjustmentDecision {
+  id: string;
+  key: string;
+  studentId: string;
+  prescriptionId: string;
+  status: AdjustmentStatus;
+  coachNotifiedAt: string | null;
+  updatedAt: string;
+}
+
+export interface CoachNotification {
+  id: string;
+  coachId: string;
+  studentId: string;
+  studentName: string;
+  prescriptionId: string;
+  exercise: string;
+  ruleId: RuleId;
+  explanation: string;
+  createdAt: string;
+  readAt: string | null;
+  channel: "in_app";
+}
+
+export type MainLift = "squat" | "bench" | "deadlift";
+
+/** 初始成績（測試或比賽），手動開立，不由紀錄推算。 */
+export interface LiftBaseline {
+  id: string;
+  studentId: string;
+  lift: MainLift;
+  kg: number;
+  date: string;
+  source: string;
+}
+
+export interface Database {
+  users: User[];
+  students: Student[];
+  coaches: Coach[];
+  days: TrainingDay[];
+  prescriptions: Prescription[];
+  setLogs: SetLog[];
+  readiness: ReadinessEntry[];
+  decisions: AdjustmentDecision[];
+  notifications: CoachNotification[];
+  /** 舊資料檔可能沒有此欄位。 */
+  baselines?: LiftBaseline[];
+  /** 比賽行事曆（舊資料檔可能沒有）。 */
+  competitions?: Competition[];
+  /** 允許註冊的學生 Email（舊資料檔可能沒有）。 */
+  allowedEmails?: string[];
+}
+
+export interface Competition {
+  id: string;
+  studentId: string;
+  name: string;
+  /** YYYY-MM-DD */
+  date: string;
+  time?: string;
+  location?: string;
+  notes?: string;
+  /** 比賽前幾天提醒，預設 [7,1,0]（0 = 當天）。 */
+  remindDaysBefore: number[];
+  /** 已確認（看過）的提醒天數，例如 [7] 表示 T-7 已讀。 */
+  acknowledged?: number[];
+  createdAt: string;
+  updatedAt?: string;
+}

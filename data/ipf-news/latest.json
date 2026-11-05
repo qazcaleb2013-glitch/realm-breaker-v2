@@ -1,0 +1,1361 @@
+{
+  "date": "2026-11-05",
+  "timezone": "Asia/Taipei",
+  "days_to_sheffield_v": 16,
+  "sheffield_v_date": "2026-11-21",
+  "source_agent": "IPF運動員追蹤",
+  "items": [
+    {
+      "id": "2026-11-05-perkins-sheffield4",
+      "title": "Perkins 在 Sheffield IV 以 891.5kg 奪冠，刷新 74kg 級蹲舉、硬舉與總和世界紀錄",
+      "summary": "Austin Perkins 於 2026 年 1 月 31 日的 Sheffield IV 以 891.5kg 總和奪得男子冠軍，並刷新 74kg 級三項中的蹲舉、硬舉與總和 IPF 世界紀錄。",
+      "body_zh": "2026 年 1 月 31 日，Austin Perkins 在英格蘭 SBD Sheffield 錦標賽（Sheffield IV）拿下男子組總冠軍，同場擊敗另外 11 位男選手，並一口氣刷新 74kg 級蹲舉、硬舉與總和三項 IPF 世界紀錄。FitnessVolt 在賽後報導中，稱他為「公認的體重級別最強選手之一」。\n\n他過磅 73.3kg。蹲舉從 305kg 開始，第二次 325kg，第三次 341kg 破紀錄，比原紀錄 323kg 高出 18kg，而那個舊紀錄正是他在 2025 年 Sheffield 自己創下的。臥推 197.5kg、207.5kg 順利完成；第三次 216kg 想挑戰世界紀錄，卻因技術失誤被裁判判為無效，所以臥推最佳停在 207.5kg。\n\n硬舉是全場最有戲劇性的環節。開把 325kg 之後，他第二次 343kg 拉到中途就放下槓鈴，並示意這一把不乾淨，因此記為失敗。第三次他再次挑戰同樣的 343kg，這次順利拉起，打破 Ilia Marichev 在 2025 年亞洲賽創下的 342.5kg 硬舉紀錄。報導認為他看起來仍有餘力，只是沒有再冒險加重。\n\n三項相加是 341／207.5／343，總和 891.5kg，同時超越他自己在 2025 年 Sheffield 創下的 843kg 舊紀錄，幅度接近 50kg。\n\n在資歷方面，報導稱 Perkins 已有約 10 年競技生涯、參加 31 至 32 場認證比賽，這場勝利是他的第 22 勝，並且是兩屆 IPF 世界冠軍。IPF 總裁在賽後聲明中確認，他與女子冠軍 Tiffany Chapon 各拿下 4 萬英鎊的冠軍獎金。\n\n不確定處：報導內文有數字小矛盾，例如寫「九次試舉成功七次」，但實際列出的試舉次數更多，因此本文只採用逐項列出的重量。Sheffield V 將於 2026 年 11 月 21 日舉行，Perkins 是否出賽、打哪個量級，目前沒有官方名單可以佐證，只能視為追蹤中的待觀察項目。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Austin Perkins",
+          "name_zh": "Austin Perkins",
+          "weight_class_kg": 74,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "Sheffield IV 冠軍；V 屆出賽未見官方名單，為追蹤推測",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/austin-perkins-breaks-raw-squat-deadlift-and-total-ipf-world-records-win-2026-sbd-sheffield-powerlifting-championships/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-02",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "74kg",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "數字皆為報導所載；Sheffield V 出賽與否未證實。"
+    },
+    {
+      "id": "2026-11-05-chapon-sheffield4",
+      "title": "Chapon 以 451.5kg 贏得女子總冠軍，47kg 級蹲舉、臥推、總和同破世界紀錄",
+      "summary": "法國的 Tiffany Chapon 在 Sheffield IV 以 451.5kg 登頂女子組，並同時刷新 47kg 級蹲舉、臥推與總和世界紀錄，這是她第四次參加 Sheffield 的第一個冠軍。",
+      "body_zh": "法國選手 Tiffany Chapon 在 2026 年 1 月 31 日的 Sheffield IV 以 47kg 級出賽，過磅 46.9kg，總和 451.5kg 登上女子組冠軍，同時刷新 47kg 級蹲舉、臥推與總和三項 IPF 世界紀錄。Sheffield 的名次不是看絕對重量，而是看相對舊世界紀錄的百分比，她的總和達到舊紀錄的 103.79%，因此贏過其他量級的對手。\n\n蹲舉三次分別是 157.5kg、166kg 與 169kg，其中第二次就已經破紀錄，第三次再向上加碼。她只使用腰帶與護膝，舊紀錄 165.5kg 是她自己在 2024 年 IPF 世錦賽創下的，這次整整多出 3.5kg。\n\n臥推從 100kg 起跳，第二次 105kg 已超過舊紀錄，第三次 107.5kg 再往上推。原本的 102kg 同樣是她在 2025 年世錦賽的成績，所以這一項是她連續兩屆自己改寫自己。\n\n硬舉她採相撲式配混合握，165kg、172.5kg、175kg 三次全數成功。三項相加為 169、107.5、175，總和 451.5kg，超過美國選手 Heather Connor 在 2025 年世錦賽創下的 435kg 舊紀錄，差距有 16.5kg，是相當大的跳躍。\n\n背景上，這是她第四次來到 Sheffield，過去最好的名次是第七名，這次終於奪冠。報導稱她才 24 歲，卻已是四屆 IPF 世界冠軍，賽前約六週還剛在較高量級刷新法國蹲舉與總和紀錄，顯示狀態一路向上。IPF 總裁賽後聲明也確認，她與 Austin Perkins 各領 4 萬英鎊冠軍獎金。\n\n不確定處：Connor 同樣出賽，但報導沒有列出她的名次；Chapon 是否參加 11 月 21 日的 Sheffield V，目前也沒有官方名單可供確認。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Tiffany Chapon",
+          "name_zh": "Tiffany Chapon",
+          "weight_class_kg": 47,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單本批次未查證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/tiffany-chapon-squat-bench-press-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-01",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "47kg",
+        "women",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "賽果為報導所載；V 屆出賽無證據。"
+    },
+    {
+      "id": "2026-11-05-naldi-sheffield4",
+      "title": "Naldi 破 57kg 級蹲舉與總和紀錄，以 530.5kg 取得女子組季軍",
+      "summary": "2025 年世界冠軍 Sara Naldi 在 Sheffield IV 蹲舉 198kg、總和 530.5kg，雙雙刷新 57kg 級世界紀錄，但最後一次蹲舉與臥推都未成功，仍屈居女子組第三。",
+      "body_zh": "義大利選手 Sara Naldi 是 2025 年 IPF 世界冠軍，也因此取得 2026 年 1 月 31 日 Sheffield IV 的參賽資格。她以 57kg 級出賽，蹲舉 198kg、總和 530.5kg，兩項都刷新 57kg 級 IPF 世界紀錄，總和達到舊紀錄的 102.02%，在女子組總排名拿下銅牌，前面是 Tiffany Chapon 與瑞典的 Alba Boström。\n\n蹲舉是她今天最強的一項。開把 187.5kg，第二次 198kg 即刷新紀錄，原紀錄 197.5kg 是她自己在 2025 年世錦賽所創。第三次她挑戰 203kg，沒有成功，所以 198kg 成為最終成績。\n\n臥推前兩次成功，100kg 之後是 105kg，第三次 107.5kg 失敗，最佳成績 105kg。報導形容這個數字與她過去幾年的臥推水準相符，並未特別退步。\n\n硬舉她採相撲式配混合握，210kg、220.5kg、227.5kg 三次全數成功。最後一把 227.5kg 只差 4kg 就能碰到 IPF 硬舉世界紀錄，報導認為這可能是她日後瞄準的目標。三項加總 530.5kg，比她 2025 年世錦賽創下的 520kg 多 10.5kg。\n\n報導提到，她有九年、超過 40 場認證比賽的資歷，2025 年世錦賽冠軍是職業生涯高點。由於蹲舉與臥推的第三把都失敗，總和其實還有再往上堆的空間；以百分比決勝的 Sheffield 規則下，哪怕多成功一把，名次都可能再往前。\n\n不確定處：報導並無她本人的談話，也沒有說明她對失敗兩把的看法。她是否參加 11 月 21 日的 Sheffield V、打哪個量級，目前沒有官方名單可證，本文不作推測。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Sara Naldi",
+          "name_zh": "Sara Naldi",
+          "weight_class_kg": 57,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單本批次未查證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/sara-naldi-sets-raw-squat-and-total-ipf-world-records-2026-sbd-sheffield-powerlifting-championships/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-05",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "57kg",
+        "women",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "賽果為報導所載。"
+    },
+    {
+      "id": "2026-11-05-tongotea-sheffield4",
+      "title": "Tongotea 在 Sheffield IV 三破 76kg 級紀錄，總和 628.5kg 並稱這是『最後一場 76kg』",
+      "summary": "Karlina Tongotea 在 Sheffield IV 以 231.5kg 蹲舉、262kg 硬舉與 628.5kg 總和刷新 76kg 級世界紀錄，並表示這是她最後一場 76kg 比賽。",
+      "body_zh": "紐西蘭選手 Karlina Tongotea 以 2025 年世界冠軍身分取得 2026 年 1 月 31 日 Sheffield IV 的資格，以 76kg 級出賽。她九次試舉成功八次，只漏掉最後一次蹲舉，並且在三項都寫下個人比賽最佳，同時刷新蹲舉、硬舉與總和三項 IPF 世界紀錄；唯一沒有破紀錄的是臥推。\n\n蹲舉開把 220kg，第二次 231.5kg 即破紀錄，舊紀錄 231kg 是她自己在 2025 年 Sheffield 所創。第三次她挑戰 236kg 失敗，因此成績停在 231.5kg。\n\n臥推依序是 127.5kg、132.5kg 與 135kg，最後一把比先前個人最佳多 2.5kg，是她這天唯一沒有碰到世界紀錄的項目，但依然是穩定的進步。\n\n硬舉她以 240kg 開把，第二次 255kg，第三次 262kg。這個重量只比 Jessica Buettner 在 2022 年世錦賽留下的 261.5kg 紀錄多 0.5kg，報導形容最後一把是一次辛苦的拉鎖，她花了好幾秒才完成鎖定，不過裁判判為成功。\n\n總和 231.5 加 135 加 262，共 628.5kg，高於她自己在 2025 年世界運動會的 620kg。報導寫道，她把這場稱為「最後一場 76kg 比賽」，暗示接下來可能轉往更高量級；她是兩屆 IPF 世界冠軍，幾乎握有 76kg 級的全部世界紀錄。\n\n後續動向方面，The Art of Lifting 在 2026 年 10 月 5 日的節目簡介提到，她收到了 Sheffield 的外卡邀請，並談到轉往 84kg 級。不確定處：這些資訊只來自節目簡介，Sheffield V 的正式選手名單與她的量級，仍有待官方公布才能確認。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Karlina Tongotea",
+          "name_zh": "Karlina Tongotea",
+          "weight_class_kg": 76,
+          "sheffield_status": "wildcard_per_podcast_blurb",
+          "sheffield_status_note": "The Art of Lifting 第 44 集簡介稱其收到 Sheffield 2026 外卡邀請；官方名單未證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/karlina-tongotea-raw-squat-deadlift-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-05",
+      "tags": [
+        "sheffield_iv",
+        "sheffield_v",
+        "world_record",
+        "wildcard",
+        "76kg",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "比賽數字為事實；V 屆外卡出自播客簡介，量級（可能 84kg）為推論。"
+    },
+    {
+      "id": "2026-11-05-elchaer-sheffield4",
+      "title": "El Chaer 首度出賽 Sheffield：120kg 級總和 984kg，終結 2016 年紀錄",
+      "summary": "黎巴嫩的 Etienne El Chaer 在 Sheffield IV 首次登場即拿下男子組季軍，以 401.5kg 硬舉與 984kg 總和刷新 120kg 級世界紀錄。",
+      "body_zh": "黎巴嫩選手 Etienne El Chaer 在 2026 年 1 月 31 日的 Sheffield IV 首度登場，以 120kg 級出賽，九次試舉只失敗最後一次硬舉，拿下男子組第三名，同時帶回兩項 IPF 世界紀錄：硬舉與總和。首次登場就站上頒獎台，並一次帶走兩項世界紀錄。\n\n蹲舉依序是 320kg、335kg 與 345kg，只使用腰帶與護膝，最高成績與他個人最佳相同。臥推 225kg、232.5kg、237.5kg，最後一把創下個人比賽最佳。這時他的總和已經接近世界紀錄門檻，報導說他顯然決心挑戰總和紀錄。\n\n硬舉採傳統式配混合握。開把 370kg，第二次 401.5kg 刷新 120kg 級硬舉紀錄，舊紀錄 401kg 是他自己在 2025 年亞洲賽創下的，只多了 0.5kg。第三次他挑戰 411.5kg，若成功將是 IPF 歷史上所有量級最重的硬舉，他把槓鈴拉離地面，卻沒有完成。\n\n三項加總 984kg，超過美國選手 Dennis Cornelius 在 2016 年世錦賽創下的 978.5kg 總和紀錄，這個紀錄已存在近十年。IPF 總裁賽後聲明也特別指出，16 個量級中有 11 個總和紀錄被刷新，其中包括自 2016 年以來未被打破的 120kg 級紀錄，說的正是這個數字。\n\n報導稱他 25 歲，早期以青年組的統治力受到矚目，成績涵蓋 2025 年世錦賽、2023 年世界青年錦標賽與亞洲錦標賽，並曾在青年與公開組都創過世界紀錄。他的 396kg 硬舉世界紀錄（2024 年世錦賽）也在相關報導中被提及。\n\n不確定處：報導內有一處把 401kg 標成總和紀錄，但數字與硬舉相符，應是標示筆誤。他是否出賽 Sheffield V，目前沒有官方名單支持。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Etienne El Chaer",
+          "name_zh": "Etienne El Chaer",
+          "weight_class_kg": 120,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單本批次未查證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/etienne-el-chaer-raw-deadlift-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-05",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "120kg",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "最後一段關於 Ngoka 的競爭觀察屬推論，其餘為報導所載。"
+    },
+    {
+      "id": "2026-11-05-muluh-sheffield4",
+      "title": "Muluh 在 +84kg 級蹲舉 318.5kg，陪審團推翻無效判定後總和 751kg 破紀錄",
+      "summary": "Sonita Muluh 的 318.5kg 蹲舉起初被判失敗，經國際裁判陪審團推翻後成立，成為 +84kg 級蹲舉與總和世界紀錄，女子組排名第四。",
+      "body_zh": "被 FitnessVolt 稱為「世上最強女子舉重選手」的 Sonita Muluh，在 2026 年 1 月 31 日的 Sheffield IV 以 +84kg 級出賽，蹲舉 318.5kg、總和 751kg，同時刷新該級 IPF 世界紀錄，女子組最終排名第四，前面是 Chapon、Boström 與 Naldi。\n\n蹲舉開把 300kg，過程快速而流暢。第二次她直接挑戰世界紀錄 318.5kg，只穿腰帶與護膝完成。這一把起初被裁判判為失敗，後來國際裁判陪審團推翻原判，紀錄得以成立；舊紀錄 318kg 是她在 2025 年歐洲公開賽創下的，這次只多出 0.5kg，卻靠陪審團才保住。第三次她加到 326kg，沒有成功，也是她全場唯一失敗的一把。\n\n臥推依序是 147.5kg、155kg 與 157.5kg，硬舉則是 250kg、267.5kg 與 275kg，兩項全數成功。蹲舉之外，她在這兩項穩定遞增，讓總和達到 751kg，比 Brittany Schlater 在 2025 年世錦賽創下的 737.5kg 多了 13.5kg。\n\n有趣的是，Schlater 也參加了同一場比賽，總和只比 Muluh 少 1kg，兩人幾乎打成平手。對 +84kg 級來說，這樣的對決，顯示該級的競爭強度正在快速上升。\n\n報導列出 Muluh 有 27 場認證比賽、15 場勝利，是 2024 年 IPF 世界冠軍，並擁有四個歐洲錦標賽冠軍。她也被報導稱為第一位正式蹲舉超過 300kg 的女性。以數字觀察，318.5kg 的蹲舉約占總和的 42%，可見蹲舉是她最大的優勢，這是簡單的算術，不是報導原文的結論。\n\n不確定處：報導中的出賽場次與選手資料頁略有差異（27 場與 30 場），陪審團改判的理由也沒有說明文件，本文不作推測。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Sonita Muluh",
+          "name_zh": "Sonita Muluh",
+          "weight_class_kg": 84,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "先前追蹤列為 Sheffield V 候選；本批次未查到官方名單",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        },
+        {
+          "name": "Brittany Schlater",
+          "name_zh": "Brittany Schlater",
+          "weight_class_kg": 84,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "同場出賽，總和差 1kg",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/sonita-muluh-sets-raw-squat-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-03",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "+84kg",
+        "women",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "賽果為報導所載；V 屆出賽為先前追蹤。"
+    },
+    {
+      "id": "2026-11-05-lawrence-sheffield4",
+      "title": "Lawrence 以 648kg 刷新 84kg 級總和紀錄，也改寫自己在 Sheffield 2024 的蹲舉紀錄",
+      "summary": "Amanda Lawrence 在 Sheffield IV 蹲舉 250.5kg、總和 648kg，雙雙刷新自己保持的 84kg 級世界紀錄，但 272.5kg 的硬舉在差一點鎖定時脫手。",
+      "body_zh": "美國選手 Amanda Lawrence 在 2026 年 1 月 31 日的 Sheffield IV 以 84kg 級出賽，賽前先減重到 83.9kg，剛好卡在量級上限。她九次試舉成功七次，蹲舉 250.5kg、總和 648kg，兩項都刷新自己保持的 84kg 級 IPF 世界紀錄，這是她第四次參加 Sheffield。\n\n蹲舉三把穩定遞增：230kg、242.5kg，最後 250.5kg。這個成績比她在 2024 年 Sheffield 創下的 249.5kg 多了 1kg，使用的是標準的腰帶與護膝。\n\n臥推開把 127.5kg 輕鬆完成，第二次 135kg 因違反技術規則被判無效，第三次她重新挑戰同樣的 135kg，順利成功，沒有讓這個失誤拖累整體節奏。\n\n硬舉階段，她很清楚要拉多少才能破總和紀錄。開把 240kg，比原本規劃的更保守，第二次 262.5kg 以相撲式配混合握完成，總和因此超過舊紀錄。第三次她加到 272.5kg，想同時挑戰硬舉世界紀錄，槓鈴離地後來到接近鎖定的位置，卻從手中滑落，判為失敗。\n\n最終總和 648kg，只比她在 2024 年 Sheffield 創下的 647kg 多 1kg，卻足以再次改寫自己的紀錄。報導稱她有 30 場認證比賽、21 場勝利，競技近十年，贏過六次 IPF 世界冠軍，兩度在 Sheffield 刷新同一份紀錄，也顯示她在這個舞台上的穩定度。\n\n值得補充的是，Sheffield 的名次看的是相對舊紀錄的百分比，而不是絕對重量，像 Lawrence 這樣只多 1kg 的紀錄，在排名上不占優勢。不確定處：報導沒有列出她的女子組最終名次，也沒有資料顯示她是否報名 11 月 21 日的 Sheffield V，本文不作推測。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Amanda Lawrence",
+          "name_zh": "Amanda Lawrence",
+          "weight_class_kg": 84,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "先前追蹤列為觀察；未見官方名單",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/amanda-lawrence-raw-squat-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-02",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "84kg",
+        "women",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "賽果為報導所載。"
+    },
+    {
+      "id": "2026-11-05-orhii-sheffield4",
+      "title": "Orhii 蹲舉 356kg 刷新 93kg 級紀錄，但兩次失敗使總和遜於預期",
+      "summary": "Russel Orhii 在 Sheffield IV 以 356kg 蹲舉刷新 93kg 級世界紀錄，總和 893.5kg；蹲舉與硬舉各漏一次最後試舉。",
+      "body_zh": "美國選手 Russel Orhii 在 2026 年 1 月 31 日的 Sheffield IV 以 93kg 級出賽，過磅 92.4kg。這是他剛升到 93kg 級不久的比賽，結果是一次耀眼的蹲舉世界紀錄，以及兩次未能完成的最後一把。他最終總和 893.5kg。\n\n蹲舉是全場的亮點。他開把 325kg，第二次直接跳到 356kg，順利完成，刷新 93kg 級世界紀錄；舊紀錄 355.5kg 是他自己在 2025 年泛美錦標賽創下的。第三次他挑戰 365.5kg，起身時卡在黏滯點，沒有通過。\n\n臥推他依序完成 195kg、200kg 與 202.5kg，三次全數成功，穩定但沒有衝擊紀錄。硬舉則是 315kg、335kg 兩次成功，最後一把 352.5kg 失敗。報導指出，由於蹲舉與硬舉各漏掉一次最後試舉，總和低於他原本的期望，三項加總為 356、202.5、335，也就是 893.5kg。\n\n報導列出他有 24 場認證比賽、20 場勝利，是兩屆 IPF 世界冠軍，並持有多項世界紀錄。他在 2025 年的泛美錦標賽已經打出 355.5kg 的蹲舉，這次再多 0.5kg，顯示他在新量級上持續進步。報導另提到，他在訓練中曾有 372.5kg 的蹲舉個人紀錄（非正式世界紀錄）和 215kg 的臥推個人紀錄，這些都是影片展示的訓練數字，並非比賽成績。\n\n同場的另一份參照是 Emil Krastev 在 93kg 級創下的 920kg 公開組紀錄，後來被 William Ball 在世錦賽以 927.5kg 超越。從 Orhii 的 356kg 蹲舉到 Krastev 與 Ball 的總和，93kg 級在這一年的強度明顯提高。\n\n不確定處：Orhii 是否參加 11 月 21 日的 Sheffield V，目前沒有官方名單可證，社群上有教練 Joey Flexx 談話的轉述，但尚未獲得確認，這裡不作為事實使用。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Russel Orhii",
+          "name_zh": "Russel Orhii",
+          "weight_class_kg": 93,
+          "sheffield_status": "none",
+          "sheffield_status_note": "先前追蹤：教練稱不打 Sheffield V（未重新驗證）",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Joey Flexx",
+          "name_zh": "Joey Flexx",
+          "note": "本名 Joseph Ferratti，Orhii 教練（先前追蹤）"
+        }
+      ],
+      "source_url": "https://fitnessvolt.com/russel-orhii-356-kg-raw-squat-ipf-world-record/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-02",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "93kg",
+        "squat",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "比賽數字皆為報導所載；Sheffield V 出賽與否未獲官方確認。"
+    },
+    {
+      "id": "2026-11-05-ball-worlds2026",
+      "title": "Ball 在 2026 世錦賽公開組首秀 927.5kg，同時破公開組與青年組 93kg 世界紀錄",
+      "summary": "20 歲的 William Ball 在立陶宛世錦賽九次試舉全中，總和 927.5kg，超越 Emil Krastev 在 Sheffield IV 創下的 920kg，成為 93kg 級公開組新紀錄。",
+      "body_zh": "20 歲的美國選手 William Ball 在 2026 年 6 月 17 日於立陶宛 Druskininkai 舉行的 IPF 世界 Classic 公開錦標賽首度登上公開組，以 93kg 級出賽，過磅 91.4kg，是這個量級裡最年輕的選手。他九次試舉全數成功，總和 927.5kg，拿下金牌，同時寫下公開組與青年組兩項世界紀錄。\n\n蹲舉從 312.5kg 開始，第二次 330kg，最後一把 335kg 是個人比賽最佳，也超過 Anatolii Novopismennyi 在 2019 年創下的青年組紀錄 331kg。\n\n臥推他一開把就是 210kg，接著 215kg，最佳成績是第三次的 217.5kg，略低於他的個人最佳，但已足夠撐起整體總和。\n\n硬舉從 345kg 起拉，第二次 367.5kg，最後一把 375kg。這次他三項最後一把全部成功，是穩定發揮的典型範例。\n\n總和 335 加 217.5 加 375，共 927.5kg，超過保加利亞選手 Emil Krastev 在 Sheffield IV 創下的 920kg 公開組紀錄。這也意味著 Sheffield 創下的紀錄，在半年內就被世錦賽的新秀超越，兩場賽事在 93kg 級的接力十分緊湊。\n\n報導說他已競技四年，有 14 場認證比賽、10 場勝利，包括 IPF 世界公開錦標賽與次青年世界冠軍。他的教練是 Evan Hawk，這一點出自 The Art of Lifting 節目簡介，並非本篇報導。\n\n附帶一個算術觀察：他以 91.4kg 過磅，離 93kg 上限還有約 1.6kg 的體重空間，報導並未討論是否調整體重策略。不確定處：Ball 是否出賽 11 月 21 日的 Sheffield V，目前沒有官方名單，追蹤清單只能將他歸為待觀察。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "William Ball",
+          "name_zh": "William Ball",
+          "weight_class_kg": 93,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "先前追蹤強證據；非官方確認",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Evan Hawk",
+          "name_zh": "Evan Hawk",
+          "note": "Ball 教練（依 The Art of Lifting 簡介）"
+        }
+      ],
+      "source_url": "https://fitnessvolt.com/william-ball-junior-world-records-2026-ipf/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-06-21",
+      "tags": [
+        "world_championships",
+        "world_record",
+        "93kg",
+        "junior",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "數字為事實；Sheffield V 出賽為推論。"
+    },
+    {
+      "id": "2026-11-05-ngoka-junior-worlds",
+      "title": "Ngoka 在世界青年賽 980.5kg 破 120kg 級青年總和紀錄，九次試舉全中",
+      "summary": "英國的 Joshua Ngoka 於南非 Sun City 世界次青年及青年錦標賽以 373kg 蹲舉、980.5kg 總和刷新 120kg 級青年世界紀錄。",
+      "body_zh": "英國選手 Joshua Ngoka 在南非 Sun City 舉行的 2026 年 IPF 世界次青年及青年 Classic 錦標賽（8 月 18 日至 29 日，成績表另寫 8 月 17 日）以 120kg 級出賽，過磅 119.6kg，九次試舉全數成功，總和 980.5kg 拿下冠軍，並刷新兩項青年世界紀錄：蹲舉與總和。報導稱他 21 歲。\n\n蹲舉開把 347.5kg，第二次直接跳到 365kg，報導認為這個加重暗示他打算挑戰紀錄，第三次他自己喊出 373kg，只用護膝、腰帶與護腕，順利鎖定。前一版紀錄 372.5kg 是他自己在 2026 年 IPF 世界 Classic 錦標賽所創，這次多了 0.5kg。\n\n臥推依序是 205kg、215kg 與 220kg，硬舉則是 340kg、372.5kg 與 387.5kg。三項最後一把加總 373、220、387.5，正好是 980.5kg，比 Nonso Chinye 在 2025 年歐洲公開賽創下的 965kg 青年紀錄多 15.5kg。\n\n報導附上完整的比賽履歷：從 2022 年起，他從英國大學錦標賽、英國青年錦標賽，一路打到世界次青年與青年賽，2023 年拿下歐洲次青年金牌；2026 年 6 月的世界 Classic 公開賽他拿到第二名，總和折合約 965kg，8 月的青年賽再提高約 15kg。這條成長曲線說明他在不到半年內，從公開組亞軍走到青年紀錄。\n\n如果與公開組比較，Etienne El Chaer 在 Sheffield IV 的 984kg 僅高出約 3.5kg，差距相當小。這是簡單的對照，並非預測。\n\n不確定處：報導在日期、國籍標示（英國或英格蘭）上有輕微不一致；Ngoka 是否出賽 11 月 21 日的 Sheffield V，目前沒有官方名單可以確認。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Joshua Ngoka",
+          "name_zh": "Joshua Ngoka",
+          "weight_class_kg": 120,
+          "sheffield_status": "official_per_prior_tracking",
+          "sheffield_status_note": "先前追蹤列官方；本批次未查證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/joshua-ngoka-raw-squat-total-ipf-junior-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-08-30",
+      "tags": [
+        "junior_worlds",
+        "world_record",
+        "120kg",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "數字為報導所載；V 屆名單為先前追蹤。"
+    },
+    {
+      "id": "2026-11-05-ipf-sheffield2026-v",
+      "title": "IPF 總裁總結 Sheffield 2026：25 項紀錄、25 萬英鎊獎金，合約延長至 2031 年",
+      "summary": "IPF 官網聲明指 Sheffield IV 共破 25 項紀錄，16 個量級中 11 個總和紀錄被刷新；SBD 官方則公告 Sheffield V 將在 11 月 21 日於 Utilita Arena 舉行。",
+      "body_zh": "IPF 官網在 2026 年 2 月 4 日刊出 IPF 總裁 Sigurjón Pétursson 的聲明，回顧剛結束的 Sheffield IV。聲明形容這是一場「充滿興奮與頂尖表現」的賽事，並感謝選手、裝卸槓人員、媒體團隊與各國代表隊的投入。\n\n獎金方面，冠軍 Austin Perkins 與 Tiffany Chapon 各領 4 萬英鎊，整場賽事的獎金總額為 25 萬英鎊（約 34.3 萬美元）。聲明說，四屆 Sheffield 累計下來，SBD 已向選手支付超過 100 萬美元，這在力量舉項目中並不常見。\n\n紀錄方面，這屆共有 25 項紀錄被打破，其中有些不止一次被刷新。16 個量級中，有 11 個總和紀錄被改寫，包括自 2016 年以來沒有被打破的 120kg 級總和紀錄，也就是 Etienne El Chaer 的 984kg。\n\n在合作層面，總裁宣布 IPF 與 SBD 已把合約延長到 2031 年，意味著 Sheffield 至少再辦六年。他特別感謝 SBD 的 Benjamin Banks 與志工團隊，並說自己對這項延長「感到欣慰、榮幸又興奮」。聲明末尾也列出贊助與合作夥伴，包括 Eleiko 與 SBD 等。\n\n關於下一屆，SBD 官方頁面寫道，Sheffield V 國際舉重錦標賽將在 2026 年 11 月 21 日於 Utilita Arena Sheffield 舉行。這是 Sheffield 首次移到場館型體育館，地點離 SBD 總部與製造基地不遠，主辦方稱將有史上最大的舉重獎金，世界各地的選手將爭奪世界紀錄與「冠軍中的冠軍」。\n\n不確定處：目前沒有取得 Sheffield V 的正式選手名單與參賽人數，過去追蹤紀錄中提到的選手人數與首獎金額，並沒有出現在這兩個官方頁面上，因此本文不採用。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Austin Perkins",
+          "name_zh": "Austin Perkins",
+          "weight_class_kg": 74,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "Sheffield IV 冠軍",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        },
+        {
+          "name": "Tiffany Chapon",
+          "name_zh": "Tiffany Chapon",
+          "weight_class_kg": 47,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield IV 冠軍",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://www.powerlifting.sport/about-ipf/news/news-detail/sheffield-2026",
+      "source_name": "IPF 官網 / SBD 官方",
+      "source_date": "2026-02-04",
+      "tags": [
+        "sheffield_v",
+        "ipf",
+        "prize",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "官方聲明；V 屆規模細節未證實。"
+    },
+    {
+      "id": "2026-11-05-stanek-perkins-plans",
+      "title": "Joe Stanek 談 Perkins 的 Sheffield 規劃：量級、外卡與 Keenan Lee 的傷勢",
+      "summary": "The Art of Lifting 第 39 集（2026-08-17）簡介稱，Joe Stanek 與主持人討論 Perkins 今年 Sheffield 的計畫與量級、外卡人選，以及 Keenan 在 NAPF 前的訓練與傷勢。",
+      "body_zh": "2026 年 8 月 17 日，The Art of Lifting 發布第三季第 39 集，邀請 Joe Stanek 作客。節目簡介寫道，這一集回顧了 IPF 世錦賽，對今年 SBD Sheffield 的外卡可能人選發表看法，並談到他與 Austin Perkins 今年的 Sheffield 計畫，以及一位名叫 Keenan 的選手在 NAPF（泛美錦標賽）前的訓練與傷勢。節目標題直接問：「Perk 在 Sheffield 打哪個量級？」\n\n這個問題之所以有意義，是因為 Perkins 在 Sheffield IV 是以 74kg 級登場，過磅 73.3kg，總和 891.5kg 奪冠並刷新三項世界紀錄。在 Sheffield 以紀錄係數決勝的制度下，要再次保持優勢，量級選擇會直接影響他挑戰的紀錄門檻，所以這個話題格外受到關注。\n\n簡介並沒有公布答案，所以他是否宣布了量級決定，這份資料看不出來。可以確認的是，Stanek 與 Perkins 之間確實有「計畫」的合作關係，只是簡介沒有明說他是否為正式教練，這是追蹤時需要保持謹慎的地方。\n\n簡介中的 Keenan 很可能是 Keenan Lee，因為他在 Sheffield IV 的男子 DOTS 前三名中出現，但簡介沒有寫全名，所以這只是推論。外卡話題則與 10 月節目簡介呼應：Karlina Tongotea 在 10 月 5 日的節目中被提到收到外卡邀請，顯示外卡名單在 8 月到 10 月之間陸續成形。\n\n在 Sheffield V 倒數 16 天的現在，這集節目的意義在於提供了「關鍵人物在談什麼」的線索：IPF 世錦賽剛結束，選手與教練正在討論量級、外卡與備戰。不確定處：這些內容皆來自節目簡介，沒有逐字稿，Perkins 是否出賽 11 月 21 日的 Sheffield V，仍須等待官方選手名單。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Austin Perkins",
+          "name_zh": "Austin Perkins",
+          "weight_class_kg": 74,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "SBD USA 備戰貼文為強證據；本批次未重新開啟",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        },
+        {
+          "name": "Keenan Lee",
+          "name_zh": "Keenan Lee",
+          "weight_class_kg": null,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "僅簡介稱 Keenan，推測為 Keenan Lee",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Joe Stanek",
+          "name_zh": "Joe Stanek",
+          "note": "可能為 Perkins 教練（推論）"
+        }
+      ],
+      "source_url": "https://shows.acast.com/the-art-of-lifting/episodes/6a7f37f483128ee3d2559ec5",
+      "source_name": "The Art of Lifting",
+      "source_date": "2026-08-17",
+      "tags": [
+        "coaching",
+        "sheffield_v",
+        "wildcard",
+        "coach_view",
+        "tested"
+      ],
+      "fact_or_inference": "inference",
+      "inference_note": "簡介為事實；教練身分、Keenan 身分與量級為推論。"
+    },
+    {
+      "id": "2026-11-05-rts-tuchscherer-rpe-chapter",
+      "title": "Tuchscherer 談 RPE：為什麼用「還剩幾下」取代百分比來安排訓練",
+      "summary": "Mike Tuchscherer（RTS）在《Reactive Training Manual》第二章說明 RPE 的定義、1–10 量表與以 RPE 自我調節（autoregulation）的做法，原文發表於 2009 年 12 月。",
+      "body_zh": "Reactive Training Systems（RTS）創辦人 Mike Tuchscherer 在《The Reactive Training Manual: Developing Your Own Custom Training Program for Powerlifting》第二章，系統性地介紹 RPE（Rate of Perceived Exertion，主觀用力程度）。這篇文章最早發表於 2009 年 12 月，elitefts 於 2022 年 9 月 30 日重新上架。對正在追蹤 Sheffield 選手備戰的讀者來說，這是理解許多美國教練「以感受調整重量」思路的基礎文本。\n\n他先定義 RPE：它是主觀衡量「這個重量此刻感覺有多重」，反映的是你當下的力量狀態，量表為 1 到 10，數字越高代表越吃力。他強調量表可以自訂，關鍵是前後一致。他的量表大致是：10 代表全力、一下都不剩；9 代表最後一下很辛苦、還剩一下；8 代表重到無法維持快速槓速、但並不掙扎，還剩 2 到 4 下；7 是「速度重量」，用最大力量推時移動很快；6 是中等力量的輕速度工作；5 是多數熱身重量；4 是恢復性訓練，通常 20 下以上，目的是促進血流而非刺激。\n\n他為何不直接用百分比？文章指出，百分比課表容易使用，但準確度會隨週期拉長而下降，因為個體差異很大：訓練歷史、快慢肌纖維比例、生病、狀態好壞、睡眠品質等，都會讓同一個百分比在不同日子的實際難度完全不同。RPE 直接以「這個重量現在感覺如何」來調節，等於自動把這些變數納入，而這正是百分比想近似的東西。\n\n實際用法是把 RPE 套在組數與次數範圍上。例如 5×5 @ RPE 8–9，意思是選一個讓你做完 5 下後，還能再做一到四下的重量。判斷時要問自己「還能再做幾下」，並且誠實：文章特別警告，無論是習慣一路拚到底的選手，還是偏保守的選手，高估自己剩餘的次數都會扭曲訓練。他也提供了範例處方，如容量日 6×3 @ 8–9、速度日 8×2 @ 6–7 再逐步加到 1×2 @ 8–9、強度日 4–5×1 @ 9–10。\n\n文中另提到他自行整理的 RPE 與百分比對照圖：約 80% 左右是產生峰值力量的區間，應限制在 90% 以上停留的時間；圖表愈靠右上（高 RPE、低次數）愈準，且只是參考，不應用來推算最大重量。這些對教練端的啟示是：RPE 讓同一份課表在選手狀態不同時自動升降，特別適合備賽期的疲勞管理。\n\n來源與不確定處：以上整理自 elitefts 頁面對該章節的內容，頁面顯示的日期為 2022-09-30、原文為 2009 年；文中一處百分比（5×5 @ 8–9 的對應值）在原頁面被截斷，本文未引用該數字。這篇是 Tuchscherer 本人的方法論，並未提及任何 Sheffield 選手，因此不能據此推斷哪位選手實際採用何種課表。",
+      "tags": [
+        "coaching",
+        "rts",
+        "rpe",
+        "autoregulation",
+        "coach_view"
+      ],
+      "source_url": "https://elitefts.com/blogs/training/rate-of-perceived-exertion-rpe",
+      "source_name": "elitefts（Mike Tuchscherer / RTS）",
+      "source_date": "2022-09-30",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "方法論文章，不針對特定選手；參考 IPF 藥檢體系選手時請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源文章的整理；未涉及特定 Sheffield 選手。"
+    },
+    {
+      "id": "2026-11-05-rts-tuchscherer-rpe-chart-fitnessvolt",
+      "title": "Tuchscherer RPE 對照表怎麼用：從 E1RM 估算到「壞日子」降重",
+      "summary": "FitnessVolt 2026-01-15 的解說文章拆解 Tuchscherer RPE 圖表，包含工作重量、E1RM 估算與疲勞日調整的實際算例。",
+      "body_zh": "FitnessVolt 在 2026 年 1 月 15 日刊出由 Tom Miller（CSCS）撰寫的《Tuchscherer RPE Chart Explained》，說明如何把 Mike Tuchscherer（RTS）整理的 RPE 圖表轉成實際槓鈴重量。文章指出，這張圖把 Borg 的 6–20 量表改寫為舉重界常用的 1–10 量表，核心概念是自我調節：依當天準備度調整重量，而不是死守課表上的百分比。這是第三方解說，不是 Tuchscherer 本人的文字，但其算例可以逐項驗算，對想實際使用的教練與選手很有參考價值。\n\n圖表的結構是：橫列為次數（1 到 10 以上），縱欄為 RPE（10 到 6.5，每 0.5 一格），每格是 1RM 的百分比。文中引用的數值包括：1 下 @ RPE 10 為 100%、@ RPE 9 為 95.5%、@ RPE 8 為 92.2%、@ RPE 7 為 89.2%；3 下 @ RPE 10 為 92.2%；5 下 @ RPE 8 為 81.1%。一個有趣的等價關係是「3 下 @ RPE 10」與「1 下 @ RPE 8」同為 92.2%。大致上，RPE 每降一級或次數每多一下，百分比下降約 2 到 3%。\n\n文章給出三種用法。第一，找工作重量：深蹲 1RM 400 磅、要做 5 下 @ RPE 8，查表得 81.1%，即 324 磅，湊整為 325 磅。第二，估算 E1RM：315 磅做 3 下 @ RPE 9，對應 89.2%，推得約 353 磅。第三，事後判斷 RPE：用實際重量除以 1RM，再到該次數那一列找最接近的百分比。\n\n最貼近教練現場的是「壞日子」的調整範例：原定 3×3 @ RPE 8、345 磅（1RM 400 磅），但第一組就感覺到 RPE 9，代表當天有效最大值約 387 磅，因此後續工作重量調降到約 335 磅。四週區塊追蹤的範例也說明：5 下的重量由 300 磅升到 315 磅，推算 E1RM 約從 370 升到 388，而第三週在 RPE 7.5 下的進步，顯示「感覺變輕」同樣是有效的進步訊號。\n\n文章也提醒常見誤區：把 RPE 當成精確值、跳過校準、忽略組間疲勞、套用在 10 下以上的組，或用在孤立動作。它認為有經驗的選手在複合動作上的 RPE 誤差約 0.5 級，新手常差 1 到 2 級；硬舉可能比圖表下降得更陡（例如 RPE 8 的單下可能接近 90% 而非 92%）。多數有效訓練落在 RPE 7–9，通常一組頂組 RPE 8–9 加上 RPE 7–8 的回退組。\n\n來源與不確定處：作者估計的誤差範圍並未附研究出處；文中對 Tuchscherer 個人成績的描述屬文章自述，未經獨立查證。文章對備賽期（peaking）只說 RPE 訓練在疲勞管理上「表現出色」，並無專門的峰值課表，因此不能把本文視為完整的 RTS 備賽方案。",
+      "tags": [
+        "coaching",
+        "rts",
+        "rpe",
+        "e1rm",
+        "coach_view"
+      ],
+      "source_url": "https://fitnessvolt.com/rpe-training/guides/tuchscherer-chart-explained",
+      "source_name": "FitnessVolt（Tom Miller）",
+      "source_date": "2026-01-15",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "方法論文章，不針對特定選手；參考 IPF 藥檢體系選手時請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源文章的整理；未涉及特定 Sheffield 選手。"
+    },
+    {
+      "id": "2026-11-05-rts-fatigue-percents-revisited",
+      "title": "Tuchscherer 重談疲勞百分比：Load Drop、Repeats、Rep Drops 三種做法與各自的訓練效果",
+      "summary": "Mike Tuchscherer 在 RTS 部落格（2016-06-15）重新說明 Fatigue Percents，介紹三種套用方式與它們各自偏向的適應。",
+      "body_zh": "2016 年 6 月 15 日，Mike Tuchscherer 在 Reactive Training Systems 部落格的「進階概念」專欄發表〈Fatigue Percents Revisited〉。他說，疲勞百分比最早出現在 RTS 手冊中，後來也在研討會 DVD 裡談過，這篇文章要重新整理其做法，並說明三種套用方式如何針對不同的訓練效果。\n\n基本概念是：疲勞百分比衡量的是你「累了多少」。只要有重量、次數與 RPE，就能替大多數的組數估算出一個 1RM。把這個估算值從一組追到下一組，就能看到疲勞何時出現。\n\n第一種是 Load Drop（降重）。先爬到當天最重的一組，稱為 initial，然後依指定百分比降低槓鈴重量，持續做到次數與 RPE 與 initial 相當為止，此時估算的 1RM 會對應到想要的疲勞百分比。Tuchscherer 指出，這種方式次數不變、後面幾組的 RPE 下降，所以總次數量較多，偏向形態學（肌肉結構）上的適應，也可能略微偏向爆發力。\n\n第二種是 Repeats（重複）。每一組都重複 initial 的重量與次數，RPE 會隨疲勞上升，而你追蹤的就是這個上升。文中的例子是 x3 @8、5% 疲勞：熱身 405x3 @7、415x3 @7.5，之後 425x3 @8 為 initial，接著 425x3 @8、425x3 @8、425x3 @8.5，最後 425x3 @9 時停止。他提醒，準確度取決於你判斷 RPE 的精細度，能分辨半點的人會比只能分辨整數的人追蹤得更好。Repeats 在 RPE 約 8 以下時傾向提升工作能力，RPE 更高時，益處轉向「硬撐困難次數」的能力，也可能相當耗體力，需要留意恢復。\n\n第三種是 Rep Drops（減次數）。initial 之後維持同樣重量，每組減少次數，直到 RPE 對上並達到疲勞目標。例子是 405x3 @8、425x3 @8.5，再以 455x3 @9 作為 initial，接著 455x2 @8 與 455x2 @9 後停止，他說這相當於標準 RPE 表上的 5% 疲勞。這種做法重複當天的頂重量，整體強度較高，但組數與總次數較少，偏重神經適應。\n\n此外，方法可以組合，例如 2.5% 的降重加上 Repeats 可得到 5% 疲勞。他提醒組合較複雜，應先學好每個標準方法；訓練效果主要取決於次數與 RPE（再依量縮放），所選方法也會影響效果，所以組合會使判讀更複雜，不過這不是大問題。\n\n結語中，Tuchscherer 認為，理解每種方法的效果並配合當下的需求，能提高成功機率，並補充說還有其他評估疲勞的方法。文末作者介紹寫道，他自 2001 年起練舉重，2009 年成為第一位贏得世界運動會金牌的美國男子力量舉選手，曾指導十多位世錦賽選手。",
+      "content_kind": "coach_view",
+      "tested_status": "unknown",
+      "tested_note": "方法論／訪談內容，不針對特定選手的藥檢狀態；選手請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/fatigue-percents-revisited",
+      "source_name": "Reactive Training Systems",
+      "source_date": "2016-06-15",
+      "tags": [
+        "coaching",
+        "rts",
+        "rpe",
+        "fatigue_percent",
+        "autoregulation",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-rts-reactive-training-manual-overview",
+      "title": "Tuchscherer 的 RTS 總覽：學會「聆聽身體」，RPE、客製化模板與疲勞百分比",
+      "summary": "2010-01-14 的 elitefts 文章，Mike Tuchscherer 為不熟悉 RTS 的讀者說明 RPE、客製模板與疲勞百分比的壓力分級。",
+      "body_zh": "2010 年 1 月 14 日，Michael Tuchscherer 在 elitefts 發表〈A Reactive Training Manual Overview〉。他說《Reactive Training Manual》已經推出一年多，RTS 的事業也成長了，但網站更新後，基本資訊變得難找，所以這篇文章要向還不認識 RTS 的讀者重新介紹。\n\n文章先談「學會聆聽」。他認為初學者與高階選手都有充足的訓練資訊，而中階選手最常卡在「怎麼應用」。大家常說要「聽身體的聲音」，但沒有好教練的中階選手要怎麼做？他引用個體差異法則：不同的人對同樣的訓練刺激反應不同，對某人有效的做法未必適合另一個人，生理差異也要考慮。RTS 被定位為一套學習聆聽身體、做出更好訓練決策的工具。\n\n他把這些工具比喻成步槍上的瞄準鏡，可以裝在任何課表上讓它更好；但他也補充，把 RTS 配上糟糕的訓練，結果仍然糟糕。RTS 原本是為了增強訓練而設計，手冊裡也包含課表設計工具。\n\n在 RPE 部分，他說明這是一個 1 到 10 的量表，依據你覺得還剩幾下來評估一組有多吃力。舉例：做完一組三下之後，如果還能再做一下，那組就是 RPE 9。\n\n接著是客製化模板。很少人能全職訓練，所以時間管理很重要，現成的模板常不適合生活型態。他建議自己設計，並考慮器材何時可用、每次訓練多久、動作如何搭配，以及每次訓練與前後訓練的關係。只要必要的工作量涵蓋到了，即使不是絕對「最佳」，貼合生活的客製模板也可以有效。更多細節在書和研討會 DVD 中。\n\n最後是疲勞百分比，用來依選手當天的準備程度調整訓練量：抗疲勞的人可以做更多，容易疲勞的人需要較少。方法是先做出一組顯示當天力量潛能的 initial（RPE 9 或 10），再量測繼續做下去時力量下降的百分比。範例：300 磅 3 下 @9，接著 285 磅 3 下 @9，即為 5% 疲勞。壓力分級為：低壓力約 3% 以下，中等約 5%，高壓力 7% 以上。\n\n作者最後強調，這些只是 RTS 的基本工具，壓力管理、週期規劃與執行方法等主題並未涵蓋，文章目的是提供 RTS 的輪廓，以及一個依身體需求開始訓練的起點。",
+      "content_kind": "coach_view",
+      "tested_status": "unknown",
+      "tested_note": "方法論／訪談內容，不針對特定選手的藥檢狀態；選手請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "source_url": "https://elitefts.com/blogs/training/a-reactive-training-manual-overview",
+      "source_name": "elitefts（Mike Tuchscherer / RTS）",
+      "source_date": "2010-01-14",
+      "tags": [
+        "coaching",
+        "rts",
+        "rpe",
+        "fatigue_percent",
+        "autoregulation",
+        "programming",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-rts-for-strongman",
+      "title": "Tuchscherer 把 RTS 用在大力士：用碼表取代 RPE，並依賽事需求規劃訓練",
+      "summary": "2010-03-01 的 elitefts 文章，Tuchscherer 說明 RPE 與疲勞百分比如何延伸到大力士項目（速度、賽事分析、特質排序）。",
+      "body_zh": "2010 年 3 月 1 日，Michael Tuchscherer 在 elitefts 發表〈Reactive Training Systems for Strongman〉。他說 RTS 起初是力量舉系統，現在已經成為可用在多種訓練形式的一組原則。他偏愛大力士，因為項目變化極大：這場比賽可能取決於背部力量，下一場可能取決於行走項目的速度，能量系統需求也很複雜。他把這篇文章定位為拋出想法的入門介紹，而非完整指南。\n\n第一個重點是用碼表取代 RPE。RPE 問的是還剩幾下，這對原木推舉或 18 吋硬舉很合適，但行走項目沒有次數可數。建議的做法是記錄時間：平均速度等於距離（英尺）除以秒數，得到每秒英尺，可以跨距離和重量比較。久了你會知道每種重量的典型速度；同樣重量跑得更快就代表進步，某天比較慢，就把重量調輕以恢復目標速度。他坦言自己還沒有用速度來完整規範訓練負荷的方法，起點就是單純觀察。\n\n第二個重點是圍繞比賽規劃。先列出即將到來的比賽項目，並釐清各項目的需求。他舉了 220 磅原木比次數的例子：1RM 190 磅時，需要提升絕對力量；1RM 240 磅時，比賽重量約為 1RM 的 90%，絕對力量仍是優先，因為 90% 的次數很難增加；1RM 275 磅時，用 220 磅可能還能多做幾下，優先順序就改變；1RM 300 磅時，力量耐力訓練可能是增加次數的最佳選擇。\n\n第三個重點是特質的先後順序。絕對力量取決於神經效率與肌纖維橫截面積（肌肉大小），先建立橫截面積，再隨比賽接近強化神經效率。爆發力的進程是橫截面積、絕對力量、爆發力；力量耐力的進程是橫截面積、絕對力量、力量耐力。他也指出，爆發力與力量耐力沒有絕對力量那麼明確。\n\n第四個重點是疲勞百分比。它在 RTS 中用來自動調節訓練量，但套到大力士的非傳統動作比較難。對行走項目，他建議把速度當作 RPE，邏輯與槓鈴相同：把器材重量降低指定百分比，持續跑到無法維持目標速度為止，跑的趟數取決於你對急性疲勞的耐受度，訓練量因此會自動依當天能力調整。不熟悉疲勞百分比的讀者，他請大家參考《Reactive Training Manual》。\n\n最後他稱讚大力士選手的資源運用，包括自製器材，並鼓勵讀者把同樣的創意用在 RTS 上，因為好訓練的原則適用於各種運動。",
+      "content_kind": "coach_view",
+      "tested_status": "unknown",
+      "tested_note": "方法論／訪談內容，不針對特定選手的藥檢狀態；選手請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "source_url": "https://elitefts.com/blogs/training/reactive-training-systems-for-strongman",
+      "source_name": "elitefts（Mike Tuchscherer / RTS）",
+      "source_date": "2010-03-01",
+      "tags": [
+        "coaching",
+        "rts",
+        "rpe",
+        "fatigue_percent",
+        "strongman",
+        "programming",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-rts-emerging-strategies-interview",
+      "title": "Tuchscherer 談 Emerging Strategies：從週期化到「依選手反應浮現」的訓練，以及 Brett Gibbs 案例",
+      "summary": "RTS 2023-06-21 訪談文章：Emerging Strategies 與週期化的差異、壓力指數、Brett Gibbs 的下降式備賽、TRAC-R。",
+      "body_zh": "2023 年 6 月 21 日，Reactive Training Systems 刊出 Gaby Muller 撰寫的〈Powerlifting: Emerging Strategies, an Interview with Mike Tuchscherer〉。文章是訪談整理，而非逐字稿。Tuchscherer 自 2004 年開始指導，早期主要使用傳統週期化模型並教授相關課程，約在 2015 年因看到其限制而轉向；Derek Evely 一集談由下而上規劃的播客給了他啟發，Emerging Strategies（ES）就在那一年成形。\n\n他描述週期化是一種僵硬的做法：在特定時期專注特定特質，其理由是選手會對新刺激高度敏感。ES 則以追隨選手的反應為核心，他稱之為「一套資訊處理系統」。但單靠觀察不夠，教練需要懂得由上而下的模型與生理學，才能詮釋觀察並補足資訊缺口。他反對嚴格遵守任一種方式，建議不要事先規劃所有細節，但初期仍要做完整的規劃，因為那些推理日後很難重建。他把訓練效果分為技術學習、結構適應與代謝適應三類，由上而下的規劃可以在不同時期強調不同類別，避免反覆刺激同樣的適應。\n\n在壓力指數方面，他說這是衡量訓練量與難度的指標，比計算「硬組數」更細緻，因為後者很主觀；單看噸位或相對量，在不同強度下也會失真。這個指數把中樞壓力（與強度相關，例如腦霧）和周邊壓力（局部，如肌肉痠痛、關節僵硬）分開，並評估每一組內的每一下。\n\n案例是 Brett Gibbs。他對高強度訓練反應不佳，在低強度下表現好；世錦賽前最後一個訓練區塊強度約 70%，再前一個約 75–80%，屬於遞減式安排，最後成為該量級世界冠軍。文章把它當作個別化備賽、而非套用傳統線性做法的例子。\n\n關於選手反應的變化，Tuchscherer 說「訓練的重點就是創造改變與適應」；對年輕選手，兩年以內的區塊數據可能就不可靠，因為生活事件與敏感度改變。量化數據與選手的質性回饋都會影響做法，溝通是核心。ES 也有限制：沒有預設結構，教練必須說明決策並持續投入；由下而上的數據分析也會受選手生活變異影響。要確立因果很困難，但教練仍須依合理的相關性行動，檢查可重複性，同時接受不可能確定。\n\n他也在開發 TRAC-R，一套依疲勞狀態與近期調整（如行程變動、RPE 超標、恢復不一）來給出訓練負荷的動態負荷管理系統。他自己的背傷使他對剪力敏感，用 TRAC-R 考慮不同壓力源後，得以逐步暴露、背部問題比受傷以來更少，他說「結果好很多」，但系統尚不夠友善，也還不是 RTS 的一部分。",
+      "content_kind": "coach_view",
+      "tested_status": "unknown",
+      "tested_note": "方法論／訪談內容，不針對特定選手的藥檢狀態；選手請另見各選手條目",
+      "athletes": [
+        {
+          "name": "Brett Gibbs",
+          "name_zh": "Brett Gibbs",
+          "weight_class_kg": null,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "文中為個別化備賽案例",
+          "tested_status": "unknown",
+          "tested_note": "文章未提及藥檢狀態"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/default-blog-1/powerlifting-emerging-strategies-an-interview-with-mike-tuchscherer",
+      "source_name": "Reactive Training Systems（Gaby Muller 訪談）",
+      "source_date": "2023-06-21",
+      "tags": [
+        "coaching",
+        "rts",
+        "emerging_strategies",
+        "periodization",
+        "peaking",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-rts-peaking-with-emerging-strategies",
+      "title": "Tuchscherer 談 Emerging Strategies 的 peaking：Time To Peak、個別化減量與賽前兩週的壞訓練",
+      "summary": "RTS 2018-06-07 文章，寫於 IPF Classic Worlds 2018 進行時，說明 Time To Peak 如何決定最後區塊與減量方式。",
+      "body_zh": "2018 年 6 月 7 日，Mike Tuchscherer 在 RTS 部落格發表〈Peaking with Emerging Strategies〉。文章寫作時，IPF Classic Worlds 2018 正在加拿大 Calgary 進行，RTS 有 16 位選手與教練在場，他藉機說明 RTS 如何為比賽減量與備戰。\n\n他說 ES 是 RTS 的主要訓練範式與預設課表方法，也是他所知唯一能處理「如何個別化訓練」這類認識論問題的技術。ES 有其限制，但這些限制所有規劃方法都有，差別在於 ES 試圖處理問題，而其他方法看起來是忽略它們；必要時 RTS 也會用較傳統的規劃。\n\n核心概念是 Time To Peak（TTP）：選手在相對一致的訓練刺激下能持續進步多久，文章也談到在抵達高峰之前會出現的反應型態。TTP 在最後的巔峰週期之前很早就要建立，範圍大約 3 到 10 或 11 週，也可能更長，因人而異，所以必須在大賽前很久就測得。已知的 TTP 決定最後訓練區塊何時開始。\n\n標準做法的例子：如果某位選手需要 6 次暴露才達到高峰，就讓最後區塊的安排使比賽落在第 6 次暴露。直到比賽前 2–3 天，選手都正常訓練，然後短暫休息並上場。這樣能可靠地產出巔峰表現，缺點是選手可能感覺不夠休息，但他認為巔峰表現更重要，比賽後再休息即可。\n\n在個別化減量方面，有些選手在短暫恢復後表現更好，但許多人在訓練量下降時很快退步。情緒化的選手、非常強壯的選手以及體重很重的選手，傾向對較明顯的減量反應較好。如果數據顯示某選手減量後表現更好，RTS 就會使用，因為沒有理由忽略一個能可靠帶來更好結果的方法。他也描述了「傳統減量」：力量舉選手常在 5–6 天前測開把重量，2–3 天前做熱身；額外恢復對某些人有幫助但非全部，對臥推或對訓練量敏感的選手，則可能把負荷稍微增加，這被視為基本框架。\n\n文章也提到干擾：高壓力的比賽或選手生活中的高度波動，可能打亂可靠的 TTP，教練必須留意並調整以保住高峰，這需要了解選手典型的備賽反應。針對「賽前兩週出現糟糕訓練」的情境，答案取決於該選手的一貫型態：如果壞訓練落在第 4 次暴露，而第 4 次本來就常表現不佳，就維持路線讓高峰發展；如果沒有理由預期下滑，教練就應進一步調查並多半調整課表中的某些部分。\n\n結語中他說，peaking 是需要細心教練的過程，目前無法自動化；他寫道不懂這點的教練「沒有資格當教練」。有 16 位選手在世錦賽，RTS 的聲譽風險很大，他表示這些方法已用了多年，RTS 並沒有錯。",
+      "content_kind": "coach_view",
+      "tested_status": "unknown",
+      "tested_note": "方法論／訪談內容，不針對特定選手的藥檢狀態；選手請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/peaking-with-emerging-strategies",
+      "source_name": "Reactive Training Systems",
+      "source_date": "2018-06-07",
+      "tags": [
+        "coaching",
+        "rts",
+        "emerging_strategies",
+        "peaking",
+        "taper",
+        "programming",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-tsg-ep21-tuchscherer-not-getting-stronger",
+      "title": "TSG 第 21 集：Tuchscherer 談「為什麼你沒有變強」——守住目標、刺激與恢復、速度曲線",
+      "summary": "TSG Podcast 第 21 集（2026-10-28，44 分鐘），Mike Tuchscherer 談第一原則、輔助動作轉移、速度曲線與自我組織的技術學習。",
+      "body_zh": "2026 年 10 月 28 日，TSG Podcast 發布第 21 集〈Why You're Not Getting Stronger w/ Mike Tuchscherer〉，長度 44 分鐘，主持人是 Arian，來賓是以發展 RPE 訓練聞名的力量舉教練 Mike Tuchscherer（Coach Mike T）。Arian 在開場說，這位教練是呼聲很高的來賓，聽眾想聽他談 RPE 與頂尖單次等主題。\n\nTuchscherer 開玩笑說自己搶了 RPE 的功勞，並表示會一直談力量舉談到「臉都藍了」。當 Arian 請他講力量舉課表設計的第一原則時，他的核心原則是「keep the goal the goal」：目標是提升運動成績，而不是累積工作量，動作要用「是否讓選手更接近目標」來評判。他舉例：三頭下壓如果進步了，只有在最終對臥推有幫助時才有價值。\n\n他隨即補充：硬練很少是白費的（hard training is seldom wasted）。現在沒有轉移的工作，之後可能轉移，所以要考慮時間進程。他形容訓練充滿張力與矛盾：你需要某種特質的一些，但不能太多，也需要它的相反特質一些，同樣不能太多。\n\nArian 提出，間接訓練日後可能以兩種方式有回報：可能增加肌肉量，或增加力量，而選手必須透過持續練習該動作學會使用這份力量。Tuchscherer 同意，並說像二頭彎舉這類動作可能永遠不會轉移到力量舉，但這很少是力量舉教練面對的主要問題。\n\n節目介紹整理了其餘內容：訓練需要在刺激與恢復之間取得平衡，心理動力很重要，但選手不能像其他運動的運動員那樣不斷堆疊訓練量；數十年的指導中，他透過分析槓鈴速度曲線來改進做法；他用動作變化來解決特定的動作問題；技術的精熟來自身體經驗與韌性，而不主要是口頭提示；他也對新一代教練樂觀，認為他們善於解決問題，並對選手的實際需求有務實的理解。\n\n這集提供的是方法論視角，沒有針對特定 IPF 選手的備賽內容。",
+      "content_kind": "coach_view",
+      "tested_status": "unknown",
+      "tested_note": "方法論／訪談內容，不針對特定選手的藥檢狀態；選手請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "source_url": "https://exa.ai/library/podcast/hh5trxt60v6/episode/rp6vkbdtt55",
+      "source_name": "TSG Podcast（Exa library）",
+      "source_date": "2026-10-28",
+      "tags": [
+        "coaching",
+        "rts",
+        "programming",
+        "velocity",
+        "podcast",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-peeler-ep153-hawk-ball",
+      "title": "Adam Peeler 播客第 153 集：Evan Hawk 與 Will Ball 談接手三週後的深蹲、區塊節奏、擺盪深蹲與臥推調整",
+      "summary": "Adam Peeler Fitness Podcast Ep.153（2026-04-27，1 小時 14 分）的時間軸：Ball 的進步、訓練量與疲勞管理、深蹲課表、擺盪深蹲、軟觸臥推。",
+      "body_zh": "2026 年 4 月 27 日，Adam Peeler Fitness Podcast 發布第 153 集〈Evan Hawk & Will Ball〉，長度 1 小時 14 分，主持人 Adam Peeler，來賓是教練 Evan Hawk 與選手 Will Ball。節目說明描述這集是兩人討論 Ball 的力量舉發展，以及背後的訓練、恢復與課表決策。以下根據節目頁的時間軸整理。\n\n節目一開始，在 1:01 處談 Ball 在力量舉中隨時間的進步；3:12 處談 Ball 的訓練心態與恢復習慣，以及 Hawk 看到頂尖力量舉選手為了比別人進步更快所做的事。\n\n10:03 的段落談力量舉選手的硬訓練是什麼樣子、如何找到理想的工作量，以及如何管理訓練疲勞。21:52 開始談 Ball 在比賽前三週成為 Hawk 的選手後課表的變化，節目頁說那是他到當時為止最好的一場表現；這一段也深入討論深蹲課表，目標是更一致的力量與技術。\n\n41:06 談到區塊節奏（block pacing）以及頂組／週期化的改變，著眼於長期進步。50:46 談擺盪深蹲（pendulum squat）如何幫助 Ball 的深蹲，以及 Hawk 對輔助動作課表的做法。最後在 1:03:21 談 Ball 從「下沉式暫停臥推」改為「軟觸暫停臥推」（soft-touch paused bench press）時，課表隨之做的調整。\n\n節目頁另列了 Ball 與 Hawk 的 Instagram、Peeler 的教練申請與免費課表等連結。值得注意的是，頁面只提供各段主題，沒有逐字內容，所以每一段的具體組數、次數與重量需要收聽節目才能得知；以上整理僅限於時間軸所列主題。\n\n與其他資料相互參照：Ball 之後在 2026 年世錦賽公開組以 927.5kg 同時破公開組與青年組 93kg 世界紀錄，而 Hawk 在這集之後的訪談中，也提及自己是在比賽前約三週接手 Ball 的教練。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF 體系選手，須通過藥檢",
+      "athletes": [
+        {
+          "name": "Will Ball",
+          "name_zh": "Will Ball",
+          "weight_class_kg": 93,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "見 KOTL 與當日新聞條目",
+          "tested_status": "tested",
+          "tested_note": "IPF 體系選手，須通過藥檢"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Evan Hawk",
+          "name_zh": "Evan Hawk",
+          "note": "William Ball、Joe Borenstein 的教練"
+        }
+      ],
+      "source_url": "https://podparley.com/Episode/Details/ep-153-evan-hawk-and-will-ball-18aad773e68ad5ca-b32d17",
+      "source_name": "Adam Peeler Fitness Podcast（PodParley）",
+      "source_date": "2026-04-27",
+      "tags": [
+        "coaching",
+        "evan_hawk",
+        "squat",
+        "bench",
+        "podcast",
+        "programming",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-aol-ep36-evan-hawk-coaching-growth",
+      "title": "The Art of Lifting 第 36 集：Evan Hawk 談教練之路、接手 Will Ball，以及 Ball 在 93kg 舉起 1000kg 的可能性",
+      "summary": "The Art of Lifting S3E36（2026-07-27），主持人 Sian Arterton 訪問 Evan Hawk：他的選手水準、教練做法與 Ball 的 1000kg 話題。",
+      "body_zh": "2026 年 7 月 27 日，The Art of Lifting 發布第 36 集〈Evan Hawk: the growth of his coaching, taking on Will Ball 3 weeks out from nationals & more〉，主持人是 Sian Arterton。頁面標示長度約 1 小時 1 分，逐字稿標頭則寫 1 小時 8 分。節目說明列出的主題包括：Hawk 教練能力的成長、他的選手過去一年的水準、他的教練做法、未來賽事，以及「Will Ball 在 93kg 舉起 1000kg 的可能性」。\n\n在開場介紹中，Hawk 來自美國，住在北卡羅萊納，在佛羅里達長大，練力量舉並比賽約六年。大家最近主要因為他指導 Will Ball 與 Joe Borenstein 而認識他，他也越來越常出國參加國際賽事。\n\nSian 說，她最早是在 Power Ticket America 的賽前預覽節目中聽到 Hawk 的名字，當時 Janae 提到他是值得關注的人。Janae 和 Hawk 都由 Alex 指導，Alex 之前也上過這個節目。Sian 說，Hawk 當時在 66 公斤級還不是最頂尖，但他的訓練數字顯示他有機會爭冠。\n\n談到比賽經歷，Hawk 17 歲開始比賽，當時練了約六個月。他在公開賽全國賽名列第七，在年齡組全國賽名列第二；兩場比賽的臥推四次試舉各失敗三次。他在公開賽全國賽 66kg 級總和 685，在年齡組全國賽約 675，Sian 指出對該量級仍是很強的總和。Hawk 還說他大多數比賽都要降體重，並不會平時就維持在 66 公斤。\n\n這份逐字稿預覽之後的部分（深蹲訓練、減量理念與 1000kg 的討論）在可取得的文字中並未展開，因此這裡只整理已有的內容。若要比對 Hawk 接手 Ball 的具體課表，可參考同一時期 Adam Peeler 播客第 153 集的時間軸，以及 King of the Lifts 7 月 27 日的 Hawk 訪談。\n\n整體而言，這集顯示 Hawk 從選手轉為教練的背景：自己曾是 66kg 級的全國級選手，現在則指導世界級的 93kg 選手 Ball，並討論 Ball 邁向 1000kg 總和的可能性。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF 體系選手，須通過藥檢",
+      "athletes": [
+        {
+          "name": "Will Ball",
+          "name_zh": "Will Ball",
+          "weight_class_kg": 93,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "見當日新聞條目",
+          "tested_status": "tested",
+          "tested_note": "IPF 體系選手，須通過藥檢"
+        },
+        {
+          "name": "Joe Borenstein",
+          "name_zh": "Joe Borenstein",
+          "weight_class_kg": null,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "",
+          "tested_status": "tested",
+          "tested_note": "IPF 體系選手"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Evan Hawk",
+          "name_zh": "Evan Hawk",
+          "note": "William Ball、Joe Borenstein 的教練"
+        }
+      ],
+      "source_url": "https://exa.ai/library/podcast/8wjbng1q9tb/episode/vdwjdyfy95n",
+      "source_name": "The Art of Lifting（Exa library）",
+      "source_date": "2026-07-27",
+      "tags": [
+        "coaching",
+        "evan_hawk",
+        "podcast",
+        "ball",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-kotl-evan-hawk-ball-joe-b-next-wave",
+      "title": "King of the Lifts：Evan Hawk 談 Ball 的快速崛起、接手 Joe B 與他的下一批選手",
+      "summary": "KOTL（2026-07-27，約 1 小時 24 分），主持人 6 Pack Lapadat 與 Hawk 談世錦賽、Ball 對 Sheffield 的雄心、Joe B 的反彈與新選手。",
+      "body_zh": "2026 年 7 月 27 日，King of the Lifts 發布〈Evan Hawk on Will Ball's fast rise, taking over Joe B, and his next wave!〉，主持人是 6 Pack Lapadat，來賓是 Will Ball 與 Joe Borenstein 的教練 Evan Hawk。Mass-Lift 的部落格頁面同日刊出節目簡介，長度約 1 小時 24 分。\n\n簡介列出的討論主題有四項：Hawk 的選手在世錦賽的表現、Will Ball 對 Sheffield 的大膽說法、Joe B 能否快速調整並在 Sheffield 報仇，以及他的下一批選手，簡介形容這些人聽起來像是「殺手」。\n\n逐字稿開頭約三分鐘提到：這是 Hawk 第一次參加公開組世錦賽，前一年曾去哥斯大黎加參加青年賽事。他形容這次比賽「很有趣」，有起有落：最高點是 Ball 的那一場，最低點是 Joe Borenstein 的那一場。他說自己主要感到感激，能在這個層級與兩位認識已久的選手一起工作。\n\n主持人表示會討論 Ball、Borenstein 以及 Sheffield 可能的樣貌，也提出一個假設性問題：如果 Hawk 可以決定 SPD Sheffield 的邀請名單，他會帶哪兩位男子與哪兩位女子選手，並說這個話題稍後會再談。Hawk 還說，Ball 事前沒有告訴他要把 Instagram 簡介改成會成為世界冠軍，他是看到迷因帳號在多張圖貼文裡發出才知道。\n\n與當日新聞對照：Ball 在 2026 年世錦賽公開組首秀以 927.5kg 破 93kg 公開組與青年組世界紀錄，這與簡介所稱 Hawk 的選手在世錦賽有最高點相符。\n\n這一集更完整的內容（Ball 的世錦賽細節、Sheffield 計畫、Joe B 的反彈策略與新一批選手的姓名）在可取得的文字之外，所以本文不加推測。重點是：Hawk 把 Ball 的表現視為這次世錦賽的高點，而把 Borenstein 的表現視為低點，並以感謝的心態看待自己能與兩位長期認識的選手共事。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF 體系選手，須通過藥檢",
+      "athletes": [
+        {
+          "name": "Will Ball",
+          "name_zh": "Will Ball",
+          "weight_class_kg": 93,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "見當日新聞條目",
+          "tested_status": "tested",
+          "tested_note": "IPF 體系選手，須通過藥檢"
+        },
+        {
+          "name": "Joe Borenstein",
+          "name_zh": "Joe Borenstein",
+          "weight_class_kg": null,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "",
+          "tested_status": "tested",
+          "tested_note": "IPF 體系選手"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Evan Hawk",
+          "name_zh": "Evan Hawk",
+          "note": "William Ball、Joe Borenstein 的教練"
+        }
+      ],
+      "source_url": "https://exa.ai/library/podcast/r91n6qy6vnm/episode/hwwvp3zkrjm",
+      "source_name": "King of the Lifts（Exa library / Mass-Lift）",
+      "source_date": "2026-07-27",
+      "tags": [
+        "coaching",
+        "evan_hawk",
+        "kotl",
+        "ball",
+        "sheffield_v",
+        "coach_view"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源頁面的整理與翻譯，未加入來源以外的教練建議。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-overview-elitefts-2010",
+      "title": "Tuchscherer 親述 RTS 全貌：RPE、自訂模板與疲勞百分比（2010 原文翻譯）",
+      "summary": "Mike Tuchscherer 在 elitefts（2010-01-14）重新介紹 Reactive Training System：用 RPE 與疲勞百分比學會「聆聽身體」，並把 RTS 比作可裝在任何課表上的瞄準鏡。",
+      "body_zh": "論點：2010 年 1 月 14 日，Mike Tuchscherer 在 elitefts 發表〈A Reactive Training Manual Overview〉，重新向讀者介紹 Reactive Training System（RTS）。他的出發點是一個很實際的問題：初學者有大量現成課表可用，高階選手懂得依自己的體型調整，但介於兩者之間的中階舉重者，常被前輩說「要聽身體的聲音」，卻沒人告訴他們到底要怎麼聽。他說 RTS 正是從回答這個問題開始的。\n\n理論前提是「個體差異法則」：每個人對同一個訓練刺激的反應都不完全相同，生理條件也不同，所以適合甲的做法未必適合乙。RTS 因此被設計成一套工具，目的是教選手學會傾聽身體，再據此做出訓練決策。他還用了一個很有名的比喻：這些工具像「步槍上的瞄準鏡」，可以裝在你選擇的任何課表上發揮作用；但如果搭配的是糟糕的訓練，結果仍然糟糕。他也說明，RTS 原本是為了強化訓練而設計，雖然手冊裡也有足夠完整的課表編排工具。\n\n關鍵方法一是 RPE（自覺費力度）。他把它定義為「這一下感覺有多難」，使用 1 到 10 的量表，核心是選手判斷自己還剩幾下的餘力。他舉的例子是：做完一組三下，放回架上後，可以誠實地說「我其實還能再做一下」，那就是 RPE 9。第二項是自訂模板：他坦言大家都不是一天練八小時的職業選手，所以應該依器材何時可用、單次訓練時間、動作之間如何搭配、與前後訓練如何銜接來設計自己的模板，只要必要的工作都涵蓋到，就算不是理論上最佳，也是對當下生活最合適的做法。\n\n關鍵方法二是疲勞百分比。做法是先做到一組能代表當天力量潛能的「initial」組（RPE 9 或 10），之後以強度下降的幅度來衡量疲勞。他的例子：先做 300 磅三下 RPE 9，接著降到 285 磅，三下仍是 RPE 9，就累積了 5% 疲勞。他給的壓力分級是：低壓力訓練通常在 3% 以下，中壓力約 5%，高壓力則在 7% 以上。抗疲勞的人可用較多量刺激，容易疲勞的人則需要較少量，因此訓練量會依當天狀態自動調整。\n\n對 Sheffield 備戰的意義（以下為本站推論，並非 Tuchscherer 本人所述）：這是目前許多 IPF 選手與教練共用的語言基礎。當 Stanek 在訪談中談到「頂組加回退組」「第一週不要證明新最大值」時，背後常是同樣的自我調節邏輯。本站沒有證據顯示任何特定 Sheffield 選手正在使用 RTS，所以這篇不掛選手名單，只作為閱讀其他教練觀點時的對照工具。\n\n限制與來源：這是 2010 年的入門概述，作者自己也說更多內容（壓力管理、週期規劃、執行方法）要看手冊與研討會影片，文中沒有附同儕審查研究，疲勞百分比的分級是教練經驗法則。後來作者在 2016 年又寫了〈Fatigue Percents Revisited〉擴充用法（見本批另一篇）。來源：elitefts 原文，署名 Michael Tuchscherer，日期 2010 年 1 月 14 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://elitefts.com/blogs/training/a-reactive-training-manual-overview",
+      "source_name": "elitefts（Michael Tuchscherer 原文）",
+      "source_date": "2010-01-14",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-fatigue-percents-revisited-2016",
+      "title": "Tuchscherer 談疲勞百分比三種做法：降重、重複、降次數（2016）",
+      "summary": "RTS 2016-06-15：疲勞百分比不只一種做法。Load Drop、Repeats、Rep Drops 各自產生不同訓練效果，並可用估算 1RM 驗證。",
+      "body_zh": "論點：2016 年 6 月 15 日，Tuchscherer 在 RTS 部落格發表〈Fatigue Percents Revisited〉。他說自己在手冊中把疲勞百分比介紹為「依壓力自動調節訓練量」的可靠方法，這篇則要說明如何用不同方式處理疲勞百分比，得到不同的訓練效果。他把最基本的定義講得很白：疲勞百分比只是在衡量你累到什麼程度。\n\n基礎機制：只要熟悉 RTS，就能依重量、次數與 RPE 估算一組的 1RM，觀察估算 1RM 在各組之間的變化，就看得出疲勞何時出現。傳統做法是先做到當天最重的一組（initial），然後把槓鈴重量降低指定百分比，持續做同樣次數，直到次數與 RPE 又回到和 initial 一樣，代表達到目標疲勞，這就是 Load Drop（降重）。\n\n第二種是 Repeats（重複）：維持相同的重量與次數，隨著疲勞上升 RPE 會跟著升高，觀察 RPE 的上升來判斷疲勞。他的例子是計畫為「3 下 @8、5% 疲勞」：先暖身 405×3 @7、415×3 @7.5，425×3 @8 作為 initial，之後 425×3 @8、@8、@8.5、@9 就停下。第三種是 Rep Drops（降次數）：重量不變、每組減少次數，例如 405×3 @8、425×3 @8.5、455×3 @9 為 initial，之後 455×2 @8、455×2 @9 停止，依標準 RPE 表約為 5% 疲勞。\n\n各自的訓練效果：降重法因為每組次數不變、RPE 後續較低，會累積較多總次數，較適合形態學（肌肥大）適應，也可能略微強化爆發力；重複法在 RPE 低於 8 時偏向提升工作能力，RPE 較高時則偏向訓練撐過困難次數的能力，但負荷可能很大，要留意恢復；降次數法能反覆使用當天最重的重量，總強度較高，組數與總次數較少，偏向神經適應。他也提醒可以混用（例如 2.5% 降重加重複法），但建議先熟悉單一方法，因為組合複雜，且會稍微混雜訓練效果。\n\n對 Sheffield 備戰的意義（本站推論）：進入比賽週期後，教練通常想要「高強度、少疲勞」，降次數法的邏輯（重量保持接近比賽重量、次數減少）與賽前階段的目標相近；而在較早的累積期則偏向降重法。這只是用文章原則所作的對照，不代表任何具體選手的課表。\n\n限制與來源：這種做法依賴選手對 RPE 的精準度，他明確說重複法受限於你的 RPE 判斷有多準，能準到半點的人比只能準到整數的人更適合。範例數字是文章中的示意，不是推薦處方。來源：RTS 官方部落格，作者 Mike Tuchscherer，2016 年 6 月 15 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/fatigue-percents-revisited",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2016-06-15",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-effect-of-fatigue-2018",
+      "title": "Tuchscherer：疲勞可以監測，但不能用來決定要不要衝 PR（2018）",
+      "summary": "RTS 2018-02-14：疲勞與表現並非緊密連動。監測疲勞的價值在於調整訓練負荷與恢復，而不是預測當天能否刷新紀錄。",
+      "body_zh": "論點：2018 年 2 月 14 日，Tuchscherer 在文章開頭就用「結論先行」寫出主張：測量疲勞有助於做出有用的訓練選擇，但無法幫你決定當天要不要去衝 PR。他認為疲勞與表現之間並沒有緊密的連結，這也是人們常說「你的感覺是騙人的」背後想表達的觀點，只是他過去並不同意那種說法。\n\n他的細膩區分是：感覺不一定是謊話，但感覺（某種意義上的疲勞）也不能預測表現。常見的例子是整個人感覺很糟，卻打出 PR 的訓練日。儘管如此，監測疲勞仍然極為有用。因為進步來自於「從訓練中恢復」，而不是塞進越來越多的訓練工作量，這也是你在訓練結束時比較弱、休息後卻變強的原因。重點不是訓練負荷，而是你能恢復的負荷，他稱之為「訓練通量（throughput）」。\n\n他用 TRAC、HRV 這類監測工具說明：這些系統測的是疲勞，你可能顯示為疲勞，卻仍然表現很好，這不代表它們讀錯了，只是測量的東西不同。他的比喻是：油量表顯示空了，你卻刷新了 PR，你不會去責怪油量表，因為它本來就不是用來測量 PR 表現的。\n\n接著他談的是教練判斷：當我們知道恢復能力因人而異，就要去測量它。之後的決策大多是教練的判斷題：要不要降低賽季的訓練量？要不要安排減量週？是否加入恢復手段？反過來，如果恢復很好但進步不佳，就代表提高工作量是一個選項；也可以決定不改變任何事，讓目前的進程再跑一陣子。這些判斷都建立在有持續監測疲勞的前提上，能讓訓練負荷更貼近選手的恢復能力。\n\n對 Sheffield 備戰的意義（本站推論）：賽前一週選手常因為「感覺不好」而恐慌，或因為「感覺很棒」而加碼。依這篇文章的邏輯，賽前的感覺不應直接當作試舉重量的依據；試舉選擇應回到訓練中累積的客觀紀錄與教練過去對這位選手的了解。這是對原文的延伸，並非作者針對賽事的建議。\n\n限制與來源：文章很短，也沒有給出具體的監測數值或閾值，也沒有引用研究；關於 TRAC、HRV 只是用來說明概念。來源：RTS 官方部落格，作者 Mike Tuchscherer，2018 年 2 月 14 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/the-effect-of-fatigue-in-training",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2018-02-14",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-deloading-effectively-2017",
+      "title": "Tuchscherer 談有效的減量週：先找出你的「適應能量」週期（2017）",
+      "summary": "RTS 2017-12-20：減量不是每三四週固定休一週，而是由訓練日誌找出個人訓練塊長度，並以四項標準檢驗減量是否成功。",
+      "body_zh": "論點：2017 年 12 月 20 日，Tuchscherer 以「每三、四週休一週」來形容大眾對減量的刻板印象，並說這只是個漫畫式的簡化。在多數情況下，減量訓練的目的是降低累積的疲勞，並促進對之後訓練週期的適應；但因為個體差異法則，每個人的實際情況差異很大。\n\n他先描述一個很多人都經歷過的現象：訓練塊進行得順利，突然力量大幅下滑，之後也不是一下就彈回來，而是需要很長時間才回到之前水準。他承認無法從科學上解釋原因，但提供一個實用的比喻：好像身體「用完了適應能量」。如果把它當成這樣來處理，就能有效回應這類時期，甚至提前避免。\n\n實作建議是翻開訓練日誌，找出從上一次減量（或過渡期）到這種力量下滑之間的時間，據此判斷自己理想的訓練塊長度。他說自己帶過的選手有人只對訓練反應 3 週，也有人可以長達 11 週，訓練變化越高，通常塊的長度越長，但這是好是壞因人而異。接著要決定減量的幅度：有些人對訓練量很敏感，只需小幅下降；有些人需要更大幅度減少疲勞，需要自己試出來。\n\n他特別提醒：大家都聽過選手減量後變得更強的故事，但這不常發生到可以預期的程度，事實上你應該預期減量期間力量會有小幅下降，這會影響你如何安排時間與設計減量。好的減量應同時達成三件事：降低疲勞、強化下一個訓練塊、盡量維持力量。通常會有訓練量與 RPE 的下降（但可以保留一兩組高 RPE 組以維持力量），強度是否下降也因人而異。\n\n他給的四項成功判準是：疲勞確實降低（要測量）、沒有突發性力量下滑、之後的訓練週期有效（前提是已知這種週期對你有效）、力量維持在可接受範圍（通常在 5% 左右以內）。對 Sheffield 備戰（本站推論）：與 Stanek 在 Perkins 案例中提到的「傳統減量後會覺得鬆垮，因此改用五週波浪式」形成呼應，兩者共同點是減量要依個人反應個別設計。\n\n限制與來源：文章沒有提供具體的減量比例，作者明說要試錯；「適應能量」只是作者自己標明的比喻，不是已證實的生理機制。來源：RTS 官方部落格，作者 Mike Tuchscherer，2017 年 12 月 20 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/deloading-effectively",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2017-12-20",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-peaking-emerging-strategies-2018",
+      "title": "Tuchscherer 談賽前調整：用 Emerging Strategies 找出每位選手的「達峰時間」（2018）",
+      "summary": "RTS 2018-06-07（IPF 古典世錦賽期間）：先在遠離比賽時確定選手的 Time To Peak，再倒推最後訓練塊；是否減量取決於個人反應而非慣例。",
+      "body_zh": "論點：2018 年 6 月 7 日，也就是 IPF 古典世錦賽在加拿大卡加利進行期間，Tuchscherer 寫下 RTS 如何做賽前調整。他說 RTS 當年有 16 位選手參賽，是教練與選手引以為傲的事。他的基本立場是：RTS 的主要訓練典範是「Emerging Strategies（ES，浮現式策略）」，因為他認為沒有其他技術能同樣處理「如何個別化訓練」的認識論問題；他們會在必要時使用傳統規劃，但偏好 ES。\n\n核心概念是「達峰時間」（Time To Peak，TTP）：ES 訓練過程中最清楚的事，是選手對訓練的反應，包括在相對一致的訓練刺激下能持續進步多久，以及走向高峰途中的模式。TTP 可能從 3 週到 10 或 11 週，甚至更長，因人而異，所以必須在離大賽很遠時就建立。確定後，就用它來規劃最後的訓練塊。\n\n具體做法：如果某位選手需要 6 次訓練暴露才達到高峰，就把最後一個訓練塊安排成讓比賽落在第 6 次暴露。此時賽前調整可以非常簡單：照常訓練，直到比賽前 2、3 天才稍作休息然後比賽。他承認缺點是選手可能感覺沒那麼休息充足，但他認為這遠不如表現達峰重要，「比完賽再休息就好」。\n\n另一方面，教練逐漸了解選手後，可能發現某些人減量後表現更好；他說情緒型、非常強壯與體重很重的選手，似乎較能從明顯的減量中受益，這時就會安排減量。他把「傳統減量」描述為賽前 5 到 6 天測試開把重量、賽前 2 到 3 天只做暖身，並指出臥推或對訓練量敏感的選手可能要略微增加負荷。他也提醒，高壓比賽或選手生活的高波動會干擾本來可靠的 TTP，教練要隨時準備調整。\n\n他用情境說明：選手距離比賽兩週，出現很糟的一堂課，要不要改課表？他的答案是「看這位選手的典型模式」：如果這是第 4 次暴露，而他知道第 4 次通常表現較差，就維持不動；如果沒有理由預期表現下滑，才值得深入查證並調整。對 Sheffield 備戰（本站推論）：這與 Stanek 在 Perkins 案例中說的「為了這次比賽，決定不用常規方式收掉深蹲」都屬於『依個人歷史決定賽前處理』，但兩者是不同教練、不同方法，不能互相推論成同一套做法。\n\n限制與來源：文章沒有附數據或圖表佐證 ES 的成效，「我們沒有錯」是作者的自我陳述；TTP 的建立需要很長的觀察期，對只備戰單一賽事的選手可能不可行。來源：RTS 官方部落格，作者 Mike Tuchscherer，2018 年 6 月 7 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/peaking-with-emerging-strategies",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2018-06-07",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-heavy-singles-2018",
+      "title": "Tuchscherer 為何主張訓練中用重單次：回應 Sheiko 的 90% 觀點（2018）",
+      "summary": "RTS 2018-01-10：90% 以上並不特別消耗，真正消耗的是心理喚起；重單次可提供專項性、教練資訊與賽場適應，但有訓練量取捨。",
+      "body_zh": "論點：2018 年 1 月 10 日，Tuchscherer 回應 Boris Sheiko 社群帳號的一則貼文。他說 2013 年在義大利維琴察的研討會上與 Sheiko 見過面，兩人在多數教練觀點上看法一致，唯獨一點不同：Sheiko 認為 90% 以上的負荷對選手特別消耗，Tuchscherer 不同意。他主張 90% 的負荷本身並沒有什麼特別消耗之處，真正消耗的是高度的心理喚起。\n\n他的論證依據情境：Sheiko 系統把大部分訓練安排在 70% 到 85%，通常一個週期只會超過 85% 一次，所以對那樣的選手而言，90% 或 95% 的單次是數月來最重的負荷，光是把它裝上槓就讓人心跳加快、手心出汗。相對的，像他這樣經常安排「1 下 @8 RPE」（通常約為 92% 到 93%）的教練，其選手每週都能處理，沒有出現所謂「過度訓練」的徵兆。剛開始前兩週會有些壓力，之後就變得正常，因為常做。他還說，90%（甚至 92%）的單次其實有點容易，需要的是正確執行而不是硬拉扯完成。\n\n重單次的好處他列了幾項：第一是高度專項，用比賽會遇到的負荷練比賽動作，只要技術夠成熟就是很有價值的訓練，能改善緊度、姿勢、肌內與肌間協調、速率編碼等神經面向，他稱之為「運動形態的發展」。第二是教練能看到選手在重量下的表現，據以調整試舉選擇、及早發現問題、經常衡量進度。第三是賽場心理：開把深蹲通常約 90%，如果低於每週訓練所處理的 92% 到 93%，會大大降低緊張；第二次約 95% 只是略高於常做的重量；第三次 100% 才會真正緊張，而那股能量被保留到最需要的地方。\n\n他同時列出限制：技術在較輕重量下就不穩的人不適合；最大的缺點是訓練量略減，因為單次需要較多暖身，可能取代 2 到 3 組較輕的工作組；時間有限又需要更多訓練量的人，可以考慮其他做法；而且不是每個人都適應良好，訓練必須配合選手，不反應良好就不排。\n\n對 Sheffield 備戰的意義（本站推論）：Sheffield 是三次試舉的單日賽，這篇文章關於「開把低於平常訓練重量、第二次略高、第三次才是新事物」的心理邏輯，與一般 IPF 選手的試舉思考相容。不過在 Stanek 的 Perkins 案例中，教練在一段吃力的週期後，把深蹲從單次改回四次組，再逐步過渡到三次、兩次，說明不同教練會得出不同結論，這篇只能代表 Tuchscherer 的立場，不是通則。\n\n限制與來源：文中的百分比（如 92% 到 93%）是作者的概估，且全是作者自己選手的經驗，沒有對照實驗；他也自承這只是工具之一。來源：RTS 官方部落格，作者 Mike Tuchscherer，2018 年 1 月 10 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/should-you-use-heavy-singles-in-training",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2018-01-10",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-skip-wave-load-2018",
+      "title": "Tuchscherer：為什麼先不要波浪式加載——Emerging Strategies 的認識論論點（2018）",
+      "summary": "RTS 2018-07-11：ES 起初重複相同訓練週，讓選手的反應訊號清楚浮現；波浪式變化每週改刺激，會讓人無法判斷選手在回應什麼。",
+      "body_zh": "論點：2018 年 7 月 11 日，Tuchscherer 回答一個常見問題：「Emerging Strategies（ES）比傳統做法好嗎？」他說要看「好」的定義，因為 ES 設計之初是為了回答一個認識論問題，甚至多於訓練問題。他指出週期化科學、乃至科學本身與由上而下規劃模型的哲學基礎都有問題，並引用 Greg Nuckols 在 Stronger By Science 的兩篇文章為佐證。\n\n推理是：我們對規劃訓練的最佳方式並不如想像中有把握，而個體對訓練的反應差異極大，即使有針對平均舉重者的最佳週期化方案，剛好適用於你的機率也很低。因此 ES 盡量避免由上而下的規劃，讓週期化計畫從觀察到的選手反應中「浮現」。平均而言會長得像傳統的力量舉訓練，但細節（強度區間、動作、減量策略等）幾乎一定有關鍵差異，有時甚至完全不像古典模型。\n\n具體做法是：起初的 ES 訓練通常週復一週重複同樣的內容，只調整重量來維持 RPE，不做訓練量、強度、RPE 或動作的波浪式變化，目的是降低「雜訊」，讓「訊號」（選手的反應）更清楚。他說選手的反應型態各異：有人幾乎線性進步，有人先下降再上升，有人整個訓練塊都持平、最後才上升，這要經過 3 到 12 個微週期才能看出來。如果每個微週期都改變刺激，就無法確定選手是對哪個刺激有反應。\n\n他舉了一個極端例子：有位選手在「反向週期化」下成為世界冠軍並刷新硬舉個人紀錄——倒數第二個訓練塊是中等強度，最後一個訓練塊是低強度，世錦賽前最後幾週主要做 70% 左右的工作。他們之所以這樣做，是因為看得出該選手對低強度反應最好；若採用古典週期化，他會「虛弱、疲憊，甚至受傷」，他們以前也試過。原則只有一條：「到選手反應最大的地方去」。\n\n對 Sheffield 備戰的意義（本站推論）：在 Perkins 的案例中，Joe Stanek 說他們使用五週的波浪式加載訓練塊，因為傳統四週加完整減量會讓 Perkins 感覺鬆垮。這與 Tuchscherer 的「先平載」看似相反，但二者的共同點是都以個人的反應作為最終依據，而不是套固定模板。兩人的說法不能被當成同一套系統，也無證據顯示 Stanek 使用 ES。\n\n限制與來源：作者是 ES 的倡導者，文章屬立場論述，沒有提供數據，且 ES 需要長時間觀察，對只有單一備賽期的選手難以套用。來源：RTS 官方部落格，作者 Mike Tuchscherer，2018 年 7 月 11 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/why-skipping-the-wave-load-might-be-useful",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2018-07-11",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-performance-downturns-2017",
+      "title": "Tuchscherer 談「表現下滑」：身體對刺激已經適應完了，換個刺激（2017）",
+      "summary": "RTS 2017-07-19：力量突然掉 5–10% 且不像疲勞時，建議先做「Pivot」減量，再換新刺激；並記錄下滑時間點以預先結束訓練塊。",
+      "body_zh": "論點：2017 年 7 月 19 日，Tuchscherer 描述一種令人挫折的狀況：你一直在進步，某天走進健身房卻發現力量下滑 5% 到 10%；如果只是爛一天，下次就會恢復，但下一堂課只是略有起色。你不覺得疲勞，主觀指標甚至像 HRV 這類客觀指標都沒有顯示訓練壓力累積。他坦承自己無法給出很好的解釋，尤其是生理層面。\n\n他目前腦中的粗略解釋是：你的身體對該訓練刺激「已經做完了」。他的處置方式是改變刺激，具體做法是先安排一個稱為「Pivot」的訓練塊，暫時可視為減量，作用之一是排掉任何累積的疲勞；之後再開始訓練，但內容要在重要面向上有所不同，例如強度改變或換一組輔助動作，甚至可以多個變數同時大幅更改。他特別強調不需要增加大量訓練壓力，強度下降時量可以升高，但答案通常不是單純「更努力」，尤其前一個訓練塊本來有效的話。\n\n解決之後要記錄下滑出現的時間點。一旦知道自己的下滑週期，就是設計未來週期很有用的資訊：如果總在某個訓練塊的第六週顯著下滑，那就在第六週之前結束這個塊，預先避開。有人適合三週的塊，有人適合八週或十週。他也順帶說明為什麼「三週一塊」的建議常見：塊短，看到下滑的人就比較少；但多數人能適應同一刺激更久，且這樣做有明確好處。\n\n為何有效？他說很難說，並提供一個隨時可能被取代的解釋：每個訓練塊都有主題（量、強度、動作選擇），這就是身體看到的刺激；久了身體對刺激「麻木」，就像戴帽子，起初很在意，後來忘了它的存在。他也說身體並沒有真的忘記你在硬舉，這只是他觀察到的類似效果。最後他鼓勵選手仔細觀察訓練並相信自己看到的，因為關於你自己如何反應的資訊最有價值。\n\n對 Sheffield 備戰的意義（本站推論）：Stanek 在 Perkins 案例中指出，一個訓練塊的第一週接在艱苦訓練或減量之後，不該拿來證明新的最大值；兩位教練都在強調「依反應調整、別硬推」，但 Tuchscherer 這篇處理的是塊與塊之間的換刺激，Stanek 處理的是塊內的配速，兩者層次不同。\n\n限制與來源：文章有圖表示範但無對照組，作者自稱「無法給出好的解釋」，其機制說法屬暫時性比喻。來源：RTS 官方部落格，作者 Mike Tuchscherer，2017 年 7 月 19 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/performance-downturns",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2017-07-19",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-competing-well-2016",
+      "title": "Tuchscherer 談「比賽技巧」：贏的人不一定最強，而是最會比（2016 重刊）",
+      "summary": "RTS 2016-07-06 重刊（文中提及 2010 年 Raw Unity）：以 650 磅深蹲的假設情境說明，第三次試舉執著於目標會讓總和少近 100 磅；成功率比目標數字重要。",
+      "body_zh": "論點：這篇文章在 RTS 網站標示日期為 2016 年 7 月 6 日，內文則提到作者當時正準備 2010 年的 Raw Unity 比賽，可見是早期舊文的重刊。核心主張是：力量舉比賽的贏家不一定是最強的人，而是「比賽打得最好的人」。力量是關鍵的身體條件，但不是唯一條件，了解自己與把比賽打好也扮演關鍵角色。\n\n他用成功率來論證：只做開把的人幾乎不可能刷新總和 PR；除非每項 1RM 都猜得極準，並且把最大值當開把，但這既不太可能也有問題。更可能的情況是，你沒有打出你能打出的總和，「把磅數留在平台上」。他反問：兩位實力相近的選手，一位 9 把中 4 把成功，一位 8 把成功，誰更可能贏？所以「做成功試舉」是把比賽打好的主要組成。\n\n他給的情境很具體：選手想在比賽深蹲 650 磅，開把 575 順利、第二次約 610 也成功，但自覺只剩約 30 磅餘力。640 低於目標，「再多 10 磅有什麼差別」，於是硬拉到 650，結果失敗。真正的問題是第三次失敗讓深蹲只剩 610；如果更保守，第三次打 640 就能成功。如果臥推與硬舉也發生同樣情形，總和可能比應有表現少近 100 磅。\n\n如何培養這種能力？他說訓練可以被安排來培養感知「槓鈴上還剩多少」的能力，細節要另寫文章，但留意 RPE、每組的感受與動作執行，已經可以走得很遠。另一個建議是把目標排序：若目標是達到某個總和或名次，就讓它指引試舉；但不要鎖死，目標若不會發生就不要硬拼，應拿出當天所擁有的，建立自己的總和。一致性是贏得激烈比賽的重要部分。\n\n對 Sheffield 備戰的意義（本站推論）：Sheffield V 為單日比賽（2026 年 11 月 21 日），多數競爭者的第三次試舉往往牽涉紀錄或名次。這篇文章只是提供一個思考框架：事先排好目標優先順序，並在現場根據當天感受修正。我們沒有任何證據顯示特定選手會或不會採用這種做法。\n\n限制與來源：文章是教練經驗談，含虛構的 650 磅情境，不是統計；「少近 100 磅」是作者的示意數字。來源：RTS 官方部落格，作者 Mike Tuchscherer，頁面標示日期 2016 年 7 月 6 日，內文提及 2010 年比賽。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/competing-well",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2016-07-06",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-protocol-selection-2016",
+      "title": "Tuchscherer：如何選組數與次數——先有訓練目標，再有處方（2016）",
+      "summary": "RTS 2016-07-28：不要隨機選組次。先把「變強」拆成子目標，並依物理適應→神經適應→運動形態實現的順序安排，最後 3–4 週是賽前峰值期。",
+      "body_zh": "論點：2016 年 7 月 28 日，Tuchscherer 說明為何《Reactive Training Manual》只給兩份清單（量塊從清單一選、強度塊從清單二選，其餘隨機選）。他承認隨機並不理想，但手冊的章節順序是刻意的：先掌握正確的動作執行與 RTS 工具，比找出某天最佳組次更重要。現在手冊已被廣泛閱讀，所以他想更清楚地談組次處方的發展。\n\n基礎事實是「當我們從生理上滿足需求時，身體就會進步」，這也是「訓練弱點」的依據。但他指出，多數人聽到「練弱點」就只想到動作選擇，那只是弱點修正的一種形式。弱點可能出現在表現、工作能力、恢復能力等生理鏈的任何環節，選手可以用訓練、被動恢復、心理技巧、主動休息、營養、補充品等手段處理，而且每個手段都應該有明確的目的。\n\n他強調聰明的規劃始於目標。許多人的目標太模糊，例如「變強」，那只是一個大目標；應該問「我需要什麼才能變強」，答案可能是肌肥大、神經肌肉效率、一般體能、能量系統等，並且依適當順序排列。一般規則是在週期早期處理物理適應（肌肥大、能量系統、荷爾蒙適應），因為它們殘留的訓練效果最長、也最慢發展；後期再轉向神經適應（肌內與肌間協調），這些目標較易變動，必須頻繁訓練才能維持，但進步較快。\n\n最後階段是「運動形態的實現」，也就是為比賽達到巔峰。他指出對力量舉選手來說，這是比賽前最後 3 到 4 週，特徵是比賽動作的高強度。特定的目標與順序因人而異，但有了目標序列，選擇組次就簡單多了：只要知道哪些組次適合發展哪項目標。例如肌肥大目標可參考健美選手的訓練，較高次數、較輕重量、較大訓練量、較短休息。他說第二部分會再談針對各目標的處方，但本篇並未提供具體處方表。\n\n對 Sheffield 備戰的意義（本站推論）：當外界討論選手距離 Sheffield 還有幾週、現在在做什麼時，這個「目標序列」的架構可以幫助判斷訓練處於哪個階段：以 2026 年 11 月 21 日為基準，現在已進入最後數週的位置，而本文所說賽前最後 3 到 4 週的「運動形態實現」期，通常以比賽動作的高強度為特徵。這只是依文章架構做的對照，不是針對特定選手。\n\n限制與來源：本文是系列的第一部分，沒有給出具體組次表，且提到的 Mladen Jovanovic 文章未在本批閱讀。作者的順序是「一般規則」，並明說因人而異。來源：RTS 官方部落格，作者 Mike Tuchscherer，2016 年 7 月 28 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://store.reactivetrainingsystems.com/blogs/advanced-concepts/choosing-sets-n-reps-a-guide-to-protocol-selection",
+      "source_name": "Reactive Training Systems（Mike Tuchscherer 原文）",
+      "source_date": "2016-07-28",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-stanek-perkins-bench-squat-breakdown",
+      "title": "Joe Stanek 拆解 Perkins 訓練（上）：臥推頻率、深蹲排序與賽前不照常收量",
+      "summary": "Colton Phillips 訪談 Joe Stanek 的影片摘要：Perkins 約 800kg 總和後遇平台期，臥推由每週 2 天提高到 4–5 天，深蹲改為先累積再主日、並放棄深蹲單次。",
+      "body_zh": "論點：這是一份第三方 AI 摘要所整理的訪談內容：主持人 Colton Phillips 訪談教練 Joe Stanek，談 Austin Perkins 的訓練調整與進展。摘要稱，Perkins 在總和約 800 公斤後遇到平台期，並伴隨疝氣與訓練不規律，Stanek 說他們的合作幫助他重新進步；訪談當時 Perkins 被形容為 IPF 中 DOTS 最高的選手。以下是依摘要所做的翻譯整理，並非 Stanek 的逐字稿。\n\n臥推：Perkins 起初約 180 公斤，訪談時最佳已達約 214 到 215 公斤。Stanek 接手時，他每週臥推兩天、約八組工作組。Stanek 先把大致同樣的量分散到三天，再提高到四天、後來五天，較高頻率讓他在沒有立刻增加很多量的情況下進步。之後的突破，Stanek 說來自改善生活型態與恢復的穩定性、重排訓練使他在主要臥推日更新鮮，並強調肌肥大訓練；他在德州 USAPL 大專全國賽前後臥推 205 公斤。備戰世錦賽時改為四天（原本是五天），部分為了留出家庭時間，並把每次的量提高到總共約 20 組、多為較低次數；他預期世錦賽後回到五天，因為最好的臥推都出現在那個頻率，不考慮六天是因為「看不出理由」。\n\n深蹲與賽前：深蹲是 Stanek 花最久才摸清楚的項目。Perkins 起初每週深蹲三次，但主訓練日常覺得虛弱；重新排列一週，讓訓練逐步累積到主要深蹲日後，表現改善。在一段艱難的週期後，他們不再做深蹲單次，Perkins 說他早期進步時並沒有常做單次，所以改回四次組，再到三次，比賽接近時改為兩次；Stanek 認為三次組的訓練塊是衡量 Perkins 力量的有用指標。典型的深蹲週包括暫停深蹲與遞增組，主訓練日由一個重頂組、一個中等回退組，加上較輕的額外工作構成。\n\n賽前處理：以前 Perkins 最後的重深蹲兩下約在賽前一週，之後減量；Stanek 說重深蹲工作造成了 Sheffield 賽前的背部發作：Perkins 走路困難、臥推無法正常拱背、也舉不起硬舉開把。因此針對接下來的比賽，他們決定不照常減量，而是繼續練深蹲。Stanek 說 Perkins 第五週的深蹲通常很強，若計畫順利，下一次深蹲試舉預期會比最近一次重的兩下多約 15 公斤。他還提到一週的排序很不尋常：主要深蹲排在重臥推與硬舉之前，重硬舉常接在最重的深蹲之後，Stanek 說這有助於降低深蹲疲勞對硬舉的干擾。\n\n對 Sheffield 備戰的意義（本站推論）：這份摘要提供了 Perkins 備戰的教練視角，包括某次 Sheffield 賽前的背部問題與深蹲收量方式的改變。但摘要沒有指出是哪一屆 Sheffield 或哪一年，也沒有說明 Sheffield V（2026 年 11 月 21 日）的備戰細節；Perkins 是否出賽 Sheffield V 仍待官方名單確認。\n\n限制與來源：來源是第三方 AI 影片摘要，可能有轉述誤差，原片須自行核對；其中重量、頻率、日期皆為摘要所述，本站未獨立查證。摘要頁連結見 source_url。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Austin Perkins",
+          "name_zh": "Austin Perkins",
+          "weight_class_kg": 74,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "Sheffield IV 冠軍；V 屆出賽未見官方名單，為追蹤推測",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Joe Stanek",
+          "name_zh": "Joe Stanek",
+          "note": "Perkins 教練（訪談摘要所述 Stanek 說明其訓練調整）；Sheffield V 備戰細節未證實"
+        }
+      ],
+      "source_url": "https://youtubesummary.com/summary/-A3t4lQ2PGk",
+      "source_name": "youtubesummary.com（第三方 AI 影片摘要；原片為 Colton Phillips 訪談 Joe Stanek）",
+      "source_date": null,
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "perkins",
+        "stanek"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "內容為第三方 AI 摘要，非逐字稿；影片發布日期摘要頁未顯示，source_date 留空。應用段為本站推論。"
+    },
+    {
+      "id": "2026-11-05-coach-stanek-perkins-deadlift-blocks-advice",
+      "title": "Joe Stanek 拆解 Perkins 訓練（下）：硬舉分工、五週波浪塊與給教練和選手的建議",
+      "summary": "同一份訪談摘要的後半：硬舉把高強度主日與低量次日分開、加入無腰帶傳統硬舉；使用五週波浪塊；建議先調頻率與排序再加量，並提醒新塊第一週別急著證明最大值。",
+      "body_zh": "論點：延續上一篇的訪談摘要，後半談硬舉、訓練塊與建議。Stanek 的總體原則是：在增加訓練量之前，先調整頻率、動作選擇、課程排序與輔助動作等變數。例如臥推量從合作初期約 8 組，一年內升到約 12 組，目前四天備戰則約 20 組，較高的組數是為了補償少了一天臥推。以下仍是依第三方 AI 摘要整理，並非逐字稿。\n\n硬舉：Perkins 起初每週只硬舉一次。Stanek 增加頻率並嘗試較高次數的工作，卻發現主日與次日都做中等次數太累。更有效的安排是把需求分開：次日是一堂量相對少但較困難的課，搭配高強度的主日。這個做法幫助 Perkins 在孟菲斯全國賽硬舉約 337.5 公斤，總和 851 公斤。摘要說他在訓練中曾數次拉到 340 公斤，但 Stanek 表示不打算把這個訓練重量帶到即將到來的世錦賽。Perkins 的下背是反覆出現的疲勞疑慮，所以課表一方面強化下背，一方面管理累積壓力。\n\n最近新增的做法是在次日加入無腰帶傳統硬舉，使用四下或五下的遞增組，訓練下背但不讓課程過度疲勞，Stanek 說效果很好。摘要還提到，在 IPF 世錦賽上，他們選的最後一把硬舉略高於嚴格需要的重量，是為了保護成績不被後段可能的挑戰擊敗。\n\n訓練塊與減量：Perkins 一般用五週的波浪式加載訓練塊，而不是標準四週加完整減量；Stanek 說傳統減量之後他容易覺得鬆垮，所以波浪式更能保留訓練刺激。他強調減量應個別化：有人需要大幅減少，有人則需要足夠的強度與輔助訓練才不會覺得準備不足。輔助動作隨週期變化，包括肩與三頭、胸部、背部與划船、單側後側鏈與背伸展；接近比賽時降低輔助動作強度，早期則用較困難、通常較高次數的動作，有時用節奏或暫停以較低關節負荷取得刺激。\n\n建議：Stanek 建議教練在一致的規劃系統與有意義的個別調整之間取得平衡，不要死守僵化模板，也不要為每位選手改變一切。對選手，他的主要建議是配速：每個訓練塊的第一週緊接在艱苦訓練或減量（或兩者）之後，不該用來證明新的最大值，留有適應空間才能讓力量在整個塊中累積。訪談最後舉了一些極高頻率的實驗性訓練，對部分選手短暫有效，對其他人卻導致疲勞或表現快速下滑，用來說明反應因人而異。摘要列出提及的資料有 Greg Nuckols 引用的頻率研究、Norwegian Frequency Project，以及 Mike T. 透過 RTS 進行的 Project Momentum。\n\n對 Sheffield 備戰的意義（本站推論）：這段內容可與 Tuchscherer 的「依個人反應決定平載或波浪」對照閱讀，二者都主張反應優先於模板，但 Stanek 的具體做法（五週波浪、次日低量等）只有第三方摘要為據，不能視為 Perkins 本屆 Sheffield 的確認課表。\n\n限制與來源：同上，來源為第三方 AI 影片摘要，可能有轉述誤差，所有數字皆須回原片核對。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Austin Perkins",
+          "name_zh": "Austin Perkins",
+          "weight_class_kg": 74,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "Sheffield IV 冠軍；V 屆出賽未見官方名單，為追蹤推測",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Joe Stanek",
+          "name_zh": "Joe Stanek",
+          "note": "Perkins 教練（訪談摘要所述 Stanek 說明其訓練調整）；Sheffield V 備戰細節未證實"
+        }
+      ],
+      "source_url": "https://youtubesummary.com/summary/-A3t4lQ2PGk",
+      "source_name": "youtubesummary.com（第三方 AI 影片摘要；原片為 Colton Phillips 訪談 Joe Stanek）",
+      "source_date": null,
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "perkins",
+        "stanek"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "內容為第三方 AI 摘要，非逐字稿；影片發布日期摘要頁未顯示。應用段為本站推論。"
+    },
+    {
+      "id": "2026-11-05-coach-rts-peak-mental-performance-autoregulation-2018",
+      "title": "Tuchscherer 受訪談自我調節與性格類型：Peak Mental Performance 節目頁（2018）",
+      "summary": "elitefts 2018-02-22 節目頁（Joe Schillero 主持）：自我調節不只是 RPE；好教練教選手更懂自己；並列出 Tuchscherer 談個別化、性格與訓練的主題時間軸。",
+      "body_zh": "論點：2018 年 2 月 22 日，elitefts 刊出 Joe Schillero 的 Peak Mental Performance 節目頁，主題是自我調節與性格類型如何影響訓練。Schillero 先描述了力量舉界關於個別化的兩種極端反應：有人覺得太多舉重者自以為特殊，應專注於對多數人有效的做法；也有人認為許多舉重者低估個體差異，需要更多個別化。他自己的立場在中間：初學者常為了撿便士而錯過大鈔，拒絕經過驗證的原則；但他也看過許多教練與訓練團隊低估舉重者之間的差異。\n\n他對自我調節的看法是：自我調節若使用得當，是對已有的有效計畫做必要調整的工具；任何訓練方法都內建某種形式的自我調節，不論你是否察覺。自我調節不只是 RPE，也不只是「爬到當天最大值」，它是更寬的概念，對不同類型的舉重者有不同意義。最好的教練知道如何把有效的自我調節放進訓練，並教導選手更貼近自己；比賽越久，越應該成長於日常做決策的能力，以配合表現的起伏，同時不偏離目標。\n\n他也說性格類型對訓練影響很大：訓練環境、動作選擇、回饋類型、強度等長清單中的因素，理解性格類型能讓人成為更有效的教練與舉重者。為了討論這個主題，他訪問了 Mike Tuchscherer，頁面介紹他為 IPF 世界冠軍選手、經驗豐富的教練與 RTS 擁有者，長年主張個別化訓練。節目長度 48 分 43 秒。\n\n頁面列出的主題時間軸（僅為標題，不是內容）包括：RTS 背後的訓練哲學（0:55）、為何要對自己的想法唱反調（3:15）、什麼是自我調節（6:45）、更了解自己作為舉重者（11:00）、訓練中加入太多變化的問題（14:35）、自我調節的常見錯誤（18:15）、性格類型對力量舉訓練的影響（24:00）、心理與身體脫節的錯誤認知（30:25）、以優勢為基礎相對於只處理弱點（34:40）、團體訓練相對於獨自訓練（37:01）。\n\n對 Sheffield 備戰的意義（本站推論）：這個主題與 Stanek 在 Perkins 案例中強調的「一致系統加個別調整」相呼應，但本頁只是節目介紹與時間軸，我們沒有 Tuchscherer 在節目中的具體說法，因此無法替他補寫結論，也不應把任何觀點歸給他。\n\n限制與來源：本篇的導言文字出自主持人 Schillero，不是 Tuchscherer 本人；Tuchscherer 的實際談話內容要聽音檔才能確認。來源：elitefts 節目頁，日期 2018 年 2 月 22 日。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；本篇為其方法論原文，與特定 Sheffield 選手之關聯未證實"
+        }
+      ],
+      "source_url": "https://www.elitefts.com/education/peak-mental-performance-podcast-auto-regulation-and-how-personality-type-influences-training/",
+      "source_name": "elitefts（Joe Schillero 節目頁）",
+      "source_date": "2018-02-22",
+      "tags": [
+        "methodology",
+        "coaching",
+        "coach_view",
+        "tested",
+        "rts",
+        "autoregulation"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "前五段為原文翻譯／轉述（事實）；「對 Sheffield 備戰的意義」段為本站推論，非教練本人所述。"
+    },
+    {
+      "id": "2026-11-05-coach-flexx-orhii-season-plan-kotl",
+      "title": "Joey Flexx 談 Orhii 賽季規劃：放棄 NAPF 到 Sheffield 這條路，全力備戰下一屆 Nationals 的世界冠軍目標",
+      "summary": "KOTL 2026-08-12：Flexx 說明為何不讓 Orhii 在 Sheffield 後馬上打 Nationals、改衝下一屆 Nationals；93kg 適應、去年 919.5kg 與 940–960 預期，以及 Joey B 的回轉教訓。",
+      "body_zh": "論點：在 2026 年 8 月 12 日的 King of the Lifts 節目中，Joey Flexx 談到 Russel Orhii 接下來的賽季安排，核心是一句話：一切以「通往世界冠軍的路」為優先。以下除標明「本站推論」處，皆為節目內容的轉述；引號內為摘錄的原話意思，翻譯上略有調整。節目錄音日期為 2026 年 8 月 12 日，之後的賽程可能已有變動，讀者請以官方公告為準。\n\nFlexx 表示，Sheffield 之後他並不想讓 Orhii 打 Nationals，原因是回轉時間不夠。他認為以 Russ 目前的職涯階段與力量水準，需要時間打下紮實的基礎。因此決定是：不如把全部心力放在「下一次 Nationals」，因為 Russ 想要的是世界冠軍頭銜。\n\n至於 NAPF，Flexx 的說法是它原本可以作為通往 Sheffield 的路徑，但那可能會損害他在 Nationals 打出最佳狀態的能力。他的邏輯是：若打了 NAPF，就會接著打 Sheffield，而 Sheffield 又離 Nationals 更近，時程會被擠壓；他還提到時間點大致是八月、十一月。換言之，他選擇放棄 NAPF 到 Sheffield 這條路，把整個賽季的重心押在單一場最重要的比賽上，而不是多場都打。至於 Nationals 確切的日期，節目片段中沒有交代，這裡不替他補上。\n\n訓練方面，Flexx 說進展順利，Orhii 正在適應 93kg 級，在訓練週期中能撐得更久。去年 NAPF，Orhii 在狀態不算滿的情況下舉出 919.5kg；Flexx 回顧當時的 Sheffield 規劃時說：「看起來會是 940 到 960。」這是他當時的預期，不是實際成績，也不應當成對下一場比賽的預測。\n\n關於回轉時間，Flexx 以「我們看到 Joey B 發生了什麼事」作為警示，意思是在這個水準，比賽之間的節奏需要刻意拉開。節目片段沒有展開 Joey B 的細節，所以我們只能說他把這件事當成教訓，不能進一步推測具體發生了什麼。他的意思是在這個水準，賽事之間的節奏要「慢慢排開」（pace it out）。\n\n本站推論：這項安排顯示 Orhii 在 Sheffield V 缺席是教練的長期取捨，而不是單純的狀態問題；但這是我們的解讀，Flexx 並未以此說明。來源：King of the Lifts 2026-08-12 逐字稿摘錄，Exa 資料庫。",
+      "athletes": [
+        {
+          "name": "Russel Orhii",
+          "name_zh": "Russel Orhii",
+          "weight_class_kg": 93,
+          "sheffield_status": "none",
+          "sheffield_status_note": "先前追蹤：教練稱不打 Sheffield V（未重新驗證）",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        }
+      ],
+      "tags": [
+        "coaching",
+        "coach_view",
+        "tested",
+        "flexx",
+        "orhii",
+        "nationals"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "除末段「本站推論」外，皆為 Flexx 節目發言的轉述。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "coaches": [
+        {
+          "name": "Joey Flexx",
+          "name_zh": "Joey Flexx（Joseph Ferratti）",
+          "note": "King of the Lifts 2026-08-12 受訪；Orhii、Lawrence 的教練"
+        }
+      ],
+      "source_url": "https://exa.ai/library/podcast/r91n6qy6vnm/episode/rtzrf9yf48r",
+      "source_name": "King of the Lifts",
+      "source_date": "2026-08-12"
+    },
+    {
+      "id": "2026-11-05-coach-flexx-ball-estimates-lawrence-health-kotl",
+      "title": "Joey Flexx 談 Ball 的 Sheffield 估算與 Lawrence 退出世錦賽：健康優先於頭銜",
+      "summary": "KOTL 2026-08-12：Flexx 與 Evan 常交流，談 Ball 的成績想像（970 計算示例）；因傷病與生活壓力讓 Amanda Lawrence 退出世錦賽，並看好她 670–680kg。",
+      "body_zh": "論點：同一集 King of the Lifts 中，Joey Flexx 也談了他對 Will Ball 在 Sheffield 可能成績的看法，以及他讓 Amanda Lawrence 退出世錦賽的決定。以下為節目內容轉述，本站推論另行標明。需要先說明的是，Ball 的部分全是 Flexx 的旁觀估計，Lawrence 的部分才是他身為教練的第一手決定，兩者可信度不同，閱讀時請分開看待。\n\n先談 Ball。Flexx 自己表示和 Evan（Hawk，Ball 的教練）常常聊天，也與 Willow 是朋友，所以他對這條線的了解有一定來源，但他不是 Ball 的教練，因此這些屬於旁觀者的判斷，可信度要和 Hawk 本人的說法分開看。節目中提到 Ball 世錦賽的 927.5kg，主持人另外提到賓州 Nationals 的 930。Flexx 用計算器舉了一組例子：蹲 335、臥推 230、硬舉 405，總和 970。節目片段沒有說明這組數字是否就是他對 Ball 的預估，請視為示例。\n\n在討論 Sheffield 的加分幅度時，他說了「也許 50，45，也許 50，在 Sheffield」，這是先前談到的相對進步幅度，但摘錄沒有交代是指總和還是單項，所以我們不下定論。他也說：「如果 Willow 舉到 980，我一點都不會驚訝。」並認為那個蹲舉和臥推的數字「並不是不切實際」。\n\n再談 Amanda Lawrence。Flexx 說她因為舊傷未癒加上生活壓力，被他撤出世錦賽；當時她一想到不用比賽就覺得「非常鬆了一口氣」，於是他「拉了降落傘」。他的原則很明確：「沒有任何世界冠軍值得讓她把自己嚴重搞壞。」\n\nFlexx 相信只要習慣固定下來，Lawrence 可以做到 670 到 680kg。她目前的訓練是先做多樣化、偏健美的內容，再轉向較輕的訓練，並且以平放動作為主，狀態也更健康。這些是他的看法，不是已發生的成績。換句話說，670 到 680 是「習慣穩固後」的條件式說法，並沒有指定哪一場比賽或日期。\n\n本站推論：把健康放在頭銜之前，與 Orhii 的長期規劃是同一套思路，但這是我們的整理。Ball 的 970 示例不可當作官方預測，Flexx 的各項估算也都沒有經過賽場驗證，實際結果仍要等比賽成績公布才能確認。來源：King of the Lifts 2026-08-12，Exa 資料庫。",
+      "athletes": [
+        {
+          "name": "Will Ball",
+          "name_zh": "Will Ball",
+          "weight_class_kg": 93,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "見 KOTL 與當日新聞條目",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        },
+        {
+          "name": "Amanda Lawrence",
+          "name_zh": "Amanda Lawrence",
+          "weight_class_kg": 84,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "先前追蹤列為觀察；未見官方名單",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        }
+      ],
+      "tags": [
+        "coaching",
+        "coach_view",
+        "tested",
+        "flexx",
+        "ball",
+        "lawrence"
+      ],
+      "fact_or_inference": "mixed",
+      "inference_note": "除標明「本站推論」處，為 Flexx 發言轉述；970 為計算器示例，非預測。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "coaches": [
+        {
+          "name": "Joey Flexx",
+          "name_zh": "Joey Flexx（Joseph Ferratti）",
+          "note": "King of the Lifts 2026-08-12 受訪；Orhii、Lawrence 的教練"
+        }
+      ],
+      "source_url": "https://exa.ai/library/podcast/r91n6qy6vnm/episode/rtzrf9yf48r",
+      "source_name": "King of the Lifts",
+      "source_date": "2026-08-12"
+    }
+  ],
+  "watchlist": [
+    "Austin Perkins",
+    "William Ball",
+    "Evan Hawk",
+    "Joey Flexx",
+    "Joe Stanek",
+    "Karlina Tongotea",
+    "Joshua Ngoka"
+  ],
+  "gaps": [
+    "Sheffield V 官方選手名單尚未取得；各選手 V 屆狀態皆為追蹤推測",
+    "播客頁面僅有節目簡介、無逐字稿，教練條目只依簡介整理",
+    "coach_view 僅新增 2 篇：Hawk、Flexx、Stanek、Cano 等教練目前找到的公開頁面（Acast／Mass-Lift／KOTL）只有一兩句節目簡介，沒有逐字稿或長文，未硬寫成長文；待有實質文字來源再補"
+  ],
+  "schema_note": "content_kind=news|coach_view; tested_status=tested|enhanced；本批次主軸為 IPF 藥檢體系選手"
+}

@@ -1,0 +1,531 @@
+{
+  "date": "2026-11-05",
+  "timezone": "Asia/Taipei",
+  "days_to_sheffield_v": 16,
+  "sheffield_v_date": "2026-11-21",
+  "source_agent": "IPF運動員追蹤",
+  "items": [
+    {
+      "id": "2026-11-05-perkins-sheffield4",
+      "title": "Perkins 在 Sheffield IV 以 891.5kg 奪冠，刷新 74kg 級蹲舉、硬舉與總和世界紀錄",
+      "summary": "Austin Perkins 於 2026 年 1 月 31 日的 Sheffield IV 以 891.5kg 總和奪得男子冠軍，並刷新 74kg 級三項中的蹲舉、硬舉與總和 IPF 世界紀錄。",
+      "body_zh": "2026 年 1 月 31 日，Austin Perkins 在英格蘭 SBD Sheffield 錦標賽（Sheffield IV）拿下男子組總冠軍，同場擊敗另外 11 位男選手，並一口氣刷新 74kg 級蹲舉、硬舉與總和三項 IPF 世界紀錄。FitnessVolt 在賽後報導中，稱他為「公認的體重級別最強選手之一」。\n\n他過磅 73.3kg。蹲舉從 305kg 開始，第二次 325kg，第三次 341kg 破紀錄，比原紀錄 323kg 高出 18kg，而那個舊紀錄正是他在 2025 年 Sheffield 自己創下的。臥推 197.5kg、207.5kg 順利完成；第三次 216kg 想挑戰世界紀錄，卻因技術失誤被裁判判為無效，所以臥推最佳停在 207.5kg。\n\n硬舉是全場最有戲劇性的環節。開把 325kg 之後，他第二次 343kg 拉到中途就放下槓鈴，並示意這一把不乾淨，因此記為失敗。第三次他再次挑戰同樣的 343kg，這次順利拉起，打破 Ilia Marichev 在 2025 年亞洲賽創下的 342.5kg 硬舉紀錄。報導認為他看起來仍有餘力，只是沒有再冒險加重。\n\n三項相加是 341／207.5／343，總和 891.5kg，同時超越他自己在 2025 年 Sheffield 創下的 843kg 舊紀錄，幅度接近 50kg。\n\n在資歷方面，報導稱 Perkins 已有約 10 年競技生涯、參加 31 至 32 場認證比賽，這場勝利是他的第 22 勝，並且是兩屆 IPF 世界冠軍。IPF 總裁在賽後聲明中確認，他與女子冠軍 Tiffany Chapon 各拿下 4 萬英鎊的冠軍獎金。\n\n不確定處：報導內文有數字小矛盾，例如寫「九次試舉成功七次」，但實際列出的試舉次數更多，因此本文只採用逐項列出的重量。Sheffield V 將於 2026 年 11 月 21 日舉行，Perkins 是否出賽、打哪個量級，目前沒有官方名單可以佐證，只能視為追蹤中的待觀察項目。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Austin Perkins",
+          "name_zh": "Austin Perkins",
+          "weight_class_kg": 74,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "Sheffield IV 冠軍；V 屆出賽未見官方名單，為追蹤推測",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/austin-perkins-breaks-raw-squat-deadlift-and-total-ipf-world-records-win-2026-sbd-sheffield-powerlifting-championships/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-02",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "74kg",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "數字皆為報導所載；Sheffield V 出賽與否未證實。"
+    },
+    {
+      "id": "2026-11-05-chapon-sheffield4",
+      "title": "Chapon 以 451.5kg 贏得女子總冠軍，47kg 級蹲舉、臥推、總和同破世界紀錄",
+      "summary": "法國的 Tiffany Chapon 在 Sheffield IV 以 451.5kg 登頂女子組，並同時刷新 47kg 級蹲舉、臥推與總和世界紀錄，這是她第四次參加 Sheffield 的第一個冠軍。",
+      "body_zh": "法國選手 Tiffany Chapon 在 2026 年 1 月 31 日的 Sheffield IV 以 47kg 級出賽，過磅 46.9kg，總和 451.5kg 登上女子組冠軍，同時刷新 47kg 級蹲舉、臥推與總和三項 IPF 世界紀錄。Sheffield 的名次不是看絕對重量，而是看相對舊世界紀錄的百分比，她的總和達到舊紀錄的 103.79%，因此贏過其他量級的對手。\n\n蹲舉三次分別是 157.5kg、166kg 與 169kg，其中第二次就已經破紀錄，第三次再向上加碼。她只使用腰帶與護膝，舊紀錄 165.5kg 是她自己在 2024 年 IPF 世錦賽創下的，這次整整多出 3.5kg。\n\n臥推從 100kg 起跳，第二次 105kg 已超過舊紀錄，第三次 107.5kg 再往上推。原本的 102kg 同樣是她在 2025 年世錦賽的成績，所以這一項是她連續兩屆自己改寫自己。\n\n硬舉她採相撲式配混合握，165kg、172.5kg、175kg 三次全數成功。三項相加為 169、107.5、175，總和 451.5kg，超過美國選手 Heather Connor 在 2025 年世錦賽創下的 435kg 舊紀錄，差距有 16.5kg，是相當大的跳躍。\n\n背景上，這是她第四次來到 Sheffield，過去最好的名次是第七名，這次終於奪冠。報導稱她才 24 歲，卻已是四屆 IPF 世界冠軍，賽前約六週還剛在較高量級刷新法國蹲舉與總和紀錄，顯示狀態一路向上。IPF 總裁賽後聲明也確認，她與 Austin Perkins 各領 4 萬英鎊冠軍獎金。\n\n不確定處：Connor 同樣出賽，但報導沒有列出她的名次；Chapon 是否參加 11 月 21 日的 Sheffield V，目前也沒有官方名單可供確認。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Tiffany Chapon",
+          "name_zh": "Tiffany Chapon",
+          "weight_class_kg": 47,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單本批次未查證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/tiffany-chapon-squat-bench-press-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-01",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "47kg",
+        "women",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "賽果為報導所載；V 屆出賽無證據。"
+    },
+    {
+      "id": "2026-11-05-naldi-sheffield4",
+      "title": "Naldi 破 57kg 級蹲舉與總和紀錄，以 530.5kg 取得女子組季軍",
+      "summary": "2025 年世界冠軍 Sara Naldi 在 Sheffield IV 蹲舉 198kg、總和 530.5kg，雙雙刷新 57kg 級世界紀錄，但最後一次蹲舉與臥推都未成功，仍屈居女子組第三。",
+      "body_zh": "義大利選手 Sara Naldi 是 2025 年 IPF 世界冠軍，也因此取得 2026 年 1 月 31 日 Sheffield IV 的參賽資格。她以 57kg 級出賽，蹲舉 198kg、總和 530.5kg，兩項都刷新 57kg 級 IPF 世界紀錄，總和達到舊紀錄的 102.02%，在女子組總排名拿下銅牌，前面是 Tiffany Chapon 與瑞典的 Alba Boström。\n\n蹲舉是她今天最強的一項。開把 187.5kg，第二次 198kg 即刷新紀錄，原紀錄 197.5kg 是她自己在 2025 年世錦賽所創。第三次她挑戰 203kg，沒有成功，所以 198kg 成為最終成績。\n\n臥推前兩次成功，100kg 之後是 105kg，第三次 107.5kg 失敗，最佳成績 105kg。報導形容這個數字與她過去幾年的臥推水準相符，並未特別退步。\n\n硬舉她採相撲式配混合握，210kg、220.5kg、227.5kg 三次全數成功。最後一把 227.5kg 只差 4kg 就能碰到 IPF 硬舉世界紀錄，報導認為這可能是她日後瞄準的目標。三項加總 530.5kg，比她 2025 年世錦賽創下的 520kg 多 10.5kg。\n\n報導提到，她有九年、超過 40 場認證比賽的資歷，2025 年世錦賽冠軍是職業生涯高點。由於蹲舉與臥推的第三把都失敗，總和其實還有再往上堆的空間；以百分比決勝的 Sheffield 規則下，哪怕多成功一把，名次都可能再往前。\n\n不確定處：報導並無她本人的談話，也沒有說明她對失敗兩把的看法。她是否參加 11 月 21 日的 Sheffield V、打哪個量級，目前沒有官方名單可證，本文不作推測。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Sara Naldi",
+          "name_zh": "Sara Naldi",
+          "weight_class_kg": 57,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單本批次未查證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/sara-naldi-sets-raw-squat-and-total-ipf-world-records-2026-sbd-sheffield-powerlifting-championships/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-05",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "57kg",
+        "women",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "賽果為報導所載。"
+    },
+    {
+      "id": "2026-11-05-tongotea-sheffield4",
+      "title": "Tongotea 在 Sheffield IV 三破 76kg 級紀錄，總和 628.5kg 並稱這是『最後一場 76kg』",
+      "summary": "Karlina Tongotea 在 Sheffield IV 以 231.5kg 蹲舉、262kg 硬舉與 628.5kg 總和刷新 76kg 級世界紀錄，並表示這是她最後一場 76kg 比賽。",
+      "body_zh": "紐西蘭選手 Karlina Tongotea 以 2025 年世界冠軍身分取得 2026 年 1 月 31 日 Sheffield IV 的資格，以 76kg 級出賽。她九次試舉成功八次，只漏掉最後一次蹲舉，並且在三項都寫下個人比賽最佳，同時刷新蹲舉、硬舉與總和三項 IPF 世界紀錄；唯一沒有破紀錄的是臥推。\n\n蹲舉開把 220kg，第二次 231.5kg 即破紀錄，舊紀錄 231kg 是她自己在 2025 年 Sheffield 所創。第三次她挑戰 236kg 失敗，因此成績停在 231.5kg。\n\n臥推依序是 127.5kg、132.5kg 與 135kg，最後一把比先前個人最佳多 2.5kg，是她這天唯一沒有碰到世界紀錄的項目，但依然是穩定的進步。\n\n硬舉她以 240kg 開把，第二次 255kg，第三次 262kg。這個重量只比 Jessica Buettner 在 2022 年世錦賽留下的 261.5kg 紀錄多 0.5kg，報導形容最後一把是一次辛苦的拉鎖，她花了好幾秒才完成鎖定，不過裁判判為成功。\n\n總和 231.5 加 135 加 262，共 628.5kg，高於她自己在 2025 年世界運動會的 620kg。報導寫道，她把這場稱為「最後一場 76kg 比賽」，暗示接下來可能轉往更高量級；她是兩屆 IPF 世界冠軍，幾乎握有 76kg 級的全部世界紀錄。\n\n後續動向方面，The Art of Lifting 在 2026 年 10 月 5 日的節目簡介提到，她收到了 Sheffield 的外卡邀請，並談到轉往 84kg 級。不確定處：這些資訊只來自節目簡介，Sheffield V 的正式選手名單與她的量級，仍有待官方公布才能確認。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Karlina Tongotea",
+          "name_zh": "Karlina Tongotea",
+          "weight_class_kg": 76,
+          "sheffield_status": "wildcard_per_podcast_blurb",
+          "sheffield_status_note": "The Art of Lifting 第 44 集簡介稱其收到 Sheffield 2026 外卡邀請；官方名單未證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/karlina-tongotea-raw-squat-deadlift-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-05",
+      "tags": [
+        "sheffield_iv",
+        "sheffield_v",
+        "world_record",
+        "wildcard",
+        "76kg",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "比賽數字為事實；V 屆外卡出自播客簡介，量級（可能 84kg）為推論。"
+    },
+    {
+      "id": "2026-11-05-elchaer-sheffield4",
+      "title": "El Chaer 首度出賽 Sheffield：120kg 級總和 984kg，終結 2016 年紀錄",
+      "summary": "黎巴嫩的 Etienne El Chaer 在 Sheffield IV 首次登場即拿下男子組季軍，以 401.5kg 硬舉與 984kg 總和刷新 120kg 級世界紀錄。",
+      "body_zh": "黎巴嫩選手 Etienne El Chaer 在 2026 年 1 月 31 日的 Sheffield IV 首度登場，以 120kg 級出賽，九次試舉只失敗最後一次硬舉，拿下男子組第三名，同時帶回兩項 IPF 世界紀錄：硬舉與總和。首次登場就站上頒獎台，並一次帶走兩項世界紀錄。\n\n蹲舉依序是 320kg、335kg 與 345kg，只使用腰帶與護膝，最高成績與他個人最佳相同。臥推 225kg、232.5kg、237.5kg，最後一把創下個人比賽最佳。這時他的總和已經接近世界紀錄門檻，報導說他顯然決心挑戰總和紀錄。\n\n硬舉採傳統式配混合握。開把 370kg，第二次 401.5kg 刷新 120kg 級硬舉紀錄，舊紀錄 401kg 是他自己在 2025 年亞洲賽創下的，只多了 0.5kg。第三次他挑戰 411.5kg，若成功將是 IPF 歷史上所有量級最重的硬舉，他把槓鈴拉離地面，卻沒有完成。\n\n三項加總 984kg，超過美國選手 Dennis Cornelius 在 2016 年世錦賽創下的 978.5kg 總和紀錄，這個紀錄已存在近十年。IPF 總裁賽後聲明也特別指出，16 個量級中有 11 個總和紀錄被刷新，其中包括自 2016 年以來未被打破的 120kg 級紀錄，說的正是這個數字。\n\n報導稱他 25 歲，早期以青年組的統治力受到矚目，成績涵蓋 2025 年世錦賽、2023 年世界青年錦標賽與亞洲錦標賽，並曾在青年與公開組都創過世界紀錄。他的 396kg 硬舉世界紀錄（2024 年世錦賽）也在相關報導中被提及。\n\n不確定處：報導內有一處把 401kg 標成總和紀錄，但數字與硬舉相符，應是標示筆誤。他是否出賽 Sheffield V，目前沒有官方名單支持。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Etienne El Chaer",
+          "name_zh": "Etienne El Chaer",
+          "weight_class_kg": 120,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單本批次未查證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/etienne-el-chaer-raw-deadlift-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-05",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "120kg",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "最後一段關於 Ngoka 的競爭觀察屬推論，其餘為報導所載。"
+    },
+    {
+      "id": "2026-11-05-muluh-sheffield4",
+      "title": "Muluh 在 +84kg 級蹲舉 318.5kg，陪審團推翻無效判定後總和 751kg 破紀錄",
+      "summary": "Sonita Muluh 的 318.5kg 蹲舉起初被判失敗，經國際裁判陪審團推翻後成立，成為 +84kg 級蹲舉與總和世界紀錄，女子組排名第四。",
+      "body_zh": "被 FitnessVolt 稱為「世上最強女子舉重選手」的 Sonita Muluh，在 2026 年 1 月 31 日的 Sheffield IV 以 +84kg 級出賽，蹲舉 318.5kg、總和 751kg，同時刷新該級 IPF 世界紀錄，女子組最終排名第四，前面是 Chapon、Boström 與 Naldi。\n\n蹲舉開把 300kg，過程快速而流暢。第二次她直接挑戰世界紀錄 318.5kg，只穿腰帶與護膝完成。這一把起初被裁判判為失敗，後來國際裁判陪審團推翻原判，紀錄得以成立；舊紀錄 318kg 是她在 2025 年歐洲公開賽創下的，這次只多出 0.5kg，卻靠陪審團才保住。第三次她加到 326kg，沒有成功，也是她全場唯一失敗的一把。\n\n臥推依序是 147.5kg、155kg 與 157.5kg，硬舉則是 250kg、267.5kg 與 275kg，兩項全數成功。蹲舉之外，她在這兩項穩定遞增，讓總和達到 751kg，比 Brittany Schlater 在 2025 年世錦賽創下的 737.5kg 多了 13.5kg。\n\n有趣的是，Schlater 也參加了同一場比賽，總和只比 Muluh 少 1kg，兩人幾乎打成平手。對 +84kg 級來說，這樣的對決，顯示該級的競爭強度正在快速上升。\n\n報導列出 Muluh 有 27 場認證比賽、15 場勝利，是 2024 年 IPF 世界冠軍，並擁有四個歐洲錦標賽冠軍。她也被報導稱為第一位正式蹲舉超過 300kg 的女性。以數字觀察，318.5kg 的蹲舉約占總和的 42%，可見蹲舉是她最大的優勢，這是簡單的算術，不是報導原文的結論。\n\n不確定處：報導中的出賽場次與選手資料頁略有差異（27 場與 30 場），陪審團改判的理由也沒有說明文件，本文不作推測。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Sonita Muluh",
+          "name_zh": "Sonita Muluh",
+          "weight_class_kg": 84,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "先前追蹤列為 Sheffield V 候選；本批次未查到官方名單",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        },
+        {
+          "name": "Brittany Schlater",
+          "name_zh": "Brittany Schlater",
+          "weight_class_kg": 84,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "同場出賽，總和差 1kg",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/sonita-muluh-sets-raw-squat-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-03",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "+84kg",
+        "women",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "賽果為報導所載；V 屆出賽為先前追蹤。"
+    },
+    {
+      "id": "2026-11-05-lawrence-sheffield4",
+      "title": "Lawrence 以 648kg 刷新 84kg 級總和紀錄，也改寫自己在 Sheffield 2024 的蹲舉紀錄",
+      "summary": "Amanda Lawrence 在 Sheffield IV 蹲舉 250.5kg、總和 648kg，雙雙刷新自己保持的 84kg 級世界紀錄，但 272.5kg 的硬舉在差一點鎖定時脫手。",
+      "body_zh": "美國選手 Amanda Lawrence 在 2026 年 1 月 31 日的 Sheffield IV 以 84kg 級出賽，賽前先減重到 83.9kg，剛好卡在量級上限。她九次試舉成功七次，蹲舉 250.5kg、總和 648kg，兩項都刷新自己保持的 84kg 級 IPF 世界紀錄，這是她第四次參加 Sheffield。\n\n蹲舉三把穩定遞增：230kg、242.5kg，最後 250.5kg。這個成績比她在 2024 年 Sheffield 創下的 249.5kg 多了 1kg，使用的是標準的腰帶與護膝。\n\n臥推開把 127.5kg 輕鬆完成，第二次 135kg 因違反技術規則被判無效，第三次她重新挑戰同樣的 135kg，順利成功，沒有讓這個失誤拖累整體節奏。\n\n硬舉階段，她很清楚要拉多少才能破總和紀錄。開把 240kg，比原本規劃的更保守，第二次 262.5kg 以相撲式配混合握完成，總和因此超過舊紀錄。第三次她加到 272.5kg，想同時挑戰硬舉世界紀錄，槓鈴離地後來到接近鎖定的位置，卻從手中滑落，判為失敗。\n\n最終總和 648kg，只比她在 2024 年 Sheffield 創下的 647kg 多 1kg，卻足以再次改寫自己的紀錄。報導稱她有 30 場認證比賽、21 場勝利，競技近十年，贏過六次 IPF 世界冠軍，兩度在 Sheffield 刷新同一份紀錄，也顯示她在這個舞台上的穩定度。\n\n值得補充的是，Sheffield 的名次看的是相對舊紀錄的百分比，而不是絕對重量，像 Lawrence 這樣只多 1kg 的紀錄，在排名上不占優勢。不確定處：報導沒有列出她的女子組最終名次，也沒有資料顯示她是否報名 11 月 21 日的 Sheffield V，本文不作推測。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Amanda Lawrence",
+          "name_zh": "Amanda Lawrence",
+          "weight_class_kg": 84,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "先前追蹤列為觀察；未見官方名單",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/amanda-lawrence-raw-squat-and-total-ipf-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-02",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "84kg",
+        "women",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "賽果為報導所載。"
+    },
+    {
+      "id": "2026-11-05-orhii-sheffield4",
+      "title": "Orhii 蹲舉 356kg 刷新 93kg 級紀錄，但兩次失敗使總和遜於預期",
+      "summary": "Russel Orhii 在 Sheffield IV 以 356kg 蹲舉刷新 93kg 級世界紀錄，總和 893.5kg；蹲舉與硬舉各漏一次最後試舉。",
+      "body_zh": "美國選手 Russel Orhii 在 2026 年 1 月 31 日的 Sheffield IV 以 93kg 級出賽，過磅 92.4kg。這是他剛升到 93kg 級不久的比賽，結果是一次耀眼的蹲舉世界紀錄，以及兩次未能完成的最後一把。他最終總和 893.5kg。\n\n蹲舉是全場的亮點。他開把 325kg，第二次直接跳到 356kg，順利完成，刷新 93kg 級世界紀錄；舊紀錄 355.5kg 是他自己在 2025 年泛美錦標賽創下的。第三次他挑戰 365.5kg，起身時卡在黏滯點，沒有通過。\n\n臥推他依序完成 195kg、200kg 與 202.5kg，三次全數成功，穩定但沒有衝擊紀錄。硬舉則是 315kg、335kg 兩次成功，最後一把 352.5kg 失敗。報導指出，由於蹲舉與硬舉各漏掉一次最後試舉，總和低於他原本的期望，三項加總為 356、202.5、335，也就是 893.5kg。\n\n報導列出他有 24 場認證比賽、20 場勝利，是兩屆 IPF 世界冠軍，並持有多項世界紀錄。他在 2025 年的泛美錦標賽已經打出 355.5kg 的蹲舉，這次再多 0.5kg，顯示他在新量級上持續進步。報導另提到，他在訓練中曾有 372.5kg 的蹲舉個人紀錄（非正式世界紀錄）和 215kg 的臥推個人紀錄，這些都是影片展示的訓練數字，並非比賽成績。\n\n同場的另一份參照是 Emil Krastev 在 93kg 級創下的 920kg 公開組紀錄，後來被 William Ball 在世錦賽以 927.5kg 超越。從 Orhii 的 356kg 蹲舉到 Krastev 與 Ball 的總和，93kg 級在這一年的強度明顯提高。\n\n不確定處：Orhii 是否參加 11 月 21 日的 Sheffield V，目前沒有官方名單可證，社群上有教練 Joey Flexx 談話的轉述，但尚未獲得確認，這裡不作為事實使用。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Russel Orhii",
+          "name_zh": "Russel Orhii",
+          "weight_class_kg": 93,
+          "sheffield_status": "none",
+          "sheffield_status_note": "先前追蹤：教練稱不打 Sheffield V（未重新驗證）",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Joey Flexx",
+          "name_zh": "Joey Flexx",
+          "note": "本名 Joseph Ferratti，Orhii 教練（先前追蹤）"
+        }
+      ],
+      "source_url": "https://fitnessvolt.com/russel-orhii-356-kg-raw-squat-ipf-world-record/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-02-02",
+      "tags": [
+        "sheffield_iv",
+        "world_record",
+        "93kg",
+        "squat",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "比賽數字皆為報導所載；Sheffield V 出賽與否未獲官方確認。"
+    },
+    {
+      "id": "2026-11-05-ball-worlds2026",
+      "title": "Ball 在 2026 世錦賽公開組首秀 927.5kg，同時破公開組與青年組 93kg 世界紀錄",
+      "summary": "20 歲的 William Ball 在立陶宛世錦賽九次試舉全中，總和 927.5kg，超越 Emil Krastev 在 Sheffield IV 創下的 920kg，成為 93kg 級公開組新紀錄。",
+      "body_zh": "20 歲的美國選手 William Ball 在 2026 年 6 月 17 日於立陶宛 Druskininkai 舉行的 IPF 世界 Classic 公開錦標賽首度登上公開組，以 93kg 級出賽，過磅 91.4kg，是這個量級裡最年輕的選手。他九次試舉全數成功，總和 927.5kg，拿下金牌，同時寫下公開組與青年組兩項世界紀錄。\n\n蹲舉從 312.5kg 開始，第二次 330kg，最後一把 335kg 是個人比賽最佳，也超過 Anatolii Novopismennyi 在 2019 年創下的青年組紀錄 331kg。\n\n臥推他一開把就是 210kg，接著 215kg，最佳成績是第三次的 217.5kg，略低於他的個人最佳，但已足夠撐起整體總和。\n\n硬舉從 345kg 起拉，第二次 367.5kg，最後一把 375kg。這次他三項最後一把全部成功，是穩定發揮的典型範例。\n\n總和 335 加 217.5 加 375，共 927.5kg，超過保加利亞選手 Emil Krastev 在 Sheffield IV 創下的 920kg 公開組紀錄。這也意味著 Sheffield 創下的紀錄，在半年內就被世錦賽的新秀超越，兩場賽事在 93kg 級的接力十分緊湊。\n\n報導說他已競技四年，有 14 場認證比賽、10 場勝利，包括 IPF 世界公開錦標賽與次青年世界冠軍。他的教練是 Evan Hawk，這一點出自 The Art of Lifting 節目簡介，並非本篇報導。\n\n附帶一個算術觀察：他以 91.4kg 過磅，離 93kg 上限還有約 1.6kg 的體重空間，報導並未討論是否調整體重策略。不確定處：Ball 是否出賽 11 月 21 日的 Sheffield V，目前沒有官方名單，追蹤清單只能將他歸為待觀察。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "William Ball",
+          "name_zh": "William Ball",
+          "weight_class_kg": 93,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "先前追蹤強證據；非官方確認",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Evan Hawk",
+          "name_zh": "Evan Hawk",
+          "note": "Ball 教練（依 The Art of Lifting 簡介）"
+        }
+      ],
+      "source_url": "https://fitnessvolt.com/william-ball-junior-world-records-2026-ipf/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-06-21",
+      "tags": [
+        "world_championships",
+        "world_record",
+        "93kg",
+        "junior",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "數字為事實；Sheffield V 出賽為推論。"
+    },
+    {
+      "id": "2026-11-05-ngoka-junior-worlds",
+      "title": "Ngoka 在世界青年賽 980.5kg 破 120kg 級青年總和紀錄，九次試舉全中",
+      "summary": "英國的 Joshua Ngoka 於南非 Sun City 世界次青年及青年錦標賽以 373kg 蹲舉、980.5kg 總和刷新 120kg 級青年世界紀錄。",
+      "body_zh": "英國選手 Joshua Ngoka 在南非 Sun City 舉行的 2026 年 IPF 世界次青年及青年 Classic 錦標賽（8 月 18 日至 29 日，成績表另寫 8 月 17 日）以 120kg 級出賽，過磅 119.6kg，九次試舉全數成功，總和 980.5kg 拿下冠軍，並刷新兩項青年世界紀錄：蹲舉與總和。報導稱他 21 歲。\n\n蹲舉開把 347.5kg，第二次直接跳到 365kg，報導認為這個加重暗示他打算挑戰紀錄，第三次他自己喊出 373kg，只用護膝、腰帶與護腕，順利鎖定。前一版紀錄 372.5kg 是他自己在 2026 年 IPF 世界 Classic 錦標賽所創，這次多了 0.5kg。\n\n臥推依序是 205kg、215kg 與 220kg，硬舉則是 340kg、372.5kg 與 387.5kg。三項最後一把加總 373、220、387.5，正好是 980.5kg，比 Nonso Chinye 在 2025 年歐洲公開賽創下的 965kg 青年紀錄多 15.5kg。\n\n報導附上完整的比賽履歷：從 2022 年起，他從英國大學錦標賽、英國青年錦標賽，一路打到世界次青年與青年賽，2023 年拿下歐洲次青年金牌；2026 年 6 月的世界 Classic 公開賽他拿到第二名，總和折合約 965kg，8 月的青年賽再提高約 15kg。這條成長曲線說明他在不到半年內，從公開組亞軍走到青年紀錄。\n\n如果與公開組比較，Etienne El Chaer 在 Sheffield IV 的 984kg 僅高出約 3.5kg，差距相當小。這是簡單的對照，並非預測。\n\n不確定處：報導在日期、國籍標示（英國或英格蘭）上有輕微不一致；Ngoka 是否出賽 11 月 21 日的 Sheffield V，目前沒有官方名單可以確認。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Joshua Ngoka",
+          "name_zh": "Joshua Ngoka",
+          "weight_class_kg": 120,
+          "sheffield_status": "official_per_prior_tracking",
+          "sheffield_status_note": "先前追蹤列官方；本批次未查證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/joshua-ngoka-raw-squat-total-ipf-junior-world-records/",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-08-30",
+      "tags": [
+        "junior_worlds",
+        "world_record",
+        "120kg",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "數字為報導所載；V 屆名單為先前追蹤。"
+    },
+    {
+      "id": "2026-11-05-ipf-sheffield2026-v",
+      "title": "IPF 總裁總結 Sheffield 2026：25 項紀錄、25 萬英鎊獎金，合約延長至 2031 年",
+      "summary": "IPF 官網聲明指 Sheffield IV 共破 25 項紀錄，16 個量級中 11 個總和紀錄被刷新；SBD 官方則公告 Sheffield V 將在 11 月 21 日於 Utilita Arena 舉行。",
+      "body_zh": "IPF 官網在 2026 年 2 月 4 日刊出 IPF 總裁 Sigurjón Pétursson 的聲明，回顧剛結束的 Sheffield IV。聲明形容這是一場「充滿興奮與頂尖表現」的賽事，並感謝選手、裝卸槓人員、媒體團隊與各國代表隊的投入。\n\n獎金方面，冠軍 Austin Perkins 與 Tiffany Chapon 各領 4 萬英鎊，整場賽事的獎金總額為 25 萬英鎊（約 34.3 萬美元）。聲明說，四屆 Sheffield 累計下來，SBD 已向選手支付超過 100 萬美元，這在力量舉項目中並不常見。\n\n紀錄方面，這屆共有 25 項紀錄被打破，其中有些不止一次被刷新。16 個量級中，有 11 個總和紀錄被改寫，包括自 2016 年以來沒有被打破的 120kg 級總和紀錄，也就是 Etienne El Chaer 的 984kg。\n\n在合作層面，總裁宣布 IPF 與 SBD 已把合約延長到 2031 年，意味著 Sheffield 至少再辦六年。他特別感謝 SBD 的 Benjamin Banks 與志工團隊，並說自己對這項延長「感到欣慰、榮幸又興奮」。聲明末尾也列出贊助與合作夥伴，包括 Eleiko 與 SBD 等。\n\n關於下一屆，SBD 官方頁面寫道，Sheffield V 國際舉重錦標賽將在 2026 年 11 月 21 日於 Utilita Arena Sheffield 舉行。這是 Sheffield 首次移到場館型體育館，地點離 SBD 總部與製造基地不遠，主辦方稱將有史上最大的舉重獎金，世界各地的選手將爭奪世界紀錄與「冠軍中的冠軍」。\n\n不確定處：目前沒有取得 Sheffield V 的正式選手名單與參賽人數，過去追蹤紀錄中提到的選手人數與首獎金額，並沒有出現在這兩個官方頁面上，因此本文不採用。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Austin Perkins",
+          "name_zh": "Austin Perkins",
+          "weight_class_kg": 74,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "Sheffield IV 冠軍",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        },
+        {
+          "name": "Tiffany Chapon",
+          "name_zh": "Tiffany Chapon",
+          "weight_class_kg": 47,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield IV 冠軍",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://www.powerlifting.sport/about-ipf/news/news-detail/sheffield-2026",
+      "source_name": "IPF 官網 / SBD 官方",
+      "source_date": "2026-02-04",
+      "tags": [
+        "sheffield_v",
+        "ipf",
+        "prize",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "官方聲明；V 屆規模細節未證實。"
+    },
+    {
+      "id": "2026-11-05-stanek-perkins-plans",
+      "title": "Joe Stanek 談 Perkins 的 Sheffield 規劃：量級、外卡與 Keenan Lee 的傷勢",
+      "summary": "The Art of Lifting 第 39 集（2026-08-17）簡介稱，Joe Stanek 與主持人討論 Perkins 今年 Sheffield 的計畫與量級、外卡人選，以及 Keenan 在 NAPF 前的訓練與傷勢。",
+      "body_zh": "2026 年 8 月 17 日，The Art of Lifting 發布第三季第 39 集，邀請 Joe Stanek 作客。節目簡介寫道，這一集回顧了 IPF 世錦賽，對今年 SBD Sheffield 的外卡可能人選發表看法，並談到他與 Austin Perkins 今年的 Sheffield 計畫，以及一位名叫 Keenan 的選手在 NAPF（泛美錦標賽）前的訓練與傷勢。節目標題直接問：「Perk 在 Sheffield 打哪個量級？」\n\n這個問題之所以有意義，是因為 Perkins 在 Sheffield IV 是以 74kg 級登場，過磅 73.3kg，總和 891.5kg 奪冠並刷新三項世界紀錄。在 Sheffield 以紀錄係數決勝的制度下，要再次保持優勢，量級選擇會直接影響他挑戰的紀錄門檻，所以這個話題格外受到關注。\n\n簡介並沒有公布答案，所以他是否宣布了量級決定，這份資料看不出來。可以確認的是，Stanek 與 Perkins 之間確實有「計畫」的合作關係，只是簡介沒有明說他是否為正式教練，這是追蹤時需要保持謹慎的地方。\n\n簡介中的 Keenan 很可能是 Keenan Lee，因為他在 Sheffield IV 的男子 DOTS 前三名中出現，但簡介沒有寫全名，所以這只是推論。外卡話題則與 10 月節目簡介呼應：Karlina Tongotea 在 10 月 5 日的節目中被提到收到外卡邀請，顯示外卡名單在 8 月到 10 月之間陸續成形。\n\n在 Sheffield V 倒數 16 天的現在，這集節目的意義在於提供了「關鍵人物在談什麼」的線索：IPF 世錦賽剛結束，選手與教練正在討論量級、外卡與備戰。不確定處：這些內容皆來自節目簡介，沒有逐字稿，Perkins 是否出賽 11 月 21 日的 Sheffield V，仍須等待官方選手名單。",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Austin Perkins",
+          "name_zh": "Austin Perkins",
+          "weight_class_kg": 74,
+          "sheffield_status": "strong_evidence",
+          "sheffield_status_note": "SBD USA 備戰貼文為強證據；本批次未重新開啟",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        },
+        {
+          "name": "Keenan Lee",
+          "name_zh": "Keenan Lee",
+          "weight_class_kg": null,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "僅簡介稱 Keenan，推測為 Keenan Lee",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（無藥物檢測以外之額外資訊；主軸為 IPF 藥檢體系）"
+        }
+      ],
+      "coaches": [
+        {
+          "name": "Joe Stanek",
+          "name_zh": "Joe Stanek",
+          "note": "可能為 Perkins 教練（推論）"
+        }
+      ],
+      "source_url": "https://shows.acast.com/the-art-of-lifting/episodes/6a7f37f483128ee3d2559ec5",
+      "source_name": "The Art of Lifting",
+      "source_date": "2026-08-17",
+      "tags": [
+        "coaching",
+        "sheffield_v",
+        "wildcard",
+        "coach_view",
+        "tested"
+      ],
+      "fact_or_inference": "inference",
+      "inference_note": "簡介為事實；教練身分、Keenan 身分與量級為推論。"
+    },
+    {
+      "id": "2026-11-05-rts-tuchscherer-rpe-chapter",
+      "title": "Tuchscherer 談 RPE：為什麼用「還剩幾下」取代百分比來安排訓練",
+      "summary": "Mike Tuchscherer（RTS）在《Reactive Training Manual》第二章說明 RPE 的定義、1–10 量表與以 RPE 自我調節（autoregulation）的做法，原文發表於 2009 年 12 月。",
+      "body_zh": "Reactive Training Systems（RTS）創辦人 Mike Tuchscherer 在《The Reactive Training Manual: Developing Your Own Custom Training Program for Powerlifting》第二章，系統性地介紹 RPE（Rate of Perceived Exertion，主觀用力程度）。這篇文章最早發表於 2009 年 12 月，elitefts 於 2022 年 9 月 30 日重新上架。對正在追蹤 Sheffield 選手備戰的讀者來說，這是理解許多美國教練「以感受調整重量」思路的基礎文本。\n\n他先定義 RPE：它是主觀衡量「這個重量此刻感覺有多重」，反映的是你當下的力量狀態，量表為 1 到 10，數字越高代表越吃力。他強調量表可以自訂，關鍵是前後一致。他的量表大致是：10 代表全力、一下都不剩；9 代表最後一下很辛苦、還剩一下；8 代表重到無法維持快速槓速、但並不掙扎，還剩 2 到 4 下；7 是「速度重量」，用最大力量推時移動很快；6 是中等力量的輕速度工作；5 是多數熱身重量；4 是恢復性訓練，通常 20 下以上，目的是促進血流而非刺激。\n\n他為何不直接用百分比？文章指出，百分比課表容易使用，但準確度會隨週期拉長而下降，因為個體差異很大：訓練歷史、快慢肌纖維比例、生病、狀態好壞、睡眠品質等，都會讓同一個百分比在不同日子的實際難度完全不同。RPE 直接以「這個重量現在感覺如何」來調節，等於自動把這些變數納入，而這正是百分比想近似的東西。\n\n實際用法是把 RPE 套在組數與次數範圍上。例如 5×5 @ RPE 8–9，意思是選一個讓你做完 5 下後，還能再做一到四下的重量。判斷時要問自己「還能再做幾下」，並且誠實：文章特別警告，無論是習慣一路拚到底的選手，還是偏保守的選手，高估自己剩餘的次數都會扭曲訓練。他也提供了範例處方，如容量日 6×3 @ 8–9、速度日 8×2 @ 6–7 再逐步加到 1×2 @ 8–9、強度日 4–5×1 @ 9–10。\n\n文中另提到他自行整理的 RPE 與百分比對照圖：約 80% 左右是產生峰值力量的區間，應限制在 90% 以上停留的時間；圖表愈靠右上（高 RPE、低次數）愈準，且只是參考，不應用來推算最大重量。這些對教練端的啟示是：RPE 讓同一份課表在選手狀態不同時自動升降，特別適合備賽期的疲勞管理。\n\n來源與不確定處：以上整理自 elitefts 頁面對該章節的內容，頁面顯示的日期為 2022-09-30、原文為 2009 年；文中一處百分比（5×5 @ 8–9 的對應值）在原頁面被截斷，本文未引用該數字。這篇是 Tuchscherer 本人的方法論，並未提及任何 Sheffield 選手，因此不能據此推斷哪位選手實際採用何種課表。",
+      "tags": [
+        "coaching",
+        "rts",
+        "rpe",
+        "autoregulation",
+        "coach_view"
+      ],
+      "source_url": "https://elitefts.com/blogs/training/rate-of-perceived-exertion-rpe",
+      "source_name": "elitefts（Mike Tuchscherer / RTS）",
+      "source_date": "2022-09-30",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "方法論文章，不針對特定選手；參考 IPF 藥檢體系選手時請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源文章的整理；未涉及特定 Sheffield 選手。"
+    },
+    {
+      "id": "2026-11-05-rts-tuchscherer-rpe-chart-fitnessvolt",
+      "title": "Tuchscherer RPE 對照表怎麼用：從 E1RM 估算到「壞日子」降重",
+      "summary": "FitnessVolt 2026-01-15 的解說文章拆解 Tuchscherer RPE 圖表，包含工作重量、E1RM 估算與疲勞日調整的實際算例。",
+      "body_zh": "FitnessVolt 在 2026 年 1 月 15 日刊出由 Tom Miller（CSCS）撰寫的《Tuchscherer RPE Chart Explained》，說明如何把 Mike Tuchscherer（RTS）整理的 RPE 圖表轉成實際槓鈴重量。文章指出，這張圖把 Borg 的 6–20 量表改寫為舉重界常用的 1–10 量表，核心概念是自我調節：依當天準備度調整重量，而不是死守課表上的百分比。這是第三方解說，不是 Tuchscherer 本人的文字，但其算例可以逐項驗算，對想實際使用的教練與選手很有參考價值。\n\n圖表的結構是：橫列為次數（1 到 10 以上），縱欄為 RPE（10 到 6.5，每 0.5 一格），每格是 1RM 的百分比。文中引用的數值包括：1 下 @ RPE 10 為 100%、@ RPE 9 為 95.5%、@ RPE 8 為 92.2%、@ RPE 7 為 89.2%；3 下 @ RPE 10 為 92.2%；5 下 @ RPE 8 為 81.1%。一個有趣的等價關係是「3 下 @ RPE 10」與「1 下 @ RPE 8」同為 92.2%。大致上，RPE 每降一級或次數每多一下，百分比下降約 2 到 3%。\n\n文章給出三種用法。第一，找工作重量：深蹲 1RM 400 磅、要做 5 下 @ RPE 8，查表得 81.1%，即 324 磅，湊整為 325 磅。第二，估算 E1RM：315 磅做 3 下 @ RPE 9，對應 89.2%，推得約 353 磅。第三，事後判斷 RPE：用實際重量除以 1RM，再到該次數那一列找最接近的百分比。\n\n最貼近教練現場的是「壞日子」的調整範例：原定 3×3 @ RPE 8、345 磅（1RM 400 磅），但第一組就感覺到 RPE 9，代表當天有效最大值約 387 磅，因此後續工作重量調降到約 335 磅。四週區塊追蹤的範例也說明：5 下的重量由 300 磅升到 315 磅，推算 E1RM 約從 370 升到 388，而第三週在 RPE 7.5 下的進步，顯示「感覺變輕」同樣是有效的進步訊號。\n\n文章也提醒常見誤區：把 RPE 當成精確值、跳過校準、忽略組間疲勞、套用在 10 下以上的組，或用在孤立動作。它認為有經驗的選手在複合動作上的 RPE 誤差約 0.5 級，新手常差 1 到 2 級；硬舉可能比圖表下降得更陡（例如 RPE 8 的單下可能接近 90% 而非 92%）。多數有效訓練落在 RPE 7–9，通常一組頂組 RPE 8–9 加上 RPE 7–8 的回退組。\n\n來源與不確定處：作者估計的誤差範圍並未附研究出處；文中對 Tuchscherer 個人成績的描述屬文章自述，未經獨立查證。文章對備賽期（peaking）只說 RPE 訓練在疲勞管理上「表現出色」，並無專門的峰值課表，因此不能把本文視為完整的 RTS 備賽方案。",
+      "tags": [
+        "coaching",
+        "rts",
+        "rpe",
+        "e1rm",
+        "coach_view"
+      ],
+      "source_url": "https://fitnessvolt.com/rpe-training/guides/tuchscherer-chart-explained",
+      "source_name": "FitnessVolt（Tom Miller）",
+      "source_date": "2026-01-15",
+      "content_kind": "coach_view",
+      "tested_status": "tested",
+      "tested_note": "方法論文章，不針對特定選手；參考 IPF 藥檢體系選手時請另見各選手條目",
+      "athletes": [],
+      "coaches": [
+        {
+          "name": "Mike Tuchscherer",
+          "name_zh": "Mike Tuchscherer",
+          "note": "Reactive Training Systems 創辦人；方法論作者"
+        }
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "內容為來源文章的整理；未涉及特定 Sheffield 選手。"
+    }
+  ],
+  "watchlist": [
+    "Austin Perkins",
+    "William Ball",
+    "Evan Hawk",
+    "Joey Flexx",
+    "Joe Stanek",
+    "Karlina Tongotea",
+    "Joshua Ngoka"
+  ],
+  "gaps": [
+    "Sheffield V 官方選手名單尚未取得；各選手 V 屆狀態皆為追蹤推測",
+    "播客頁面僅有節目簡介、無逐字稿，教練條目只依簡介整理",
+    "coach_view 僅新增 2 篇：Hawk、Flexx、Stanek、Cano 等教練目前找到的公開頁面（Acast／Mass-Lift／KOTL）只有一兩句節目簡介，沒有逐字稿或長文，未硬寫成長文；待有實質文字來源再補"
+  ],
+  "schema_note": "content_kind=news|coach_view; tested_status=tested|enhanced；本批次主軸為 IPF 藥檢體系選手"
+}

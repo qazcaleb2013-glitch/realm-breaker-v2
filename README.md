@@ -1,1 +1,113 @@
-# strength-training-log
+# 力量課表
+
+力量訓練學生端的 Web 原型（Traditional Chinese UI）。學生看今日課表、記錄每一組、填體重和準備度；系統用可解釋規則引擎提出調整，不靠模型決定重量。
+
+本系統是訓練管理工具，不提供醫療診斷或治療建議。
+
+規則版本：**v0.4**。
+
+## 啟動
+
+```bash
+npm install
+npm test
+npm run dev
+```
+
+瀏覽器打開 [http://127.0.0.1:4317](http://127.0.0.1:4317)。
+
+資料存在本機 `data/db.json`（第一次啟動會從 seed 建立）。不需要資料庫服務。頁面上的「重置」會回到示範日。
+
+學生註冊環境變數：`STUDENT_INVITE_CODE`（邀請碼；未設定則關閉註冊）、`STUDENT_EMAIL_ALLOWLIST`（逗號分隔的允許 Email；也可在 `data/db.json` 加 `allowedEmails` 陣列）。
+
+## 示範帳號
+
+| 角色 | 姓名 | 帳號 | 密碼 |
+| --- | --- | --- | --- |
+| 學生 | 仲哲（試算表匯入） | `student@demo.local` | `student123` |
+| 學生 | 冠霖（舊課表匯入） | `guanlin@demo.local` | `guanlin123` |
+| 教練 | King | `coach@demo.local` | `coach123` |
+
+密碼是明碼，只給這個示範用。
+
+## 示範課表（仲哲）
+
+仲哲的歷史與今日課表來自 Google 試算表「仲哲」（凍結於 `data/imports/zhongzhe-history.json`）。分頁對應：橋接週期→gpp_bridge、高容量耐受→high_volume、綜合力量補全→strength_completion、基礎力量穩態／工作表8／全民運→base_strength、工作表9→傷後橋接。今日課表延續「全民運」最近一堂有主項重量的課。訓練日期多為依順序推估；身體數據取自「身體紀錄／meta」。
+
+重新匯入：把分頁 CSV 放到 `data/imports/raw-zhongzhe/` 後執行 `npx vite-node scripts/import-zhongzhe.ts`。
+
+## 建議怎麼點
+
+1. 用學生帳號進入「今日課表」。
+2. 體重和四項 1–5 分可以記，也可以稍後再填。準備度僅紀錄、不限制當日重量。
+3. 背蹲是容量課：做完最少 4 組後，若 RPE 仍低於目標，可再加到最多 6 組（R-ACC-RANGE）。臥推是強度／技術，組數固定，不加組。
+4. 主項第 1 個正式組若 RPE 高於目標，後續組 −3%（R-SD-OVERSHOOT）。任一動作第 1 個正式組若 RPE ≤ 目標 − 1.0，後續組 +3%，且不超過區間上限（R-SD-UNDERSHOOT）。熱身組請關掉「正式組」。
+5. 若前段組已經達到目標 RPE，會建議停掉剩餘組（R-SD-STOP）。可以採用，也可以拒絕。
+6. 按「拒絕並通知教練」後，該筆標成 `rejected_by_student`，仍可繼續記錄。
+7. 登出，改用教練帳號。站內通知會列出拒絕內容（Email／LINE 尚未接上）。教練可以改今日處方（含組數模式），並核准下一堂草稿。
+8. 完成組數多於預設且最後正式組達區間上限，下一堂草稿是 +5%（R-B-PLUS5）。若該主項在 D2 的 RPE ≥ 8，會被截成 +2.5%（R-D2CAP）。準備度不再截斷這份草稿。
+
+## 進度頁（`/student/progress`）
+
+學生頁頂端可切換「今日課表 ↔ 進度」。進度頁由 `GET /api/student/progress` 提供，全部用純函式（`src/lib/progress/analytics.ts`，測試在 `analytics.test.ts`）從紀錄推算：
+
+- **初始成績**：seed 裡的 `baselines`（仲哲由試算表首段推估 e1RM；冠霖同理）。
+- **各期成績**：依區塊＋時期分段，取正式組最佳 e1RM 與最重一組。
+- **力量穩態評估**：近 2 週最佳 e1RM 對比前 2 週（≥ +1% 上升、≤ −2% 下滑），PR＝高於更早紀錄與初始成績；基礎力量穩態以 12 週為上限。
+- **每週訓練量**：ISO 週的正式組噸位（重量×次數）與組數。
+- **訓練曲線**：每堂噸位＋平均 RPE。**進步曲線**：每週最佳 e1RM，虛線為初始成績。
+- e1RM＝重量 ×（1 +（次數 + (10 − RPE)）/ 30），只算背蹲／槓鈴臥推／硬舉本體，超過 12 次不估。
+
+仲哲示範資料由 `src/lib/seed-zhongzhe.ts` 讀取凍結 JSON；冠霖見下方「冠霖舊課表匯入」。重置會重建這些紀錄。
+
+## 規則引擎
+
+純函式在 `src/lib/rules/engine.ts`，測試在 `src/lib/rules/engine.test.ts`。
+
+處方欄位是 `load_range_min`–`load_range_max`，加上 `volumeMode`：
+
+- **anchored（強度／技術）**：重量區間；組數固定為 `default_sets`，不加組。
+- **capacity（容量課）**：重量區間；`default_sets` 是最少組數。做完後若 RPE 仍低於目標，可再加到 `max_extra_sets`（R-ACC-RANGE）。3mrs 不加組。RPE 爬升或提前達標時，仍用 R-SD-STOP 建議停掉剩餘組。
+
+判斷順序（下一堂，規則 B）：
+
+1. **過重** → 維持（0%），不自動降重。過重＝最後正式組 RPE ≥ 目標＋1，或任一正式組次數少於處方。
+2. **達區間上限且完成組數 > 預設組數** → +5%。達上限＝最後正式組重量 ≥ `load_range_max`。
+3. 其餘已完成訓練 → +2.5%。未做完且未採用提前停組 → 維持。
+4. 主項在技術／D2 日、任一正式組 RPE ≥ 8 時，R-D2CAP 把 +5% 截成 +2.5%。準備度不參與這一步。
+
+當日另外有：主項第 1 個正式組超標 −3%、任一動作第 1 個正式組偏低 +3%（不超過區間上限）、提前達標停組、容量課加組、3mrs 品質不合格即結束。3mrs 不拿來改其他主項的重量。建議重量四捨五入到 1.25 kg。
+
+## English
+
+Student/coach demo for a strength log. Rules are **v0.4**: readiness is log-only, loads are ranges, days are either anchored sets or capacity sets, and a clearly easy first work set suggests +3% up to the range max. `npm install && npm test && npm run dev`, then open port **4317**. Credentials are in the table above. The rule engine is pure TypeScript and covered by Vitest. No external services.
+
+
+## 冠霖舊課表匯入
+
+來源：Google 試算表「冠霖」（`18NzdiCzRSA_Zg3jzkIDNd8KeLoS35_AEURHbtWzx4Bs`）。各分頁原始 CSV 在 `data/imports/raw/`，解析結果凍結在 `data/imports/guanlin-history.json`，seed 直接讀 JSON（執行時不呼叫 Google，Vercel `/tmp` 冷啟動也有歷史）。舊的 `db.json` 若沒有冠霖，讀取時會自動補上，不動仲哲的紀錄。「基礎力量穩態 冠霖」尚未匯入。
+
+重新匯入：更新 `data/imports/raw/*.csv` 後執行 `npx vite-node scripts/import-guanlin.ts`。
+
+- **匯入分頁**（依分頁順序視為時間順序，每頁一段「舊課表 第 n 段」）：工作表1–6、不要尻太多天、還是不能尻太多次、人妻系列、少婦系列、恢復練、大跳一場、哈梅內衣的天堂生活、工作表14。
+- **略過**：備賽（只有表頭）。體成分紀錄只有一筆（8/24：體重 88.7、腰圍 85、睡眠 8），匯成最後一堂的準備度與學員體重；HRV／心跳／握力未記錄存 0。
+
+解析規則（`src/lib/imports/sheet-log-parser.ts`，測試用真實列 `sheet-log-parser.test.ts`）：
+
+1. 含「組數」的列是表頭，依表頭找 動作／組數／次數／重量／RPE／備註 欄（各頁欄序不同；沒有「動作」欄名時取組數左邊一欄）。每個表頭開新的一週。
+2. 動作欄左側的日標籤（1、2、Day1…）變了就開新的一堂；沒有日標籤的分頁以空白列切課。動作欄空白的續行沿用上一個動作。
+3. 一個表頭區塊內若課表循環（第一堂的前三個動作再次出現），依循環長度切成多週。
+4. 重量：`150 145 145` 一組一個；`100 90*3` 表示 90 做 3 組；`180-190` 是處方區間，取中；`*0.85` 為同動作上一個重量 × 85%（`*.08` 視為 0.8）；重量少於組數時沿用最後一個；文字（負重、遞增組、輕量充血）無法解析→重量存 0、備註「未記重量」。
+5. 次數取開頭數字（`6+`→6、`5-6`→5）；`1分鐘`、`Amrap` 等略過。RPE：`Rpe6`→6、`5-6`→5.5、`6+`→6.5、`6-`→5.5、`目標9`→9；未填存 0（e1RM 視為 RIR 0，偏保守；平均 RPE 不計入）。
+6. 日期：原表沒有日期。最後一週排在本週前一週，往回每週 7 天，週內課平均排開；進度頁標示「日期依匯入順序推估」。
+7. 時期：依該頁主項平均次數推估（≥7.5 高容量耐受、≤4.5 綜合力量補全、其餘基礎力量穩態；恢復練＝GPP 橋接）。
+8. 主項（e1RM 進步曲線）只認：深蹲／背蹲／低槓深蹲／低槓蹲 → 蹲；臥推／賽推 → 臥推；硬舉／傳統硬舉／相撲硬舉／相撲 → 硬舉。高槓、暫停、SSB、窄距、Spoto、RDL、直腿等變化式不算（仍算進訓練量）。
+9. 初始成績：每項在最早出現那段的最佳 e1RM（推估，非實測）。今日課表：延續最後一堂有重量的課，規則引擎不變。
+
+## 比賽行事曆與提醒
+
+- 學生：頂端「今日課表／進度／**行事曆**」→ `/student/calendar`。月曆標記比賽，點日期新增／編輯／刪除（名稱、日期必填；時間、地點、備註選填），提醒預設前 7 天／前 1 天／當天，可改。今日課表上方顯示最近比賽「還有 N 天」與到期提醒。
+- 教練：教練帳號登入後進 `/coach/calendar`，列出所有學員即將比賽與今日提醒。
+- 資料：`db.competitions[]` `{ id, studentId, name, date, time?, location?, notes?, remindDaysBefore: number[], acknowledged?: number[], createdAt, updatedAt? }`。
+- API：`GET/POST /api/student/competitions`、`PUT/DELETE /api/student/competitions/:id`（PUT `{acknowledge:true}` 標記今日提醒已讀）、`GET /api/coach/competitions[?all=1]`、`GET /api/reminders/due[?date=YYYY-MM-DD]`（學生 session 只回自己；教練 session 或 `REMINDER_TOKEN` 回全部，`coach.items` 彙總）。目前沒有寄信，供排程輪詢後由 bot 通知。
+- 注意：Vercel 上資料存在 `/tmp`，冷啟動會重置。
