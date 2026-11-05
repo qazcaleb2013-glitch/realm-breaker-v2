@@ -1,0 +1,310 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { platesPerSide, plateColor } from "@/lib/plates";
+import {
+  FEEL_OPTIONS,
+  RIR_OPTIONS,
+  SPEED_OPTIONS,
+  checkRpe,
+  type RirKey,
+} from "@/lib/rpe-check";
+import { formatKg } from "@/lib/labels";
+
+/** 快速 RPE：憑體感點一下。拿不準時按「不確定」開三維確認。 */
+const QUICK_RPE = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+
+export function RpePicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (rpe: string) => void;
+}) {
+  const [helperOpen, setHelperOpen] = useState(false);
+  const current = Number(value);
+  // 舊資料或預設值可能低於 5（例如熱身），保留在清單裡
+  const options = QUICK_RPE.includes(current) || !Number.isFinite(current)
+    ? QUICK_RPE
+    : [current, ...QUICK_RPE];
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-baseline justify-between">
+        <span className="text-sm">RPE · 憑體感點一下</span>
+        <button
+          type="button"
+          className="h-9 px-1 text-sm text-brand underline-offset-4 hover:underline"
+          aria-expanded={helperOpen}
+          onClick={() => setHelperOpen((open) => !open)}
+        >
+          {helperOpen ? "收起" : "不確定？"}
+        </button>
+      </div>
+      <div role="radiogroup" aria-label="RPE" className="grid grid-cols-6 gap-1.5">
+        {options.map((option) => {
+          const selected = current === option;
+          return (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              onClick={() => onChange(String(option))}
+              className={`h-11 rounded-lg border text-sm tabular-nums ${
+                selected
+                  ? "border-brand bg-brand/15 font-semibold text-foreground"
+                  : "border-border text-muted-foreground"
+              }`}
+            >
+              {formatKg(option)}
+            </button>
+          );
+        })}
+      </div>
+      {helperOpen ? (
+        <RpeHelper
+          onDone={(rpe) => {
+            onChange(String(rpe));
+            setHelperOpen(false);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** 三維確認：體感 → 速度 → 次數，依序出現。最終 RPE 以體感為準。 */
+function RpeHelper({ onDone }: { onDone: (rpe: number) => void }) {
+  const [feel, setFeel] = useState<number | null>(null);
+  const [speed, setSpeed] = useState<number | null>(null);
+  const [rir, setRir] = useState<RirKey | null>(null);
+  const result = feel != null && speed != null && rir != null ? checkRpe(feel, speed, rir) : null;
+
+  return (
+    <div className="grid gap-3 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
+      <Step no={1} title="主觀體感" hint="不要想次數，憑感覺是 RPE 幾？">
+        <div role="radiogroup" aria-label="主觀體感" className="grid grid-cols-6 gap-1.5">
+          {FEEL_OPTIONS.map((option) => (
+            <Choice
+              key={option}
+              selected={feel === option}
+              onClick={() => {
+                setFeel(option);
+                setSpeed(null);
+                setRir(null);
+              }}
+            >
+              {option}
+            </Choice>
+          ))}
+        </div>
+      </Step>
+
+      {feel != null ? (
+        <Step no={2} title="客觀速度" hint="最後一下的速度">
+          <div role="radiogroup" aria-label="最後一下的速度" className="grid gap-1.5">
+            {SPEED_OPTIONS.map((option) => (
+              <Choice
+                key={option.rpe}
+                selected={speed === option.rpe}
+                align="left"
+                onClick={() => {
+                  setSpeed(option.rpe);
+                  setRir(null);
+                }}
+              >
+                <span className="mr-2 tabular-nums text-muted-foreground">{option.rpe}</span>
+                {option.label}
+              </Choice>
+            ))}
+          </div>
+        </Step>
+      ) : null}
+
+      {speed != null ? (
+        <Step no={3} title="保留次數" hint="還能再做幾下？">
+          <div role="radiogroup" aria-label="保留次數" className="grid grid-cols-4 gap-1.5">
+            {RIR_OPTIONS.map((option) => (
+              <Choice key={option.key} selected={rir === option.key} onClick={() => setRir(option.key)}>
+                {option.label}
+              </Choice>
+            ))}
+          </div>
+        </Step>
+      ) : null}
+
+      {result ? (
+        <div
+          className={`rounded-lg p-3 text-sm ring-1 ${
+            result.consistent ? "bg-sky-400/10 ring-sky-400/40" : "bg-orange-400/10 ring-orange-300/50"
+          }`}
+          role="status"
+        >
+          <p className="font-semibold">
+            {result.consistent ? "三維一致" : "三維不一致"} · RPE {result.rpe}
+          </p>
+          <p className="mt-1 text-muted-foreground">{result.message}</p>
+          {!result.consistent ? (
+            <p className="mt-1 text-xs text-muted-foreground">以體感為準。可以在備註寫下原因，教練會看到。</p>
+          ) : null}
+          <button
+            type="button"
+            className="mt-3 h-11 w-full rounded-lg bg-brand text-sm font-semibold text-black"
+            onClick={() => onDone(result.rpe)}
+          >
+            用 RPE {result.rpe}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Step({
+  no,
+  title,
+  hint,
+  children,
+}: {
+  no: number;
+  title: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm">
+        <span className="mr-2 inline-flex size-5 items-center justify-center rounded-full bg-white/15 text-xs tabular-nums">
+          {no}
+        </span>
+        <span className="font-medium">{title}</span>
+        <span className="ml-2 text-xs text-muted-foreground">{hint}</span>
+      </p>
+      {children}
+    </div>
+  );
+}
+
+function Choice({
+  selected,
+  onClick,
+  align = "center",
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  align?: "center" | "left";
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={selected}
+      onClick={onClick}
+      className={`min-h-11 rounded-lg border px-2 text-sm ${align === "left" ? "text-left" : ""} ${
+        selected ? "border-brand bg-brand/15 font-semibold" : "border-border text-muted-foreground"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** 每邊槓片（比賽槓 20 kg + 卡扣 2.5 kg）。 */
+export function PlateHint({ loadKg }: { loadKg: number }) {
+  const result = platesPerSide(loadKg);
+  if (!result) return null;
+  return (
+    <div className="flex items-center gap-3 text-xs text-muted-foreground" aria-live="polite">
+      <div className="flex items-center gap-0.5" aria-hidden="true">
+        <span className="h-1.5 w-4 rounded-sm bg-white/40" />
+        {result.perSide.map((plate, index) => (
+          <span
+            key={`${plate}-${index}`}
+            className="rounded-sm ring-1 ring-black/30"
+            style={{
+              width: plate >= 10 ? 7 : 5,
+              height: Math.max(12, Math.min(36, 12 + plate)),
+              background: plateColor(plate),
+            }}
+          />
+        ))}
+      </div>
+      <span>
+        {result.perSide.length === 0 ? "空槓 + 卡扣" : `每邊 ${result.perSide.map(formatKg).join(" · ")}`}
+        {result.exact ? "" : `（湊不到，最接近 ${formatKg(result.totalKg)}）`}
+        <span className="ml-1 opacity-70">· 20 kg 槓 + 卡扣</span>
+      </span>
+    </div>
+  );
+}
+
+const ACCESSORY_REST_SECONDS = 90;
+
+function formatClock(totalSeconds: number): string {
+  const sign = totalSeconds < 0 ? "-" : "";
+  const abs = Math.abs(Math.floor(totalSeconds));
+  return `${sign}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, "0")}`;
+}
+
+/**
+ * 休息計時。主項：只往上數、不限時（磷酸肌酸恢復因人而異）。
+ * 輔助項：倒數提醒，時間到震動一次。
+ */
+export function RestTimer({
+  since,
+  isMainLift,
+}: {
+  /** 上一組完成時間（ISO） */
+  since: string;
+  isMainLift: boolean;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const [buzzed, setBuzzed] = useState(false);
+  const elapsed = Math.max(0, Math.floor((now - new Date(since).getTime()) / 1000));
+  const remaining = ACCESSORY_REST_SECONDS - elapsed;
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (isMainLift || buzzed || remaining > 0 || elapsed > ACCESSORY_REST_SECONDS + 5) return;
+    try {
+      navigator.vibrate?.([200, 100, 200]);
+    } catch {
+      /* not supported */
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot flag after the vibration fires
+    setBuzzed(true);
+  }, [isMainLift, buzzed, remaining, elapsed]);
+
+  // 超過 30 分鐘視為已離開，不顯示
+  if (elapsed > 30 * 60) return null;
+
+  if (isMainLift) {
+    return (
+      <p className="mt-3 flex items-center justify-between rounded-xl bg-white/[0.04] px-3 py-2.5 text-sm ring-1 ring-white/10" role="timer">
+        <span className="text-muted-foreground">已休息 · 主項不限時</span>
+        <span className="font-semibold tabular-nums">{formatClock(elapsed)}</span>
+      </p>
+    );
+  }
+  const done = remaining <= 0;
+  return (
+    <p
+      className={`mt-3 flex items-center justify-between rounded-xl px-3 py-2.5 text-sm ring-1 ${
+        done ? "bg-brand/15 ring-brand/60" : "bg-white/[0.04] ring-white/10"
+      }`}
+      role="timer"
+    >
+      <span className={done ? "font-medium" : "text-muted-foreground"}>
+        {done ? "休息時間到，可以做下一組" : `休息提醒 · ${ACCESSORY_REST_SECONDS} 秒`}
+      </span>
+      <span className="font-semibold tabular-nums">{formatClock(done ? elapsed : remaining)}</span>
+    </p>
+  );
+}
