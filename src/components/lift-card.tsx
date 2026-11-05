@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AdjustmentCard } from "@/components/adjustment-card";
+import { PlateHint, RestTimer, RpePicker } from "@/components/set-tools";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,8 +13,6 @@ import {
 } from "@/lib/labels";
 import type { SetLog } from "@/lib/domain";
 import type { LiftView } from "@/lib/session-view";
-
-const RPE_OPTIONS = Array.from({ length: 13 }, (_, index) => 4 + index * 0.5);
 
 export function LiftCard({
   lift,
@@ -50,6 +49,10 @@ export function LiftCard({
   const prescription = lift.prescription;
   const sameDay = lift.adjustments.filter((item) => item.scope === "same_day");
   const nextSession = lift.adjustments.filter((item) => item.scope === "next_session");
+  const lastSetAt = lift.sets.reduce<string | null>(
+    (latest, set) => (latest == null || set.completedAt > latest ? set.completedAt : latest),
+    null,
+  );
   const accent =
     prescription.scheme === "3mrs"
       ? "border-l-brand"
@@ -141,6 +144,10 @@ export function LiftCard({
           </ul>
         )}
       </div>
+
+      {mode === "student" && lastSetAt && canLogAnotherSet(lift) ? (
+        <RestTimer key={lastSetAt} since={lastSetAt} isMainLift={prescription.isMainLift} />
+      ) : null}
 
       {mode === "student" && onLog ? (
         canLogAnotherSet(lift) ? (
@@ -322,7 +329,7 @@ function SetForm({
         <h4 className="text-sm font-medium">記錄第 {next.setNo} 組</h4>
         {extraHint ? <p className="text-xs text-muted-foreground">{extraHint}</p> : null}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mt-3 grid grid-cols-2 gap-3">
         <label className="grid gap-1.5 text-sm">
           <span>重量（kg）</span>
           <Input
@@ -343,20 +350,14 @@ function SetForm({
             required
           />
         </label>
-        <label className="col-span-2 grid gap-1.5 text-sm sm:col-span-1">
-          <span>RPE</span>
-          <select
-            value={rpe}
-            onChange={(event) => setRpe(event.target.value)}
-            className="h-11 rounded-lg border border-input bg-card px-2.5 text-base"
-          >
-            {RPE_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
-        </label>
+      </div>
+      {lift.prescription.isMainLift ? (
+        <div className="mt-2">
+          <PlateHint loadKg={Number(load)} />
+        </div>
+      ) : null}
+      <div className="mt-3">
+        <RpePicker value={rpe} onChange={setRpe} />
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
