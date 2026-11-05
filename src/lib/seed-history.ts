@@ -29,6 +29,7 @@ const SCHEME: Record<Phase, { reps: number; sets: number; rpe: number }> = {
   high_volume: { reps: 8, sets: 5, rpe: 7 },
   strength_completion: { reps: 5, sets: 5, rpe: 8 },
   base_strength: { reps: 5, sets: 4, rpe: 8 },
+  peak: { reps: 2, sets: 3, rpe: 8.5 },
 };
 
 /** 每週目標 e1RM（kg）。基礎力量穩態仍緩慢上升。 */

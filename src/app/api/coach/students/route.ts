@@ -22,6 +22,7 @@ export async function GET() {
         name: s.name,
         email: db.users.find((u) => u.studentId === s.id)?.email ?? null,
         sheet: s.sheet ?? null,
+        coachNote: s.coachNote ?? null,
         today: db.days.find((d) => d.studentId === s.id)?.blockName ?? null,
       })),
   );

@@ -6,7 +6,8 @@ export type Phase =
   | "gpp_bridge"
   | "high_volume"
   | "strength_completion"
-  | "base_strength";
+  | "base_strength"
+  | "peak";
 export type Scheme = "standard" | "3mrs";
 
 export type AdjustmentStatus =
@@ -40,6 +41,13 @@ export interface Student {
   profile?: StudentProfile;
   /** 連結的 Google 試算表課表（雙向同步）。 */
   sheet?: StudentSheetLink;
+  /** 教練提醒：顯示在學生課表最上方，直到教練修改或清除 */
+  coachNote?: CoachNote;
+}
+
+export interface CoachNote {
+  text: string;
+  updatedAt: string;
 }
 
 export interface StudentSheetLink {

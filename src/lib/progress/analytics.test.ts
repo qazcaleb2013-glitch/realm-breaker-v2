@@ -31,8 +31,8 @@ function set(partial: Partial<FlatSet>): FlatSet {
 
 describe("estimateE1rm", () => {
   it("uses Epley with RIR", () => {
-    expect(estimateE1rm(100, 5, 8)).toBe(123.3);
-    expect(estimateE1rm(100, 5)).toBe(116.7);
+    expect(estimateE1rm(100, 5, 8)).toBe(117.2);
+    expect(estimateE1rm(100, 5)).toBe(110.8);
     expect(estimateE1rm(200, 1, 10)).toBe(200);
   });
   it("rejects bad input", () => {

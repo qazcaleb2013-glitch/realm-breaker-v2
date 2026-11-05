@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
-import type { StudentSheetLink } from "@/lib/domain";
+import type { CoachNote, StudentSheetLink } from "@/lib/domain";
 import { formatTaipeiDateTime } from "@/lib/labels";
 
 type Row = {
@@ -12,6 +12,7 @@ type Row = {
   name: string;
   email: string | null;
   sheet: StudentSheetLink | null;
+  coachNote: CoachNote | null;
   today: string | null;
 };
 type ListResponse = { students: Row[]; sheetsConfigured: boolean };
@@ -241,6 +242,7 @@ export function CoachStudents() {
                   </div>
                 </div>
               ) : null}
+              <NoteEditor studentId={student.id} initial={student.coachNote?.text ?? ""} />
             </li>
           ))}
           {data.students.length === 0 ? <li className="text-sm text-muted-foreground">還沒有學生。</li> : null}
@@ -409,5 +411,51 @@ function Field({
         className="h-11 md:text-base"
       />
     </label>
+  );
+}
+
+/** 教練提醒：顯示在學生課表最上方。 */
+function NoteEditor({ studentId, initial }: { studentId: string; initial: string }) {
+  const [text, setText] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/coach/note", { method: "POST", body: JSON.stringify({ studentId, text }) });
+      setSaved(text.trim());
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "儲存失敗");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const id = `note-${studentId}`;
+  return (
+    <div className="grid w-full gap-2">
+      <label htmlFor={id} className="text-xs text-muted-foreground">
+        給學生的提醒（顯示在他課表最上方，清空＝不顯示）
+      </label>
+      <textarea
+        id={id}
+        value={text}
+        maxLength={500}
+        rows={2}
+        onChange={(event) => setText(event.target.value)}
+        className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm leading-6 outline-none focus:border-brand/60"
+        placeholder="例如：今天容量日，頂組照 RPE 抓重量，不要追。"
+      />
+      <div className="flex items-center justify-end gap-3">
+        {error ? <span className="text-xs text-destructive">{error}</span> : null}
+        {text.trim() === saved && saved ? <span className="text-xs text-muted-foreground">已顯示給學生</span> : null}
+        <Button type="button" variant="outline" className="h-9" disabled={busy || text.trim() === saved} onClick={() => void save()}>
+          {busy ? "儲存中…" : "儲存提醒"}
+        </Button>
+      </div>
+    </div>
   );
 }
