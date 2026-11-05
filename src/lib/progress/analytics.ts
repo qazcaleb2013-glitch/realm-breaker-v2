@@ -26,16 +26,19 @@ export function mainLiftOf(exercise: string): MainLift | null {
 }
 
 /**
- * e1RM：Epley 公式，並把 RPE 換成保留次數（RIR = 10 − RPE）加進次數。
- * e1RM = 重量 × (1 + (次數 + RIR) / 30)。單次 RPE 10 即為重量本身。
+ * e1RM：Epley 公式，並把 RPE 換成保留次數（RIR = 10 − RPE）加進次數，再乘 0.95 修正（Epley 在低 RPE 時偏高）。
+ * e1RM = 重量 × (1 + (次數 + RIR) / 30) × 0.95。單次 RPE 10 即為重量本身。
  * 超過 12 次或缺 RPE 時精度很差，回傳 null。
  */
+/** 教練設定的 e1RM 修正係數 */
+export const E1RM_CORRECTION = 0.95;
+
 export function estimateE1rm(loadKg: number, reps: number, rpe?: number | null): number | null {
   if (!(loadKg > 0) || !(reps >= 1) || reps > 12) return null;
   const rir = typeof rpe === "number" && rpe >= 5 && rpe <= 10 ? 10 - rpe : 0;
   const total = reps + rir;
   if (total <= 1) return loadKg;
-  return Math.round(loadKg * (1 + total / 30) * 10) / 10;
+  return Math.round(loadKg * (1 + total / 30) * E1RM_CORRECTION * 10) / 10;
 }
 
 export interface FlatSet {

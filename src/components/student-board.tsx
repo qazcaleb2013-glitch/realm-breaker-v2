@@ -9,7 +9,7 @@ import { LiftCard } from "@/components/lift-card";
 import { ProfileGate, type ProfileResponse } from "@/components/profile-gate";
 import { ReadinessPanel } from "@/components/readiness-panel";
 import { api } from "@/lib/api-client";
-import { MEDICAL_DISCLAIMER } from "@/lib/labels";
+import { MEDICAL_DISCLAIMER, formatTaipeiDateTime } from "@/lib/labels";
 import {
   PENDING_PREFIX,
   applyPendingSets,
@@ -301,6 +301,20 @@ export function StudentBoard() {
             {error}
           </p>
         ) : null}
+        {data?.coachNote ? (
+          <section
+            className="grid gap-2 rounded-2xl bg-brand/10 px-5 py-4 ring-1 ring-brand/50 lg:col-span-2"
+            aria-label="教練提醒"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-semibold text-brand">教練提醒</span>
+              <span className="text-xs text-muted-foreground">
+                {data.coach.name} · {formatTaipeiDateTime(data.coachNote.updatedAt)}
+              </span>
+            </div>
+            <p className="text-[15px] leading-7 whitespace-pre-line">{data.coachNote.text}</p>
+          </section>
+        ) : null}
         {data && (!online || pending.length > 0 || syncNote) ? (
           <div
             className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm ring-1 lg:col-span-2 ${
@@ -354,13 +368,19 @@ export function StudentBoard() {
             </div>
             <section className="ios-stagger grid gap-4">
               <div className="glass-card px-5 py-4">
-                <p className="text-sm font-medium">
-                  {data.day.blockName} · W{data.day.weekNo} D{data.day.dayNo} · {data.day.phaseLabel}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md px-2 py-1 font-mono text-[11px] font-bold tracking-wider text-brand ring-1 ring-brand">
+                    {data.day.phaseLabel}
+                  </span>
+                  <span className="font-mono text-xs text-muted-foreground">
+                    W{data.day.weekNo} · D{data.day.dayNo}
+                  </span>
+                </div>
+                <h2 className="mt-2 text-2xl font-bold leading-snug tracking-tight">{data.day.blockName}</h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  教練 {data.coach.name} · 規則 {data.ruleVersion}
+                  教練 {data.coach.name}
                   {data.day.isD2Day
-                    ? " · 本堂是技術／D2 日。主項任一正式組 RPE ≥ 8 時，該主項下週進階上限 2.5%（R-D2CAP）。"
+                    ? " · 本堂是技術／D2 日。主項任一正式組 RPE ≥ 8 時，該主項下週進階上限 2.5%。"
                     : ""}
                 </p>
                 {profile && !profile.complete ? (
@@ -368,9 +388,6 @@ export function StudentBoard() {
                     個人資料尚缺 {profile.missing.length} 項 · 前往設定
                   </a>
                 ) : null}
-                <p className="mt-2 text-sm">
-                  晨間數據僅紀錄、不限制當日重量。重量以區間開立，可在區間內自選。
-                </p>
               </div>
               {view.lifts.map((lift) => (
                 <LiftCard

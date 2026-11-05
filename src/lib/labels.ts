@@ -17,10 +17,11 @@ export const READINESS_ELEMENTS = [
 ] as const;
 
 export const PHASE_LABEL: Record<Phase, string> = {
-  gpp_bridge: "體能／GPP 橋接",
-  high_volume: "高容量耐受",
-  strength_completion: "綜合力量補全",
-  base_strength: "基礎力量穩態",
+  gpp_bridge: "橋接週期（體能週期）",
+  high_volume: "高容量耐受週期",
+  strength_completion: "綜合力量補全週期",
+  base_strength: "基礎力量穩態週期",
+  peak: "Peak（波形疊量週期）",
 };
 
 export const RULE_LABEL: Record<RuleId, string> = {
