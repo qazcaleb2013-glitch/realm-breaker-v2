@@ -39,6 +39,8 @@ export interface RbExercise {
   lastLoadKg: number | null;
   lastRpe: number | null;
   lastTargetRpe: number | null;
+  /** 在試算表上的位置（寫回用）：row 從 1 起，欄號從 0 起；沒有該欄為 -1 */
+  cells: { row: number; actualCol: number; lastLoadCol: number; lastRpeCol: number };
 }
 
 export interface RbSession {
@@ -180,7 +182,7 @@ export function parseRbProgram(rows: string[][]): RbProgram {
   let current: RbSession | null = null;
   let cols: Columns | null = null;
 
-  for (const raw of rows) {
+  for (const [rowIndex, raw] of rows.entries()) {
     const row = raw.map((c) => (c ?? "").trim());
     const first = row.find(Boolean) ?? "";
     const week = first.match(/^WEEK\s*(\d+)/i);
@@ -227,6 +229,13 @@ export function parseRbProgram(rows: string[][]): RbProgram {
       lastLoadKg: num(cell(cols.lastLoad)),
       lastRpe: parseRbRpe(cell(cols.lastRpe)),
       lastTargetRpe: parseRbRpe(cell(cols.lastTarget)),
+      cells: {
+        row: rowIndex + 1,
+        actualCol: cols.actual,
+        // 只有原本就有「末組目標 RPE」的列（主項）才寫回末組重量／RPE
+        lastLoadCol: cell(cols.lastTarget) ? cols.lastLoad : -1,
+        lastRpeCol: cell(cols.lastTarget) ? cols.lastRpe : -1,
+      },
     };
     current.exercises.push(exercise);
     if (actualText) current.done = true;

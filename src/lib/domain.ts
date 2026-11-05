@@ -38,6 +38,24 @@ export interface Student {
   historyNote?: string;
   /** 學員自填基本資料（首次登入表單）。舊資料檔可能沒有此欄位。 */
   profile?: StudentProfile;
+  /** 連結的 Google 試算表課表（雙向同步）。 */
+  sheet?: StudentSheetLink;
+}
+
+export interface StudentSheetLink {
+  spreadsheetId: string;
+  /** 分頁名稱，例如「境界滅殺者.改」 */
+  tab: string;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
+/** 處方在試算表上的位置（寫回用）。row 從 1 起；欄號從 0 起，-1 表示不寫。 */
+export interface SheetCells {
+  row: number;
+  actualCol: number;
+  lastLoadCol: number;
+  lastRpeCol: number;
 }
 
 export interface LiftStandard {
@@ -80,6 +98,8 @@ export interface TrainingDay {
   dayNo: number;
   isD2Day: boolean;
   earlyStopAcceptedIds: string[];
+  /** 來自試算表的課：例如 "w6d5" */
+  sheetKey?: string;
 }
 
 export interface Prescription {
@@ -101,6 +121,8 @@ export interface Prescription {
   targetRpe: number;
   plannedLoadKg: number;
   previousLoadKg: number | null;
+  /** 來自試算表的處方：寫回實際重量的位置 */
+  sheet?: SheetCells;
 }
 
 export interface SetLog {

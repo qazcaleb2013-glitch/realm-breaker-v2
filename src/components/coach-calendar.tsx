@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageEnter } from "@/components/page-enter";
 import { Row } from "@/components/calendar-board";
+import { CoachStudents } from "@/components/coach-students";
 import { api } from "@/lib/api-client";
 import type { CompetitionView } from "@/lib/calendar/competitions";
 
@@ -83,6 +84,7 @@ export function CoachCalendar() {
         onLogout={() => void api("/api/auth/logout", { method: "POST" }).then(() => router.replace("/"))}
       />
       <main className="ios-stagger mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <CoachStudents />
         {error ? <p className="text-sm text-destructive lg:col-span-2" role="alert">{error}</p> : null}
 
         {data && data.due.count > 0 ? (

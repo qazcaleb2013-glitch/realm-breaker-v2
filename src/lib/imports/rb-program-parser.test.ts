@@ -104,6 +104,8 @@ describe("parseRbProgram", () => {
       loadMaxKg: 230,
     });
     expect(day5.exercises[1]).toMatchObject({ reps: null, repsText: "40秒", loadMinKg: null });
+    expect(day5.exercises[0].cells).toEqual({ row: 11, actualCol: 6, lastLoadCol: 8, lastRpeCol: 9 });
+    expect(day5.exercises[1].cells).toMatchObject({ row: 12, lastLoadCol: -1 });
     expect(day5.exercises[2]).toMatchObject({ setsMin: 2, setsMax: 4, target: { kind: "pct", pct: 0.9 } });
   });
 
