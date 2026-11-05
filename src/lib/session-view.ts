@@ -51,6 +51,7 @@ export interface TodayPayload {
     bodyweightKgBaseline: number;
   };
   coach: { id: string; name: string };
+  coachNote: { text: string; updatedAt: string } | null;
   day: {
     id: string;
     date: string;
@@ -108,6 +109,7 @@ export function buildStudentToday(db: Database, studentId: string): TodayPayload
       bodyweightKgBaseline: student.bodyweightKgBaseline,
     },
     coach: { id: coach.id, name: coach.name },
+    coachNote: student.coachNote?.text ? { ...student.coachNote } : null,
     day: {
       id: day.id,
       date: day.date,

@@ -9,7 +9,6 @@ import {
   formatKg,
   formatTaipeiDateTime,
   schemeLabel,
-  volumeModeLabel,
 } from "@/lib/labels";
 import type { SetLog } from "@/lib/domain";
 import { isPendingId } from "@/lib/offline-queue";
@@ -54,6 +53,12 @@ export function LiftCard({
     (latest, set) => (latest == null || set.completedAt > latest ? set.completedAt : latest),
     null,
   );
+  const capacity = prescription.volumeMode === "capacity" && prescription.maxExtraSets > 0;
+  const setsText = capacity
+    ? `${prescription.defaultSets}–${prescription.defaultSets + prescription.maxExtraSets} 組`
+    : `${prescription.defaultSets} 組`;
+  const timed = prescription.reps <= 1 && prescription.cue.includes("每組");
+  const hasLoad = prescription.loadRangeMaxKg > 0;
   const accent =
     prescription.scheme === "3mrs"
       ? "border-l-brand"
@@ -64,46 +69,46 @@ export function LiftCard({
   return (
     <article className={`glass-card border-l-4 ${accent} p-5`}>
       <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs tabular-nums text-muted-foreground">
-            {String(prescription.order).padStart(2, "0")}
-          </p>
+        <div className="min-w-0">
           <h3 className="text-xl font-semibold tracking-tight">{prescription.exercise}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">{prescription.cue}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Tag>
+              {setsText}
+              {timed ? "" : ` × ${prescription.scheme === "3mrs" ? `至技術力竭（約 ${prescription.reps}）` : prescription.reps}`}
+            </Tag>
+            <Tag accent>目標 RPE {formatKg(prescription.targetRpe)}</Tag>
+            {hasLoad ? (
+              <Tag>
+                建議 {formatKg(prescription.loadRangeMinKg)}–{formatKg(prescription.loadRangeMaxKg)}
+              </Tag>
+            ) : null}
+          </div>
         </div>
-        <span className="rounded-full bg-secondary px-2 py-1 text-xs font-medium">
-          {volumeModeLabel(prescription.volumeMode)} ·{" "}
-          {schemeLabel(prescription.scheme, prescription.isMainLift)}
-        </span>
+        {prescription.scheme === "3mrs" ? (
+          <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-xs font-medium">
+            {schemeLabel(prescription.scheme, prescription.isMainLift)}
+          </span>
+        ) : null}
       </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Fact
-          label={prescription.volumeMode === "capacity" ? "最少組數" : "組數"}
-          value={
-            prescription.volumeMode === "capacity" && prescription.maxExtraSets > 0
-              ? `${prescription.defaultSets}–${prescription.defaultSets + prescription.maxExtraSets} 組`
-              : `${prescription.defaultSets} 組`
-          }
-        />
-        <Fact
-          label={prescription.scheme === "3mrs" ? "參考次數" : "次數"}
-          value={prescription.scheme === "3mrs" ? `至技術力竭 · ${prescription.reps}` : `${prescription.reps} 次`}
-        />
-        <Fact label="目標 RPE" value={formatKg(prescription.targetRpe)} />
-        <Fact
-          label="重量區間"
-          value={`${formatKg(prescription.loadRangeMinKg)}–${formatKg(prescription.loadRangeMaxKg)}`}
-        />
-      </dl>
-      <p className="mt-3 text-sm text-muted-foreground">
-        建議起手 {formatKg(prescription.plannedLoadKg)} kg，可在{" "}
-        {formatKg(prescription.loadRangeMinKg)}–{formatKg(prescription.loadRangeMaxKg)} kg 內自選
-        {prescription.previousLoadKg != null
-          ? ` · 上次 ${formatKg(prescription.previousLoadKg)} kg`
-          : ""}
-        {mode === "student" ? ` · 下一組建議 ${formatKg(lift.nextSet.loadKg)} kg` : ""}
-      </p>
+      {prescription.cue ? (
+        <p className="mt-3 rounded-xl bg-white/[0.04] px-3 py-2.5 text-sm leading-6 text-muted-foreground">
+          <span className="font-medium text-foreground">教練備註：</span>
+          {prescription.cue}
+        </p>
+      ) : null}
+      {capacity ? (
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">
+          組數：先做滿 {prescription.defaultSets} 組；末組 RPE 仍 ≤ 目標−1 且速度沒掉，再加一組；RPE 超過目標+1 就停。
+        </p>
+      ) : null}
+      {hasLoad ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          建議起手 {formatKg(prescription.plannedLoadKg)} kg
+          {prescription.previousLoadKg != null ? ` · 上次 ${formatKg(prescription.previousLoadKg)} kg` : ""}
+          {mode === "student" ? ` · 下一組建議 ${formatKg(lift.nextSet.loadKg)} kg` : ""}
+        </p>
+      ) : null}
 
       {editor}
 
@@ -200,14 +205,6 @@ function canLogAnotherSet(lift: LiftView): boolean {
   return working < prescription.defaultSets + extra.extraSetsAllowed;
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl bg-white/[0.04] px-3 py-2 ring-1 ring-white/10">
-      <dt className="text-[11px] text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-semibold tabular-nums">{value}</dd>
-    </div>
-  );
-}
 
 function SetRow({
   set,
@@ -417,5 +414,17 @@ function SetForm({
         儲存這一組
       </Button>
     </form>
+  );
+}
+
+function Tag({ children, accent = false }: { children: ReactNode; accent?: boolean }) {
+  return (
+    <span
+      className={`rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ring-1 ${
+        accent ? "text-brand ring-brand" : "text-muted-foreground ring-white/20"
+      }`}
+    >
+      {children}
+    </span>
   );
 }

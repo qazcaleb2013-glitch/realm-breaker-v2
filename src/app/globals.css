@@ -210,3 +210,10 @@
   button:active:not(:disabled) { transform: none; }
   button, a, input, textarea, [role="radio"] { transition: none; }
 }
+
+/* 手機版學生底部選單：內容底部留空間 */
+@media (max-width: 1023px) {
+  body:has(.student-bottom-nav) {
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+}
