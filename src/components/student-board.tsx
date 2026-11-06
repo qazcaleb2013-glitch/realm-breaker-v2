@@ -45,6 +45,7 @@ export function StudentBoard() {
   const [syncing, setSyncing] = useState(false);
   const [syncNote, setSyncNote] = useState<string | null>(null);
   const flushingRef = useRef(false);
+  const dismissedProfileRef = useRef(false);
 
   /** 伺服器回來的最新課表：顯示並快取一份，斷網時打開還看得到。 */
   const accept = useCallback((payload: TodayPayload) => {
@@ -73,16 +74,11 @@ export function StudentBoard() {
     }
     const payload = await api<TodayPayload>("/api/student/today");
     accept(payload);
-    const prof = await api<ProfileResponse>("/api/student/profile").catch(() => null);
+    const prof = await api<ProfileResponse>("/api/student/profile?ack=1", { cache: "no-store" }).catch(() => null);
     if (prof) {
       setProfile(prof);
-      let later = false;
-      try {
-        later = sessionStorage.getItem("stl-profile-later") === "1";
-      } catch {
-        /* private mode */
-      }
-      if (prof.mustSave || (!prof.complete && !later)) setProfileMode((m) => m ?? "gate");
+      // 伺服器在這次回應寫入 profileOnboardingSeenAt。重新整理或下次登入 mustSave 會是 false。
+      if (prof.mustSave && !dismissedProfileRef.current) setProfileMode((mode) => mode ?? "gate");
     }
   }, [router, accept]);
 
@@ -255,21 +251,13 @@ export function StudentBoard() {
         data={profile}
         onSaved={(next) => {
           setProfile(next);
+          dismissedProfileRef.current = true;
           setProfileMode(null);
         }}
-        onLater={
-          profile.mustSave
-            ? undefined
-            : () => {
-                try {
-                  sessionStorage.setItem("stl-profile-later", "1");
-                } catch {
-                  /* private mode */
-                }
-                setProfileMode(null);
-              }
-        }
-        onClose={profileMode === "edit" && !profile.mustSave ? () => setProfileMode(null) : undefined}
+        onLater={() => {
+          dismissedProfileRef.current = true;
+          setProfileMode(null);
+        }}
       />
     ) : null;
 

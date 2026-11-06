@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api-client";
 import type { MainLift, StudentProfile } from "@/lib/domain";
+import { missingFields, parseProfile } from "@/lib/profile";
 
 export type ProfileResponse = {
   profile: StudentProfile;
@@ -87,12 +88,19 @@ export function ProfileGate({ data, onSaved, onLater, onClose }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (k: string) => (v: string) => setDraft((d) => ({ ...d, [k]: v }));
-  const firstRun = !data.profile.savedAt;
+  const firstRun = data.mustSave || !data.profile.savedAt;
+  let liveMissing = data.missing;
+  try {
+    liveMissing = missingFields(parseProfile(toBody(draft)));
+  } catch {
+    /* 數字超出範圍時沿用伺服器上的缺項，按儲存會顯示錯誤 */
+  }
 
   async function save() {
     setBusy(true);
     setError(null);
     try {
+      parseProfile(toBody(draft));
       const next = await api<ProfileResponse>("/api/student/profile", { method: "PUT", body: JSON.stringify(toBody(draft)) });
       onSaved(next);
     } catch (e) {
@@ -116,8 +124,8 @@ export function ProfileGate({ data, onSaved, onLater, onClose }: {
           </p>
           <h1 id="profile-title" className="text-2xl font-semibold tracking-tight">{firstRun ? "填寫個人資料" : "個人資料"}</h1>
           <p className="text-sm leading-6 text-muted-foreground">
-            {firstRun ? "開始訓練前，請先填寫基本資料，讓教練迦勒掌握你的狀態。" : "可隨時更新，教練會看到最新版本。"}
-            {data.missing.length ? <span className="block text-warning">尚未填寫：{data.missing.join("、")}</span> : null}
+            {firstRun ? "可以先填基本資料，讓教練迦勒掌握你的狀態。沒填完也能先離開，之後到「設定」補。" : "可隨時更新，教練會看到最新版本。"}
+            {liveMissing.length ? <span className="block text-warning">尚未填寫：{liveMissing.join("、")}</span> : null}
           </p>
         </header>
 

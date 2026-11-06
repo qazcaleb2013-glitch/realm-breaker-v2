@@ -37,8 +37,13 @@ export interface Student {
   active: boolean;
   /** 匯入歷史的說明（例如日期為推估） */
   historyNote?: string;
-  /** 學員自填基本資料（首次登入表單）。舊資料檔可能沒有此欄位。 */
+  /** 學員自填基本資料。全螢幕填寫表只自動出現一次，之後到設定頁修改。 */
   profile?: StudentProfile;
+  /**
+   * 基本資料全螢幕已出現過（看過、關掉、稍後，或部分填完離開）。
+   * 寫在學員上、不放進 profile，避免蓋掉尚未存檔時的預填。之後登入不再自動跳出。
+   */
+  profileOnboardingSeenAt?: string | null;
   /** 連結的 Google 試算表課表（雙向同步）。 */
   sheet?: StudentSheetLink;
   /** 教練提醒：顯示在學生課表最上方，直到教練修改或清除 */
@@ -88,6 +93,12 @@ export interface StudentProfile {
   deadlift: LiftStandard;
   /** 學員按下儲存的時間；null 表示尚未儲存過（可能僅為預填） */
   savedAt: string | null;
+  /**
+   * 必填基本資料曾一次齊全並成功儲存的時間。
+   * 一旦寫入，登入與進站都不再自動跳出填寫表（之後到設定頁修改）。
+   * 舊資料可能沒有此欄；必填已齊全時視為已完成。
+   */
+  completedAt?: string | null;
 }
 
 export interface Coach {
