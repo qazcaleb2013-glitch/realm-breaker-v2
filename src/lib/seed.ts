@@ -1,6 +1,7 @@
 import { hashSync } from "bcryptjs";
 import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
 import type { Database, Student } from "@/lib/domain";
+import { ensureStudentSheetLinks } from "@/lib/student-sheets";
 
 const COACH_ID = "coach-king";
 // 舊匯入資料（seed-zhongzhe / seed-guanlin）保留在磁碟上供日後重新匯入，但預設不再載入。
@@ -19,7 +20,7 @@ export function createSeed(_now = new Date()): Database {
     progressionRule: "B",
     active: true,
   }));
-  return {
+  const db: Database = {
     users: [
       ...students.map((a, i) => ({
         id: USER_IDS[i] ?? `user-demo-${i + 1}`,
@@ -51,4 +52,6 @@ export function createSeed(_now = new Date()): Database {
     decisions: [],
     notifications: [],
   };
+  // 只補示範學員缺漏的試算表網址。正式 Blob 已有連結時不會被覆蓋。
+  return ensureStudentSheetLinks(db);
 }

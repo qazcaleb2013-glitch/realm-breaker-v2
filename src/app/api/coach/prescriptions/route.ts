@@ -1,6 +1,6 @@
 import { requireCoach } from "@/lib/auth";
+import { activeCoachStudents, coachOverview, requestedStudentId } from "@/lib/coach-overview";
 import { fail, messageOf, readJson } from "@/lib/request";
-import { buildStudentToday } from "@/lib/session-view";
 import { updateDb } from "@/lib/store";
 import { isHalfStepRpe, readInteger, readNumber } from "@/lib/validate";
 
@@ -55,10 +55,12 @@ export async function PATCH(request: Request) {
   }
   if (previousLoadKg !== null && previousLoadKg <= 0) return fail("上次重量不正確");
   if (cue.length > 200) return fail("提示請少於 200 字");
+  const studentId = requestedStudentId(request, body);
 
   try {
     const payload = await updateDb((db) => {
-      const student = db.students.find((item) => item.coachId === coachId);
+      const roster = activeCoachStudents(db, coachId);
+      const student = studentId ? roster.find((item) => item.id === studentId) : roster[0];
       const prescription = db.prescriptions.find(
         (item) => item.id === body.id && item.studentId === student?.id,
       );
@@ -75,10 +77,11 @@ export async function PATCH(request: Request) {
         volumeMode: body.volumeMode,
         cue,
       });
-      return buildStudentToday(db, student.id);
+      return coachOverview(db, coachId, student.id);
     });
     return Response.json(payload);
   } catch (error) {
-    return fail(messageOf(error));
+    const message = messageOf(error);
+    return fail(message, message === "找不到學員" ? 404 : 400);
   }
 }

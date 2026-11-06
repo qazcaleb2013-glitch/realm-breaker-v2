@@ -1,6 +1,7 @@
 import { requireCoach } from "@/lib/auth";
+import { coachOverview, requestedStudentId } from "@/lib/coach-overview";
 import { fail, messageOf, readJson } from "@/lib/request";
-import { buildStudentToday, findAdjustment } from "@/lib/session-view";
+import { findAdjustment } from "@/lib/session-view";
 import { updateDb } from "@/lib/store";
 
 export async function POST(request: Request) {
@@ -10,12 +11,11 @@ export async function POST(request: Request) {
   const body = await readJson(request);
   const key = typeof body?.key === "string" ? body.key : "";
   if (body?.action !== "approve" || !key) return fail("格式不正確");
+  const studentId = requestedStudentId(request, body);
 
   try {
     const payload = await updateDb((db) => {
-      const student = db.students.find((item) => item.coachId === coachId);
-      if (!student) throw new Error("找不到學員");
-      const current = buildStudentToday(db, student.id);
+      const current = coachOverview(db, coachId, studentId);
       const found = findAdjustment(current, key);
       if (!found || found.adjustment.scope !== "next_session") {
         throw new Error("找不到可覆核的下一堂草稿");
@@ -29,17 +29,18 @@ export async function POST(request: Request) {
         db.decisions.push({
           id: crypto.randomUUID(),
           key,
-          studentId: student.id,
+          studentId: current.student.id,
           prescriptionId: found.lift.prescription.id,
           status: "coach_approved",
           coachNotifiedAt: null,
           updatedAt: now,
         });
       }
-      return buildStudentToday(db, student.id);
+      return coachOverview(db, coachId, current.student.id);
     });
     return Response.json(payload);
   } catch (error) {
-    return fail(messageOf(error));
+    const message = messageOf(error);
+    return fail(message, message === "找不到學員" ? 404 : 400);
   }
 }

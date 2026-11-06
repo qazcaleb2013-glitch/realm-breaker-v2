@@ -44,6 +44,13 @@ export interface Student {
    * 寫在學員上、不放進 profile，避免蓋掉尚未存檔時的預填。之後登入不再自動跳出。
    */
   profileOnboardingSeenAt?: string | null;
+  /**
+   * 這位學員的 Google 試算表 ID。選填；舊資料檔可能沒有。
+   * 生產環境 Blob 已寫好。讀取時只補空白欄位，不覆蓋既有值。
+   */
+  spreadsheetId?: string;
+  /** 試算表編輯網址（https://docs.google.com/spreadsheets/d/…/edit）。選填。 */
+  sheetUrl?: string;
   /** 連結的 Google 試算表課表（雙向同步）。 */
   sheet?: StudentSheetLink;
   /** 教練提醒：顯示在學生課表最上方，直到教練修改或清除 */

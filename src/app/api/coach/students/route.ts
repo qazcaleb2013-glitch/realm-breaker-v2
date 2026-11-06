@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { requireCoach } from "@/lib/auth";
 import type { User } from "@/lib/domain";
 import { normalizeSheetTab, sheetsConfigured, spreadsheetIdFrom } from "@/lib/google-sheets";
+import { resolveStudentSheetUrl, sheetEditUrl } from "@/lib/student-sheets";
 import { hashPassword } from "@/lib/password";
 import { fail, messageOf, readJson } from "@/lib/request";
 import { syncStudentFromSheet } from "@/lib/sheet-sync";
@@ -20,8 +21,11 @@ export async function GET() {
       .map((s) => ({
         id: s.id,
         name: s.name,
+        active: s.active !== false,
         email: db.users.find((u) => u.studentId === s.id)?.email ?? null,
         sheet: s.sheet ?? null,
+        spreadsheetId: s.spreadsheetId ?? s.sheet?.spreadsheetId ?? null,
+        sheetUrl: resolveStudentSheetUrl(s),
         coachNote: s.coachNote ?? null,
         today: db.days.find((d) => d.studentId === s.id)?.blockName ?? null,
       })),
@@ -60,7 +64,13 @@ export async function POST(request: Request) {
       bodyweightKgBaseline: 0,
       progressionRule: "B",
       active: true,
-      sheet: spreadsheetId ? { spreadsheetId, tab, lastSyncedAt: null, lastError: null } : undefined,
+      ...(spreadsheetId
+        ? {
+            spreadsheetId,
+            sheetUrl: sheetEditUrl(spreadsheetId),
+            sheet: { spreadsheetId, tab, lastSyncedAt: null, lastError: null },
+          }
+        : {}),
     });
     const user: User = {
       id: `user-${randomUUID()}`,
@@ -127,6 +137,8 @@ export async function PATCH(request: Request) {
       if (!sameLink) {
         student.sheet = { spreadsheetId, tab, lastSyncedAt: null, lastError: null };
       }
+      student.spreadsheetId = spreadsheetId;
+      student.sheetUrl = sheetEditUrl(spreadsheetId);
       return { ok: true, name: student.name, email: user?.email ?? null, tab: student.sheet?.tab ?? tab };
     },
   );

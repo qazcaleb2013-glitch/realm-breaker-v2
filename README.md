@@ -30,6 +30,12 @@ npm run dev
 
 密碼是明碼，只給這個示範用。
 
+## 學員試算表連結
+
+每位學員可以帶選填的 `spreadsheetId` 與 `sheetUrl`。教練覆核（`/coach`）列出這位教練底下所有在學學員，點名字切換；有 `sheetUrl` 就另開該員的 Google 試算表。`GET /api/coach/overview?studentId=` 讀取指定學員，沒帶參數時用第一位在學學員。調整、通知、處方也吃 `studentId`（query 或 JSON），避免改到別人的課。
+
+正式環境 Blob 的 `db.json` 已經有 14 位學員的連結。`ensureStudentSheetLinks`（`src/lib/student-sheets.ts`）只在這兩個欄位都空著時，依姓名（本機示範 id `stu-zhongzhe`、`stu-guanlin` 對到仲哲、冠霖）補上。不會清課表、不會重置 Blob。這次不匯入試算表歷史。
+
 ## 示範課表（仲哲）
 
 仲哲的歷史與今日課表來自 Google 試算表「仲哲」（凍結於 `data/imports/zhongzhe-history.json`）。分頁對應：橋接週期→gpp_bridge、高容量耐受→high_volume、綜合力量補全→strength_completion、基礎力量穩態／工作表8／全民運→base_strength、工作表9→傷後橋接。今日課表延續「全民運」最近一堂有主項重量的課。訓練日期多為依順序推估；身體數據取自「身體紀錄／meta」。

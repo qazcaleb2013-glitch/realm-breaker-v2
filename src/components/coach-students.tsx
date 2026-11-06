@@ -10,8 +10,11 @@ import { formatTaipeiDateTime } from "@/lib/labels";
 type Row = {
   id: string;
   name: string;
+  active: boolean;
   email: string | null;
   sheet: StudentSheetLink | null;
+  spreadsheetId: string | null;
+  sheetUrl: string | null;
   coachNote: CoachNote | null;
   today: string | null;
 };
@@ -86,7 +89,8 @@ export function CoachStudents() {
         <div>
           <h2 className="text-base font-semibold">學生與試算表</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            課表從試算表讀進來；學生在網站記錄後，實際重量、末組重量、末組 RPE 會自動寫回試算表。
+            每位在學學員有自己的試算表。開啟試算表會開新分頁；覆核課表會切到那位學員的今日紀錄。
+            {data ? ` 在學 ${data.students.filter((student) => student.active).length} 位。` : ""}
           </p>
         </div>
         <Button type="button" className="h-11" onClick={() => setFormOpen((open) => !open)}>
@@ -136,25 +140,46 @@ export function CoachStudents() {
                     {student.email ? <span className="ml-2 text-xs text-muted-foreground">{student.email}</span> : null}
                   </p>
                   <p className="text-xs text-muted-foreground">
+                    {student.sheetUrl ? "已連結個人試算表" : "尚未連結個人試算表"}
+                    {student.active ? "" : " · 已停用"}
                     {student.sheet
-                      ? `試算表分頁「${student.sheet.tab}」· ${
+                      ? ` · 同步分頁「${student.sheet.tab}」· ${
                           student.sheet.lastSyncedAt
                             ? `上次同步 ${formatTaipeiDateTime(student.sheet.lastSyncedAt)}`
                             : "尚未同步"
                         }`
-                      : "未連結試算表"}
+                      : " · 未設定同步分頁"}
                     {student.today ? ` · 今天：${student.today}` : ""}
                   </p>
                   {student.sheet?.lastError ? (
                     <p className="text-xs text-destructive">{student.sheet.lastError}</p>
                   ) : null}
                 </div>
+                <div className="flex flex-wrap gap-2">
+                  {student.sheetUrl ? (
+                    <a
+                      href={student.sheetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+                    >
+                      開啟試算表 ↗
+                    </a>
+                  ) : null}
+                  {student.active ? (
+                    <a
+                      href={`/coach?studentId=${encodeURIComponent(student.id)}`}
+                      className="inline-flex h-11 items-center rounded-full border border-white/25 px-4 text-sm font-medium hover:bg-white/10"
+                    >
+                      覆核課表
+                    </a>
+                  ) : null}
                 {student.sheet ? (
-                  <div className="flex flex-wrap gap-2">
+                  <>
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-10"
+                      className="h-11"
                       disabled={busy !== null}
                       onClick={() => void sync(student.id)}
                     >
@@ -163,7 +188,7 @@ export function CoachStudents() {
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-10"
+                      className="h-11"
                       disabled={busy !== null}
                       aria-expanded={editingId === student.id}
                       onClick={() => {
@@ -176,7 +201,7 @@ export function CoachStudents() {
                     <Button
                       type="button"
                       variant="destructive"
-                      className="h-10"
+                      className="h-11"
                       disabled={busy !== null}
                       onClick={() => {
                         setEditingId((current) => (current === student.id ? null : current));
@@ -185,12 +210,12 @@ export function CoachStudents() {
                     >
                       刪除
                     </Button>
-                  </div>
+                  </>
                 ) : (
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-10"
+                    className="h-11"
                     disabled={busy !== null}
                     aria-expanded={editingId === student.id}
                     onClick={() => setEditingId((current) => (current === student.id ? null : student.id))}
@@ -198,6 +223,7 @@ export function CoachStudents() {
                     {editingId === student.id ? "收起" : "連結試算表"}
                   </Button>
                 )}
+                </div>
               </div>
               {editingId === student.id ? (
                 <EditSheetForm

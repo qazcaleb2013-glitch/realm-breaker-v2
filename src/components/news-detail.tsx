@@ -32,7 +32,10 @@ export function NewsDetail({ role, id }: { role: "student" | "coach"; id: string
     }
   }, [router, id]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch the article after paint
+    void load();
+  }, [load]);
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" });

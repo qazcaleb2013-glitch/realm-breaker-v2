@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
+import { CoachNav } from "@/components/coach-nav";
 import { PageEnter } from "@/components/page-enter";
 import { api } from "@/lib/api-client";
 import type { NewsFeed } from "@/lib/news/feed";
@@ -41,7 +42,10 @@ export function NewsBoard({ role }: { role: "student" | "coach" }) {
     }
   }, [router]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch the news feed after paint
+    void load();
+  }, [load]);
 
   async function logout() {
     await api("/api/auth/logout", { method: "POST" });
@@ -63,9 +67,7 @@ export function NewsBoard({ role }: { role: "student" | "coach" }) {
         onLogout={() => void logout()}
       />
       <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-3 px-4 py-6">
-        {role === "coach" ? (
-          <a href="/coach" className="text-sm text-brand">← 返回教練覆核</a>
-        ) : null}
+        {role === "coach" ? <CoachNav /> : null}
         {feed?.days_to_sheffield_v !== undefined ? (
           <section className="glass-card p-4 text-sm">
             距離 Sheffield V（{feed.sheffield_v_date}）還有 <b className="text-brand">{feed.days_to_sheffield_v}</b> 天

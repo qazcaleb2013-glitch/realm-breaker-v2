@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
+import { CoachNav } from "@/components/coach-nav";
 import { LiftCard } from "@/components/lift-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
+import type { CoachOverview } from "@/lib/coach-overview";
 import { COACH_SHEET_URL } from "@/lib/coach-links";
 import type { Prescription } from "@/lib/domain";
 import {
@@ -14,7 +16,6 @@ import {
   RULE_LABEL,
   formatTaipeiDateTime,
 } from "@/lib/labels";
-import type { TodayPayload } from "@/lib/session-view";
 
 type SessionResponse = {
   user: { role: "student" | "coach"; name: string } | null;
@@ -22,7 +23,9 @@ type SessionResponse = {
 
 export function CoachBoard() {
   const router = useRouter();
-  const [data, setData] = useState<TodayPayload | null>(null);
+  const searchParams = useSearchParams();
+  const requestedId = searchParams.get("studentId")?.trim() || "";
+  const [data, setData] = useState<CoachOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -37,12 +40,15 @@ export function CoachBoard() {
       router.replace("/student");
       return;
     }
-    setData(await api<TodayPayload>("/api/coach/overview"));
-  }, [router]);
+    const query = requestedId ? `?studentId=${encodeURIComponent(requestedId)}` : "";
+    setData(await api<CoachOverview>(`/api/coach/overview${query}`));
+  }, [router, requestedId]);
 
   useEffect(() => {
     let active = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch session and today's log after paint
+    setError(null);
+    setLoading(true);
     load()
       .catch((caught) => {
         if (active) setError(caught instanceof Error ? caught.message : "讀取失敗");
@@ -55,7 +61,7 @@ export function CoachBoard() {
     };
   }, [load]);
 
-  async function mutate(task: () => Promise<TodayPayload>) {
+  async function mutate(task: () => Promise<CoachOverview>) {
     setBusy(true);
     setError(null);
     try {
@@ -76,50 +82,106 @@ export function CoachBoard() {
 
 
   const unread = data?.notifications.filter((item) => !item.readAt).length ?? 0;
+  const selectedId = requestedId || data?.student.id || "";
+  const selected = data?.roster.find((student) => student.id === selectedId) ?? null;
+  const sheetUrl = selected?.sheetUrl ?? null;
+  const selectedName = selected?.name ?? data?.student.name ?? "";
+  const sessionReady = Boolean(data) && (!requestedId || data?.student.id === requestedId);
+
+  function chooseStudent(id: string) {
+    if (id === selectedId) return;
+    router.replace(`/coach?studentId=${encodeURIComponent(id)}`, { scroll: false });
+  }
 
   return (
     <div className="flex min-h-full flex-col">
       <AppHeader
         kicker="Realm Breaker"
         title="教練覆核"
-        meta={data ? `${data.coach.name} · 學員 ${data.student.name}` : "教練"}
+        meta={
+          data
+            ? `${data.coach.name} · ${data.roster.length} 位學員 · 目前 ${selectedName || data.student.name}`
+            : "教練"
+        }
         busy={busy || loading}
         onLogout={() => {
           void logout();
         }}
       />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6">
-        {loading ? <p className="text-sm text-muted-foreground">正在讀取學員課表…</p> : null}
+      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6" aria-busy={loading || busy}>
+        <CoachNav />
+        {loading && !data ? <p className="text-sm text-muted-foreground">正在讀取學員課表…</p> : null}
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
-        <section className="glass-card flex flex-wrap items-center justify-between gap-3 p-5">
+        {data ? (
+          <section className="glass-card grid gap-3 p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold">學員</h2>
+              <p className="text-sm text-muted-foreground">{data.roster.length} 位在學</p>
+            </div>
+            <div role="group" aria-label="選擇學員" className="flex flex-wrap gap-2">
+              {data.roster.map((student) => {
+                const pressed = student.id === selectedId;
+                return (
+                  <Button
+                    key={student.id}
+                    type="button"
+                    variant={pressed ? "default" : "outline"}
+                    className="h-11 max-w-full"
+                    aria-pressed={pressed}
+                    onClick={() => chooseStudent(student.id)}
+                  >
+                    {student.name}
+                  </Button>
+                );
+              })}
+            </div>
+            {data.roster.length === 0 ? (
+              <p className="text-sm text-muted-foreground">目前沒有在學學員。</p>
+            ) : null}
+          </section>
+        ) : null}
+        <section className="glass-card flex flex-col gap-3 p-5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <div className="min-w-0">
             <h2 className="text-base font-semibold">課表規劃</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              試算表用來規劃與編輯課表；此頁用來覆核學生打卡與系統調整建議。
+              {selectedName
+                ? `先開「${selectedName}」自己的試算表。共用規劃試算表仍可另外開啟。此頁用來覆核打卡與調整建議。`
+                : "試算表用來規劃與編輯課表；此頁用來覆核學生打卡與系統調整建議。"}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap">
+            {sheetUrl ? (
+              <a
+                href={sheetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center justify-center gap-1.5 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90 active:scale-[0.97]"
+              >
+                開啟{selectedName}的試算表 ↗
+              </a>
+            ) : data ? (
+              <span className="inline-flex h-11 items-center justify-center rounded-full bg-white/10 px-5 text-sm text-muted-foreground">
+                尚未連結試算表
+              </span>
+            ) : null}
             <a
               href={COACH_SHEET_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground hover:opacity-90 active:scale-[0.97]"
+              className="inline-flex h-11 items-center justify-center rounded-full border border-white/25 px-5 text-sm font-medium hover:bg-white/10"
             >
-              開啟課表試算表 ↗
-            </a>
-            <a
-              href="/coach/news"
-              className="inline-flex h-11 shrink-0 items-center rounded-full border border-brand/40 px-5 text-sm font-medium text-brand hover:bg-brand/10"
-            >
-              訓練新聞
+              共用規劃試算表 ↗
             </a>
           </div>
         </section>
-        {data ? (
+        {loading && data && !sessionReady ? (
+          <p className="text-sm text-muted-foreground">正在讀取{selectedName}的課表…</p>
+        ) : null}
+        {data && sessionReady ? (
           <>
             <section className="glass-card p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -136,9 +198,9 @@ export function CoachBoard() {
                   disabled={busy || unread === 0}
                   onClick={() =>
                     void mutate(() =>
-                      api<TodayPayload>("/api/coach/notifications", {
+                      api<CoachOverview>("/api/coach/notifications", {
                         method: "POST",
-                        body: JSON.stringify({ action: "read-all" }),
+                        body: JSON.stringify({ action: "read-all", studentId: data.student.id }),
                       }),
                     )
                   }
@@ -177,9 +239,13 @@ export function CoachBoard() {
                           disabled={busy}
                           onClick={() =>
                             void mutate(() =>
-                              api<TodayPayload>("/api/coach/notifications", {
+                              api<CoachOverview>("/api/coach/notifications", {
                                 method: "POST",
-                                body: JSON.stringify({ action: "read", id: item.id }),
+                                body: JSON.stringify({
+                                  action: "read",
+                                  id: item.id,
+                                  studentId: data.student.id,
+                                }),
                               }),
                             )
                           }
@@ -214,9 +280,9 @@ export function CoachBoard() {
                   mode="coach"
                   onApprove={(key) =>
                     mutate(() =>
-                      api<TodayPayload>("/api/coach/adjustments", {
+                      api<CoachOverview>("/api/coach/adjustments", {
                         method: "POST",
-                        body: JSON.stringify({ action: "approve", key }),
+                        body: JSON.stringify({ action: "approve", key, studentId: data.student.id }),
                       }),
                     )
                   }
@@ -227,9 +293,9 @@ export function CoachBoard() {
                       busy={busy}
                       onSave={(body) =>
                         mutate(() =>
-                          api<TodayPayload>("/api/coach/prescriptions", {
+                          api<CoachOverview>("/api/coach/prescriptions", {
                             method: "PATCH",
-                            body: JSON.stringify(body),
+                            body: JSON.stringify({ ...body, studentId: data.student.id }),
                           }),
                         )
                       }

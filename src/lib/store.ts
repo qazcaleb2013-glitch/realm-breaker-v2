@@ -3,6 +3,7 @@ import path from "node:path";
 import { BlobNotFoundError, get, head, put } from "@vercel/blob";
 import type { Database } from "@/lib/domain";
 import { createSeed } from "@/lib/seed";
+import { ensureStudentSheetLinks } from "@/lib/student-sheets";
 
 const BLOB_PATH = "db/db.json";
 const useBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
@@ -18,6 +19,8 @@ function normalizeDb(db: Database): Database {
   for (const k of ["users","students","coaches","days","prescriptions","setLogs","readiness","decisions","notifications","baselines"] as const) {
     if (!Array.isArray(db[k])) (db as unknown as Record<string, unknown[]>)[k] = [];
   }
+  // 補缺漏的學員試算表連結。不寫回、不刪資料；下次教練存檔才會一併寫入。
+  ensureStudentSheetLinks(db);
   return db;
 }
 
