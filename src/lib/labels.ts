@@ -39,7 +39,7 @@ export const RULE_LABEL: Record<RuleId, string> = {
 export const STATUS_LABEL = {
   applied: "已套用",
   pending_review: "待教練覆核",
-  rejected_by_student: "已拒絕",
+  rejected_by_student: "已拒絕並通知教練",
   coach_approved: "教練已核准",
   coach_overridden: "教練已覆寫",
 } as const;

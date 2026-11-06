@@ -8,6 +8,7 @@ import { CompetitionBanner } from "@/components/competition-banner";
 import { LiftCard } from "@/components/lift-card";
 import { ProfileGate, type ProfileResponse } from "@/components/profile-gate";
 import { ReadinessPanel } from "@/components/readiness-panel";
+import { TodayProgress, TodaySummary } from "@/components/today-summary";
 import { api } from "@/lib/api-client";
 import { MEDICAL_DISCLAIMER, formatTaipeiDateTime } from "@/lib/labels";
 import {
@@ -29,6 +30,12 @@ import type { TodayPayload } from "@/lib/session-view";
 type SessionResponse = {
   user: { role: "student" | "coach"; name: string } | null;
 };
+
+function userFacingError(caught: unknown, fallback: string): Error {
+  if (isNetworkError(caught)) return new Error(fallback);
+  if (caught instanceof Error && caught.message.trim()) return caught;
+  return new Error(fallback);
+}
 
 export function StudentBoard() {
   const router = useRouter();
@@ -72,7 +79,16 @@ export function StudentBoard() {
       router.replace("/?notice=student-only");
       return;
     }
-    const payload = await api<TodayPayload>("/api/student/today");
+    let payload: TodayPayload;
+    try {
+      payload = await api<TodayPayload>("/api/student/today");
+    } catch (caught) {
+      const cached = isNetworkError(caught) ? loadCachedToday() : null;
+      if (!cached) throw userFacingError(caught, "沒有網路，讀不到今天的課表。");
+      setData(cached);
+      setOnline(false);
+      return;
+    }
     accept(payload);
     const prof = await api<ProfileResponse>("/api/student/profile?ack=1", { cache: "no-store" }).catch(() => null);
     if (prof) {
@@ -85,13 +101,18 @@ export function StudentBoard() {
   /** 依序上傳離線時存下的組。斷網就停，下次有網路再繼續。 */
   const flush = useCallback(async () => {
     if (flushingRef.current) return;
-    let queue = loadQueue();
+    const queue = loadQueue();
     if (queue.length === 0) return;
     flushingRef.current = true;
     setSyncing(true);
     try {
-      while (queue.length > 0) {
-        const item = queue[0];
+      const kept: PendingSet[] = [];
+      let stopped = false;
+      for (const item of queue) {
+        if (stopped) {
+          kept.push(item);
+          continue;
+        }
         const body = {
           prescriptionId: item.prescriptionId,
           setNo: item.setNo,
@@ -112,20 +133,24 @@ export function StudentBoard() {
           );
         } catch (caught) {
           if (isNetworkError(caught)) {
-            setOnline(false);
-            break;
+            if (!navigator.onLine) setOnline(false);
+            setSyncNote("沒有送到伺服器，組數先留在這台手機。連上後再按「立即同步」。");
+            kept.push(item);
+            stopped = true;
+            continue;
           }
-          if (!isAlreadyLogged(caught)) {
-            setSyncNote(
-              `第 ${body.setNo} 組沒有同步成功：${caught instanceof Error ? caught.message : "未知錯誤"}`,
-            );
-          }
+          if (isAlreadyLogged(caught)) continue;
+          const reason = caught instanceof Error ? caught.message : "未知錯誤";
+          setSyncNote(`第 ${body.setNo} 組沒有同步：${reason}。可以修改或刪除這一組後再同步。`);
+          kept.push(item);
+          stopped = true;
+          continue;
         }
-        queue = queue.slice(1);
-        saveQueue(queue);
-        setPending(queue);
       }
-      if (queue.length === 0) {
+      saveQueue(kept);
+      setPending(kept);
+      if (kept.length === 0) {
+        setSyncNote(null);
         accept(await api<TodayPayload>("/api/student/today"));
       }
     } catch {
@@ -159,7 +184,7 @@ export function StudentBoard() {
     load()
       .then(() => flush())
       .catch((caught) => {
-        if (active) setError(caught instanceof Error ? caught.message : "讀取失敗");
+        if (active) setError(userFacingError(caught, "讀取失敗").message);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -174,6 +199,8 @@ export function StudentBoard() {
     try {
       const next = await task();
       if (next) accept(next);
+    } catch (caught) {
+      throw userFacingError(caught, "沒有網路，這次沒有送出。連上之後再試一次。");
     } finally {
       setBusy(false);
     }
@@ -194,7 +221,7 @@ export function StudentBoard() {
       await load();
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "重整失敗");
+      setError(userFacingError(caught, "重整失敗").message);
     } finally {
       setBusy(false);
     }
@@ -211,7 +238,8 @@ export function StudentBoard() {
       ];
       saveQueue(queue);
       setPending(queue);
-      setOnline(false);
+      if (!navigator.onLine) setOnline(false);
+      setSyncNote("沒有送到伺服器，已先存在這台手機。連上後按「立即同步」。");
     };
     if (!navigator.onLine) {
       enqueue();
@@ -233,6 +261,52 @@ export function StudentBoard() {
       throw caught;
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function editSet(id: string, body: SetLogBody) {
+    if (isPendingId(id)) {
+      const localId = id.slice(PENDING_PREFIX.length);
+      const queue = loadQueue().map((item) => (item.localId === localId ? { ...item, ...body } : item));
+      saveQueue(queue);
+      setPending(queue);
+      return;
+    }
+    if (!navigator.onLine) {
+      throw new Error("沒有網路，修改沒有送出。連上之後再試一次。");
+    }
+    setBusy(true);
+    try {
+      accept(
+        await api<TodayPayload>("/api/student/sets", {
+          method: "PATCH",
+          body: JSON.stringify({ id, ...body }),
+        }),
+      );
+    } catch (caught) {
+      throw userFacingError(caught, "沒有網路，修改沒有送出。連上之後再試一次。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function deleteSet(id: string) {
+    if (isPendingId(id)) {
+      removePending(id);
+      return;
+    }
+    if (!navigator.onLine) {
+      throw new Error("沒有網路，刪除沒有送出。連上之後再試一次。");
+    }
+    try {
+      await run(() =>
+        api<TodayPayload>("/api/student/sets", {
+          method: "DELETE",
+          body: JSON.stringify({ id }),
+        }),
+      );
+    } catch (caught) {
+      throw userFacingError(caught, "沒有網路，刪除沒有送出。連上之後再試一次。");
     }
   }
 
@@ -270,7 +344,16 @@ export function StudentBoard() {
         title="今日課表"
         meta={
           data
-            ? `${data.student.name} · ${data.day.dateLabel} · 已記錄 ${loggedSets} 組`
+            ? data.day.scheduled === false
+              ? `${data.student.name} · 尚未排課`
+              : [
+                  data.student.name,
+                  data.day.weekNo > 0 ? `第 ${data.day.weekNo} 週` : null,
+                  data.day.dayNo > 0 ? `第 ${data.day.dayNo} 天` : null,
+                  `已記錄 ${loggedSets} 組`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
             : "學生"
         }
         busy={busy || loading}
@@ -312,20 +395,20 @@ export function StudentBoard() {
           >
             <span>
               {!online
-                ? `離線中${pending.length > 0 ? ` · ${pending.length} 組存在手機` : ""}，有網路會自動上傳`
+                ? `沒有網路${pending.length > 0 ? `，${pending.length} 組存在這台手機` : ""}。連上後會自動上傳。`
                 : syncing
-                  ? "同步中…"
+                  ? "正在上傳尚未同步的組數…"
                   : pending.length > 0
-                    ? `${pending.length} 組待同步`
+                    ? (syncNote ?? `${pending.length} 組存在這台手機，尚未上傳`)
                     : syncNote}
             </span>
-            {online && !syncing && pending.length > 0 ? (
-              <button type="button" className="h-9 shrink-0 px-2 text-brand" onClick={() => void flush()}>
+            {!syncing && pending.length > 0 ? (
+              <button type="button" className="h-11 shrink-0 px-2 text-brand" onClick={() => void flush()}>
                 立即同步
               </button>
             ) : null}
-            {online && pending.length === 0 && syncNote ? (
-              <button type="button" className="h-9 shrink-0 px-2 text-muted-foreground" onClick={() => setSyncNote(null)}>
+            {!syncing && pending.length === 0 && syncNote ? (
+              <button type="button" className="h-11 shrink-0 px-2 text-muted-foreground" onClick={() => setSyncNote(null)}>
                 知道了
               </button>
             ) : null}
@@ -355,18 +438,29 @@ export function StudentBoard() {
               />
             </div>
             <section className="ios-stagger grid gap-4">
+              {data.day.scheduled === false ? (
+                <div className="glass-card px-5 py-6" role="status">
+                  <h2 className="text-xl font-semibold tracking-tight">今天沒有課表</h2>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    教練還沒有排今天的動作。排好之後，就可以在這裡記錄每一組的重量、次數和 RPE。晨間監測仍可先填。
+                  </p>
+                </div>
+              ) : (
+                <>
               <div className="glass-card px-5 py-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md px-2 py-1 font-mono text-[11px] font-bold tracking-wider text-brand ring-1 ring-brand">
+                  <span className="rounded-md px-2 py-1 text-[11px] font-bold tracking-wider text-brand ring-1 ring-brand">
                     {data.day.phaseLabel}
                   </span>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    W{data.day.weekNo} · D{data.day.dayNo}
-                  </span>
+                  {data.day.weekNo > 0 || data.day.dayNo > 0 ? (
+                    <span className="text-sm text-muted-foreground">
+                      第 {data.day.weekNo} 週 · 第 {data.day.dayNo} 天
+                    </span>
+                  ) : null}
                 </div>
                 <h2 className="mt-2 text-2xl font-bold leading-snug tracking-tight">{data.day.blockName}</h2>
                 <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  教練 {data.coach.name}
+                  {data.day.dateLabel} · 教練 {data.coach.name}
                   {data.day.isD2Day
                     ? " · 本堂是技術／D2 日。主項任一正式組 RPE ≥ 8 時，該主項下週進階上限 2.5%。"
                     : ""}
@@ -377,6 +471,16 @@ export function StudentBoard() {
                   </a>
                 ) : null}
               </div>
+              {view.lifts.length === 0 ? (
+                <div className="glass-card px-5 py-6" role="status">
+                  <h2 className="text-lg font-semibold">這一堂還沒有動作</h2>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    教練加上課表後，就能記錄每一組的重量、次數和 RPE。
+                  </p>
+                </div>
+              ) : (
+                <>
+              <TodayProgress lifts={view.lifts} />
               {view.lifts.map((lift) => (
                 <LiftCard
                   key={lift.prescription.id}
@@ -384,16 +488,8 @@ export function StudentBoard() {
                   busy={busy}
                   mode="student"
                   onLog={(body) => logSet(body)}
-                  onDeleteSet={(id) =>
-                    isPendingId(id)
-                      ? Promise.resolve(removePending(id))
-                      : run(() =>
-                          api<TodayPayload>("/api/student/sets", {
-                            method: "DELETE",
-                            body: JSON.stringify({ id }),
-                          }),
-                        )
-                  }
+                  onEditSet={(id, body) => editSet(id, body)}
+                  onDeleteSet={(id) => deleteSet(id)}
                   onReject={(key) =>
                     run(() =>
                       api<TodayPayload>("/api/student/adjustments", {
@@ -420,6 +516,11 @@ export function StudentBoard() {
                   }
                 />
               ))}
+              <TodaySummary lifts={view.lifts} />
+                </>
+              )}
+                </>
+              )}
             </section>
           </>
         ) : null}

@@ -62,6 +62,8 @@ export interface TodayPayload {
     weekNo: number;
     dayNo: number;
     isD2Day: boolean;
+    /** false 代表學員還沒有任何訓練日，畫面上的是空白佔位。 */
+    scheduled: boolean;
   };
   readiness: Omit<ReadinessEntry, "id" | "studentId" | "date"> | null;
   lifts: LiftView[];
@@ -120,6 +122,7 @@ export function buildStudentToday(db: Database, studentId: string): TodayPayload
       weekNo: day.weekNo,
       dayNo: day.dayNo,
       isD2Day: day.isD2Day,
+      scheduled: !day.id.startsWith("empty-"),
     },
     readiness: readiness
       ? {

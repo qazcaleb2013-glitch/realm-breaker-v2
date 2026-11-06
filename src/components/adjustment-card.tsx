@@ -29,6 +29,11 @@ function headline(item: AdjustmentView): string {
   return RULE_LABEL[item.ruleId];
 }
 
+/** 學生畫面不顯示規則代號；說明裡的（R-…）一併拿掉。 */
+function explanationForStudent(text: string): string {
+  return text.replace(/（(?:R-[A-Z0-9.+-]+)(?:、R-[A-Z0-9.+-]+)*）/g, "");
+}
+
 function basis(item: AdjustmentView): string | null {
   const load = item.inputs.lastLoadKg;
   const rpe = item.inputs.lastRpe;
@@ -113,24 +118,25 @@ export function AdjustmentCard({
         {item.ruleIds.map((ruleId) => (
           <span
             key={ruleId}
-            className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 font-mono text-[11px] tracking-tight"
+            className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-xs text-muted-foreground"
           >
-            {ruleId}
-            <span className="ml-1 font-sans text-muted-foreground">
-              {RULE_LABEL[ruleId]}
-            </span>
+            {mode === "coach" ? (
+              <span className="mr-1 font-mono text-foreground">{ruleId}</span>
+            ) : null}
+            {RULE_LABEL[ruleId]}
           </span>
         ))}
       </div>
-      <p className="mt-2 text-sm leading-6">{item.explanation}</p>
+      <p className="mt-2 text-sm leading-6">
+        {mode === "student" ? explanationForStudent(item.explanation) : item.explanation}
+      </p>
       {basis(item) ? (
         <p className="mt-1 text-xs text-muted-foreground">{basis(item)}</p>
       ) : null}
       {rejected && item.coachNotifiedAt ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          已標記 rejected_by_student，並於{" "}
-          {formatTaipeiDateTime(item.coachNotifiedAt)} 通知教練（站內；Email／LINE 尚未接上）。
-          你仍可照實際重量繼續記錄。
+          已拒絕這次調整，並於 {formatTaipeiDateTime(item.coachNotifiedAt)}{" "}
+          通知教練（站內。Email 與 LINE 尚未接上）。你仍可照實際重量繼續記錄。
         </p>
       ) : null}
       {acceptedEarlyStop && item.ruleId === "R-SD-STOP" ? (
@@ -178,7 +184,7 @@ export function AdjustmentCard({
             confirming ? (
               <>
                 <p className="w-full text-sm">
-                  原則上應採用系統調整。若仍不採用，會標成 rejected_by_student 並通知教練。
+                  原則上會採用系統調整。若仍不採用，會標成已拒絕並通知教練。
                 </p>
                 <Button
                   type="button"
