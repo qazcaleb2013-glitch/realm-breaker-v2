@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { requireCoach } from "@/lib/auth";
 import type { User } from "@/lib/domain";
-import { normalizeSheetTab, sheetsConfigured, spreadsheetIdFrom } from "@/lib/google-sheets";
+import { sheetsConfigured, spreadsheetIdFrom } from "@/lib/google-sheets";
 import { resolveStudentSheetUrl, sheetEditUrl } from "@/lib/student-sheets";
+import { WEEK_TAB } from "@/lib/week-tab";
 import { hashPassword } from "@/lib/password";
 import { fail, messageOf, readJson } from "@/lib/request";
 import { syncStudentFromSheet } from "@/lib/sheet-sync";
@@ -43,14 +44,12 @@ export async function POST(request: Request) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
   const sheetUrl = typeof body?.sheetUrl === "string" ? body.sheetUrl.trim() : "";
-  const tab = normalizeSheetTab(typeof body?.tab === "string" ? body.tab : "");
 
   if (!name || name.length > 50) return fail("請填寫姓名");
   if (!EMAIL_RE.test(email)) return fail("Email 格式不正確");
   if (password.length < 6) return fail("臨時密碼至少 6 個字元");
   const spreadsheetId = sheetUrl ? spreadsheetIdFrom(sheetUrl) : null;
   if (sheetUrl && !spreadsheetId) return fail("試算表網址不正確");
-  if (spreadsheetId && !tab) return fail("請填寫分頁名稱");
 
   const hashed = hashPassword(password);
   const created = await updateDb((db): { studentId: string } | null => {
@@ -68,7 +67,7 @@ export async function POST(request: Request) {
         ? {
             spreadsheetId,
             sheetUrl: sheetEditUrl(spreadsheetId),
-            sheet: { spreadsheetId, tab, lastSyncedAt: null, lastError: null },
+            sheet: { spreadsheetId, tab: WEEK_TAB, lastSyncedAt: null, lastError: null },
           }
         : {}),
     });
@@ -98,7 +97,7 @@ export async function POST(request: Request) {
   return Response.json({ studentId: created.studentId, todayKey, syncError });
 }
 
-/** 修改學生的試算表連結（網址、分頁；姓名與 Email 有送才改）。分頁名稱會正規化全形標點。 */
+/** 修改學生的試算表連結（網址；姓名與 Email 有送才改）。同步分頁固定為「本週」。 */
 export async function PATCH(request: Request) {
   const gate = await requireCoach();
   if (gate.error) return gate.error;
@@ -108,13 +107,11 @@ export async function PATCH(request: Request) {
   const name = typeof body?.name === "string" ? body.name.trim() : undefined;
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : undefined;
   const sheetUrl = typeof body?.sheetUrl === "string" ? body.sheetUrl.trim() : "";
-  const tab = normalizeSheetTab(typeof body?.tab === "string" ? body.tab : "");
   const spreadsheetId = spreadsheetIdFrom(sheetUrl);
   if (!studentId) return fail("找不到學員", 404);
   if (name !== undefined && (!name || name.length > 50)) return fail("請填寫姓名");
   if (email !== undefined && email !== "" && !EMAIL_RE.test(email)) return fail("Email 格式不正確");
   if (!spreadsheetId) return fail("試算表網址不正確");
-  if (!tab) return fail("請填寫分頁名稱");
 
   const saved = await updateDb(
     (db): { ok: true; name: string; email: string | null; tab: string } | { ok: false; error: string; status: number } => {
@@ -133,13 +130,13 @@ export async function PATCH(request: Request) {
         student.name = name;
         if (user) user.name = name;
       }
-      const sameLink = student.sheet?.spreadsheetId === spreadsheetId && student.sheet.tab === tab;
+      const sameLink = student.sheet?.spreadsheetId === spreadsheetId && student.sheet.tab === WEEK_TAB;
       if (!sameLink) {
-        student.sheet = { spreadsheetId, tab, lastSyncedAt: null, lastError: null };
+        student.sheet = { spreadsheetId, tab: WEEK_TAB, lastSyncedAt: null, lastError: null };
       }
       student.spreadsheetId = spreadsheetId;
       student.sheetUrl = sheetEditUrl(spreadsheetId);
-      return { ok: true, name: student.name, email: user?.email ?? null, tab: student.sheet?.tab ?? tab };
+      return { ok: true, name: student.name, email: user?.email ?? null, tab: WEEK_TAB };
     },
   );
   if (!saved.ok) return fail(saved.error, saved.status);

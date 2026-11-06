@@ -34,7 +34,20 @@ npm run dev
 
 每位學員可以帶選填的 `spreadsheetId` 與 `sheetUrl`。教練覆核（`/coach`）列出這位教練底下所有在學學員，點名字切換；有 `sheetUrl` 就另開該員的 Google 試算表。`GET /api/coach/overview?studentId=` 讀取指定學員，沒帶參數時用第一位在學學員。調整、通知、處方也吃 `studentId`（query 或 JSON），避免改到別人的課。
 
-正式環境 Blob 的 `db.json` 已經有 14 位學員的連結。`ensureStudentSheetLinks`（`src/lib/student-sheets.ts`）只在這兩個欄位都空著時，依姓名（本機示範 id `stu-zhongzhe`、`stu-guanlin` 對到仲哲、冠霖）補上。不會清課表、不會重置 Blob。這次不匯入試算表歷史。
+正式環境 Blob 的 `db.json` 已經有 14 位學員的連結。`ensureStudentSheetLinks`（`src/lib/student-sheets.ts`）只在 `spreadsheetId`／`sheetUrl` 都空著時，依姓名（本機示範 id `stu-zhongzhe`、`stu-guanlin` 對到仲哲、冠霖）補上。同步分頁一律對齊「本週」（舊的週期分頁名會改過來）。不會清課表、不會重置 Blob。
+
+## 同步「本週」
+
+App 的課表只讀每個學員試算表的第一個分頁，名稱必須是「本週」。歷史分頁不要改。空的「本週」（例如冠霖）會匯入 0 堂，不會當機。
+
+匯入只替換**這位學員、這個日曆週、由試算表來的** TrainingDay 與處方（id 形如 `day-sheet-<studentId>-w6d5`）。不刪其他學員，不刪準備度，不刪別天的組數。第 1 天對週起始日（預設台北本週一），第 5 天就是該週週五。學員打開今日課表會看到對到今天的那一堂，而不是「今天沒有課表」。
+
+King 可以這樣做（擇一）：
+
+1. **網站（建議）**：教練帳號登入後打開行事曆 `/coach/calendar`（「學生與試算表」）。有設定 `GOOGLE_SERVICE_ACCOUNT_EMAIL` 與 `GOOGLE_SERVICE_ACCOUNT_KEY`、且 14 張表都分享給服務帳戶時，按「同步全部學員的本週」。沒有這兩個環境變數時，到各表的「本週」→ 檔案 → 下載 → CSV，貼到該學員的「貼上本週 CSV」。
+2. **指令（一次性）**：在已設定上述環境變數的機器執行 `npx vite-node scripts/sync-week-tab.ts`。加上 `--student 小呂` 只同步一位；`--week-start 2026-11-02` 指定第 1 天；`--week 6` 指定分頁裡的週次；`--csv 檔案.csv` 不呼叫 Google；`--dry-run` 只印出解析結果。有 `BLOB_READ_WRITE_TOKEN` 時寫入 Blob，否則寫入本機 `data/db.json`。不會改寫試算表。
+
+分頁裡若同時有多週：有「實際重量」時採用尚未做完的那一週；沒有實際重量時先匯入第 1 週，畫面會註明，可用週次欄改。
 
 ## 示範課表（仲哲）
 

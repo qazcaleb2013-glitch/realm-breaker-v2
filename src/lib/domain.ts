@@ -51,7 +51,10 @@ export interface Student {
   spreadsheetId?: string;
   /** 試算表編輯網址（https://docs.google.com/spreadsheets/d/…/edit）。選填。 */
   sheetUrl?: string;
-  /** 連結的 Google 試算表課表（雙向同步）。 */
+  /**
+   * 連結的 Google 試算表課表。同步只讀分頁「本週」。
+   * spreadsheetId／sheetUrl 仍是開啟試算表用；sheet 記同步狀態。
+   */
   sheet?: StudentSheetLink;
   /** 教練提醒：顯示在學生課表最上方，直到教練修改或清除 */
   coachNote?: CoachNote;
@@ -64,7 +67,7 @@ export interface CoachNote {
 
 export interface StudentSheetLink {
   spreadsheetId: string;
-  /** 分頁名稱，例如「境界滅殺者.改」 */
+  /** 課表分頁。App 固定讀「本週」，不讀舊的週期分頁名稱。 */
   tab: string;
   lastSyncedAt: string | null;
   lastError: string | null;

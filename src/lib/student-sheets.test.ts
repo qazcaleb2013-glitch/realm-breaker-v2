@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createSeed } from "@/lib/seed";
+import { WEEK_TAB } from "@/lib/week-tab";
 import {
   KNOWN_STUDENT_SHEETS,
   ensureStudentSheetLinks,
@@ -80,6 +81,34 @@ describe("student sheet links", () => {
     expect(db.students).toHaveLength(4);
     expect(db.days).toHaveLength(dayCount);
     expect(db.users).toHaveLength(userCount);
+    expect(db.students.find((student) => student.id === "stu-lo")?.sheet).toEqual({
+      spreadsheetId: "1-lr4yWIhFK9Pt27GxYyBDxB8pQhBQKz_9ddv2Ql5WMo",
+      tab: WEEK_TAB,
+      lastSyncedAt: null,
+      lastError: null,
+    });
+  });
+
+  it("points an existing sync tab at 本週 without clearing days or the spreadsheet id", () => {
+    const db = createSeed();
+    const student = db.students[0];
+    student.sheet = {
+      spreadsheetId: "keep-sheet-id",
+      tab: "境界滅殺者.改",
+      lastSyncedAt: "2026-11-01T00:00:00.000Z",
+      lastError: "舊分頁讀取失敗",
+    };
+    const dayCount = db.days.length;
+    ensureStudentSheetLinks(db);
+    ensureStudentSheetLinks(db);
+    expect(student.sheet).toEqual({
+      spreadsheetId: "keep-sheet-id",
+      tab: WEEK_TAB,
+      lastSyncedAt: null,
+      lastError: null,
+    });
+    expect(student.spreadsheetId).toBe("14gERc0vcekcq9-LABbKwnRSMyRBTpZrPPrxzymp-5zQ");
+    expect(db.days).toHaveLength(dayCount);
   });
 
   it("parses spreadsheetId from a stored sheetUrl and does not replace that url", () => {

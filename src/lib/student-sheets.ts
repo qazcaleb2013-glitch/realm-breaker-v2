@@ -1,11 +1,13 @@
 import type { Database, Student } from "@/lib/domain";
 import { spreadsheetIdFrom } from "@/lib/google-sheets";
+import { WEEK_TAB } from "@/lib/week-tab";
 
 /**
  * 14 位正式學員的試算表對照（姓名 → spreadsheetId）。
  *
  * 生產環境 Blob 的 db.json 已經有 spreadsheetId 與 sheetUrl。
- * `ensureStudentSheetLinks` 只在這兩個欄位都空著時補上，不刪學員、不清課表、不重置 Blob。
+ * `ensureStudentSheetLinks` 只在 spreadsheetId／sheetUrl 都空著時補上，不刪學員、不清課表、不重置 Blob。
+ * 同步分頁一律對齊「本週」：缺 sheet 時補上，舊的週期分頁名改成「本週」並清掉過期的同步時間。
  * 本機 seed 的固定 id（stu-zhongzhe、stu-guanlin）對到仲哲、冠霖，方便示範開表，不必匯入歷史。
  */
 export const KNOWN_STUDENT_SHEETS: readonly { name: string; spreadsheetId: string }[] = [
@@ -69,6 +71,20 @@ export function ensureStudentSheetLinks(db: Database): Database {
     if (!student.sheetUrl?.trim() && student.spreadsheetId?.trim()) {
       student.sheetUrl = sheetEditUrl(student.spreadsheetId.trim());
     }
+    alignWeekTab(student);
   }
   return db;
+}
+
+/** 有試算表 id 就保證 sheet.tab 是「本週」。不改 id、不刪課表。 */
+function alignWeekTab(student: Student) {
+  const id = student.spreadsheetId?.trim() || student.sheet?.spreadsheetId?.trim();
+  if (!id) return;
+  if (!student.sheet) {
+    student.sheet = { spreadsheetId: id, tab: WEEK_TAB, lastSyncedAt: null, lastError: null };
+    return;
+  }
+  if (student.sheet.tab !== WEEK_TAB) {
+    student.sheet = { ...student.sheet, tab: WEEK_TAB, lastSyncedAt: null, lastError: null };
+  }
 }

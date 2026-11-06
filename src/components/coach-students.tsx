@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api-client";
 import type { CoachNote, StudentSheetLink } from "@/lib/domain";
 import { formatTaipeiDateTime } from "@/lib/labels";
+import { SHEETS_SETUP_HINT, WEEK_TAB } from "@/lib/week-tab";
 
 type Row = {
   id: string;
@@ -19,8 +21,25 @@ type Row = {
   today: string | null;
 };
 type ListResponse = { students: Row[]; sheetsConfigured: boolean };
+type SyncResult = {
+  todayKey: string | null;
+  imported: number;
+  notes: string[];
+  weekNo: number | null;
+  weekStart: string;
+};
 
-/** 教練首頁上的「學生與試算表」：建立學生帳號、連結試算表、更改、解除連結、立即同步。 */
+function describeSync(name: string, result: SyncResult): string {
+  const note = result.notes.find((item) => item.includes("週")) ?? "";
+  if (result.imported === 0) {
+    return `已看過${name}的「${WEEK_TAB}」，沒有匯入課表。${note}`.trim();
+  }
+  const today = result.todayKey?.match(/^w(\d+)d(\d+)$/);
+  const todayText = today ? `，今天對到第 ${today[1]} 週第 ${today[2]} 天` : "";
+  return `已同步${name}的${WEEK_TAB}：匯入 ${result.imported} 堂${todayText}。${note}`.trim();
+}
+
+/** 教練首頁上的「學生與試算表」：建立學生帳號、連結試算表、同步「本週」。 */
 export function CoachStudents() {
   const [data, setData] = useState<ListResponse | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -29,6 +48,10 @@ export function CoachStudents() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [weekStart, setWeekStart] = useState("");
+  const [weekNo, setWeekNo] = useState("");
+  const [csvFor, setCsvFor] = useState<string | null>(null);
+  const [csvText, setCsvText] = useState("");
 
   const load = useCallback(async () => {
     setData(await api<ListResponse>("/api/coach/students"));
@@ -39,24 +62,59 @@ export function CoachStudents() {
     load().catch((caught) => setError(caught instanceof Error ? caught.message : "讀取失敗"));
   }, [load]);
 
-  async function sync(studentId: string, savedFirst = false) {
+  function syncPayload(extra: Record<string, unknown>) {
+    return {
+      ...extra,
+      ...(weekStart ? { weekStart } : {}),
+      ...(weekNo.trim() ? { weekNo: Number(weekNo) } : {}),
+    };
+  }
+
+  async function sync(studentId: string, savedFirst = false, csv?: string) {
     setBusy(`sync:${studentId}`);
     setError(null);
     setMessage(null);
     try {
-      const result = await api<{ todayKey: string | null; history: number }>("/api/coach/sheet-sync", {
+      const result = await api<SyncResult>("/api/coach/sheet-sync", {
         method: "POST",
-        body: JSON.stringify({ studentId }),
+        body: JSON.stringify(syncPayload({ studentId, ...(csv != null ? { csv } : {}) })),
       });
-      setMessage(
-        result.todayKey
-          ? `已同步：今天的課是 ${result.todayKey.replace("w", "Week ").replace("d", " Day ")}，匯入 ${result.history} 堂歷史`
-          : `已同步：課表已全部完成，匯入 ${result.history} 堂歷史`,
-      );
+      const student = data?.students.find((item) => item.id === studentId);
+      setMessage(describeSync(student?.name ?? "學員", result));
+      if (csv != null) {
+        setCsvFor(null);
+        setCsvText("");
+      }
       await load();
     } catch (caught) {
       const detail = caught instanceof Error ? caught.message : "同步失敗";
       setError(savedFirst ? `試算表設定已儲存，但同步失敗：${detail}` : detail);
+      await load().catch(() => undefined);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function syncAll() {
+    setBusy("sync:all");
+    setError(null);
+    setMessage(null);
+    try {
+      const result = await api<{ results: { name: string; error?: string; imported?: number }[] }>("/api/coach/sheet-sync", {
+        method: "POST",
+        body: JSON.stringify(syncPayload({ all: true })),
+      });
+      const failed = result.results.filter((item) => item.error);
+      const imported = result.results.reduce((sum, item) => sum + (item.imported ?? 0), 0);
+      setMessage(
+        result.results.length === 0
+          ? "沒有已連結試算表的學員。"
+          : `已處理 ${result.results.length} 位，共匯入 ${imported} 堂。`,
+      );
+      if (failed.length) setError(failed.map((item) => `${item.name}：${item.error}`).join(" "));
+      await load();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "同步失敗");
       await load().catch(() => undefined);
     } finally {
       setBusy(null);
@@ -88,8 +146,8 @@ export function CoachStudents() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">學生與試算表</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            每位在學學員有自己的試算表。開啟試算表會開新分頁；覆核課表會切到那位學員的今日紀錄。
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            課表只讀試算表分頁「{WEEK_TAB}」。同步會替換這位學員這個日曆週的試算表課，不會改其他學員，也不會清掉準備度或別天的組數。
             {data ? ` 在學 ${data.students.filter((student) => student.active).length} 位。` : ""}
           </p>
         </div>
@@ -98,12 +156,40 @@ export function CoachStudents() {
         </Button>
       </div>
 
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1.5 text-sm">
+          <span>週起始日（第 1 天，空白＝台北本週一）</span>
+          <Input type="date" value={weekStart} onChange={(event) => setWeekStart(event.target.value)} className="h-11 md:text-base" />
+        </label>
+        <label className="grid gap-1.5 text-sm">
+          <span>指定週次（空白＝自動）</span>
+          <Input
+            inputMode="numeric"
+            value={weekNo}
+            placeholder="例如 6"
+            onChange={(event) => setWeekNo(event.target.value.replace(/[^\d]/g, "").slice(0, 2))}
+            className="h-11 md:text-base"
+          />
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          className="h-11"
+          disabled={busy !== null || !data?.sheetsConfigured}
+          onClick={() => void syncAll()}
+        >
+          {busy === "sync:all" ? "同步中…" : "同步全部學員的本週"}
+        </Button>
+      </div>
+
       {data && !data.sheetsConfigured ? (
-        <p className="rounded-xl bg-brand/10 px-3 py-2.5 text-sm ring-1 ring-brand/40">
-          還沒設定 Google 服務帳戶，目前無法讀寫試算表。請在 Vercel 加上 GOOGLE_SERVICE_ACCOUNT_EMAIL 和
-          GOOGLE_SERVICE_ACCOUNT_KEY。
+        <p className="rounded-xl bg-brand/10 px-3 py-2.5 text-sm leading-6 ring-1 ring-brand/40">{SHEETS_SETUP_HINT}</p>
+      ) : (
+        <p className="text-sm leading-6 text-muted-foreground">
+          已可直接讀取試算表。14 位學員的「{WEEK_TAB}」都在各自的表上。按「同步全部學員的本週」，或對某一位貼上 CSV。不會改寫 Google 試算表。
         </p>
-      ) : null}
+      )}
 
       {formOpen ? (
         <NewStudentForm
@@ -143,7 +229,7 @@ export function CoachStudents() {
                     {student.sheetUrl ? "已連結個人試算表" : "尚未連結個人試算表"}
                     {student.active ? "" : " · 已停用"}
                     {student.sheet
-                      ? ` · 同步分頁「${student.sheet.tab}」· ${
+                      ? ` · 同步分頁「${WEEK_TAB}」· ${
                           student.sheet.lastSyncedAt
                             ? `上次同步 ${formatTaipeiDateTime(student.sheet.lastSyncedAt)}`
                             : "尚未同步"
@@ -174,16 +260,29 @@ export function CoachStudents() {
                       覆核課表
                     </a>
                   ) : null}
-                {student.sheet ? (
+                {student.sheet || student.spreadsheetId ? (
                   <>
                     <Button
                       type="button"
                       variant="outline"
                       className="h-11"
-                      disabled={busy !== null}
+                      disabled={busy !== null || !data.sheetsConfigured}
                       onClick={() => void sync(student.id)}
                     >
-                      {busy === `sync:${student.id}` ? "同步中…" : "立即同步"}
+                      {busy === `sync:${student.id}` ? "同步中…" : "同步本週"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11"
+                      disabled={busy !== null}
+                      aria-expanded={csvFor === student.id}
+                      onClick={() => {
+                        setCsvFor((current) => (current === student.id ? null : student.id));
+                        setCsvText("");
+                      }}
+                    >
+                      {csvFor === student.id ? "收起 CSV" : "貼上本週 CSV"}
                     </Button>
                     <Button
                       type="button"
@@ -236,15 +335,39 @@ export function CoachStudents() {
                       await sync(student.id, true);
                       return;
                     }
-                    setMessage(`已更新${saved.name}的試算表設定（分頁「${saved.tab}」）。請按「立即同步」重新讀取課表。`);
+                    setMessage(`已更新${saved.name}的試算表。同步分頁是「${WEEK_TAB}」，請按「同步本週」。`);
                     await load();
                   }}
                 />
               ) : null}
+              {csvFor === student.id ? (
+                <form
+                  className="grid gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void sync(student.id, false, csvText);
+                  }}
+                >
+                  <label className="grid gap-1.5 text-sm" htmlFor={`csv-${student.id}`}>
+                    貼上「{WEEK_TAB}」分頁的 CSV（檔案 → 下載 → 逗號分隔值）
+                    <Textarea
+                      id={`csv-${student.id}`}
+                      value={csvText}
+                      onChange={(event) => setCsvText(event.target.value)}
+                      rows={6}
+                      className="min-h-28 font-mono text-xs"
+                      placeholder={"WEEK 1\nDAY 1\n動作,組數,次數,目標RPE,建議重量"}
+                    />
+                  </label>
+                  <Button type="submit" className="h-11" disabled={busy !== null || !csvText.trim()}>
+                    {busy === `sync:${student.id}` ? "匯入中…" : "匯入這份 CSV"}
+                  </Button>
+                </form>
+              ) : null}
               {student.sheet && confirmId === student.id ? (
                 <div className="grid gap-2 rounded-xl bg-destructive/10 px-3 py-3 ring-1 ring-destructive/30">
                   <p className="text-sm">
-                    確定解除「{student.name}」的試算表連結？帳號與已匯入的課表會保留，只會移除分頁「{student.sheet.tab}」的設定，不會刪除 Google 試算表裡的資料。
+                    確定解除「{student.name}」的試算表連結？帳號與已匯入的課表會保留，只會移除「{WEEK_TAB}」的同步設定，不會刪除 Google 試算表裡的資料。
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -283,7 +406,6 @@ function NewStudentForm({ onCreated }: { onCreated: (message: string) => Promise
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [sheetUrl, setSheetUrl] = useState("");
-  const [tab, setTab] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -294,7 +416,7 @@ function NewStudentForm({ onCreated }: { onCreated: (message: string) => Promise
     try {
       const result = await api<{ todayKey: string | null; syncError: string | null }>("/api/coach/students", {
         method: "POST",
-        body: JSON.stringify({ name, email, password, sheetUrl, tab }),
+        body: JSON.stringify({ name, email, password, sheetUrl }),
       });
       await onCreated(
         result.syncError
@@ -317,17 +439,15 @@ function NewStudentForm({ onCreated }: { onCreated: (message: string) => Promise
         <Field label="Email（登入帳號）" value={email} onChange={setEmail} type="email" required />
         <Field label="臨時密碼（至少 6 字）" value={password} onChange={setPassword} required />
       </div>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Field label="試算表網址（選填）" value={sheetUrl} onChange={setSheetUrl} placeholder="https://docs.google.com/spreadsheets/d/…" />
-        <Field label="分頁名稱" value={tab} onChange={setTab} placeholder="例如：境界滅殺者.改" />
-      </div>
+      <Field label="試算表網址（選填）" value={sheetUrl} onChange={setSheetUrl} placeholder="https://docs.google.com/spreadsheets/d/…" />
+      <p className="text-xs leading-5 text-muted-foreground">有填網址時，會同步固定分頁「{WEEK_TAB}」。</p>
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
       <Button type="submit" className="h-11" disabled={busy}>
-        {busy ? "建立中…" : "建立帳號並同步課表"}
+        {busy ? "建立中…" : "建立帳號並同步本週"}
       </Button>
     </form>
   );
@@ -347,9 +467,8 @@ function EditSheetForm({
   const [name, setName] = useState(student.name);
   const [email, setEmail] = useState(student.email ?? "");
   const [sheetUrl, setSheetUrl] = useState(
-    student.sheet ? `https://docs.google.com/spreadsheets/d/${student.sheet.spreadsheetId}/edit` : "",
+    student.sheetUrl ?? (student.sheet ? `https://docs.google.com/spreadsheets/d/${student.sheet.spreadsheetId}/edit` : ""),
   );
-  const [tab, setTab] = useState(student.sheet?.tab ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -359,7 +478,7 @@ function EditSheetForm({
     try {
       const saved = await api<{ name: string; tab: string }>("/api/coach/students", {
         method: "PATCH",
-        body: JSON.stringify({ studentId: student.id, name, email, sheetUrl, tab }),
+        body: JSON.stringify({ studentId: student.id, name, email, sheetUrl }),
       });
       await onSaved(syncAfter, saved);
     } catch (caught) {
@@ -383,13 +502,8 @@ function EditSheetForm({
         <Field label="姓名" value={name} onChange={setName} required />
         <Field label="Email（登入帳號）" value={email} onChange={setEmail} type="email" required />
       </div>
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Field label="試算表網址" value={sheetUrl} onChange={setSheetUrl} required placeholder="https://docs.google.com/spreadsheets/d/…" />
-        <div className="grid gap-1.5">
-          <Field label="分頁名稱" value={tab} onChange={setTab} required placeholder="例如：境界滅殺者.改" />
-          <p className="text-xs text-muted-foreground">全形句點「．」與其他全形英數標點會自動改成半形。</p>
-        </div>
-      </div>
+      <Field label="試算表網址" value={sheetUrl} onChange={setSheetUrl} required placeholder="https://docs.google.com/spreadsheets/d/…" />
+      <p className="text-xs leading-5 text-muted-foreground">同步分頁固定為「{WEEK_TAB}」，不用再填舊的週期分頁名稱。</p>
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}
@@ -397,7 +511,7 @@ function EditSheetForm({
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" value="sync" className="h-11" disabled={busy || disabled}>
-          {busy ? "儲存中…" : "儲存並同步"}
+          {busy ? "儲存中…" : "儲存並同步本週"}
         </Button>
         <Button type="submit" value="save" variant="outline" className="h-11" disabled={busy || disabled}>
           只儲存
