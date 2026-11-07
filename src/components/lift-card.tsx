@@ -28,12 +28,15 @@ export function LiftCard({
   onApprove,
   editor,
   active = false,
+  embedded = false,
 }: {
   lift: LiftView;
   busy: boolean;
   mode: "student" | "coach";
   /** 左右滑時，正在看的這一頁。 */
   active?: boolean;
+  /** 放在動作卡裡面：不再包一層卡片，也不重複顯示標題。 */
+  embedded?: boolean;
   onLog?: (body: SetLogBody) => Promise<unknown>;
   onEditSet?: (id: string, body: SetLogBody) => Promise<unknown>;
   onDeleteSet?: (id: string) => Promise<unknown>;
@@ -100,7 +103,7 @@ export function LiftCard({
         </p>
       ) : null}
       {hasLoad ? (
-        <p className="mt-2 text-[12px] text-muted-foreground">
+        <p className="mt-2 text-[14px] text-muted-foreground">
           建議起手 {formatKg(prescription.plannedLoadKg)} kg
           {prescription.previousLoadKg != null ? ` · 上次 ${formatKg(prescription.previousLoadKg)} kg` : ""}
         </p>
@@ -206,8 +209,8 @@ function StudentFocus({
   );
 
   return (
-    <article className={`glass-card p-4 rb-tier-${tierOf(prescription)} ${active ? "rb-card-now" : ""}`}>
-      <h3 className="text-[24px] leading-tight font-semibold tracking-tight">{prescription.exercise}</h3>
+    <article className={embedded ? "" : `glass-card p-4 rb-tier-${tierOf(prescription)} ${active ? "rb-card-now" : ""}`}>
+      {embedded ? null : <h3 className="text-[24px] leading-tight font-semibold tracking-tight">{prescription.exercise}</h3>}
       <div className="mt-2 flex flex-wrap gap-1.5">
         <Tag>{TIER_LABEL[tierOf(prescription)]}</Tag>
         <Tag>{setsText}</Tag>
@@ -219,13 +222,13 @@ function StudentFocus({
         ) : null}
       </div>
       {lift.lastSession ? (
-        <p className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-[14px] text-muted-foreground">
           <span className="rounded-md bg-black/30 px-2 py-0.5">上次</span>
           <span className="rb-num text-foreground/90">{formatLastSession(lift.lastSession.sets)}</span>
         </p>
       ) : null}
-      {prescription.cue ? <p className="mt-3 text-[15px] leading-6 text-muted-foreground">{prescription.cue}</p> : null}
-      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+      {prescription.cue ? <p className="mt-3 text-[16px] leading-6 text-muted-foreground">{prescription.cue}</p> : null}
+      <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-muted-foreground">
         {warmup.length > 0 ? (
           <button type="button" className="underline-offset-4 hover:underline" onClick={() => setWarmupOpen((open) => !open)}>
             {warmupOpen ? "收起熱身" : `熱身 ${warmup.length}`}
@@ -240,7 +243,7 @@ function StudentFocus({
       </div>
       {warmupOpen ? (
         <ul className="mt-2 grid gap-2">
-          {warmup.length === 0 ? <li className="text-[12px] text-muted-foreground">這一項還沒有熱身組。</li> : null}
+          {warmup.length === 0 ? <li className="text-[14px] text-muted-foreground">這一項還沒有熱身組。</li> : null}
           {warmup.map((set) => (
             <SetRow
               key={set.id}
@@ -264,7 +267,7 @@ function StudentFocus({
         </ul>
       ) : null}
       {notesOpen ? (
-        <ul className="mt-2 grid gap-1 text-[12px] text-muted-foreground">
+        <ul className="mt-2 grid gap-1 text-[14px] text-muted-foreground">
           {noted.length === 0 ? <li>這一項還沒有備註。</li> : null}
           {noted.map((set) => (
             <li key={set.id}>
@@ -274,13 +277,13 @@ function StudentFocus({
         </ul>
       ) : null}
       {videoOpen ? (
-        <p className="mt-2 text-[12px] leading-5 text-muted-foreground">
+        <p className="mt-2 text-[14px] leading-5 text-muted-foreground">
           從側面約 45 度拍全身，槓鈴和腳都要入鏡。影片上傳還沒接上，先照這個角度自己錄。
         </p>
       ) : null}
 
       <ul className="mt-3 grid gap-2">
-        {working.length === 0 ? <li className="text-[12px] text-muted-foreground">還沒有正式組。</li> : null}
+        {working.length === 0 ? <li className="text-[14px] text-muted-foreground">還沒有正式組。</li> : null}
         {working.map((set) => (
           <SetRow
             key={set.id}
@@ -334,7 +337,7 @@ function StudentFocus({
             onLog={onLog}
           />
         ) : (
-          <p className="mt-3 text-[12px] text-muted-foreground">這一項的組數已記完。</p>
+          <p className="mt-3 text-[14px] text-muted-foreground">這一項的組數已記完。</p>
         )
       ) : null}
     </article>
@@ -416,16 +419,16 @@ function SetRow({
       ) : (
         <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="rb-num text-[15px]">
+            <p className="rb-num text-[16px]">
               {formatKg(set.loadKg)} × {set.reps}
-              <span className="ml-2 text-[12px] text-done">RPE {formatKg(set.rpe)}</span>
+              <span className="ml-2 text-[14px] text-done">RPE {formatKg(set.rpe)}</span>
             </p>
             {scheme === "3mrs" ? (
-              <p className="text-[12px] text-muted-foreground">{set.qualityOk ? "品質合格" : "品質不合格"}</p>
+              <p className="text-[14px] text-muted-foreground">{set.qualityOk ? "品質合格" : "品質不合格"}</p>
             ) : null}
-            {isPendingId(set.id) ? <p className="text-[12px] text-brand">待同步</p> : null}
+            {isPendingId(set.id) ? <p className="text-[14px] text-brand">待同步</p> : null}
             {error ? (
-              <p className="text-[12px] text-destructive" role="alert">
+              <p className="text-[14px] text-destructive" role="alert">
                 {error}
               </p>
             ) : null}
@@ -441,7 +444,7 @@ function SetRow({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-11 px-2 text-[12px] text-muted-foreground"
+                  className="h-11 px-2 text-[14px] text-muted-foreground"
                   disabled={busy}
                   onClick={() => {
                     setError(null);
@@ -455,7 +458,7 @@ function SetRow({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="h-11 px-2 text-[12px] text-muted-foreground"
+                  className="h-11 px-2 text-[14px] text-muted-foreground"
                   disabled={busy}
                   onClick={async () => {
                     setError(null);
@@ -615,7 +618,7 @@ function SetEditor({
           increaseLabel="增加次數"
         />
       </div>
-      {rangeHint ? <p className="mt-2 text-[12px] text-destructive">超出建議範圍</p> : null}
+      {rangeHint ? <p className="mt-2 text-[14px] text-destructive">超出建議範圍</p> : null}
       <div className="mt-3">
         <RpePicker
           value={rpe}
@@ -626,7 +629,7 @@ function SetEditor({
       </div>
       <button
         type="button"
-        className="mt-3 text-[12px] text-muted-foreground underline-offset-4 hover:underline"
+        className="mt-3 text-[14px] text-muted-foreground underline-offset-4 hover:underline"
         aria-pressed={working}
         onClick={() => setWorking((value) => !value)}
       >
@@ -655,7 +658,7 @@ function SetEditor({
       <div className="mt-3">
         <button
           type="button"
-          className="text-[12px] text-muted-foreground underline-offset-4 hover:underline"
+          className="text-[14px] text-muted-foreground underline-offset-4 hover:underline"
           aria-expanded={noteOpen}
           onClick={() => setNoteOpen((open) => !open)}
         >
@@ -667,7 +670,7 @@ function SetEditor({
             maxLength={300}
             onChange={(event) => setNote(event.target.value)}
             aria-label="備註"
-            className="mt-2 h-11 text-[15px] md:text-[15px]"
+            className="mt-2 h-11 text-[16px] md:text-[16px]"
           />
         ) : null}
       </div>

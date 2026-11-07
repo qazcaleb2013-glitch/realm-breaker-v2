@@ -413,7 +413,7 @@ export function StudentBoard() {
     {gate}
     <PageEnter className="flex min-h-full flex-col">
       <AppHeader title="課表" busy={busy || loading} studentNav />
-      <main className="mx-auto grid w-full min-w-0 max-w-xl flex-1 content-start gap-3 px-4 py-4">
+      <main className="mx-auto grid w-full min-w-0 max-w-xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 px-4 py-4">
         {loading ? <p className="text-sm text-muted-foreground">正在讀取今日課表…</p> : null}
         {error ? (
           <p className="text-[15px] text-destructive" role="alert">
@@ -522,6 +522,7 @@ export function StudentBoard() {
                     lift={lift}
                     busy={busy}
                     active={active}
+                    embedded
                     mode="student"
                     onLog={(body) => logSet(body)}
                     onEditSet={(id, body) => editSet(id, body)}
