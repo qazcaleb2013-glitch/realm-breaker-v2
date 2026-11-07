@@ -7,8 +7,8 @@ import { usePathname } from "next/navigation";
 
 const STUDENT_NAV = [
   { href: "/student", label: "課表", icon: "M6.5 6.5h11M6.5 17.5h11M3 9.5v5M21 9.5v5M6.5 4v16M17.5 4v16" },
-  { href: "/student/calendar", label: "月曆", icon: "M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 2v4M8 2v4M3 10h18" },
   { href: "/student/progress", label: "進度", icon: "M4 16l4.5-5 3.5 3.5L20 6" },
+  { href: "/student/news", label: "學習", icon: "M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" },
   { href: "/student/settings", label: "我的", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6" },
 ];
 
