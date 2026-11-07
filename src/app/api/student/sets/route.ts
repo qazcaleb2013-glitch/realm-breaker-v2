@@ -17,9 +17,13 @@ function readCompletedAt(value: unknown): string {
   return new Date(now).toISOString();
 }
 
-function todayFor(studentId: string) {
+function dayIdOf(request: Request): string | undefined {
+  return new URL(request.url).searchParams.get("dayId") ?? undefined;
+}
+
+function todayFor(studentId: string, dayId?: string) {
   return (db: Parameters<typeof buildStudentToday>[0]) => {
-    const view = buildStudentToday(db, studentId);
+    const view = buildStudentToday(db, studentId, dayId);
     return { ...view, notifications: [] as const };
   };
 }
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
         note: fields.note,
         completedAt,
       });
-      return todayFor(studentId)(db);
+      return todayFor(studentId, dayIdOf(request))(db);
     });
     await writeBackPrescription(studentId, prescriptionId);
     return Response.json(payload);
@@ -125,7 +129,7 @@ export async function PATCH(request: Request) {
       set.qualityOk = prescription.scheme === "3mrs" ? fields.qualityOk : null;
       set.note = fields.note;
       prescriptionId = set.prescriptionId;
-      return todayFor(studentId)(db);
+      return todayFor(studentId, dayIdOf(request))(db);
     });
     if (prescriptionId) await writeBackPrescription(studentId, prescriptionId);
     return Response.json(payload);
@@ -151,7 +155,7 @@ export async function DELETE(request: Request) {
       if (index < 0) throw new Error("找不到這一組");
       prescriptionId = db.setLogs[index].prescriptionId;
       db.setLogs.splice(index, 1);
-      return todayFor(studentId)(db);
+      return todayFor(studentId, dayIdOf(request))(db);
     });
     if (prescriptionId) await writeBackPrescription(studentId, prescriptionId);
     return Response.json(payload);

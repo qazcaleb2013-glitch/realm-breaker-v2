@@ -3,7 +3,7 @@
 import { TIER_LABEL, tierOf } from "@/lib/exercise-tier";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AdjustmentCard } from "@/components/adjustment-card";
-import { PlateHint, RestTimer, RpePicker } from "@/components/set-tools";
+import { RestTimer, RpePicker } from "@/components/set-tools";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -218,6 +218,12 @@ function StudentFocus({
           </Tag>
         ) : null}
       </div>
+      {lift.lastSession ? (
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-muted-foreground">
+          <span className="rounded-md bg-black/30 px-2 py-0.5">上次</span>
+          <span className="rb-num text-foreground/90">{formatLastSession(lift.lastSession.sets)}</span>
+        </p>
+      ) : null}
       {prescription.cue ? <p className="mt-3 text-[15px] leading-6 text-muted-foreground">{prescription.cue}</p> : null}
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
         {warmup.length > 0 ? (
@@ -333,6 +339,15 @@ function StudentFocus({
       ) : null}
     </article>
   );
+}
+
+/** 例：135×5 ×3 @6.5/7/7（重量次數都一樣時合併）。 */
+export function formatLastSession(sets: { loadKg: number; reps: number; rpe: number }[]): string {
+  if (sets.length === 0) return "";
+  const same = sets.every((set) => set.loadKg === sets[0].loadKg && set.reps === sets[0].reps);
+  const rpes = sets.map((set) => formatKg(set.rpe)).join("/");
+  if (same) return `${formatKg(sets[0].loadKg)}×${sets[0].reps}${sets.length > 1 ? ` ×${sets.length}` : ""} @${rpes}`;
+  return sets.map((set) => `${formatKg(set.loadKg)}×${set.reps} @${formatKg(set.rpe)}`).join("，");
 }
 
 function canLogAnotherSet(lift: LiftView): boolean {
@@ -477,7 +492,9 @@ function SetForm({
     <SetEditor
       className="mt-4"
       title={`第 ${next.setNo} 組`}
+      hint="點 RPE 就存這一組"
       submitLabel="儲存這一組"
+      saveOnRpe
       lift={lift}
       busy={busy}
       initial={{
@@ -507,10 +524,13 @@ function SetEditor({
   lift,
   busy,
   initial,
+  saveOnRpe = false,
   onSubmit,
   onCancel,
 }: {
   className?: string;
+  /** true：點 RPE 就存這一組（記新的一組用）。 */
+  saveOnRpe?: boolean;
   title: string;
   hint?: string;
   submitLabel: string;
@@ -540,11 +560,15 @@ function SetEditor({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    await save(rpe);
+  }
+
+  async function save(rpeValue: string) {
     setError(null);
     const parsed = parseSetForm({
       load,
       reps,
-      rpe,
+      rpe: rpeValue,
       note,
       isWorkingSet: working,
       qualityOk: is3mrs ? qualityOk : null,
@@ -592,13 +616,13 @@ function SetEditor({
         />
       </div>
       {rangeHint ? <p className="mt-2 text-[12px] text-destructive">超出建議範圍</p> : null}
-      {lift.prescription.isMainLift ? (
-        <div className="mt-2">
-          <PlateHint loadKg={Number(load)} />
-        </div>
-      ) : null}
       <div className="mt-3">
-        <RpePicker value={rpe} onChange={setRpe} />
+        <RpePicker
+          value={rpe}
+          onChange={setRpe}
+          onPick={saveOnRpe ? (value) => void save(value) : undefined}
+          targetRpe={lift.prescription.targetRpe}
+        />
       </div>
       <button
         type="button"
@@ -606,7 +630,7 @@ function SetEditor({
         aria-pressed={working}
         onClick={() => setWorking((value) => !value)}
       >
-        {working ? "改記熱身" : "改記正式組"}
+        {working ? "這一組是熱身" : "改回正式組"}
       </button>
       {is3mrs ? (
         <div className="mt-3 grid grid-cols-2 gap-2">
@@ -658,9 +682,11 @@ function SetEditor({
             取消
           </Button>
         ) : null}
-        <Button type="submit" className="h-11 flex-1 bg-brand text-black hover:bg-brand/90" disabled={busy}>
-          {submitLabel}
-        </Button>
+        {saveOnRpe ? null : (
+          <Button type="submit" className="h-11 flex-1 bg-brand text-black hover:bg-brand/90" disabled={busy}>
+            {submitLabel}
+          </Button>
+        )}
       </div>
     </form>
   );

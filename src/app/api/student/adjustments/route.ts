@@ -3,6 +3,10 @@ import { fail, messageOf, readJson } from "@/lib/request";
 import { buildStudentToday, findAdjustment } from "@/lib/session-view";
 import { updateDb } from "@/lib/store";
 
+function dayIdOf(request: Request): string | undefined {
+  return new URL(request.url).searchParams.get("dayId") ?? undefined;
+}
+
 export async function POST(request: Request) {
   const gate = await requireStudent();
   if (gate.error) return gate.error;
@@ -15,7 +19,7 @@ export async function POST(request: Request) {
 
   try {
     const payload = await updateDb((db) => {
-      const current = buildStudentToday(db, studentId);
+      const current = buildStudentToday(db, studentId, dayIdOf(request));
       const day = db.days.find((item) => item.id === current.day.id);
       if (!day) throw new Error("找不到課表");
 
@@ -78,7 +82,7 @@ export async function POST(request: Request) {
         throw new Error("不支援的操作");
       }
 
-      const view = buildStudentToday(db, studentId);
+      const view = buildStudentToday(db, studentId, dayIdOf(request));
       return { ...view, notifications: [] };
     });
     return Response.json(payload);
