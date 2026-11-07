@@ -52,7 +52,7 @@ export function NewsBoard({ role }: { role: "student" | "coach" }) {
   const items = allItems.filter((i) => contentKindOf(i) === tab);
   return (
     <PageEnter className="flex min-h-full flex-col">
-      <AppHeader title="訓練新聞" studentNav={role === "student"} busy={loading} />
+      <AppHeader title="學習" studentNav={role === "student"} busy={loading} />
       <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4">
         {feed?.days_to_sheffield_v !== undefined ? (
           <section className="glass-card p-4 text-sm">
