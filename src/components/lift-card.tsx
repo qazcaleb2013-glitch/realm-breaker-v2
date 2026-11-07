@@ -61,6 +61,7 @@ export function LiftCard({
         lift={lift}
         busy={busy}
         active={active}
+        embedded={embedded}
         onLog={onLog}
         onEditSet={onEditSet}
         onDeleteSet={onDeleteSet}
@@ -173,6 +174,7 @@ function StudentFocus({
   lift,
   busy,
   active,
+  embedded = false,
   onLog,
   onEditSet,
   onDeleteSet,
@@ -183,6 +185,7 @@ function StudentFocus({
   lift: LiftView;
   busy: boolean;
   active: boolean;
+  embedded?: boolean;
   onLog?: (body: SetLogBody) => Promise<unknown>;
   onEditSet?: (id: string, body: SetLogBody) => Promise<unknown>;
   onDeleteSet?: (id: string) => Promise<unknown>;
