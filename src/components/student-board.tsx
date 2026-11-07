@@ -65,10 +65,28 @@ export function StudentBoard() {
   const [editPast, setEditPast] = useState(false);
   const [toast, setToast] = useState<{ text: string; prescriptionId: string; setNo: number } | null>(null);
 
+  /** 本次開啟期間讀過的每一天課表，切換日子時直接用，不用等網路。 */
+  const dayCacheRef = useRef(new Map<string, TodayPayload>());
+
   /** 伺服器回來的最新課表：顯示並快取一份，斷網時打開還看得到。 */
   const accept = useCallback((payload: TodayPayload) => {
+    dayCacheRef.current.set(payload.day.id, payload);
     setData(payload);
     saveCachedToday(payload);
+  }, []);
+
+  /** 在背景預先抓本週其他天，點下去時就是即時的。 */
+  const prefetchWeek = useCallback((payload: TodayPayload) => {
+    for (const item of payload.weekDays ?? []) {
+      if (item.id === payload.day.id || dayCacheRef.current.has(item.id)) continue;
+      api<TodayPayload>(`/api/student/today?dayId=${encodeURIComponent(item.id)}`)
+        .then((next) => {
+          if (!dayCacheRef.current.has(next.day.id)) dayCacheRef.current.set(next.day.id, next);
+        })
+        .catch(() => {
+          /* 預抓失敗沒關係，點的時候再讀 */
+        });
+    }
   }, []);
 
   const load = useCallback(async () => {
@@ -101,13 +119,14 @@ export function StudentBoard() {
       return;
     }
     accept(payload);
+    prefetchWeek(payload);
     const prof = await api<ProfileResponse>("/api/student/profile?ack=1", { cache: "no-store" }).catch(() => null);
     if (prof) {
       setProfile(prof);
       // 伺服器在這次回應寫入 profileOnboardingSeenAt。重新整理或下次登入 mustSave 會是 false。
       if (prof.mustSave && !dismissedProfileRef.current) setProfileMode((mode) => mode ?? "gate");
     }
-  }, [router, accept]);
+  }, [router, accept, prefetchWeek]);
 
   /** 依序上傳離線時存下的組。斷網就停，下次有網路再繼續。 */
   const flush = useCallback(async () => {
@@ -327,14 +346,20 @@ export function StudentBoard() {
     selectedDayRef.current = id;
     setEditPast(false);
     setToast(null);
-    setBusy(true);
+    setError(null);
+    // 已經讀過的天：立刻換畫面，再於背景更新一次。
+    const cached = dayCacheRef.current.get(id);
+    if (cached) setData(cached);
+    setBusy(!cached);
     try {
-      accept(await api<TodayPayload>(withDay("/api/student/today")));
-      setError(null);
+      const fresh = await api<TodayPayload>(withDay("/api/student/today"));
+      if (selectedDayRef.current === id) accept(fresh);
     } catch (caught) {
-      setError(userFacingError(caught, "沒有網路，讀不到這一天的課表。").message);
+      if (!cached && selectedDayRef.current === id) {
+        setError(userFacingError(caught, "沒有網路，讀不到這一天的課表。").message);
+      }
     } finally {
-      setBusy(false);
+      if (selectedDayRef.current === id) setBusy(false);
     }
   }
 
