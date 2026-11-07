@@ -1,5 +1,6 @@
 "use client";
 
+import { TIER_LABEL, tierOf } from "@/lib/exercise-tier";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AdjustmentCard } from "@/components/adjustment-card";
 import { PlateHint, RestTimer, RpePicker } from "@/components/set-tools";
@@ -205,9 +206,10 @@ function StudentFocus({
   );
 
   return (
-    <article className={`glass-card p-4 ${active ? "rb-card-now" : ""}`}>
+    <article className={`glass-card p-4 rb-tier-${tierOf(prescription)} ${active ? "rb-card-now" : ""}`}>
       <h3 className="text-[24px] leading-tight font-semibold tracking-tight">{prescription.exercise}</h3>
       <div className="mt-2 flex flex-wrap gap-1.5">
+        <Tag>{TIER_LABEL[tierOf(prescription)]}</Tag>
         <Tag>{setsText}</Tag>
         <Tag accent>RPE {formatKg(prescription.targetRpe)}</Tag>
         {hasLoad ? (
@@ -372,7 +374,7 @@ function SetRow({
   const [error, setError] = useState<string | null>(null);
   const scheme = lift.prescription.scheme;
   return (
-    <li className={done && !editing ? "rb-row-done flex items-center gap-3 rounded-xl px-3 py-2" : "rounded-xl bg-[#1c1c20] px-3 py-2.5"}>
+    <li className={done && !editing ? "rb-row-done flex items-center gap-3 rounded-xl px-3 py-2" : "rounded-xl bg-black/30 px-3 py-2.5"}>
       {editing && onEdit ? (
         <SetEditor
           title={`修改第 ${set.setNo} 組`}

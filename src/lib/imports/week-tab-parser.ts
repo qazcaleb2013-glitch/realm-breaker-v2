@@ -25,6 +25,9 @@ export interface WeekExercise {
   actualText: string;
   actualSets: { loadKg: number | null; rpe: number | null }[];
   cells?: { row: number; actualCol: number; lastLoadCol: number; lastRpeCol: number };
+  /** 「動作」欄所在的列與欄（0 起），用來讀試算表底色判斷級別。 */
+  nameAt?: { row: number; col: number };
+  tier?: 1 | 2 | 3;
 }
 
 export interface WeekSession {
@@ -248,6 +251,7 @@ function exerciseFrom(
     cue: cueFrom(cues),
     actualText,
     actualSets,
+    nameAt: { row: rowNumber, col: cols.exercise },
     cells:
       cols.actual >= 0
         ? {

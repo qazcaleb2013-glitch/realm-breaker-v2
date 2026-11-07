@@ -139,6 +139,8 @@ export interface Prescription {
   cue: string;
   order: number;
   isMainLift: boolean;
+  /** 動作級別：1 主項、2 輔助、3 單關節。試算表底色優先，沒有就用名稱推測。 */
+  tier?: 1 | 2 | 3;
   defaultSets: number;
   reps: number;
   loadRangeMinKg: number;
