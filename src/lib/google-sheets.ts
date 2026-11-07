@@ -103,6 +103,31 @@ export async function readSheetValues(spreadsheetId: string, range: string): Pro
   return data.values ?? [];
 }
 
+/**
+ * 讀一欄的儲存格底色（effectiveFormat.backgroundColor）。回傳 sheet 列號（1 起）→ 顏色。
+ * 只用來判斷動作級別，失敗時由呼叫端忽略。
+ */
+export async function readColumnFills(
+  spreadsheetId: string,
+  range: string,
+): Promise<Map<number, { red?: number; green?: number; blue?: number }>> {
+  const fields = "sheets(data(startRow,rowData(values(effectiveFormat(backgroundColor)))))";
+  const data = await call<{
+    sheets?: { data?: { startRow?: number; rowData?: { values?: { effectiveFormat?: { backgroundColor?: { red?: number; green?: number; blue?: number } } }[] }[] }[] }[];
+  }>(
+    `${API}/${encodeURIComponent(spreadsheetId)}?includeGridData=true&ranges=${encodeURIComponent(range)}&fields=${encodeURIComponent(fields)}`,
+  );
+  const out = new Map<number, { red?: number; green?: number; blue?: number }>();
+  for (const block of data.sheets?.[0]?.data ?? []) {
+    const start = block.startRow ?? 0;
+    (block.rowData ?? []).forEach((row, index) => {
+      const color = row.values?.[0]?.effectiveFormat?.backgroundColor;
+      if (color) out.set(start + index + 1, color);
+    });
+  }
+  return out;
+}
+
 export interface CellWrite {
   /** A1 範圍，例如 "'境界滅殺者.改'!G104" */
   range: string;

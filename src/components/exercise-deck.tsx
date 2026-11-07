@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
+import { tierOf } from "@/lib/exercise-tier";
 import type { LiftView } from "@/lib/session-view";
 
 export function exerciseDone(lift: LiftView): boolean {
@@ -60,7 +61,7 @@ export function ExerciseDeck({
             ? "border-brand text-brand"
             : done
               ? "border-done/40 text-done"
-              : "border-[#2a2a2f] text-muted-foreground";
+              : `rb-tier-chip-${tierOf(lift.prescription)} text-foreground/80`;
           return (
             <button
               key={lift.prescription.id}

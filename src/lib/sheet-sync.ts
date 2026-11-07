@@ -3,7 +3,8 @@
  * 有 GOOGLE_SERVICE_ACCOUNT_* 才向 Google 讀取；否則請教練貼 CSV，或用 scripts/sync-week-tab.ts。
  */
 import { isoWeekStart } from "@/lib/date-utils";
-import { quotedSheetRange, readSheetValues, sheetsConfigured, writeSheetCells } from "@/lib/google-sheets";
+import { columnLetter, quotedSheetRange, readColumnFills, readSheetValues, sheetsConfigured, writeSheetCells } from "@/lib/google-sheets";
+import { tierFromFill } from "@/lib/exercise-tier";
 import { parseCsv } from "@/lib/imports/sheet-log-parser";
 import { parseWeekSchedule, selectScheduleWeek } from "@/lib/imports/week-tab-parser";
 import { todayInTaipei } from "@/lib/labels";
@@ -100,6 +101,25 @@ export async function syncStudentFromSheet(studentId: string, options: SyncWeekO
   }
 
   const selected = selectScheduleWeek(parseWeekSchedule(rows), options.weekNo);
+  // 動作級別：讀「動作」欄的底色（藍＝1、綠＝2、橘＝3）。只有直接讀 Google 時才有；失敗就略過，
+  // 畫面會改用動作名稱推測，不影響同步。
+  if (csv == null && sheetsConfigured()) {
+    try {
+      const col = selected.sessions.flatMap((session) => session.exercises).find((ex) => ex.nameAt)?.nameAt?.col;
+      if (col != null) {
+        const letter = columnLetter(col);
+        const fills = await readColumnFills(link.spreadsheetId, quotedSheetRange(WEEK_TAB, `${letter}1:${letter}1500`));
+        for (const session of selected.sessions) {
+          for (const ex of session.exercises) {
+            const tier = ex.nameAt ? tierFromFill(fills.get(ex.nameAt.row)) : null;
+            if (tier) ex.tier = tier;
+          }
+        }
+      }
+    } catch {
+      /* 讀不到底色就算了 */
+    }
+  }
   try {
     return await updateDb((db) => {
       const applied = applyWeekSchedule(db, studentId, selected.sessions, {

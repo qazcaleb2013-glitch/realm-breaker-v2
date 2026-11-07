@@ -40,6 +40,7 @@ function prescriptionFor(ex: WeekExercise, index: number, ids: { studentId: stri
     cue: ex.cue,
     order: index + 1,
     isMainLift: hasLoad,
+    ...(ex.tier ? { tier: ex.tier } : {}),
     defaultSets: Math.max(1, ex.setsMin),
     reps: ex.reps ?? 1,
     loadRangeMinKg: min,

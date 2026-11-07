@@ -132,6 +132,17 @@
   .rb-row-done {
     background: #1c1c20;
   }
+  /* 動作級別：一級藍、二級綠、三級橘（對應教練試算表的底色） */
+  .glass-card.rb-tier-1 { background: #1b3556; border-color: #2f5d94; }
+  .glass-card.rb-tier-2 { background: #1b4231; border-color: #2f7556; }
+  .glass-card.rb-tier-3 { background: #50321a; border-color: #8a5a2f; }
+  .glass-card.rb-tier-1.rb-card-now,
+  .glass-card.rb-tier-2.rb-card-now,
+  .glass-card.rb-tier-3.rb-card-now { border-color: var(--brand); }
+  .rb-tier-1 .rb-row-done, .rb-tier-2 .rb-row-done, .rb-tier-3 .rb-row-done { background: rgb(0 0 0 / 0.28); }
+  .rb-tier-chip-1 { border-color: #3f78b8; background: #1b3556; }
+  .rb-tier-chip-2 { border-color: #3f9470; background: #1b4231; }
+  .rb-tier-chip-3 { border-color: #b07a3f; background: #50321a; }
   .accent-text {
     color: var(--brand);
   }
