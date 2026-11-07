@@ -133,7 +133,7 @@ export function buildGuanlin({ today, coachId }: { today: string; coachId: strin
       const values = tab.sessions.flatMap((s) =>
         s.exercises
           .filter((e) => mainLiftForName(e.exercise) === lift)
-          .flatMap((e) => e.sets.map((x) => (x.loadKg ? estimateE1rm(x.loadKg, x.reps, x.rpe) : null))),
+          .flatMap((e) => e.sets.map((x) => (x.loadKg ? estimateE1rm(x.loadKg, x.reps, x.rpe, e.exercise) : null))),
       ).filter((v): v is number => v !== null);
       if (values.length) {
         baselines.push({

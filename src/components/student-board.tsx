@@ -4,13 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { PageEnter } from "@/components/page-enter";
-import { CompetitionBanner } from "@/components/competition-banner";
+import { CompetitionCountdown } from "@/components/competition-banner";
+import { ExerciseDeck } from "@/components/exercise-deck";
 import { LiftCard } from "@/components/lift-card";
 import { ProfileGate, type ProfileResponse } from "@/components/profile-gate";
 import { ReadinessPanel } from "@/components/readiness-panel";
-import { TodayProgress, TodaySummary } from "@/components/today-summary";
+import { TodaySummary } from "@/components/today-summary";
 import { api } from "@/lib/api-client";
 import { MEDICAL_DISCLAIMER, formatTaipeiDateTime } from "@/lib/labels";
+import { summarizeToday } from "@/lib/today-summary";
 import {
   PENDING_PREFIX,
   applyPendingSets,
@@ -43,7 +45,6 @@ export function StudentBoard() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [remountKey, setRemountKey] = useState(0);
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [profileMode, setProfileMode] = useState<"gate" | "edit" | null>(null);
   // 離線紀錄
@@ -206,27 +207,6 @@ export function StudentBoard() {
     }
   }
 
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" });
-    router.replace("/");
-  }
-
-
-  /** Soft refresh: refetch board data + remount so iOS enter animations replay. Not a demo DB wipe. */
-  async function refreshPage() {
-    setBusy(true);
-    setError(null);
-    try {
-      setRemountKey((key) => key + 1);
-      await load();
-      router.refresh();
-    } catch (caught) {
-      setError(userFacingError(caught, "重整失敗").message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   /** 記一組：有網路直接送；沒網路或送不出去就先存在手機。 */
   async function logSet(body: SetLogBody) {
     if (!data) return;
@@ -317,7 +297,19 @@ export function StudentBoard() {
   }
 
   const view = data ? applyPendingSets(data, pending) : null;
-  const loggedSets = view?.lifts.reduce((sum, lift) => sum + lift.sets.length, 0) ?? 0;
+  const todayStats = view
+    ? summarizeToday(
+        view.lifts.map((lift) => ({
+          prescription: {
+            exercise: lift.prescription.exercise,
+            isMainLift: lift.prescription.isMainLift,
+            defaultSets: lift.prescription.defaultSets,
+          },
+          sets: lift.sets,
+          acceptedEarlyStop: lift.acceptedEarlyStop,
+        })),
+      )
+    : null;
 
   const gate =
     profile && profileMode ? (
@@ -338,43 +330,18 @@ export function StudentBoard() {
   return (
     <>
     {gate}
-    <PageEnter className="flex min-h-full flex-col" remountKey={remountKey}>
-      <AppHeader
-        kicker="Realm Breaker"
-        title="今日課表"
-        meta={
-          data
-            ? data.day.scheduled === false
-              ? `${data.student.name} · 尚未排課`
-              : [
-                  data.student.name,
-                  data.day.weekNo > 0 ? `第 ${data.day.weekNo} 週` : null,
-                  data.day.dayNo > 0 ? `第 ${data.day.dayNo} 天` : null,
-                  `已記錄 ${loggedSets} 組`,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")
-            : "學生"
-        }
-        busy={busy || loading}
-        studentNav
-        onLogout={() => {
-          void logout();
-        }}
-        onRefresh={() => {
-          void refreshPage();
-        }}
-      />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+    <PageEnter className="flex min-h-full flex-col">
+      <AppHeader title="課表" busy={busy || loading} studentNav />
+      <main className="mx-auto grid w-full min-w-0 max-w-xl flex-1 content-start gap-3 px-4 py-4">
         {loading ? <p className="text-sm text-muted-foreground">正在讀取今日課表…</p> : null}
         {error ? (
-          <p className="text-sm text-destructive lg:col-span-2" role="alert">
+          <p className="text-[15px] text-destructive" role="alert">
             {error}
           </p>
         ) : null}
         {data?.coachNote ? (
           <section
-            className="grid gap-2 rounded-2xl bg-brand/10 px-5 py-4 ring-1 ring-brand/50 lg:col-span-2"
+            className="glass-card grid gap-2 px-4 py-4"
             aria-label="教練提醒"
           >
             <div className="flex items-center justify-between gap-3">
@@ -388,8 +355,8 @@ export function StudentBoard() {
         ) : null}
         {data && (!online || pending.length > 0 || syncNote) ? (
           <div
-            className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm ring-1 lg:col-span-2 ${
-              online ? "bg-white/[0.04] ring-white/10" : "bg-brand/10 ring-brand/40"
+            className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-[15px] ring-1 ${
+              online ? "bg-[#161618] ring-[#2a2a2f]" : "bg-brand/10 ring-brand/40"
             }`}
             role="status"
           >
@@ -416,116 +383,94 @@ export function StudentBoard() {
         ) : null}
         {data && view ? (
           <>
-            <CompetitionBanner />
-            <div className="ios-stagger lg:sticky lg:top-24 lg:self-start">
-              <ReadinessPanel
-                key={
-                  data.readiness
-                    ? JSON.stringify(data.readiness)
-                    : "empty"
-                }
-                readiness={data.readiness}
-                baselineKg={data.student.bodyweightKgBaseline}
-                busy={busy}
-                onSave={(body) =>
-                  run(() =>
-                    api<TodayPayload>("/api/student/readiness", {
-                      method: "POST",
-                      body: JSON.stringify(body),
-                    }),
-                  )
-                }
-              />
-            </div>
-            <section className="ios-stagger grid gap-4">
-              {data.day.scheduled === false ? (
-                <div className="glass-card px-5 py-6" role="status">
-                  <h2 className="text-xl font-semibold tracking-tight">今天沒有課表</h2>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    教練還沒有排今天的動作。排好之後，就可以在這裡記錄每一組的重量、次數和 RPE。晨間監測仍可先填。
-                  </p>
-                </div>
-              ) : (
-                <>
-              <div className="glass-card px-5 py-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md px-2 py-1 text-[11px] font-bold tracking-wider text-brand ring-1 ring-brand">
-                    {data.day.phaseLabel}
-                  </span>
-                  {data.day.weekNo > 0 || data.day.dayNo > 0 ? (
-                    <span className="text-sm text-muted-foreground">
-                      第 {data.day.weekNo} 週 · 第 {data.day.dayNo} 天
-                    </span>
-                  ) : null}
-                </div>
-                <h2 className="mt-2 text-2xl font-bold leading-snug tracking-tight">{data.day.blockName}</h2>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                  {data.day.dateLabel} · 教練 {data.coach.name}
-                  {data.day.isD2Day
-                    ? " · 本堂是技術／D2 日。主項任一正式組 RPE ≥ 8 時，該主項下週進階上限 2.5%。"
-                    : ""}
-                </p>
-                {profile && !profile.complete ? (
-                  <a href="/student/settings" className="mt-2 inline-block text-xs text-muted-foreground underline-offset-4 hover:underline">
-                    個人資料尚缺 {profile.missing.length} 項 · 前往設定
-                  </a>
-                ) : null}
+            {data.day.scheduled === false ? (
+              <div className="glass-card px-4 py-5" role="status">
+                <h2 className="text-[24px] font-semibold tracking-tight">今天沒有課表</h2>
+                <p className="mt-2 text-[15px] leading-6 text-muted-foreground">教練還沒有排今天的動作。</p>
               </div>
-              {view.lifts.length === 0 ? (
-                <div className="glass-card px-5 py-6" role="status">
-                  <h2 className="text-lg font-semibold">這一堂還沒有動作</h2>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    教練加上課表後，就能記錄每一組的重量、次數和 RPE。
-                  </p>
+            ) : (
+              <section className="glass-card px-4 py-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[12px] text-brand">{data.day.phaseLabel}</span>
+                  <span className="rb-num text-[12px] text-muted-foreground">
+                    W{data.day.weekNo} · D{data.day.dayNo}
+                  </span>
                 </div>
-              ) : (
-                <>
-              <TodayProgress lifts={view.lifts} />
-              {view.lifts.map((lift) => (
-                <LiftCard
-                  key={lift.prescription.id}
-                  lift={lift}
-                  busy={busy}
-                  mode="student"
-                  onLog={(body) => logSet(body)}
-                  onEditSet={(id, body) => editSet(id, body)}
-                  onDeleteSet={(id) => deleteSet(id)}
-                  onReject={(key) =>
-                    run(() =>
-                      api<TodayPayload>("/api/student/adjustments", {
-                        method: "POST",
-                        body: JSON.stringify({ action: "reject", key }),
-                      }),
-                    )
-                  }
-                  onAcceptStop={(prescriptionId) =>
-                    run(() =>
-                      api<TodayPayload>("/api/student/adjustments", {
-                        method: "POST",
-                        body: JSON.stringify({ action: "accept-stop", prescriptionId }),
-                      }),
-                    )
-                  }
-                  onUndoStop={(prescriptionId) =>
-                    run(() =>
-                      api<TodayPayload>("/api/student/adjustments", {
-                        method: "POST",
-                        body: JSON.stringify({ action: "undo-stop", prescriptionId }),
-                      }),
-                    )
-                  }
-                />
-              ))}
-              <TodaySummary lifts={view.lifts} />
-                </>
-              )}
-                </>
-              )}
-            </section>
+                <h2 className="mt-1 text-[24px] leading-tight font-semibold">{data.day.blockName}</h2>
+                <p className="mt-1 text-[12px] text-muted-foreground">
+                  {data.day.dateLabel} · {data.coach.name}
+                </p>
+                <CompetitionCountdown />
+                <p className="rb-num mt-3 text-[15px]">
+                  {todayStats?.workingDone ?? 0}/{todayStats?.workingTarget ?? 0} 組
+                </p>
+              </section>
+            )}
+            <ReadinessPanel
+              key={data.readiness ? JSON.stringify(data.readiness) : "empty"}
+              readiness={data.readiness}
+              baselineKg={data.student.bodyweightKgBaseline}
+              busy={busy}
+              onSave={(body) =>
+                run(() =>
+                  api<TodayPayload>("/api/student/readiness", {
+                    method: "POST",
+                    body: JSON.stringify(body),
+                  }),
+                )
+              }
+            />
+            {data.day.scheduled !== false && view.lifts.length === 0 ? (
+              <div className="glass-card px-4 py-5" role="status">
+                <h2 className="text-[24px] font-semibold">這一堂還沒有動作</h2>
+                <p className="mt-2 text-[15px] leading-6 text-muted-foreground">教練加上課表後，就能在這裡記錄。</p>
+              </div>
+            ) : null}
+            {data.day.scheduled !== false && view.lifts.length > 0 ? (
+              <ExerciseDeck
+                lifts={view.lifts}
+                summary={<TodaySummary lifts={view.lifts} />}
+                renderLift={(lift, active) => (
+                  <LiftCard
+                    lift={lift}
+                    busy={busy}
+                    active={active}
+                    mode="student"
+                    onLog={(body) => logSet(body)}
+                    onEditSet={(id, body) => editSet(id, body)}
+                    onDeleteSet={(id) => deleteSet(id)}
+                    onReject={(key) =>
+                      run(() =>
+                        api<TodayPayload>("/api/student/adjustments", {
+                          method: "POST",
+                          body: JSON.stringify({ action: "reject", key }),
+                        }),
+                      )
+                    }
+                    onAcceptStop={(prescriptionId) =>
+                      run(() =>
+                        api<TodayPayload>("/api/student/adjustments", {
+                          method: "POST",
+                          body: JSON.stringify({ action: "accept-stop", prescriptionId }),
+                        }),
+                      )
+                    }
+                    onUndoStop={(prescriptionId) =>
+                      run(() =>
+                        api<TodayPayload>("/api/student/adjustments", {
+                          method: "POST",
+                          body: JSON.stringify({ action: "undo-stop", prescriptionId }),
+                        }),
+                      )
+                    }
+                  />
+                )}
+              />
+            ) : null}
           </>
         ) : null}
       </main>
-      <footer className="mx-auto w-full max-w-6xl px-4 py-6 text-xs leading-5 text-muted-foreground">
+      <footer className="mx-auto w-full max-w-xl px-4 py-6 text-[12px] leading-5 text-muted-foreground">
         {MEDICAL_DISCLAIMER}
       </footer>
     </PageEnter>

@@ -30,19 +30,28 @@ function set(partial: Partial<FlatSet>): FlatSet {
 }
 
 describe("estimateE1rm", () => {
-  it("uses Epley with RIR", () => {
-    expect(estimateE1rm(100, 5, 8)).toBe(117.2);
-    expect(estimateE1rm(100, 5)).toBe(110.8);
+  it("uses the lift family formulas", () => {
+    expect(estimateE1rm(225, 5, 8, "深蹲")).toBe(264.4);
+    expect(estimateE1rm(167.5, 1, 9, "臥推")).toBe(178.7);
+    // Wathan 未四捨五入是 291.456，小數一位進位後是 291.5。
+    expect(estimateE1rm(250, 3, 8, "相撲硬舉")).toBe(291.5);
+  });
+  it("uses Epley when the lift is unspecified or not a main lift", () => {
+    expect(estimateE1rm(100, 5, 8)).toBe(123.3);
+    expect(estimateE1rm(100, 5)).toBe(116.7);
     expect(estimateE1rm(200, 1, 10)).toBe(200);
   });
   it("rejects bad input", () => {
     expect(estimateE1rm(0, 5, 8)).toBeNull();
     expect(estimateE1rm(100, 15, 8)).toBeNull();
   });
-  it("maps aliases, not variations", () => {
+  it("maps families and leaves romanian deadlift out", () => {
     expect(mainLiftOf("背蹲")).toBe("squat");
+    expect(mainLiftOf("暫停蹲")).toBe("squat");
     expect(mainLiftOf("槓鈴臥推")).toBe("bench");
+    expect(mainLiftOf("窄推")).toBe("bench");
     expect(mainLiftOf("硬舉")).toBe("deadlift");
+    expect(mainLiftOf("暫停拉")).toBe("deadlift");
     expect(mainLiftOf("羅馬尼亞硬舉")).toBeNull();
   });
 });

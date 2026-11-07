@@ -14,7 +14,7 @@ const ACCOUNTS_BY_ROLE: Record<Role, typeof DEMO_ACCOUNTS> = {
 };
 const ROLE_COPY: Record<Role, { tag: string; title: string; sub: string; home: string }> = {
   student: { tag: "學生端", title: "學生登入", sub: "登入查看今日課表與訓練紀錄", home: "/student" },
-  coach: { tag: "教練端", title: "教練登入", sub: "登入管理學生課表與行事曆", home: "/coach/calendar" },
+  coach: { tag: "教練端", title: "教練登入", sub: "登入看學生名單", home: "/coach" },
 };
 const STUDENT_ONLY_MSG = "此頁面需以學生身分登入";
 import { BrandMark } from "@/components/brand-mark";
@@ -54,7 +54,7 @@ export function LoginPanel() {
         }
         if (!data.user) return;
         if (data.user.role === "student") router.replace("/student");
-        else router.replace("/coach/calendar");
+        else router.replace("/coach");
       })
       .catch(() => undefined);
     return () => {
@@ -80,7 +80,7 @@ export function LoginPanel() {
         return;
       }
       if (result.user.role === "coach") {
-        router.replace("/coach/calendar");
+        router.replace("/coach");
         return;
       }
       try {

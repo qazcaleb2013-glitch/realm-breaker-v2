@@ -136,18 +136,15 @@ function RpeHelper({ onDone }: { onDone: (rpe: number) => void }) {
 
       {result ? (
         <div
-          className={`rounded-lg p-3 text-sm ring-1 ${
-            result.consistent ? "bg-sky-400/10 ring-sky-400/40" : "bg-orange-400/10 ring-orange-300/50"
+          className={`rounded-lg p-3 text-[15px] ring-1 ${
+            result.consistent ? "bg-[#15222f] ring-done/50" : "bg-destructive/15 ring-destructive"
           }`}
           role="status"
         >
-          <p className="font-semibold">
-            {result.consistent ? "三維一致" : "三維不一致"} · RPE {result.rpe}
+          <p className={`font-semibold ${result.consistent ? "text-done" : "text-destructive"}`}>
+            {result.consistent ? "一致" : "RPE 不一致"} · {result.rpe}
           </p>
-          <p className="mt-1 text-muted-foreground">{result.message}</p>
-          {!result.consistent ? (
-            <p className="mt-1 text-xs text-muted-foreground">以體感為準。可以在備註寫下原因，教練會看到。</p>
-          ) : null}
+          {result.consistent ? null : <p className="mt-1 text-[12px] text-destructive">{result.message}</p>}
           <button
             type="button"
             className="mt-3 h-11 w-full rounded-lg bg-brand text-sm font-semibold text-black"

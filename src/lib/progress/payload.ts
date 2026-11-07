@@ -30,8 +30,6 @@ export interface ProgressPayload {
   weeklyE1rm: WeeklyE1rm[];
 }
 
-const WEEKS_SHOWN = 12;
-
 export function buildProgress(db: Database, studentId: string): ProgressPayload {
   const student = db.students.find((s) => s.id === studentId);
   if (!student) throw new Error("找不到學員");
@@ -80,8 +78,8 @@ export function buildProgress(db: Database, studentId: string): ProgressPayload 
     current1rm: { ...current1rm, total: sumTotal(current1rm) },
     phases: phaseScores(sets),
     steadyState,
-    weeklyVolume: weeklyVolume(sets).slice(-WEEKS_SHOWN),
-    sessions: sessionLoads(sets).slice(-WEEKS_SHOWN * 4),
-    weeklyE1rm: weekly.slice(-WEEKS_SHOWN),
+    weeklyVolume: weeklyVolume(sets),
+    sessions: sessionLoads(sets),
+    weeklyE1rm: weekly,
   };
 }

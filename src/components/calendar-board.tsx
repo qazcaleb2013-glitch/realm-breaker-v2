@@ -94,21 +94,15 @@ export function CalendarBoard() {
 
   return (
     <PageEnter className="flex min-h-full flex-col">
-      <AppHeader
-        title="行事曆"
-        meta={data ? `今天 ${data.today} · 即將比賽 ${upcoming.length} 場` : "比賽日期與提醒"}
-        busy={busy}
-        studentNav
-        onLogout={() => void api("/api/auth/logout", { method: "POST" }).then(() => router.replace("/"))}
-      />
-      <main className="ios-stagger mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <AppHeader title="月曆" busy={busy} studentNav />
+      <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4">
         {error ? <p className="text-sm text-destructive lg:col-span-2" role="alert">{error}</p> : null}
         {due.length ? (
           <section className="glass-card flex flex-wrap items-center gap-3 px-6 py-5 lg:col-span-2">
             <span className="text-xs font-medium tracking-[0.2em] text-brand uppercase">今日提醒</span>
             {due.map((c) => (
               <span key={c.id} className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-sm ${c.acknowledgedToday ? "border border-white/10 text-muted-foreground" : "border border-brand/50 text-brand-soft"}`}>
-                ⏰ {c.name} · {c.dueLabel}
+                {c.name} · {c.dueLabel}
                 {!c.acknowledgedToday ? (
                   <button type="button" disabled={busy} className="text-white underline underline-offset-4" onClick={() => void run(() => api<Resp>(`/api/student/competitions/${c.id}`, { method: "PUT", body: JSON.stringify({ acknowledge: true }) }))}>
                     知道了
@@ -227,7 +221,7 @@ export function Row({ c, onEdit, who }: { c: CompetitionView; onEdit?: () => voi
         <p className="text-xs text-muted-foreground">
           {c.date}{c.time ? ` ${c.time}` : ""}{c.location ? ` · ${c.location}` : ""} · 提醒 {c.remindDaysBefore.map((n) => (n === 0 ? "當天" : `T-${n}`)).join("／") || "無"}
         </p>
-        {c.dueToday ? <span className="mt-2 inline-block rounded-full border border-brand/50 px-2.5 text-xs text-brand-soft">⏰ {c.dueLabel}</span> : null}
+        {c.dueToday ? <span className="mt-2 inline-block rounded-full border border-destructive/50 px-2.5 text-[12px] text-destructive">{c.dueLabel}</span> : null}
         {c.notes ? <p className="mt-1 text-xs text-muted-foreground">{c.notes}</p> : null}
       </button>
     </li>

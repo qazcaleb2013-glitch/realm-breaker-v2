@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AppHeader } from "@/components/app-header";
-import { CoachNav } from "@/components/coach-nav";
+import { CoachBottomNav } from "@/components/coach-nav";
+import { CoachStudentDashboard, CoachStudentList } from "@/components/coach-dashboard";
 import { LiftCard } from "@/components/lift-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
+import type { CoachBoardPayload } from "@/lib/coach/dashboard";
 import type { CoachOverview } from "@/lib/coach-overview";
 import { COACH_SHEET_URL } from "@/lib/coach-links";
 import type { Prescription } from "@/lib/domain";
@@ -26,6 +27,7 @@ export function CoachBoard() {
   const searchParams = useSearchParams();
   const requestedId = searchParams.get("studentId")?.trim() || "";
   const [data, setData] = useState<CoachOverview | null>(null);
+  const [board, setBoard] = useState<CoachBoardPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -40,8 +42,18 @@ export function CoachBoard() {
       router.replace("/student");
       return;
     }
-    const query = requestedId ? `?studentId=${encodeURIComponent(requestedId)}` : "";
-    setData(await api<CoachOverview>(`/api/coach/overview${query}`));
+    if (!requestedId) {
+      setData(null);
+      setBoard(await api<CoachBoardPayload>("/api/coach/dashboard"));
+      return;
+    }
+    const query = `?studentId=${encodeURIComponent(requestedId)}`;
+    const [overview, dash] = await Promise.all([
+      api<CoachOverview>(`/api/coach/overview${query}`),
+      api<CoachBoardPayload>(`/api/coach/dashboard${query}`),
+    ]);
+    setData(overview);
+    setBoard(dash);
   }, [router, requestedId]);
 
   useEffect(() => {
@@ -66,6 +78,9 @@ export function CoachBoard() {
     setError(null);
     try {
       setData(await task());
+      if (requestedId) {
+        setBoard(await api<CoachBoardPayload>(`/api/coach/dashboard?studentId=${encodeURIComponent(requestedId)}`));
+      }
       return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "操作失敗");
@@ -75,12 +90,6 @@ export function CoachBoard() {
     }
   }
 
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" });
-    router.replace("/");
-  }
-
-
   const unread = data?.notifications.filter((item) => !item.readAt).length ?? 0;
   const selectedId = requestedId || data?.student.id || "";
   const selected = data?.roster.find((student) => student.id === selectedId) ?? null;
@@ -89,28 +98,40 @@ export function CoachBoard() {
   const sessionReady = Boolean(data) && (!requestedId || data?.student.id === requestedId);
 
   function chooseStudent(id: string) {
-    if (id === selectedId) return;
+    if (requestedId === id) return;
     router.replace(`/coach?studentId=${encodeURIComponent(id)}`, { scroll: false });
+  }
+
+  if (!requestedId) {
+    return (
+      <div className="flex min-h-full flex-col">
+        <header className="sticky top-0 z-20 border-b border-[#2a2a2f] bg-[#0e0e10]">
+          <div className="mx-auto flex max-w-xl items-center px-4 py-3">
+            <h1 className="text-[24px] font-semibold">學生</h1>
+          </div>
+        </header>
+        <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4" aria-busy={loading}>
+          {loading && !board ? <p className="text-[15px] text-muted-foreground">正在讀取學生…</p> : null}
+          {error ? <p className="text-[15px] text-destructive" role="alert">{error}</p> : null}
+          {board ? <CoachStudentList students={board.students} onOpen={chooseStudent} /> : null}
+        </main>
+        <CoachBottomNav />
+      </div>
+    );
   }
 
   return (
     <div className="flex min-h-full flex-col">
-      <AppHeader
-        kicker="Realm Breaker"
-        title="教練覆核"
-        meta={
-          data
-            ? `${data.coach.name} · ${data.roster.length} 位學員 · 目前 ${selectedName || data.student.name}`
-            : "教練"
-        }
-        busy={busy || loading}
-        onLogout={() => {
-          void logout();
-        }}
-      />
-      <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-4 py-6" aria-busy={loading || busy}>
-        <CoachNav />
-        {loading && !data ? <p className="text-sm text-muted-foreground">正在讀取學員課表…</p> : null}
+      <header className="sticky top-0 z-20 border-b border-[#2a2a2f] bg-[#0e0e10]">
+        <div className="mx-auto flex max-w-xl items-center gap-3 px-4 py-3">
+          <button type="button" className="text-[15px] text-muted-foreground" onClick={() => router.replace("/coach")}>
+            返回
+          </button>
+          <h1 className="truncate text-[24px] font-semibold">{selectedName || "學生"}</h1>
+        </div>
+      </header>
+      <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4" aria-busy={loading || busy}>
+        {board?.detail ? <CoachStudentDashboard detail={board.detail} /> : null}
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
@@ -307,9 +328,10 @@ export function CoachBoard() {
           </>
         ) : null}
       </main>
-      <footer className="mx-auto w-full max-w-6xl px-4 py-6 text-xs leading-5 text-muted-foreground">
+      <footer className="mx-auto w-full max-w-xl px-4 py-6 text-[12px] leading-5 text-muted-foreground">
         {MEDICAL_DISCLAIMER}
       </footer>
+      <CoachBottomNav />
     </div>
   );
 }

@@ -54,9 +54,9 @@ export function TodaySummary({ lifts }: { lifts: LiftView[] }) {
   const summary = summaryOf(lifts);
   const top = summary.e1rms[0];
   return (
-    <section aria-label="今日總結" className="glass-card px-5 py-4">
+    <section aria-label="今日總結" className="glass-card px-4 py-4">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">今日總結</h2>
+        <h2 className="text-[24px] leading-tight font-semibold">今日總結</h2>
         {summary.allComplete ? (
           <span className="text-sm font-medium text-brand">最低組數已完成</span>
         ) : null}
@@ -121,7 +121,7 @@ function Stat({
   return (
     <div className="rounded-xl bg-white/[0.04] px-3 py-3 ring-1 ring-white/10">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
+      <dd className="rb-num mt-1 text-[24px] font-semibold tracking-tight">
         {value}
         {unit ? <span className="ml-1 text-sm font-medium text-muted-foreground">{unit}</span> : null}
       </dd>

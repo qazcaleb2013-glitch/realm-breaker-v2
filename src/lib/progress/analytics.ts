@@ -10,35 +10,65 @@ export const LIFT_LABEL: Record<MainLift, string> = {
   deadlift: "硬舉",
 };
 
-const ALIASES: Record<MainLift, string[]> = {
-  squat: ["背蹲", "蹲舉", "高槓背蹲", "低槓背蹲", "深蹲", "低槓深蹲", "低槓蹲", "低背槓深蹲", "高槓深蹲", "安全槓深蹲"],
-  bench: ["槓鈴臥推", "臥推", "賽推", "競賽臥推"],
-  deadlift: ["硬舉", "傳統硬舉", "相撲硬舉", "相撲", "赤字傳統硬舉", "赤字硬舉", "暫停相撲硬舉", "暫停硬舉"],
+/** 動作類別。新增變體時只要補這三組關鍵字。 */
+const FAMILY_KEYS: Record<MainLift, string[]> = {
+  bench: ["臥推", "賽推", "窄推", "暫停推", "地板推"],
+  deadlift: ["硬舉", "硬拉", "相撲", "暫停拉", "赤字"],
+  squat: ["蹲", "高槓", "低槓", "安全槓"],
 };
 
-/** 只認三大項本體；羅馬尼亞硬舉等變化式不算。 */
-export function mainLiftOf(exercise: string): MainLift | null {
+const OTHER_KEYS = ["羅馬尼亞", "直腿"];
+
+export type LiftFamily = MainLift | "other";
+
+function includesAny(name: string, keys: string[]): boolean {
+  return keys.some((key) => name.includes(key));
+}
+
+/** 依動作名稱分到蹲、推、拉或其他。判斷集中在這裡。 */
+export function liftFamilyOf(exercise: string): LiftFamily {
   const name = exercise.trim();
-  for (const lift of MAIN_LIFTS) {
-    if (ALIASES[lift].includes(name)) return lift;
-  }
-  return null;
+  if (!name || includesAny(name, OTHER_KEYS)) return "other";
+  if (includesAny(name, FAMILY_KEYS.bench)) return "bench";
+  if (includesAny(name, FAMILY_KEYS.deadlift)) return "deadlift";
+  if (includesAny(name, FAMILY_KEYS.squat)) return "squat";
+  return "other";
+}
+
+/** 三大項本體才進蹲／推／拉曲線；其他動作回傳 null。 */
+export function mainLiftOf(exercise: string): MainLift | null {
+  const family = liftFamilyOf(exercise);
+  return family === "other" ? null : family;
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
 }
 
 /**
- * e1RM：Epley 公式，並把 RPE 換成保留次數（RIR = 10 − RPE）加進次數，再乘 0.95 修正（Epley 在低 RPE 時偏高）。
- * e1RM = 重量 × (1 + (次數 + RIR) / 30) × 0.95。單次 RPE 10 即為重量本身。
- * 超過 12 次或缺 RPE 時精度很差，回傳 null。
+ * e1RM。RIR = 10 − RPE；力竭次數 = 實際次數 + RIR。沒填 RPE（空值或 0）時 RIR = 0。
+ * 深蹲類 O'Conner、臥推類 Epley、硬舉類 Wathan，其他 Epley。
+ * 力竭次數 = 1 時就是這次的重量。超過 12 次不估。
  */
-/** 教練設定的 e1RM 修正係數 */
-export const E1RM_CORRECTION = 0.95;
-
-export function estimateE1rm(loadKg: number, reps: number, rpe?: number | null): number | null {
+export function estimateE1rm(
+  loadKg: number,
+  reps: number,
+  rpe?: number | null,
+  exercise?: string | null,
+): number | null {
   if (!(loadKg > 0) || !(reps >= 1) || reps > 12) return null;
-  const rir = typeof rpe === "number" && rpe >= 5 && rpe <= 10 ? 10 - rpe : 0;
-  const total = reps + rir;
-  if (total <= 1) return loadKg;
-  return Math.round(loadKg * (1 + total / 30) * E1RM_CORRECTION * 10) / 10;
+  const rir = typeof rpe === "number" && Number.isFinite(rpe) && rpe > 0 ? 10 - rpe : 0;
+  const failureReps = reps + rir;
+  if (failureReps === 1) return round1(loadKg);
+  if (!(failureReps > 0)) return null;
+  const family = liftFamilyOf(exercise ?? "");
+  const value =
+    family === "squat"
+      ? loadKg * (1 + 0.025 * failureReps)
+      : family === "deadlift"
+        ? (100 * loadKg) / (48.8 + 53.8 * Math.exp(-0.075 * failureReps))
+        : loadKg * (1 + failureReps / 30);
+  return round1(value);
 }
 
 export interface FlatSet {
@@ -151,7 +181,7 @@ export function weeklyBestE1rm(sets: FlatSet[]): WeeklyE1rm[] {
   const map = new Map<string, WeeklyE1rm>();
   for (const set of sets) {
     if (!set.isWorkingSet || !set.lift) continue;
-    const e = estimateE1rm(set.loadKg, set.reps, set.rpe);
+    const e = estimateE1rm(set.loadKg, set.reps, set.rpe, set.exercise);
     if (e === null) continue;
     const key = isoWeekStart(set.date);
     const row = map.get(key) ?? { weekStart: key, squat: null, bench: null, deadlift: null };
@@ -202,7 +232,7 @@ export function phaseScores(sets: FlatSet[]): PhaseScore[] {
     weeksSeen.get(`${out.length}`)!.add(set.weekNo);
     row.weeks = weeksSeen.get(`${out.length}`)!.size;
     if (!set.isWorkingSet || !set.lift) continue;
-    const e = estimateE1rm(set.loadKg, set.reps, set.rpe);
+    const e = estimateE1rm(set.loadKg, set.reps, set.rpe, set.exercise);
     if (e !== null) row.bestE1rm[set.lift] = Math.max(row.bestE1rm[set.lift] ?? 0, e);
     const top = row.topSet[set.lift];
     if (!top || set.loadKg > top.loadKg || (set.loadKg === top.loadKg && set.reps > top.reps)) {

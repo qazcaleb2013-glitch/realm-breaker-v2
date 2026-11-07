@@ -10,6 +10,19 @@ import {
 } from "@/lib/labels";
 import type { AdjustmentView } from "@/lib/session-view";
 
+/** 學生只看重量或要做的動作，不看百分比規則說明。 */
+function studentHeadline(item: AdjustmentView): string | null {
+  if (item.ruleId === "R-SD-STOP" || (item.ruleId === "R-3MRS" && item.stopRemainingSets)) {
+    return "建議停止剩餘組數";
+  }
+  if (item.ruleId === "R-ACC-RANGE") return `可再加 ${item.extraSetsAllowed} 組`;
+  if (item.scope === "next_session" && item.suggestedLoadKg != null) {
+    return `下一堂 ${formatKg(item.suggestedLoadKg)} kg`;
+  }
+  if (item.scope === "next_session" && item.loadDeltaPct === 0) return "下一堂維持原重量";
+  return null;
+}
+
 function headline(item: AdjustmentView): string {
   if (item.ruleId === "R-SD-STOP" || (item.ruleId === "R-3MRS" && item.stopRemainingSets)) {
     return "建議停止剩餘組數";
@@ -27,11 +40,6 @@ function headline(item: AdjustmentView): string {
   }
   if (item.suggestedLoadKg != null) return `建議 ${formatKg(item.suggestedLoadKg)} kg`;
   return RULE_LABEL[item.ruleId];
-}
-
-/** 學生畫面不顯示規則代號；說明裡的（R-…）一併拿掉。 */
-function explanationForStudent(text: string): string {
-  return text.replace(/（(?:R-[A-Z0-9.+-]+)(?:、R-[A-Z0-9.+-]+)*）/g, "");
 }
 
 function basis(item: AdjustmentView): string | null {
@@ -79,6 +87,10 @@ export function AdjustmentCard({
     mode === "coach" &&
     item.scope === "next_session" &&
     item.status === "pending_review";
+  const quiet = mode === "student";
+  const quietTitle = quiet ? studentHeadline(item) : null;
+  const showActions = canReject || canStop || canApprove || (acceptedEarlyStop && item.ruleId === "R-SD-STOP");
+  if (quiet && !quietTitle && !showActions && !rejected) return null;
 
   async function run(task: () => Promise<unknown>) {
     setError(null);
@@ -102,8 +114,8 @@ export function AdjustmentCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <p className="text-base font-semibold">{headline(item)}</p>
-          {item.suggestedLoadKg != null && item.scope === "next_session" ? (
+          <p className="text-[15px] font-semibold">{quiet ? (quietTitle ?? "重量已帶入") : headline(item)}</p>
+          {!quiet && item.suggestedLoadKg != null && item.scope === "next_session" ? (
             <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
               {formatKg(item.suggestedLoadKg)}
               <span className="ml-1 text-sm font-medium text-muted-foreground">kg</span>
@@ -114,33 +126,32 @@ export function AdjustmentCard({
           {STATUS_LABEL[item.status]}
         </span>
       </div>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {item.ruleIds.map((ruleId) => (
-          <span
-            key={ruleId}
-            className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-xs text-muted-foreground"
-          >
-            {mode === "coach" ? (
+      {quiet ? null : (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {item.ruleIds.map((ruleId) => (
+            <span
+              key={ruleId}
+              className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-xs text-muted-foreground"
+            >
               <span className="mr-1 font-mono text-foreground">{ruleId}</span>
-            ) : null}
-            {RULE_LABEL[ruleId]}
-          </span>
-        ))}
-      </div>
-      <p className="mt-2 text-sm leading-6">
-        {mode === "student" ? explanationForStudent(item.explanation) : item.explanation}
-      </p>
-      {basis(item) ? (
+              {RULE_LABEL[ruleId]}
+            </span>
+          ))}
+        </div>
+      )}
+      {quiet ? null : <p className="mt-2 text-[15px] leading-6">{item.explanation}</p>}
+      {!quiet && basis(item) ? (
         <p className="mt-1 text-xs text-muted-foreground">{basis(item)}</p>
       ) : null}
       {rejected && item.coachNotifiedAt ? (
-        <p className="mt-2 text-xs text-muted-foreground">
-          已拒絕這次調整，並於 {formatTaipeiDateTime(item.coachNotifiedAt)}{" "}
-          通知教練（站內。Email 與 LINE 尚未接上）。你仍可照實際重量繼續記錄。
+        <p className="mt-2 text-[12px] text-muted-foreground">
+          {quiet
+            ? "已拒絕，已通知教練。"
+            : `已拒絕這次調整，並於 ${formatTaipeiDateTime(item.coachNotifiedAt)} 通知教練。`}
         </p>
       ) : null}
       {acceptedEarlyStop && item.ruleId === "R-SD-STOP" ? (
-        <p className="mt-2 text-xs">已採用提前停組。下一堂會把這次視為完成訓練。</p>
+        <p className="mt-2 text-[12px]">已停組。</p>
       ) : null}
       {error ? (
         <p className="mt-2 text-sm text-destructive" role="alert">
@@ -183,8 +194,8 @@ export function AdjustmentCard({
           {canReject && onReject ? (
             confirming ? (
               <>
-                <p className="w-full text-sm">
-                  原則上會採用系統調整。若仍不採用，會標成已拒絕並通知教練。
+                <p className="w-full text-[12px] text-muted-foreground">
+                  {quiet ? "確定拒絕並通知教練？" : "原則上會採用系統調整。若仍不採用，會標成已拒絕並通知教練。"}
                 </p>
                 <Button
                   type="button"

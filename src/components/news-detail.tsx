@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
+import { CoachBottomNav } from "@/components/coach-nav";
 import { PageEnter } from "@/components/page-enter";
 import { ENHANCED_DEFAULT_NOTE, TESTED_BADGE } from "@/components/news-board";
 import { api } from "@/lib/api-client";
@@ -37,11 +38,6 @@ export function NewsDetail({ role, id }: { role: "student" | "coach"; id: string
     void load();
   }, [load]);
 
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" });
-    router.replace("/");
-  }
-
   const backHref = `/${role}/news`;
   const ts = item && (item.tested_status === "tested" || item.tested_status === "enhanced") ? item.tested_status : "unknown";
   const badge = TESTED_BADGE[ts];
@@ -50,8 +46,7 @@ export function NewsDetail({ role, id }: { role: "student" | "coach"; id: string
 
   return (
     <PageEnter className="flex min-h-full flex-col">
-      <AppHeader title="新聞內容" meta="IPF 每日新聞" studentNav={role === "student"} busy={loading}
-        onRefresh={() => void load()} onLogout={() => void logout()} />
+      <AppHeader title="新聞內容" studentNav={role === "student"} busy={loading} />
       <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-3 px-4 py-6">
         <Link href={backHref} className="text-sm text-brand">← 返回訓練新聞</Link>
         {loading ? <p className="text-sm text-muted-foreground">正在讀取…</p> : null}
@@ -66,7 +61,7 @@ export function NewsDetail({ role, id }: { role: "student" | "coach"; id: string
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.cls}`}>{badge.label}</span>
               {note ? (
                 <span className={`text-xs leading-5 ${ts === "enhanced" ? "font-medium text-destructive" : "text-muted-foreground"}`}>
-                  {ts === "enhanced" ? "⚠ 備註：" : ""}{note}
+                  {note}
                 </span>
               ) : null}
             </div>
@@ -101,6 +96,7 @@ export function NewsDetail({ role, id }: { role: "student" | "coach"; id: string
           </article>
         ) : null}
       </main>
+      {role === "coach" ? <CoachBottomNav /> : null}
     </PageEnter>
   );
 }

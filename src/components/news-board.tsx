@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
-import { CoachNav } from "@/components/coach-nav";
+import { CoachBottomNav } from "@/components/coach-nav";
 import { PageEnter } from "@/components/page-enter";
 import { api } from "@/lib/api-client";
 import type { NewsFeed } from "@/lib/news/feed";
@@ -24,7 +24,6 @@ export function NewsBoard({ role }: { role: "student" | "coach" }) {
   const [feed, setFeed] = useState<NewsFeed | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [key, setKey] = useState(0);
   const [tab, setTab] = useState<"news" | "coach_view">("news");
 
   const load = useCallback(async () => {
@@ -47,27 +46,14 @@ export function NewsBoard({ role }: { role: "student" | "coach" }) {
     void load();
   }, [load]);
 
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST" });
-    router.replace("/");
-  }
-
   const allItems = feed?.items ?? [];
   const newsCount = allItems.filter((i) => contentKindOf(i) === "news").length;
   const coachCount = allItems.length - newsCount;
   const items = allItems.filter((i) => contentKindOf(i) === tab);
   return (
-    <PageEnter className="flex min-h-full flex-col" remountKey={key}>
-      <AppHeader
-        title="訓練新聞"
-        meta={feed ? `${feed.date} · 來源 ${feed.source_agent}` : "IPF 每日新聞"}
-        studentNav={role === "student"}
-        busy={loading}
-        onRefresh={() => { setKey((k) => k + 1); void load(); }}
-        onLogout={() => void logout()}
-      />
-      <main className="mx-auto grid w-full max-w-3xl flex-1 content-start gap-3 px-4 py-6">
-        {role === "coach" ? <CoachNav /> : null}
+    <PageEnter className="flex min-h-full flex-col">
+      <AppHeader title="訓練新聞" studentNav={role === "student"} busy={loading} />
+      <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4">
         {feed?.days_to_sheffield_v !== undefined ? (
           <section className="glass-card p-4 text-sm">
             距離 Sheffield V（{feed.sheffield_v_date}）還有 <b className="text-brand">{feed.days_to_sheffield_v}</b> 天
@@ -107,7 +93,7 @@ export function NewsBoard({ role }: { role: "student" | "coach" }) {
                 <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.cls}`}>{badge.label}</span>
                 {note ? (
                   <span className={`text-xs leading-5 ${ts === "enhanced" ? "font-medium text-destructive" : "text-muted-foreground"}`}>
-                    {ts === "enhanced" ? "⚠ 備註：" : ""}{note}
+                    {note}
                   </span>
                 ) : null}
               </div>
@@ -134,6 +120,7 @@ export function NewsBoard({ role }: { role: "student" | "coach" }) {
           );
         })}
       </main>
+      {role === "coach" ? <CoachBottomNav /> : null}
     </PageEnter>
   );
 }

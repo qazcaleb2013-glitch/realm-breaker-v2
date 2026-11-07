@@ -7,6 +7,7 @@
 @theme inline {
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
+  --color-done: var(--done);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-subtle-foreground: var(--subtle-foreground);
@@ -55,7 +56,7 @@
 
 :root {
   color-scheme: dark;
-  --background: #000000;
+  --background: #0e0e10;
   --foreground: #ffffff;
   --card: #050505;
   --card-foreground: #ffffff;
@@ -75,6 +76,7 @@
   --ring: #ff5a1f;
   --brand: #ff5a1f;
   --brand-soft: #ff8a5c;
+  --done: #6cb6ff;
   --success: #3ddc84;
   --warning: #ffb020;
   --subtle-foreground: #6b6b6b;
@@ -116,17 +118,26 @@
 }
 
 @layer components {
+  /* 實色灰卡。名稱沿用，避免全站 class 一起改；不再使用 backdrop-filter。 */
   .glass-card {
-    @apply rounded-xl border border-white/10 bg-white/[0.03];
+    @apply rounded-2xl border border-[#2a2a2f] bg-[#161618];
     animation: tesla-rise 0.9s var(--tesla-ease) both;
   }
   .glass-bar {
-    background: rgb(0 0 0 / 0.72);
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    background: #0e0e10;
+  }
+  .rb-card-now {
+    border-color: var(--brand);
+  }
+  .rb-row-done {
+    background: #1c1c20;
   }
   .accent-text {
     color: var(--brand);
+  }
+  .rb-num {
+    font-family: var(--font-mono), ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -211,9 +222,7 @@
   button, a, input, textarea, [role="radio"] { transition: none; }
 }
 
-/* 手機版學生底部選單：內容底部留空間 */
-@media (max-width: 1023px) {
-  body:has(.student-bottom-nav) {
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
-  }
+body:has(.student-bottom-nav),
+body:has(.coach-bottom-nav) {
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }

@@ -32,11 +32,11 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-function bestE1rm(sets: SummaryLift["sets"]): number | null {
+function bestE1rm(exercise: string, sets: SummaryLift["sets"]): number | null {
   let best: number | null = null;
   for (const set of sets) {
     if (!set.isWorkingSet) continue;
-    const estimated = estimateE1rm(set.loadKg, set.reps, set.rpe);
+    const estimated = estimateE1rm(set.loadKg, set.reps, set.rpe, exercise);
     if (estimated == null) continue;
     best = best == null ? estimated : Math.max(best, estimated);
   }
@@ -86,7 +86,7 @@ export function summarizeToday(lifts: SummaryLift[]): TodaySummary {
       }
     }
     const keyLift = lift.prescription.isMainLift || mainLiftOf(lift.prescription.exercise) != null;
-    const estimated = keyLift ? bestE1rm(lift.sets) : null;
+    const estimated = keyLift ? bestE1rm(lift.prescription.exercise, lift.sets) : null;
     if (estimated != null) e1rms.push({ exercise: lift.prescription.exercise, kg: estimated });
   }
 

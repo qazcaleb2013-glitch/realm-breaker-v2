@@ -2,11 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AppHeader } from "@/components/app-header";
 import { PageEnter } from "@/components/page-enter";
 import { Row } from "@/components/calendar-board";
-import { CoachNav } from "@/components/coach-nav";
-import { CoachStudents } from "@/components/coach-students";
+import { CoachBottomNav } from "@/components/coach-nav";
 import { api } from "@/lib/api-client";
 import type { CompetitionView } from "@/lib/calendar/competitions";
 
@@ -78,17 +76,12 @@ export function CoachCalendar() {
 
   return (
     <PageEnter className="flex min-h-full flex-col">
-      <AppHeader
-        title="教練行事曆"
-        meta={data ? `今天 ${data.today} · 學員比賽 ${all.length} 場` : "教練"}
-        busy={false}
-        onLogout={() => void api("/api/auth/logout", { method: "POST" }).then(() => router.replace("/"))}
-      />
-      <main className="ios-stagger mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-10 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="lg:col-span-2">
-          <CoachNav />
+      <header className="sticky top-0 z-20 border-b border-[#2a2a2f] bg-[#0e0e10]">
+        <div className="mx-auto flex max-w-xl items-center px-4 py-3">
+          <h1 className="text-[24px] font-semibold">比賽月曆</h1>
         </div>
-        <CoachStudents />
+      </header>
+      <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4">
         {error ? <p className="text-sm text-destructive lg:col-span-2" role="alert">{error}</p> : null}
 
         {data && data.due.count > 0 ? (
@@ -96,7 +89,7 @@ export function CoachCalendar() {
             <span className="text-xs font-medium tracking-[0.2em] text-brand uppercase">今日提醒（{data.due.count}）</span>
             {data.due.items.map((d) => (
               <span key={d.competitionId} className="inline-flex items-center gap-2 rounded-full border border-brand/50 px-3.5 py-1 text-sm text-brand-soft">
-                ⏰ {d.label} · {d.message}
+                {d.label} · {d.message}
               </span>
             ))}
           </section>
@@ -172,6 +165,7 @@ export function CoachCalendar() {
           </section>
         </aside>
       </main>
+      <CoachBottomNav />
     </PageEnter>
   );
 }

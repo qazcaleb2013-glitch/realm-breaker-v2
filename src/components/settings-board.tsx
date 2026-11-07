@@ -1,14 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
+import { HealthLog } from "@/components/health-log";
 import { PageEnter } from "@/components/page-enter";
 import { Button } from "@/components/ui/button";
 import {
   LIFTS, WORK_TYPES, isOtherWork, toBody, toDraft, type Draft, type ProfileResponse,
 } from "@/components/profile-gate";
 import { api } from "@/lib/api-client";
+import { LIFTS as MAIN_LIFT_ROWS } from "@/lib/profile";
+import { RIR_OPTIONS, SPEED_OPTIONS } from "@/lib/rpe-check";
 
 type SessionResponse = { user: { role: "student" | "coach"; name: string; email: string } | null };
 
@@ -87,16 +91,36 @@ export function SettingsBoard() {
 
   return (
     <PageEnter className="flex min-h-full flex-col" remountKey={remountKey}>
-      <AppHeader title="設定" meta={user ? `${user.name} · ${user.email}` : "學生"} busy={busy || loading} studentNav
-        onLogout={() => void logout()} onRefresh={() => void refresh()} />
-      <main className="mx-auto grid w-full max-w-3xl flex-1 gap-6 px-4 py-6">
-        {loading ? <p className="text-sm text-muted-foreground">正在讀取設定…</p> : null}
+      <AppHeader title="我的" busy={busy || loading} studentNav />
+      <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4">
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" className="glass-card h-12 text-[15px]" disabled={busy || loading} onClick={() => void refresh()}>
+            重整
+          </button>
+          <button type="button" className="glass-card h-12 text-[15px]" disabled={busy} onClick={() => void logout()}>
+            登出
+          </button>
+        </div>
+        <Link href="/student/news" className="glass-card flex h-12 items-center px-4 text-[15px]">
+          訓練新聞
+        </Link>
+        <Link href="/student/calendar" className="glass-card flex h-12 items-center px-4 text-[15px]">
+          比賽日期
+        </Link>
+        <RpeScale />
+        <section className="glass-card px-4 py-4">
+          <h2 className="text-[24px] leading-tight font-semibold">晨間數據紀錄</h2>
+          <div className="mt-3">
+            <HealthLog />
+          </div>
+        </section>
+        {loading ? <p className="text-[15px] text-muted-foreground">正在讀取…</p> : null}
 
         {draft && profile ? (
           <form className="ios-stagger grid gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
             <div className="flex items-end justify-between gap-3">
               <div>
-                <h2 id="profile" className="text-lg font-semibold tracking-tight">個人資料</h2>
+                <h2 id="profile" className="text-[24px] leading-tight font-semibold">個人資料</h2>
                 <p className="text-sm text-muted-foreground">可隨時更新，教練會看到最新版本。</p>
                 {profile.missing.length ? (
                   <p className="text-sm text-warning">尚未填寫：{profile.missing.join("、")}</p>
@@ -114,7 +138,7 @@ export function SettingsBoard() {
             </section>
 
             <section className="glass-card grid gap-4 px-5 py-4">
-              <p className="text-sm font-medium">SBD 最高／做組穩態（kg）</p>
+              <p className="text-[15px] font-medium">個人最佳紀錄（kg）</p>
               {LIFTS.map(({ key, label }) => (
                 <div key={key} className="grid grid-cols-3 gap-3">
                   <NumField id={`st-${key}-pr`} label={`${label} PR`} unit="kg" value={draft[`${key}.prKg`]} onChange={set(`${key}.prKg`)} />
@@ -169,21 +193,47 @@ export function SettingsBoard() {
 
         {user ? (
           <section className="grid gap-3">
-            <h2 className="text-lg font-semibold tracking-tight">帳號</h2>
-            <div className="glass-card flex items-center justify-between gap-3 px-5 py-4">
-              <div className="min-w-0">
-                <p className="text-sm font-medium">{user.name}</p>
-                <p className="truncate text-sm text-muted-foreground">{user.email}</p>
-              </div>
-              <Button type="button" variant="secondary" className="h-11 rounded-full px-4" disabled={busy} onClick={() => void logout()}>
-                登出
-              </Button>
-            </div>
+            <h2 className="text-[24px] leading-tight font-semibold">改密碼</h2>
+            <p className="text-[12px] text-muted-foreground">{user.name} · {user.email}</p>
             <PasswordForm />
           </section>
         ) : null}
       </main>
     </PageEnter>
+  );
+}
+
+/** 各動作同一套對照。只給查看，不寫進課表。 */
+function RpeScale() {
+  const [open, setOpen] = useState(false);
+  return (
+    <section className="glass-card px-4 py-4">
+      <button type="button" className="flex w-full items-center justify-between text-left" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <span className="text-[15px] font-medium">個人 RPE 量表</span>
+        <span className="text-[12px] text-muted-foreground">{open ? "收起" : "展開"}</span>
+      </button>
+      {open ? (
+        <div className="mt-3 grid gap-3">
+          <p className="text-[12px] text-muted-foreground">疲勞％＝ RPE × 10。各動作分開看，不會改今天的重量。</p>
+          {MAIN_LIFT_ROWS.map((lift) => (
+            <div key={lift.key}>
+              <p className="text-[15px]">{lift.label}</p>
+              <ul className="mt-1 grid gap-1">
+                {SPEED_OPTIONS.map((row) => (
+                  <li key={row.rpe} className="flex items-baseline justify-between gap-3 text-[12px]">
+                    <span className="rb-num">RPE {row.rpe}</span>
+                    <span className="rb-num text-muted-foreground">{row.rpe * 10}%</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <p className="text-[12px] text-muted-foreground">
+            還能再做：{RIR_OPTIONS.map((row) => `${row.label}`).join("、")}
+          </p>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
