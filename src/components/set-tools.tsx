@@ -11,27 +11,49 @@ import {
 } from "@/lib/rpe-check";
 import { formatKg } from "@/lib/labels";
 
-/** 快速 RPE：憑體感點一下。拿不準時按「不確定」開三維確認。 */
-const QUICK_RPE = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
+/** 快速 RPE：3–10 點整數，要半格先按「+0.5」。拿不準時按「不確定」開三維確認。 */
+const WHOLE_RPE = [3, 4, 5, 6, 7, 8, 9, 10];
 
 export function RpePicker({
   value,
   onChange,
+  onPick,
+  targetRpe,
 }: {
   value: string;
   onChange: (rpe: string) => void;
+  /** 有給的話，點數字就立刻呼叫（用來「點 RPE 就存這一組」）。 */
+  onPick?: (rpe: string) => void;
+  targetRpe?: number;
 }) {
   const [helperOpen, setHelperOpen] = useState(false);
   const current = Number(value);
-  // 舊資料或預設值可能低於 5（例如熱身），保留在清單裡
-  const options = QUICK_RPE.includes(current) || !Number.isFinite(current)
-    ? QUICK_RPE
-    : [current, ...QUICK_RPE];
+  const hasValue = Number.isFinite(current) && value.trim() !== "";
+  const [plusHalf, setPlusHalf] = useState(!onPick && hasValue && current % 1 === 0.5);
+  const selectedWhole = hasValue ? Math.floor(current) : null;
+
+  function pick(whole: number) {
+    const next = String(whole < 10 && plusHalf ? whole + 0.5 : whole);
+    onChange(next);
+    onPick?.(next);
+  }
+
+  function toggleHalf() {
+    const nextHalf = !plusHalf;
+    setPlusHalf(nextHalf);
+    // 一般編輯模式：已經選了數字就直接加減半格；點了就存的模式只是先預備，不動目前的值
+    if (!onPick && hasValue && selectedWhole != null && selectedWhole < 10) {
+      onChange(String(selectedWhole + (nextHalf ? 0.5 : 0)));
+    }
+  }
 
   return (
     <div className="grid gap-2">
       <div className="flex items-baseline justify-between">
-        <span className="text-sm">RPE · 憑體感點一下</span>
+        <span className="text-sm">
+          RPE · 憑體感點一下
+          {targetRpe != null ? <span className="ml-2 text-[12px] text-muted-foreground">目標 {formatKg(targetRpe)}</span> : null}
+        </span>
         <button
           type="button"
           className="h-9 px-1 text-sm text-brand underline-offset-4 hover:underline"
@@ -41,31 +63,41 @@ export function RpePicker({
           {helperOpen ? "收起" : "不確定？"}
         </button>
       </div>
-      <div role="radiogroup" aria-label="RPE" className="grid grid-cols-6 gap-1.5">
-        {options.map((option) => {
-          const selected = current === option;
+      <div role="radiogroup" aria-label="RPE" className="grid grid-cols-8 gap-1">
+        {WHOLE_RPE.map((option) => {
+          const selected = !onPick && selectedWhole === option;
           return (
             <button
               key={option}
               type="button"
               role="radio"
               aria-checked={selected}
-              onClick={() => onChange(String(option))}
-              className={`h-11 rounded-lg border text-sm tabular-nums ${
-                selected
-                  ? "border-brand bg-brand/15 font-semibold text-foreground"
-                  : "border-border text-muted-foreground"
+              onClick={() => pick(option)}
+              className={`rb-num h-11 rounded-lg border text-sm ${
+                selected ? "border-brand bg-brand/15 font-semibold text-foreground" : "border-border text-foreground/80"
               }`}
             >
-              {formatKg(option)}
+              {option}
             </button>
           );
         })}
+      </div>
+      <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+        <button
+          type="button"
+          aria-pressed={plusHalf}
+          onClick={toggleHalf}
+          className={`rb-num h-9 rounded-lg border px-3 ${plusHalf ? "border-brand bg-brand/15 text-foreground" : "border-border"}`}
+        >
+          +0.5
+        </button>
+        <span>要半格先按 +0.5，再點數字（例：+0.5 → 7 就是 7.5）</span>
       </div>
       {helperOpen ? (
         <RpeHelper
           onDone={(rpe) => {
             onChange(String(rpe));
+            setPlusHalf(rpe % 1 === 0.5);
             setHelperOpen(false);
           }}
         />

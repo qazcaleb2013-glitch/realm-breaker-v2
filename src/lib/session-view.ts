@@ -1,3 +1,4 @@
+import { addDays, isoWeekStart } from "@/lib/date-utils";
 import { dayOrPlaceholder } from "@/lib/empty-day";
 import type {
   AdjustmentDecision,
@@ -10,7 +11,7 @@ import type {
   SetLog,
   TrainingDay,
 } from "@/lib/domain";
-import { PHASE_LABEL, formatTaipeiDate } from "@/lib/labels";
+import { PHASE_LABEL, formatTaipeiDate, todayInTaipei } from "@/lib/labels";
 import {
   RULE_VERSION,
   evaluateSession,
@@ -40,6 +41,20 @@ export interface LiftView {
     isExtra: boolean;
   };
   acceptedEarlyStop: boolean;
+  /** 上一次練這個動作的正式組（日期較早的最近一堂）。 */
+  lastSession: { date: string; sets: { loadKg: number; reps: number; rpe: number }[] } | null;
+}
+
+export interface WeekDayView {
+  id: string;
+  dayNo: number;
+  date: string;
+  /** 例：週五 */
+  weekday: string;
+  /** 例：11/6 */
+  dateShort: string;
+  done: boolean;
+  isToday: boolean;
 }
 
 export interface TodayPayload {
@@ -64,7 +79,11 @@ export interface TodayPayload {
     isD2Day: boolean;
     /** false 代表學員還沒有任何訓練日，畫面上的是空白佔位。 */
     scheduled: boolean;
+    isToday: boolean;
+    isPast: boolean;
   };
+  /** 這一堂所在的那一週（週一到週日）的所有訓練日。 */
+  weekDays: WeekDayView[];
   readiness: Omit<ReadinessEntry, "id" | "studentId" | "date"> | null;
   lifts: LiftView[];
   notifications: CoachNotification[];
@@ -82,12 +101,50 @@ function statusFor(
   return draft.scope === "next_session" ? "pending_review" : "applied";
 }
 
-export function buildStudentToday(db: Database, studentId: string): TodayPayload {
+const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
+
+function weekdayOf(isoDate: string): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  return `週${WEEKDAY[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`;
+}
+
+function dayIsDone(db: Database, day: TrainingDay): boolean {
+  const items = db.prescriptions.filter((item) => item.dayId === day.id);
+  if (items.length === 0) return false;
+  return items.every((item) => {
+    if (day.earlyStopAcceptedIds.includes(item.id)) return true;
+    const working = db.setLogs.filter((set) => set.prescriptionId === item.id && set.isWorkingSet).length;
+    return working >= item.defaultSets;
+  });
+}
+
+function weekDaysOf(db: Database, studentId: string, day: TrainingDay, today: string): WeekDayView[] {
+  if (day.id.startsWith("empty-")) return [];
+  const start = isoWeekStart(day.date);
+  const end = addDays(start, 6);
+  return db.days
+    .filter((item) => item.studentId === studentId && item.date >= start && item.date <= end)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.dayNo - b.dayNo)
+    .map((item) => ({
+      id: item.id,
+      dayNo: item.dayNo,
+      date: item.date,
+      weekday: weekdayOf(item.date),
+      dateShort: `${Number(item.date.slice(5, 7))}/${Number(item.date.slice(8, 10))}`,
+      done: dayIsDone(db, item),
+      isToday: item.date === today,
+    }));
+}
+
+/** dayId 有給且屬於這位學員時顯示那一堂，否則照原本的規則挑「今天」。 */
+export function buildStudentToday(db: Database, studentId: string, dayId?: string): TodayPayload {
   const student = db.students.find((item) => item.id === studentId);
   if (!student) throw new Error("找不到學員");
   const coach = db.coaches.find((item) => item.id === student.coachId);
   if (!coach) throw new Error("找不到教練");
-  const day = dayOrPlaceholder(db, studentId, student.coachId);
+  const today = todayInTaipei();
+  const chosen = dayId ? db.days.find((item) => item.id === dayId && item.studentId === studentId) : undefined;
+  const day = chosen ?? dayOrPlaceholder(db, studentId, student.coachId);
 
   const rawReadiness = db.readiness.find(
     (item) => item.studentId === studentId && item.date === day.date,
@@ -123,7 +180,10 @@ export function buildStudentToday(db: Database, studentId: string): TodayPayload
       dayNo: day.dayNo,
       isD2Day: day.isD2Day,
       scheduled: !day.id.startsWith("empty-"),
+      isToday: day.date === today,
+      isPast: day.date < today,
     },
+    weekDays: weekDaysOf(db, studentId, day, today),
     readiness: readiness
       ? {
           hrvMs: readiness.hrvMs,
@@ -190,6 +250,7 @@ function buildLift(
     sets,
     adjustments,
     acceptedEarlyStop,
+    lastSession: lastSessionOf(db, day, prescription),
     nextSet: {
       setNo: nextSetNo,
       loadKg: recommendedNextSetLoad(
@@ -210,6 +271,24 @@ function buildLift(
       isExtra: nextSetNo > prescription.defaultSets,
     },
   };
+}
+
+function lastSessionOf(db: Database, day: TrainingDay, prescription: Prescription): LiftView["lastSession"] {
+  const earlier = db.days
+    .filter((item) => item.studentId === day.studentId && item.date < day.date)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.dayNo - a.dayNo);
+  for (const previous of earlier) {
+    const match = db.prescriptions.find(
+      (item) => item.dayId === previous.id && item.exercise === prescription.exercise,
+    );
+    if (!match) continue;
+    const sets = db.setLogs
+      .filter((set) => set.prescriptionId === match.id && set.isWorkingSet)
+      .sort((a, b) => a.setNo - b.setNo)
+      .map((set) => ({ loadKg: set.loadKg, reps: set.reps, rpe: set.rpe }));
+    if (sets.length > 0) return { date: previous.date, sets };
+  }
+  return null;
 }
 
 export function findAdjustment(view: TodayPayload, key: string) {
