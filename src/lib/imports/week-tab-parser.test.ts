@@ -37,8 +37,10 @@ describe("本週 WEEK／DAY", () => {
       loadMinKg: 180,
       loadMaxKg: 190,
     });
-    expect(parsed.sessions[1].exercises.map((exercise) => exercise.name)).toEqual(["賽推"]);
-    expect(parsed.notes.some((note) => note.includes("40秒"))).toBe(true);
+    expect(parsed.sessions[1].exercises.map((exercise) => exercise.name)).toEqual(["賽推", "負重平板撐"]);
+    expect(parsed.sessions[1].exercises[1]).toMatchObject({ reps: null, repsText: "40秒" });
+    expect(parsed.sessions[1].exercises[1].cue).toContain("每組 40秒");
+    expect(parsed.notes.some((note) => note.includes("40秒"))).toBe(false);
   });
 
   it("keeps a load range and does not start a new week on the second header", () => {
