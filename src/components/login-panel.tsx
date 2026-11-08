@@ -18,6 +18,7 @@ const ROLE_COPY: Record<Role, { tag: string; title: string; sub: string; home: s
 };
 const STUDENT_ONLY_MSG = "此頁面需以學生身分登入";
 import { BrandMark } from "@/components/brand-mark";
+import { HealthLog } from "@/components/health-log";
 import { MEDICAL_DISCLAIMER } from "@/lib/labels";
 
 const MONO = { fontFamily: "var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace" };
@@ -43,6 +44,8 @@ export function LoginPanel() {
   const [name, setName] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
+  // 學生登入或註冊後，先在這裡輸入今天的晨間數據，再進課表。
+  const [morningStep, setMorningStep] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -88,7 +91,8 @@ export function LoginPanel() {
       } catch {
         /* private mode */
       }
-      router.replace("/student");
+      setBusy(false);
+      setMorningStep(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "登入失敗");
       setBusy(false);
@@ -108,7 +112,8 @@ export function LoginPanel() {
       } catch {
         /* private mode */
       }
-      router.replace("/student");
+      setBusy(false);
+      setMorningStep(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "註冊失敗");
       setBusy(false);
@@ -116,6 +121,23 @@ export function LoginPanel() {
   }
 
   const isRegister = role === "student" && mode === "register";
+
+  if (morningStep) {
+    return (
+      <main className="mx-auto grid min-h-dvh w-full max-w-md content-start gap-4 px-4 py-8">
+        <section className="glass-card grid gap-3 px-5 py-5">
+          <h1 className="text-[24px] font-semibold leading-tight">今天的晨間數據</h1>
+          <p className="text-sm leading-6 text-muted-foreground">
+            先填今天的體重、睡眠和 HRV，之後進度頁會畫出恢復曲線。不想填可以直接略過。
+          </p>
+          <HealthLog />
+          <Button type="button" className="h-12 bg-brand text-black hover:bg-brand/90" onClick={() => router.replace("/student")}>
+            進入課表
+          </Button>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <div className="relative isolate flex min-h-[100dvh] items-center justify-center overflow-hidden bg-background px-5 py-10 text-foreground">
