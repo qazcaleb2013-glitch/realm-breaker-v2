@@ -169,8 +169,9 @@ function parseSets(raw: string): { min: number; max: number; scheme: "standard" 
 function parseReps(raw: string): { reps: number | null; text: string; skip: string | null; note: string | null } {
   const text = raw.trim();
   if (!text) return { reps: null, text: "", skip: null, note: null };
-  if (/分鐘|min|秒|amrap|趟|最大/i.test(text)) {
-    return { reps: null, text, skip: `次數「${text}」無法當作次數，略過`, note: null };
+  // 計時、距離或趟數（例：90秒、15分鐘、30m、3趟）沒有次數，保留動作，寫法放進備註，不要整列略過。
+  if (/分鐘|min|秒|amrap|趟|最大|\d\s*m$/i.test(text)) {
+    return { reps: null, text, skip: null, note: null };
   }
   const match = text.match(/^(\d+)/);
   if (!match) return { reps: null, text, skip: `次數「${text}」無法解析，略過`, note: null };
