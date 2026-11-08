@@ -62,7 +62,6 @@ export function StudentBoard() {
   const [syncNote, setSyncNote] = useState<string | null>(null);
   const flushingRef = useRef(false);
   const dismissedProfileRef = useRef(false);
-  const [editPast, setEditPast] = useState(false);
   const [toast, setToast] = useState<{ text: string; prescriptionId: string; setNo: number } | null>(null);
 
   /** 本次開啟期間讀過的每一天課表，切換日子時直接用，不用等網路。 */
@@ -344,7 +343,6 @@ export function StudentBoard() {
   async function selectDay(id: string) {
     if (data && data.day.id === id) return;
     selectedDayRef.current = id;
-    setEditPast(false);
     setToast(null);
     setError(null);
     // 已經讀過的天：立刻換畫面，再於背景更新一次。
@@ -413,7 +411,7 @@ export function StudentBoard() {
     {gate}
     <PageEnter className="flex min-h-full flex-col">
       <AppHeader title="課表" busy={busy || loading} studentNav />
-      <main className="mx-auto grid w-full min-w-0 max-w-xl flex-1 content-start gap-3 px-4 py-4">
+      <main className="mx-auto grid w-full min-w-0 max-w-xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 px-4 py-4">
         {loading ? <p className="text-sm text-muted-foreground">正在讀取今日課表…</p> : null}
         {error ? (
           <p className="text-[15px] text-destructive" role="alert">
@@ -515,13 +513,13 @@ export function StudentBoard() {
             {data.day.scheduled !== false && view.lifts.length > 0 ? (
               <ExerciseList
                 lifts={view.lifts}
-                readOnly={data.day.isPast && !editPast}
                 summary={<TodaySummary lifts={view.lifts} />}
                 renderLift={(lift, active) => (
                   <LiftCard
                     lift={lift}
                     busy={busy}
                     active={active}
+                    embedded
                     mode="student"
                     onLog={(body) => logSet(body)}
                     onEditSet={(id, body) => editSet(id, body)}
@@ -553,18 +551,6 @@ export function StudentBoard() {
                   />
                 )}
               />
-            ) : null}
-            {data.day.scheduled !== false && data.day.isPast && view.lifts.length > 0 ? (
-              <div className="flex items-center gap-3 text-[12px] text-muted-foreground">
-                <span>{editPast ? "正在修改過去的紀錄" : "過去的紀錄只能查看"}</span>
-                <button
-                  type="button"
-                  className="ml-auto h-11 rounded-lg border border-border px-3 text-foreground"
-                  onClick={() => setEditPast((value) => !value)}
-                >
-                  {editPast ? "完成" : "編輯"}
-                </button>
-              </div>
             ) : null}
           </>
         ) : null}

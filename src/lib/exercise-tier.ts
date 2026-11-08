@@ -42,7 +42,16 @@ export function guessTier(name: string, hasLoadRange: boolean): ExerciseTier {
   return 2;
 }
 
+/** 主項：名稱完全符合，或前面的主項名稱加上「頂組」「back-off」之類的後綴（例：低槓深蹲 頂組）。 */
+export function isMainLiftName(name: string): boolean {
+  const trimmed = name.trim();
+  const base = trimmed.split(/[\s（(]/)[0];
+  return mainLiftForName(trimmed) !== null || mainLiftForName(base) !== null;
+}
+
+/** 一級主項一律紅色，不看試算表底色；其他動作才看底色。 */
 export function tierOf(p: { exercise: string; tier?: ExerciseTier; isMainLift: boolean }): ExerciseTier {
+  if (p.isMainLift || isMainLiftName(p.exercise)) return 1;
   return p.tier ?? guessTier(p.exercise, p.isMainLift);
 }
 
