@@ -6,6 +6,7 @@ import { AppHeader } from "@/components/app-header";
 import { PageEnter } from "@/components/page-enter";
 import { CompetitionCountdown } from "@/components/competition-banner";
 import { ExerciseList } from "@/components/exercise-list";
+import { DayNote } from "@/components/day-note";
 import { LiftCard } from "@/components/lift-card";
 import { ProfileGate, type ProfileResponse } from "@/components/profile-gate";
 import { ReadinessPanel } from "@/components/readiness-panel";
@@ -539,6 +540,14 @@ export function StudentBoard() {
                         }),
                       )
                     }
+                    onCheck={(id, speed, rir) =>
+                      run(() =>
+                        api<TodayPayload>("/api/student/sets/check", {
+                          method: "POST",
+                          body: JSON.stringify({ id, speed, rir }),
+                        }),
+                      )
+                    }
                     onUndoStop={(prescriptionId) =>
                       run(() =>
                         api<TodayPayload>(withDay("/api/student/adjustments"), {
@@ -549,6 +558,15 @@ export function StudentBoard() {
                     }
                   />
                 )}
+              />
+            ) : null}
+            {data.day.scheduled !== false && view.lifts.length > 0 ? (
+              <DayNote
+                key={data.day.id}
+                dayId={data.day.id}
+                note={data.day.studentNote ?? ""}
+                coachReply={data.day.coachReply ?? ""}
+                onSaved={accept}
               />
             ) : null}
           </>

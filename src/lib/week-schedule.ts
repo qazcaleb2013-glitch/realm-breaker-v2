@@ -50,7 +50,9 @@ function prescriptionFor(ex: WeekExercise, index: number, ids: { studentId: stri
     scheme: ex.scheme,
     targetRpe: ex.targetRpe ?? 7,
     plannedLoadKg: planned,
-    previousLoadKg: null,
+    previousLoadKg: ex.previousLoadKg,
+    previousRpe: ex.previousRpe,
+    previousFromSheet: ex.previousLoadKg != null || ex.previousRpe != null,
     ...(ex.cells ? { sheet: { ...ex.cells } } : {}),
   };
 }

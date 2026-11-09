@@ -109,6 +109,21 @@ describe("本週 compact W1", () => {
   });
 });
 
+describe("上次重量", () => {
+  it("prefers 上次重量 and 上次RPE columns over leaving them empty", () => {
+    const parsed = parseWeekSchedule([
+      ["WEEK 3"],
+      ["DAY 1"],
+      ["動作", "組數", "次數", "目標RPE", "建議重量(kg)", "上次重量", "上次RPE"],
+      ["低槓深蹲", "4", "5", "8", "180-190", "175", "7.5"],
+    ]);
+    expect(parsed.sessions[0].exercises[0]).toMatchObject({
+      previousLoadKg: 175,
+      previousRpe: 7.5,
+    });
+  });
+});
+
 describe("本週 empty and unparseable", () => {
   it("returns no sessions for an empty tab like 冠霖", () => {
     expect(parseWeekSchedule([]).sessions).toEqual([]);

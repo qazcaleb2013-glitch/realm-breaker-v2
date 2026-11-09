@@ -24,6 +24,9 @@ export interface WeekExercise {
   cue: string;
   actualText: string;
   actualSets: { loadKg: number | null; rpe: number | null }[];
+  /** 試算表「上次重量／上次RPE」。沒有這兩欄就是 null，改由資料庫歷史補。 */
+  previousLoadKg: number | null;
+  previousRpe: number | null;
   cells?: { row: number; actualCol: number; lastLoadCol: number; lastRpeCol: number };
   /** 「動作」欄所在的列與欄（0 起），用來讀試算表底色判斷級別。 */
   nameAt?: { row: number; col: number };
@@ -57,6 +60,8 @@ interface Columns {
   lastLoad: number;
   lastRpe: number;
   lastTarget: number;
+  previousLoad: number;
+  previousRpe: number;
 }
 
 const NOTE_LIMIT = 30;
@@ -99,6 +104,8 @@ function columnsOf(row: string[]): Columns | null {
     lastLoad: find(/^末組重量/),
     lastRpe: find(/^末組\s*rpe$/i),
     lastTarget: find(/^末組目標/),
+    previousLoad: find(/^上次重量/),
+    previousRpe: find(/^上次\s*rpe$/i),
   };
 }
 
@@ -253,6 +260,8 @@ function exerciseFrom(
     actualText,
     actualSets,
     nameAt: { row: rowNumber, col: cols.exercise },
+    previousLoadKg: numberOrNull(cell(cols.previousLoad)),
+    previousRpe: cell(cols.previousRpe) ? parseRpe(cell(cols.previousRpe)) : null,
     cells:
       cols.actual >= 0
         ? {
@@ -280,7 +289,16 @@ function emptyExercise(name: string): WeekExercise {
     cue: "",
     actualText: "",
     actualSets: [],
+    previousLoadKg: null,
+    previousRpe: null,
   };
+}
+
+function numberOrNull(raw: string): number | null {
+  const text = raw.replace(/kg/gi, "").trim();
+  if (!text) return null;
+  const value = Number(text.split(/[-–—~～]/)[0]);
+  return Number.isFinite(value) && value > 0 ? value : null;
 }
 
 function parseWeekDay(rows: string[][]): WeekParseResult {

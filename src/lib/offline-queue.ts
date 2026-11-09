@@ -112,6 +112,11 @@ export function saveQueue(queue: PendingSet[]) {
   writeJson(QUEUE_KEY, queue);
 }
 
+/** 復原還沒送到伺服器的一組。 */
+export function dropPending(queue: PendingSet[], localId: string): PendingSet[] {
+  return queue.filter((item) => item.localId !== localId);
+}
+
 export function loadCachedToday(): TodayPayload | null {
   return readJson<TodayPayload | null>(CACHE_KEY, null);
 }

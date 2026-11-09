@@ -129,6 +129,10 @@ export interface TrainingDay {
   earlyStopAcceptedIds: string[];
   /** 來自試算表的課：例如 "w6d5" */
   sheetKey?: string;
+  /** 學生這一天的備註。舊資料沒有。 */
+  studentNote?: string;
+  /** 教練對這一天的回覆。舊資料沒有。 */
+  coachReply?: string;
 }
 
 export interface Prescription {
@@ -152,6 +156,10 @@ export interface Prescription {
   targetRpe: number;
   plannedLoadKg: number;
   previousLoadKg: number | null;
+  /** 試算表「上次RPE」。沒有就不填。 */
+  previousRpe?: number | null;
+  /** true 代表上次重量來自試算表欄，優先於資料庫歷史。 */
+  previousFromSheet?: boolean;
   /** 來自試算表的處方：寫回實際重量的位置 */
   sheet?: SheetCells;
 }
@@ -168,6 +176,23 @@ export interface SetLog {
   qualityOk: boolean | null;
   note: string;
   completedAt: string;
+  /** 頂組速度／保留次數確認。不改這一組的 RPE。 */
+  topCheck?: {
+    speed: "fast" | "normal" | "slow" | "grind";
+    rir: "4+" | "2-4" | "1" | "0";
+    consistent: boolean;
+    message: string;
+  };
+  /** 頂組影片。沒有上傳就是沒有這個欄位。 */
+  video?: {
+    pathname: string;
+    url: string;
+    contentType: string;
+    bytes: number;
+    uploadedAt: string;
+    stored: "blob" | "local";
+    reviewedAt: string | null;
+  };
 }
 
 export interface ReadinessEntry {

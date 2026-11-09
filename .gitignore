@@ -40,5 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local demo database
+# local demo database and uploaded set videos
 /data/db.json
+/data/media/

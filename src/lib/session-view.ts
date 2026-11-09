@@ -81,6 +81,9 @@ export interface TodayPayload {
     scheduled: boolean;
     isToday: boolean;
     isPast: boolean;
+    /** 學生這一天的備註與教練回覆。 */
+    studentNote: string;
+    coachReply: string;
   };
   /** 這一堂所在的那一週（週一到週日）的所有訓練日。 */
   weekDays: WeekDayView[];
@@ -182,6 +185,8 @@ export function buildStudentToday(db: Database, studentId: string, dayId?: strin
       scheduled: !day.id.startsWith("empty-"),
       isToday: day.date === today,
       isPast: day.date < today,
+      studentNote: day.studentNote ?? "",
+      coachReply: day.coachReply ?? "",
     },
     weekDays: weekDaysOf(db, studentId, day, today),
     readiness: readiness
@@ -274,6 +279,13 @@ function buildLift(
 }
 
 function lastSessionOf(db: Database, day: TrainingDay, prescription: Prescription): LiftView["lastSession"] {
+  // 試算表「上次重量／上次RPE」欄優先於資料庫歷史。
+  if (prescription.previousFromSheet && prescription.previousLoadKg != null && prescription.previousLoadKg > 0) {
+    return {
+      date: day.date,
+      sets: [{ loadKg: prescription.previousLoadKg, reps: prescription.reps, rpe: prescription.previousRpe ?? 0 }],
+    };
+  }
   const earlier = db.days
     .filter((item) => item.studentId === day.studentId && item.date < day.date)
     .sort((a, b) => b.date.localeCompare(a.date) || b.dayNo - a.dayNo);

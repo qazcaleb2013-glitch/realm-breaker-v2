@@ -4,6 +4,9 @@ import { TIER_LABEL, tierOf } from "@/lib/exercise-tier";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { AdjustmentCard } from "@/components/adjustment-card";
 import { RestTimer, RpePicker } from "@/components/set-tools";
+import { TopSetCheck } from "@/components/top-set-check";
+import type { RirKey } from "@/lib/rpe-check";
+import type { SpeedKey } from "@/lib/schedule-board";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -25,6 +28,7 @@ export function LiftCard({
   onReject,
   onAcceptStop,
   onUndoStop,
+  onCheck,
   onApprove,
   editor,
   active = false,
@@ -43,6 +47,8 @@ export function LiftCard({
   onReject?: (key: string) => Promise<unknown>;
   onAcceptStop?: (prescriptionId: string) => Promise<unknown>;
   onUndoStop?: (prescriptionId: string) => Promise<unknown>;
+  /** 頂組速度／保留次數確認（不改 RPE）。 */
+  onCheck?: (setId: string, speed: SpeedKey, rir: RirKey) => Promise<unknown>;
   onApprove?: (key: string) => Promise<unknown>;
   editor?: ReactNode;
 }) {
@@ -68,6 +74,7 @@ export function LiftCard({
         onReject={onReject}
         onAcceptStop={onAcceptStop}
         onUndoStop={onUndoStop}
+        onCheck={onCheck}
       />
     );
   }
@@ -181,6 +188,7 @@ function StudentFocus({
   onReject,
   onAcceptStop,
   onUndoStop,
+  onCheck,
 }: {
   lift: LiftView;
   busy: boolean;
@@ -192,6 +200,7 @@ function StudentFocus({
   onReject?: (key: string) => Promise<unknown>;
   onAcceptStop?: (prescriptionId: string) => Promise<unknown>;
   onUndoStop?: (prescriptionId: string) => Promise<unknown>;
+  onCheck?: (setId: string, speed: SpeedKey, rir: RirKey) => Promise<unknown>;
 }) {
   const prescription = lift.prescription;
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -281,7 +290,7 @@ function StudentFocus({
       ) : null}
       {videoOpen ? (
         <p className="mt-2 text-[14px] leading-5 text-muted-foreground">
-          從側面約 45 度拍全身，槓鈴和腳都要入鏡。影片上傳還沒接上，先照這個角度自己錄。
+          從側面約 45 度拍全身，槓鈴和腳都要入鏡。
         </p>
       ) : null}
 
@@ -309,6 +318,12 @@ function StudentFocus({
           />
         ))}
       </ul>
+
+      {onCheck ? (
+        <div className="mt-3">
+          <TopSetCheck lift={lift} busy={busy} onCheck={async (id, speed, rir) => void (await onCheck(id, speed, rir))} />
+        </div>
+      ) : null}
 
       {lift.adjustments.length > 0 ? (
         <div className="mt-3 grid gap-2">
@@ -352,8 +367,9 @@ export function formatLastSession(sets: { loadKg: number; reps: number; rpe: num
   if (sets.length === 0) return "";
   const same = sets.every((set) => set.loadKg === sets[0].loadKg && set.reps === sets[0].reps);
   const rpes = sets.map((set) => formatKg(set.rpe)).join("/");
-  if (same) return `${formatKg(sets[0].loadKg)}×${sets[0].reps}${sets.length > 1 ? ` ×${sets.length}` : ""} @${rpes}`;
-  return sets.map((set) => `${formatKg(set.loadKg)}×${set.reps} @${formatKg(set.rpe)}`).join("，");
+  const at = sets.every((set) => set.rpe > 0) ? ` @${rpes}` : "";
+  if (same) return `${formatKg(sets[0].loadKg)}×${sets[0].reps}${sets.length > 1 ? ` ×${sets.length}` : ""}${at}`;
+  return sets.map((set) => `${formatKg(set.loadKg)}×${set.reps}${set.rpe > 0 ? ` @${formatKg(set.rpe)}` : ""}`).join("，");
 }
 
 function canLogAnotherSet(lift: LiftView): boolean {

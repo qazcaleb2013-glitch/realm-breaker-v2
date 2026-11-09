@@ -1,6 +1,7 @@
 import { requireStudent } from "@/lib/auth";
 import { fail, messageOf, readJson } from "@/lib/request";
 import { setFieldError } from "@/lib/set-input";
+import { duplicateSetDecision } from "@/lib/schedule-board";
 import { buildStudentToday } from "@/lib/session-view";
 import { writeBackPrescription } from "@/lib/sheet-sync";
 import { updateDb } from "@/lib/store";
@@ -70,9 +71,14 @@ export async function POST(request: Request) {
       if (invalid || setNo == null || fields.loadKg == null || fields.reps == null || fields.rpe == null) {
         throw new Error(invalid ?? "請把這一組填完");
       }
-      if (db.setLogs.some((item) => item.prescriptionId === prescriptionId && item.setNo === setNo)) {
-        throw new Error("這一組已經記錄過了");
-      }
+      const existing = db.setLogs.find((item) => item.prescriptionId === prescriptionId && item.setNo === setNo);
+      const decision = duplicateSetDecision(
+        existing ? { loadKg: existing.loadKg, reps: existing.reps, rpe: existing.rpe, isWorkingSet: existing.isWorkingSet } : null,
+        { loadKg: fields.loadKg, reps: fields.reps, rpe: fields.rpe, isWorkingSet: fields.isWorkingSet },
+      );
+      // 同一組重送（網路重試）直接當成功，不重複寫入。
+      if (decision === "same") return todayFor(studentId, dayIdOf(request))(db);
+      if (decision === "conflict") throw new Error("這一組已經記錄過了");
       db.setLogs.push({
         id: crypto.randomUUID(),
         prescriptionId,
