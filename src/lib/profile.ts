@@ -16,6 +16,7 @@ export function emptyProfile(): StudentProfile {
     workType: "",
     trainingHistory: "",
     injuryHistory: "",
+    weightClass: "",
     squat: emptyLift(),
     bench: emptyLift(),
     deadlift: emptyLift(),
@@ -37,6 +38,7 @@ export function normalizeProfile(saved?: StudentProfile): StudentProfile {
     workType: saved.workType ?? "",
     trainingHistory: saved.trainingHistory ?? "",
     injuryHistory: saved.injuryHistory ?? "",
+    weightClass: saved.weightClass ?? "",
     completedAt: saved.completedAt ?? null,
   };
 }
@@ -145,6 +147,7 @@ export function parseProfile(body: Record<string, unknown>): StudentProfile {
   p.workType = text(body.workType, "工作類型").slice(0, 100);
   p.trainingHistory = text(body.trainingHistory, "訓練史");
   p.injuryHistory = text(body.injuryHistory, "傷病史");
+  p.weightClass = text(body.weightClass, "量級").slice(0, 20);
   for (const { key, label } of LIFTS) {
     const raw = (body[key] ?? {}) as Record<string, unknown>;
     p[key] = {

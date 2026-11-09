@@ -17,6 +17,7 @@ import { AppHeader } from "@/components/app-header";
 import { MeetContext } from "@/components/meet-context";
 import { PageEnter } from "@/components/page-enter";
 import { api } from "@/lib/api-client";
+import { isoWeekStart } from "@/lib/date-utils";
 import type { MainLift } from "@/lib/domain";
 import { MEDICAL_DISCLAIMER, READINESS_ELEMENTS, formatKg } from "@/lib/labels";
 import { LIFT_LABEL, MAIN_LIFTS, TREND_LABEL, type Trend } from "@/lib/progress/analytics";
@@ -244,6 +245,16 @@ function Content({ data }: { data: ProgressPayload }) {
     Record<MainLift, number>
   >;
   const ss = data.steadyState;
+  const [range, setRange] = useState<"all" | "cycle" | "12">("all");
+  const phaseByWeek = new Map<string, string>();
+  for (const session of data.sessions) if (session.phase) phaseByWeek.set(isoWeekStart(session.date), session.phase);
+  const pick = <T extends { weekStart: string }>(rows: T[]) => {
+    if (range === "12") return rows.slice(-12);
+    if (range === "cycle") return rows.filter((row) => phaseByWeek.get(row.weekStart) === data.phaseKey);
+    return rows;
+  };
+  const e1rm = pick(data.weeklyE1rm);
+  const rpeGaps = pick(data.weeklyRpe).slice(-8);
   const phaseChart = data.phases.map((p) => ({
     label: md(p.from),
     ...Object.fromEntries(MAIN_LIFTS.map((l) => [l, p.bestE1rm[l]])),
@@ -288,14 +299,33 @@ function Content({ data }: { data: ProgressPayload }) {
       <section className="glass-card px-4 py-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-[24px] leading-tight font-semibold">蹲／推／拉</h2>
-          <span className="text-[12px] text-muted-foreground">全部歷史</span>
         </div>
-        {data.weeklyE1rm.length === 0 ? (
+        <div className="mt-3 flex gap-2">
+          {([["all", "全部歷史"], ["cycle", "本週期"], ["12", "12 週"]] as const).map(([key, label]) => (
+            <button key={key} type="button" className={`rounded-full border px-3 py-1 text-[12px] ${range === key ? "border-brand text-brand" : "border-border text-muted-foreground"}`} onClick={() => setRange(key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {MAIN_LIFTS.map((lift) => {
+            const series = e1rm.map((row) => row[lift]).filter((value): value is number => value != null);
+            const delta = series.length >= 2 ? Math.round((series[series.length - 1] - series[0]) * 10) / 10 : null;
+            return (
+              <div key={lift} className="rounded-xl bg-white/[0.05] px-2 py-2">
+                <p className="text-[12px] text-muted-foreground">{LIFT_LABEL[lift]}</p>
+                <p className="rb-num text-[15px]">{data.current1rm[lift] ?? "—"}</p>
+                <p className="rb-num text-[12px] text-muted-foreground">{delta == null ? "區間增減 —" : `區間 ${delta > 0 ? "+" : ""}${delta}`}</p>
+              </div>
+            );
+          })}
+        </div>
+        {e1rm.length === 0 ? (
           <Empty />
         ) : (
           <div className="mt-3 h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.weeklyE1rm.map((w) => ({ ...w, label: md(w.weekStart) }))} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+              <LineChart data={e1rm.map((w) => ({ ...w, label: md(w.weekStart) }))} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                 <CartesianGrid stroke={GRID_COLOR} vertical={false} />
                 <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} />
                 <YAxis domain={["dataMin - 10", "dataMax + 5"]} tick={AXIS} tickLine={false} axisLine={false} />
@@ -338,6 +368,21 @@ function Content({ data }: { data: ProgressPayload }) {
           </p>
         </div>
       </section>
+
+      {rpeGaps.length > 0 ? (
+        <section className="glass-card px-4 py-4">
+          <h2 className="text-[24px] leading-tight font-semibold">實際 RPE 與目標</h2>
+          <ul className="mt-3 grid gap-1">
+            {rpeGaps.map((week) => (
+              <li key={week.weekStart} className="flex justify-between text-[12px]">
+                <span className="text-muted-foreground">{md(week.weekStart)} 實際減目標 RPE</span>
+                <span className={`rb-num ${week.gap >= 1 ? "text-destructive" : ""}`}>{week.gap > 0 ? `+${week.gap}` : week.gap}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-[12px] text-muted-foreground">正數代表這週正式組平均比目標更累。熱身不計。</p>
+        </section>
+      ) : null}
 
       <RecoveryCurve />
 

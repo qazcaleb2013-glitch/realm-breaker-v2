@@ -33,6 +33,7 @@ export function toDraft(p: StudentProfile): Draft {
     workType: p.workType ?? "",
     trainingHistory: p.trainingHistory,
     injuryHistory: p.injuryHistory,
+    weightClass: p.weightClass ?? "",
   };
   for (const { key } of LIFTS) {
     d[`${key}.prKg`] = s(p[key].prKg);
@@ -51,6 +52,7 @@ export function toBody(d: Draft) {
     workType: d.workType,
     trainingHistory: d.trainingHistory,
     injuryHistory: d.injuryHistory,
+    weightClass: d.weightClass ?? "",
   };
   for (const { key } of LIFTS) {
     body[key] = { prKg: n(d[`${key}.prKg`]), set3Kg: n(d[`${key}.set3Kg`]), set5Kg: n(d[`${key}.set5Kg`]) };

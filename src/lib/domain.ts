@@ -98,6 +98,8 @@ export interface StudentProfile {
   workType: string;
   trainingHistory: string;
   injuryHistory: string;
+  /** 量級，例如 83。不是必填。 */
+  weightClass?: string;
   squat: LiftStandard;
   bench: LiftStandard;
   deadlift: LiftStandard;
@@ -266,6 +268,24 @@ export interface Database {
   competitions?: Competition[];
   /** 允許註冊的學生 Email（舊資料檔可能沒有）。 */
   allowedEmails?: string[];
+  /** 手寫學習文章。舊資料沒有。 */
+  articles?: Article[];
+  /** 教練手寫的本週重點。空字串就不顯示。 */
+  weeklyFocus?: string;
+}
+
+export type ArticleKind = "coach_view" | "plan" | "athlete" | "podcast";
+
+export interface Article {
+  id: string;
+  kind: ArticleKind;
+  title: string;
+  summaryZh: string;
+  sourceName: string;
+  sourceUrl: string;
+  publishedAt: string | null;
+  pick: boolean;
+  status: "draft" | "published";
 }
 
 export interface Competition {

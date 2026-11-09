@@ -36,6 +36,8 @@ export interface ProgressPayload {
   liftDeltas: LiftWindowDelta[];
   /** 賽事，用來在曲線上標比賽週，並連到行事曆。 */
   meets: { date: string; name: string; weekStart: string; daysLeft: number }[];
+  weeklyRpe: { weekStart: string; gap: number }[];
+  phaseKey: string;
 }
 
 export function buildProgress(db: Database, studentId: string, today = todayInTaipei()): ProgressPayload {
@@ -99,5 +101,27 @@ export function buildProgress(db: Database, studentId: string, today = todayInTa
         daysLeft: daysUntil(meet.date, today),
       }))
       .sort((a, b) => a.date.localeCompare(b.date)),
+    weeklyRpe: weeklyRpeGap(db, studentId),
+    phaseKey: day.phase,
   };
+}
+
+function weeklyRpeGap(db: Database, studentId: string): { weekStart: string; gap: number }[] {
+  const days = new Map(db.days.filter((item) => item.studentId === studentId).map((item) => [item.id, item]));
+  const prescriptions = new Map(db.prescriptions.map((item) => [item.id, item]));
+  const buckets = new Map<string, { sum: number; count: number }>();
+  for (const set of db.setLogs) {
+    if (set.studentId !== studentId || !set.isWorkingSet || !(set.rpe > 0)) continue;
+    const prescription = prescriptions.get(set.prescriptionId);
+    const day = prescription ? days.get(prescription.dayId) : undefined;
+    if (!prescription || !day) continue;
+    const key = isoWeekStart(day.date);
+    const row = buckets.get(key) ?? { sum: 0, count: 0 };
+    row.sum += set.rpe - prescription.targetRpe;
+    row.count += 1;
+    buckets.set(key, row);
+  }
+  return [...buckets.entries()]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([weekStart, row]) => ({ weekStart, gap: Math.round((row.sum / row.count) * 10) / 10 }));
 }

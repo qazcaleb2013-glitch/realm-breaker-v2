@@ -135,13 +135,17 @@ export function SettingsBoard() {
                 <NumField id="st-bw" label="體重" unit="kg" step="0.1" value={draft.bodyweightKg} onChange={set("bodyweightKg")} />
                 <NumField id="st-years" label="訓練年限" unit="年" value={draft.trainingYears} onChange={set("trainingYears")} />
               </div>
+              <label className="grid gap-1.5">
+                <span className="text-xs text-muted-foreground">量級（選填）</span>
+                <input value={draft.weightClass ?? ""} onChange={(e) => set("weightClass")(e.target.value)} maxLength={20} placeholder="例如 83" className={inputCls} />
+              </label>
             </section>
 
             <section className="glass-card grid gap-4 px-5 py-4">
               <p className="text-[15px] font-medium">個人最佳紀錄（kg）</p>
               {LIFTS.map(({ key, label }) => (
                 <div key={key} className="grid grid-cols-3 gap-3">
-                  <NumField id={`st-${key}-pr`} label={`${label} PR`} unit="kg" value={draft[`${key}.prKg`]} onChange={set(`${key}.prKg`)} />
+                  <NumField id={`st-${key}-pr`} label={`${label} 1次`} unit="kg" value={draft[`${key}.prKg`]} onChange={set(`${key}.prKg`)} />
                   <NumField id={`st-${key}-3`} label={`${label} 3次組`} unit="kg" value={draft[`${key}.set3Kg`]} onChange={set(`${key}.set3Kg`)} />
                   <NumField id={`st-${key}-5`} label={`${label} 5次組`} unit="kg" value={draft[`${key}.set5Kg`]} onChange={set(`${key}.set5Kg`)} />
                 </div>

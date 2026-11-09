@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
+import { CoachArticles } from "@/components/coach-articles";
 import { CoachBottomNav } from "@/components/coach-nav";
 import { PageEnter } from "@/components/page-enter";
 import { api } from "@/lib/api-client";
@@ -59,6 +60,7 @@ export function NewsBoard({ role }: { role: "student" | "coach" }) {
             距離 Sheffield V（{feed.sheffield_v_date}）還有 <b className="text-brand">{feed.days_to_sheffield_v}</b> 天
           </section>
         ) : null}
+        {role === "student" ? <CoachArticles /> : null}
         <div role="tablist" className="glass-card flex gap-1 p-1 text-sm">
           {([["news", "訓練新聞", newsCount], ["coach_view", "頂尖教練看法", coachCount]] as const).map(([k, label, n]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
