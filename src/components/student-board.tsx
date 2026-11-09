@@ -471,7 +471,7 @@ export function StudentBoard() {
                 <p className="mt-2 text-[15px] leading-6 text-muted-foreground">教練還沒有排今天的動作。</p>
               </div>
             ) : (
-              <section className="glass-card px-4 py-4">
+              <section className="glass-card px-4 py-4" aria-label="今日訓練">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[12px] text-brand">{data.day.phaseLabel}</span>
                   <span className="rb-num text-[12px] text-muted-foreground">
@@ -489,20 +489,19 @@ export function StudentBoard() {
               </section>
             )}
             {data.day.isToday ? (
-            <ReadinessPanel
-              key={data.readiness ? JSON.stringify(data.readiness) : "empty"}
-              readiness={data.readiness}
-              baselineKg={data.student.bodyweightKgBaseline}
-              busy={busy}
-              onSave={(body) =>
-                run(() =>
-                  api<TodayPayload>("/api/student/readiness", {
-                    method: "POST",
-                    body: JSON.stringify(body),
-                  }),
-                )
-              }
-            />
+              <ReadinessPanel
+                readiness={data.readiness}
+                baselineKg={data.student.bodyweightKgBaseline}
+                busy={busy}
+                onSave={(body) =>
+                  run(() =>
+                    api<TodayPayload>("/api/student/readiness", {
+                      method: "POST",
+                      body: JSON.stringify(body),
+                    }),
+                  )
+                }
+              />
             ) : null}
             {data.day.scheduled !== false && view.lifts.length === 0 ? (
               <div className="glass-card px-4 py-5" role="status">
