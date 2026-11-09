@@ -26,7 +26,7 @@ const GRID_COLOR = "var(--border)";
 const LIFT_COLOR: Record<MainLift, string> = {
   squat: "var(--brand)",
   bench: "var(--done)",
-  deadlift: "#d4d4d8",
+  deadlift: "#52525b",
 };
 const TREND_COLOR: Record<Trend, string> = {
   rising: "text-success",
@@ -320,7 +320,7 @@ function Content({ data }: { data: ProgressPayload }) {
                 {MAIN_LIFTS.map((lift) => (
                   <Line key={lift} dataKey={lift} name={LIFT_LABEL[lift]} stroke={LIFT_COLOR[lift]} strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
                 ))}
-                <Line dataKey="total" name="總和" stroke="#a1a1aa" strokeDasharray="4 4" strokeWidth={2} dot={{ r: 2 }} connectNulls />
+                <Line dataKey="total" name="總和" stroke="#71717a" strokeDasharray="4 4" strokeWidth={2} dot={{ r: 2 }} connectNulls />
               </LineChart>
             </ResponsiveContainer>
           </div>

@@ -55,44 +55,44 @@
 }
 
 :root {
-  color-scheme: dark;
-  --background: #0e0e10;
-  --foreground: #ffffff;
-  --card: #050505;
-  --card-foreground: #ffffff;
-  --popover: #0a0a0a;
-  --popover-foreground: #ffffff;
-  --primary: #ffffff;
-  --primary-foreground: #000000;
-  --secondary: #141414;
-  --secondary-foreground: #ffffff;
-  --muted: #0d0d0d;
-  --muted-foreground: #a0a0a0;
-  --accent: #160d08;
-  --accent-foreground: #ff8a5c;
-  --destructive: #ff5b50;
-  --border: rgb(255 255 255 / 0.1);
-  --input: rgb(255 255 255 / 0.18);
+  color-scheme: light;
+  --background: #ffffff;
+  --foreground: #111111;
+  --card: #f4f4f6;
+  --card-foreground: #111111;
+  --popover: #ffffff;
+  --popover-foreground: #111111;
+  --primary: #111111;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f6;
+  --secondary-foreground: #111111;
+  --muted: #f4f4f6;
+  --muted-foreground: #52525b;
+  --accent: #fff1ea;
+  --accent-foreground: #d4501a;
+  --destructive: #d92d20;
+  --border: rgb(0 0 0 / 0.1);
+  --input: rgb(0 0 0 / 0.18);
   --ring: #ff5a1f;
   --brand: #ff5a1f;
   --brand-soft: #ff8a5c;
-  --done: #6cb6ff;
+  --done: #2563eb;
   --success: #3ddc84;
   --warning: #ffb020;
-  --subtle-foreground: #6b6b6b;
-  --chart-1: #ffffff;
+  --subtle-foreground: #71717a;
+  --chart-1: #111111;
   --chart-2: #ff5a1f;
-  --chart-3: #a0a0a0;
+  --chart-3: #71717a;
   --chart-4: #ff8a5c;
-  --chart-5: #5a5a5a;
+  --chart-5: #a1a1aa;
   --radius: 0.5rem;
-  --sidebar: #000000;
-  --sidebar-foreground: #ffffff;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #000000;
-  --sidebar-accent: #0d0d0d;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(255 255 255 / 0.1);
+  --sidebar: #ffffff;
+  --sidebar-foreground: #111111;
+  --sidebar-primary: #111111;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f4f4f6;
+  --sidebar-accent-foreground: #111111;
+  --sidebar-border: rgb(0 0 0 / 0.1);
   --sidebar-ring: #ff5a1f;
 }
 
@@ -120,17 +120,17 @@
 @layer components {
   /* 實色灰卡。名稱沿用，避免全站 class 一起改；不再使用 backdrop-filter。 */
   .glass-card {
-    @apply rounded-2xl border border-[#2a2a2f] bg-[#161618];
+    @apply rounded-2xl border border-[#dcdce2] bg-[#f4f4f6];
     animation: tesla-rise 0.9s var(--tesla-ease) both;
   }
   .glass-bar {
-    background: #0e0e10;
+    background: #ffffff;
   }
   .rb-card-now {
     border-color: var(--brand);
   }
   .rb-row-done {
-    background: #1c1c20;
+    background: #ebebef;
   }
   /* 動作級別：一級藍、二級綠、三級橘（對應教練試算表的底色） */
   .glass-card.rb-tier-1 { background: #a3121d; border-color: #ff4d5a; }
@@ -239,3 +239,44 @@ body:has(.student-bottom-nav),
 body:has(.coach-bottom-nav) {
   padding-bottom: calc(80px + env(safe-area-inset-bottom));
 }
+
+/* 白底主題：覆蓋程式裡寫死的深色樣式（由 bg/border/text 的 white、black 與寫死的 hex 轉換而來） */
+.bg-\[\#0e0e10\] { background-color: #ffffff; }
+.bg-\[\#15222f\] { background-color: #dbeafe; }
+.bg-\[\#161618\] { background-color: #f4f4f6; }
+.bg-\[\#18181b\] { background-color: #e4e4e8; }
+.bg-\[\#1c1c20\] { background-color: #ebebef; }
+.bg-\[\#3a3a40\] { background-color: #c7c7cf; }
+.bg-black\/30 { background-color: rgb(0 0 0 / 0.05); }
+.bg-black\/40 { background-color: rgb(0 0 0 / 0.05); }
+.bg-white\/10 { background-color: rgb(0 0 0 / 0.06); }
+.bg-white\/15 { background-color: rgb(0 0 0 / 0.09); }
+.bg-white\/40 { background-color: rgb(0 0 0 / 0.1); }
+.bg-white\/\[0\.03\] { background-color: rgb(0 0 0 / 0.018); }
+.bg-white\/\[0\.04\] { background-color: rgb(0 0 0 / 0.024); }
+.bg-white\/\[0\.05\] { background-color: rgb(0 0 0 / 0.03); }
+.bg-white\/\[0\.06\] { background-color: rgb(0 0 0 / 0.036); }
+.bg-white\/\[0\.08\] { background-color: rgb(0 0 0 / 0.048); }
+.border-\[\#2a2a2f\] { border-color: #dcdce2; }
+.border-white { border-color: rgb(0 0 0 / 0.22); }
+.border-white\/10 { border-color: rgb(0 0 0 / 0.1); }
+.border-white\/20 { border-color: rgb(0 0 0 / 0.2); }
+.border-white\/25 { border-color: rgb(0 0 0 / 0.22); }
+.border-white\/30 { border-color: rgb(0 0 0 / 0.22); }
+.border-white\/40 { border-color: rgb(0 0 0 / 0.22); }
+.border-white\/\[0\.08\] { border-color: rgb(0 0 0 / 0.08); }
+.hover\:bg-white\/10:hover { background-color: rgb(0 0 0 / 0.06); }
+.hover\:bg-white\/\[0\.04\]:hover { background-color: rgb(0 0 0 / 0.024); }
+.hover\:bg-white\/\[0\.06\]:hover { background-color: rgb(0 0 0 / 0.036); }
+.hover\:border-white\/30:hover { border-color: rgb(0 0 0 / 0.22); }
+.hover\:border-white\/50:hover { border-color: rgb(0 0 0 / 0.22); }
+.placeholder\:text-white\/25::placeholder { color: rgb(17 17 17 / 0.25); }
+.text-white { color: #111111; }
+.glass-card[class*="rb-tier-"] .bg-black\/30, .glass-card[class*="rb-tier-"] .bg-black\/40 { background-color: rgb(0 0 0 / 0.3); }
+.glass-card[class*="rb-tier-"] .text-foreground, .glass-card[class*="rb-tier-"] .text-foreground\/80, .glass-card[class*="rb-tier-"] .text-muted-foreground { color: #ffffff; }
+.ring-white\/10 { --tw-ring-color: rgb(0 0 0 / 0.1); }
+.ring-white\/15 { --tw-ring-color: rgb(0 0 0 / 0.15); }
+.ring-white\/20 { --tw-ring-color: rgb(0 0 0 / 0.2); }
+/* 彩色動作卡與級別標籤維持白字 */
+.glass-card[class*="rb-tier-"] { color: #ffffff; }
+.rb-tier-chip-1, .rb-tier-chip-2, .rb-tier-chip-3 { color: #ffffff; }

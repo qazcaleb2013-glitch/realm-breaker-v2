@@ -137,7 +137,7 @@ function Trend({
               <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} />
               <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickLine={false} axisLine={false} width={36} />
               <Tooltip formatter={(value) => [`${value ?? "—"} ${unit}`, title]} />
-              {baseline != null ? <ReferenceLine y={roundLine(baseline)} stroke="#8e8e96" strokeDasharray="4 4" /> : null}
+              {baseline != null ? <ReferenceLine y={roundLine(baseline)} stroke="#a1a1aa" strokeDasharray="4 4" /> : null}
               <Line type="monotone" dataKey={dataKey ?? "value"} name={title} stroke="var(--brand)" strokeWidth={2} dot={{ r: 2 }} connectNulls />
             </LineChart>
           </ResponsiveContainer>
@@ -252,7 +252,7 @@ export function CoachStudentDashboard({ detail }: { detail: CoachStudentDetail }
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line dataKey="squat" name="蹲" stroke="var(--brand)" strokeWidth={2} dot={{ r: 2 }} connectNulls />
                 <Line dataKey="bench" name="推" stroke="var(--done)" strokeWidth={2} dot={{ r: 2 }} connectNulls />
-                <Line dataKey="deadlift" name="拉" stroke="#d4d4d8" strokeWidth={2} dot={{ r: 2 }} connectNulls />
+                <Line dataKey="deadlift" name="拉" stroke="#52525b" strokeWidth={2} dot={{ r: 2 }} connectNulls />
               </LineChart>
             </ResponsiveContainer>
           </div>

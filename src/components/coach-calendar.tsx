@@ -106,7 +106,7 @@ export function CoachCalendar() {
           </div>
           <div key={month ? `${month.y}-${month.m}` : "x"} className="month-swap grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-white/10 bg-white/10">
             {cells.map((d, i) => {
-              if (!d) return <div key={i} className="min-h-16 bg-black sm:min-h-28" />;
+              if (!d) return <div key={i} className="min-h-16 bg-background sm:min-h-28" />;
               const marks = byDate.get(d) ?? [];
               const isToday = d === data?.today;
               const isSelected = d === selected;
@@ -115,7 +115,7 @@ export function CoachCalendar() {
                   key={d}
                   type="button"
                   onClick={() => setSelected((cur) => (cur === d ? null : d))}
-                  className={`relative flex min-h-16 flex-col items-start gap-1 bg-black p-1.5 text-sm text-muted-foreground transition-colors duration-300 hover:bg-white/[0.06] sm:min-h-28 sm:p-2.5 ${isToday ? "z-10 ring-1 ring-inset ring-white" : ""} ${marks.length ? "bg-brand/[0.07]" : ""} ${isSelected ? "bg-white/[0.08]" : ""}`}
+                  className={`relative flex min-h-16 flex-col items-start gap-1 bg-background p-1.5 text-sm text-muted-foreground transition-colors duration-300 hover:bg-white/[0.06] sm:min-h-28 sm:p-2.5 ${isToday ? "z-10 ring-1 ring-inset ring-[#111111]" : ""} ${marks.length ? "bg-brand/[0.07]" : ""} ${isSelected ? "bg-white/[0.08]" : ""}`}
                 >
                   <span className={`tabular-nums ${isToday ? "font-medium text-white" : "font-light"}`}>{+d.slice(8)}</span>
                   {marks.map(({ c, who }) => (

@@ -561,7 +561,7 @@ export function StudentBoard() {
     {toast ? (
       <div
         role="status"
-        className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-xl bg-[#f4f4f2] px-4 py-3 text-black shadow-lg"
+        className="fixed inset-x-4 bottom-24 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-xl bg-[#111111] px-4 py-3 text-[#fafafa] shadow-lg"
       >
         <span className="grid min-w-0 flex-1 gap-0.5">
           <span className="rb-num text-[14px]">{toast.text}</span>
@@ -569,7 +569,7 @@ export function StudentBoard() {
             {!online || pending.length > 0 ? "離線，連上網路後自動同步" : "已同步"}
           </span>
         </span>
-        <button type="button" className="h-11 shrink-0 px-2 text-[14px] font-semibold text-[#d4501a]" onClick={() => void undoToast()}>
+        <button type="button" className="h-11 shrink-0 px-2 text-[14px] font-semibold text-[#ff8a5c]" onClick={() => void undoToast()}>
           復原
         </button>
       </div>
