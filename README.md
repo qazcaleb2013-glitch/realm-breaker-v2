@@ -49,6 +49,23 @@ King 可以這樣做（擇一）：
 
 分頁裡若同時有多週：有「實際重量」時採用尚未做完的那一週；沒有實際重量時先匯入第 1 週，畫面會註明，可用週次欄改。
 
+## 訓練新聞（每日更新不用改程式）
+
+學生與教練的訓練新聞（「訓練新聞」／「頂尖教練看法」、藥檢標籤、點進去的 `body_zh`）都讀同一份 feed。伺服器先讀 Vercel Blob 的 `ipf-news/latest.json`（`access: private`，與 `db/db.json` 同一個 store、同一個 `BLOB_READ_WRITE_TOKEN`）。沒有 token、Blob 裡還沒有這份檔、或內容無法解析時，改讀專案內建的 `data/ipf-news/latest.json`。讀取在伺服器記憶體快取約 5 分鐘，Blob SDK 以 `useCache: false` 繞過 CDN；API 回應是 `Cache-Control: private, no-store`。所以上傳新的一天後，不用重新部署，大約 5 分鐘內會出現。
+
+每天把 bot 產出的 JSON（schema 見 `data/ipf-news/SCHEMA.md`）上傳：
+
+```bash
+node scripts/upload-news.mjs path/to/2026-11-09.json
+```
+
+指令會檢查 JSON，再和 Blob 裡現有的 `ipf-news/latest.json` 合併：留下較舊、而且 `id` 與 `source_url` 都沒出現在這次檔案裡的項目；同一個 `id` 以這次的內容為準。這次檔案裡若有兩則 `id` 不同但網址相同，兩則都保留，並移除 Blob 裡撞到這些網址的舊則。排序以 `source_date` 新的在前（沒有 `source_date` 就用 `id` 開頭的日期）。然後覆寫：
+
+- `ipf-news/latest.json`（網站讀的完整 feed）
+- `ipf-news/YYYY-MM-DD.json`（這次上傳的當日檔，日期用 JSON 的 `date`）
+
+兩份都是 `access: private`、`allowOverwrite: true`、路徑不加隨機後綴。機器上要有 `BLOB_READ_WRITE_TOKEN`。一次只跑一個上傳，避免兩個人同時寫 latest。
+
 ## 示範課表（仲哲）
 
 仲哲的歷史與今日課表來自 Google 試算表「仲哲」（凍結於 `data/imports/zhongzhe-history.json`）。分頁對應：橋接週期→gpp_bridge、高容量耐受→high_volume、綜合力量補全→strength_completion、基礎力量穩態／工作表8／全民運→base_strength、工作表9→傷後橋接。今日課表延續「全民運」最近一堂有主項重量的課。訓練日期多為依順序推估；身體數據取自「身體紀錄／meta」。

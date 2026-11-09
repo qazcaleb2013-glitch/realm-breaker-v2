@@ -24,3 +24,15 @@ Each card on the list links to `/student/news/[id]` (or `/coach/news/[id]`), so 
 - `title_zh`: optional. Only set it when `title` is not already Traditional Chinese; the UI prefers `title_zh` over `title`.
 - `summary`: keep it short (1–3 sentences); it is clamped to 3 lines on the list.
 - All existing fields (`tested_status`, `tested_note`, `content_kind`, `athletes`, etc.) are unchanged and still shown on the detail page.
+
+## Publishing without a deploy
+
+The app reads Blob pathname `ipf-news/latest.json` (`access: private`, same `BLOB_READ_WRITE_TOKEN` store as `db/db.json`). If the token is missing, the blob is absent, or the payload cannot be parsed, it falls back to the bundled `data/ipf-news/latest.json`.
+
+Upload a daily file (this JSON shape) with:
+
+```bash
+node scripts/upload-news.mjs path/to/YYYY-MM-DD.json
+```
+
+The script validates the file, merges items into the existing Blob `ipf-news/latest.json`, and also writes `ipf-news/YYYY-MM-DD.json` for `date`. Older items stay unless their `id` or `source_url` appears in the upload (the uploaded copy wins). Two items in the same upload may share a `source_url` when their ids differ; archived items with that URL are removed. Items are ordered newest `source_date` first (id prefix `YYYY-MM-DD` if `source_date` is absent). Both objects are private and may be overwritten. The site picks up the new `latest.json` within about 5 minutes; no commit or redeploy.
