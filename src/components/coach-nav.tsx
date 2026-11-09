@@ -4,17 +4,7 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
-
-const LINKS = [
-  { href: "/coach", label: "學生", icon: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" },
-  { href: "/coach/videos", label: "影片", icon: "M4 6h12v12H4zM16 10l4-2v8l-4-2" },
-  { href: "/coach/settings", label: "設定", icon: "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 15a7.8 7.8 0 0 0 .1-2l2-1.2-2-3.4-2.3.6a8 8 0 0 0-1.7-1L15 5h-4l-.5 2.9a8 8 0 0 0-1.7 1L6.5 8.4l-2 3.4L6.5 13a7.8 7.8 0 0 0 .1 2l-2 1.2 2 3.4 2.3-.6a8 8 0 0 0 1.7 1L11 22h4l.5-2.9a8 8 0 0 0 1.7-1l2.3.6 2-3.4z" },
-];
-
-function isCurrent(pathname: string, href: string) {
-  if (href === "/coach") return pathname === "/coach";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
+import { COACH_NAV, isCoachNavActive } from "@/lib/nav";
 
 const subscribeNoop = () => () => {};
 
@@ -29,8 +19,8 @@ export function CoachBottomNav() {
       className="coach-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-[#2a2a2f] bg-[#0e0e10] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="mx-auto grid max-w-xl grid-cols-3">
-        {LINKS.map((item) => {
-          const current = isCurrent(pathname, item.href);
+        {COACH_NAV.map((item) => {
+          const current = isCoachNavActive(pathname, item.href);
           return (
             <Link
               key={item.href}

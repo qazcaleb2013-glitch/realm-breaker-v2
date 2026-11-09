@@ -4,16 +4,8 @@ import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
+import { STUDENT_NAV, isStudentNavActive } from "@/lib/nav";
 
-const STUDENT_NAV = [
-  { href: "/student", label: "課表", icon: "M6.5 6.5h11M6.5 17.5h11M3 9.5v5M21 9.5v5M6.5 4v16M17.5 4v16" },
-  { href: "/student/progress", label: "進度", icon: "M4 16l4.5-5 3.5 3.5L20 6" },
-  { href: "/student/news", label: "學習", icon: "M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z" },
-  { href: "/student/settings", label: "我的", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6" },
-];
-
-const isActive = (pathname: string, href: string) =>
-  pathname === href || (href !== "/student" && pathname.startsWith(href + "/"));
 
 const subscribeNoop = () => () => {};
 
@@ -29,7 +21,7 @@ export function StudentBottomNav() {
     >
       <div className="mx-auto grid max-w-xl grid-cols-4">
         {STUDENT_NAV.map((item) => {
-          const active = isActive(pathname, item.href);
+          const active = isStudentNavActive(pathname, item.href);
           return (
             <Link
               key={item.href}
