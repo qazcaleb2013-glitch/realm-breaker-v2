@@ -1,10 +1,115 @@
 {
-  "date": "2026-11-05",
+  "date": "2026-11-09",
   "timezone": "Asia/Taipei",
-  "days_to_sheffield_v": 16,
+  "days_to_sheffield_v": 12,
   "sheffield_v_date": "2026-11-21",
   "source_agent": "IPF運動員追蹤",
   "items": [
+    {
+      "id": "2026-11-09-sbd-sheffield-v-page",
+      "title": "SBD 官方頁面確認 Sheffield V：男女各 12 人、首獎 2.5 萬英鎊、破紀錄每項加 5,000 英鎊",
+      "summary": "SBD 的 Sheffield V 頁面載明 11 月 21 日於 Utilita Arena 舉行，陣容 12 男 12 女，首獎 25,000 英鎊、每項世界紀錄 5,000 英鎊、單人上限 45,000 英鎊；正式名單仍未公布。",
+      "body_zh": "SBD 官方的 Sheffield V 活動頁面（本日重新開啟查證）對下一屆賽事給出了比先前追蹤紀錄更具體的資訊：2026 年 11 月 21 日，地點是 Utilita Arena Sheffield，並明載這是 Sheffield 系列首次在該場館舉行。頁面稱賽事與國際舉重總會（IPF）合作推出，目標是爭奪世界紀錄與「冠軍中的冠軍」頭銜。\n\n最重要的新事實是選手人數與獎金。頁面寫明陣容為 12 名男子與 12 名女子，來自世界各地。獎金方面，頁面稱這是「力量舉史上最大的獎金池」，細項為：冠軍 25,000 英鎊、每破一項世界紀錄 5,000 英鎊，單一選手最高可領 45,000 英鎊。這和 11 月 5 日批次中記錄的 Sheffield IV 冠軍獎金 4 萬英鎊並不相同，兩者規則不同，不宜直接比較「首獎」高低；是否一屆比一屆高，要等官方對照兩屆的完整獎金結構才能判斷。\n\n背景上，Sheffield IV（2026 年 1 月 31 日）同樣是各 12 人的男女陣容，這一點與第五屆一致。選手資格的取得方式，依 SBD 先前的說明，是在世錦賽總和達到世界紀錄 95% 以上者優先，其次為最接近世界紀錄者，另有由 SBD 邀請的外卡。這套資格說明來自搜尋結果對 SBD 抽獎條款頁的摘要，本次未直接開啟該頁，只當作背景，不作確認事實。\n\n教練方法面向：本則並非教練談話，沒有新的訓練內容。但獎金結構「破一項紀錄加 5,000 英鎊」會改變備戰策略：選手可能更傾向在第二、三次試舉主動挑戰紀錄重量，而不是保守取分。這是依獎金規則做的推論，沒有任何教練或選手公開說過。\n\n來源與不確定處：頁面上的「資格（QUALIFICATION）」與「票務與時程」連結沒有列出內容，因此正式名單、外卡名單、時程與票價都未取得。The Art of Lifting 的節目列表顯示，10 月 5 日第 44 集（Karlina Tongotea 談收到外卡邀請、轉往 84kg 級）與 10 月 26 日第 47 集（與 Barbells & B.S. 討論 Sheffield 外卡等新聞）都提到外卡，但僅有兩行簡介、沒有逐字稿，無法知道外卡名單內容。IPF 官網新聞列表截至本日最新一則為 10 月 14 日，未見 Sheffield V 相關公告。頁面本身未標示發布日期，故來源日期以查證日記錄。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Karlina Tongotea",
+          "name_zh": "Karlina Tongotea",
+          "weight_class_kg": 76,
+          "sheffield_status": "wildcard_per_podcast_blurb",
+          "sheffield_status_note": "The Art of Lifting 第 44 集簡介稱其收到 Sheffield 2026 外卡；官方名單未證",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://sbdapparel.com/pages/sheffield-v",
+      "source_name": "SBD Apparel（Sheffield V 官方頁面）",
+      "source_date": "2026-11-09",
+      "tags": [
+        "sheffield_v",
+        "prize",
+        "lineup",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "人數、日期、獎金為頁面所載；獎金結構對試舉策略的影響為推論；頁面無發布日期，來源日期為查證日。"
+    },
+    {
+      "id": "2026-11-09-worlds2026-sheffield-candidates",
+      "title": "2026 世錦賽：Omisakin 882.5kg、Olivares 1,095kg、Worford 625.5kg 等 Sheffield 追蹤選手成績整理",
+      "summary": "依 FitnessVolt 成績表，Omisakin、Olivares、Worford 奪得量級金牌，Slabic 與 Mazur 為銀牌；本文整理五人的三項成績、總和與 DOTS。",
+      "body_zh": "2026 年 6 月 13 日起（至 6 月 21 日）在立陶宛 Druskininkai 舉行的 IPF 世界 Classic 公開錦標賽，是 Sheffield V 資格的主要來源。依 FitnessVolt 的賽事成績表，本批次追蹤名單中的五位選手都在該賽拿到前兩名，下面整理他們各自的數字，補上先前批次尚未收錄的部分。\n\n男子方面，英國的 Ade Omisakin 在 83kg 級過磅 82.5kg，蹲舉 312.5、臥推 205、硬舉 365，總和 882.5kg，DOTS 597.80，奪得該級金牌。美國的 Michael Slabic 在 59kg 級過磅 58.7kg，蹲舉 230、臥推 125、硬舉 303，總和 658kg，DOTS 565.57，名列第二。美國的 Jesus Olivares 在 120+kg 級過磅 186.1kg，蹲舉 460、臥推 257.5、硬舉 377.5，總和 1,095kg，奪冠；他的 DOTS 為 556.97，因體重極大，係數換算後的數字低於前面幾位。\n\n女子方面，美國的 Cranon Worford 在 76kg 級過磅 75.7kg，蹲舉 238、臥推 132.5、硬舉 255，總和 625.5kg，DOTS 606.25，是這批選手中 DOTS 最高者。波蘭的 Zuzanna Mazur 同級過磅 75.0kg，217.5、132.5、252.5，總和 602.5kg，DOTS 586.82，名列第二。以上各項相加我已逐一核對，均與列出的總和相符。\n\n背景與推論：Sheffield 的排名以相對舊世界紀錄的百分比決定，而不是 DOTS，所以上述 DOTS 只能做橫向參考。依 SBD 的資格原則（總和達世界紀錄 95% 以上優先），這些成績是否足夠，需要對照各級紀錄才能判斷，本文未做這個計算，也就不推測誰已取得資格。Worford 與 Mazur 同級，若兩人都出賽 Sheffield V，將有直接對決，但這同樣只是假設。\n\n來源與不確定處：資料來自 FitnessVolt 賽事頁，該頁只有三項最佳成績，沒有逐次試舉。另有 Fandom 頁面把 Mazur 列為銅牌，與 FitnessVolt 不一致，本文採 FitnessVolt 的第二名，並標記為待官方 PDF 對照。同一頁面裡 Perkins 的數字（340／207.5／344）與先前 Sheffield IV 報導（341／207.5／343）有出入，疑似混入其他資料，因此本文不採用該列。搜尋摘要另提到 Olivares 在 10 月 4 日的非 IPF 賽事（Avancus Houston）打出 1,154kg 總和，我沒有取得原文，也不確定該賽事是否為藥檢組別，故不列為事實，僅作待查線索。",
+      "content_kind": "news",
+      "tested_status": "tested",
+      "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）",
+      "athletes": [
+        {
+          "name": "Ade Omisakin",
+          "name_zh": "Ade Omisakin",
+          "weight_class_kg": 83,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單未公布",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        },
+        {
+          "name": "Michael Slabic",
+          "name_zh": "Michael Slabic",
+          "weight_class_kg": 59,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單未公布",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        },
+        {
+          "name": "Jesus Olivares",
+          "name_zh": "Jesus Olivares",
+          "weight_class_kg": "120+",
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單未公布",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        },
+        {
+          "name": "Cranon Worford",
+          "name_zh": "Cranon Worford",
+          "weight_class_kg": 76,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單未公布",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        },
+        {
+          "name": "Zuzanna Mazur",
+          "name_zh": "Zuzanna Mazur",
+          "weight_class_kg": 76,
+          "sheffield_status": "unknown",
+          "sheffield_status_note": "Sheffield V 名單未公布",
+          "tested_status": "tested",
+          "tested_note": "IPF Classic（國際舉重總會體系，須通過藥檢）"
+        }
+      ],
+      "coaches": [],
+      "source_url": "https://fitnessvolt.com/powerlifting/meets/world-classic-powerlifting-championships-2026",
+      "source_name": "FitnessVolt",
+      "source_date": "2026-06-13",
+      "tags": [
+        "worlds_2026",
+        "omisakin",
+        "slabic",
+        "olivares",
+        "worford",
+        "mazur",
+        "news",
+        "tested"
+      ],
+      "fact_or_inference": "fact",
+      "inference_note": "成績為成績表所載；Mazur 名次與 Fandom 不一致；資格判斷為未計算之待查項目。"
+    },
     {
       "id": "2026-11-05-perkins-sheffield4",
       "title": "Perkins 在 Sheffield IV 以 891.5kg 奪冠，刷新 74kg 級蹲舉、硬舉與總和世界紀錄",
