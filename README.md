@@ -16,19 +16,11 @@ npm run dev
 
 瀏覽器打開 [http://127.0.0.1:4317](http://127.0.0.1:4317)。
 
-資料存在本機 `data/db.json`（第一次啟動會從 seed 建立）。不需要資料庫服務。頁面上的「重置」會回到示範日。
+資料存在本機 `data/db.json`（第一次啟動、檔案還不在時才從 seed 建立）。不需要資料庫服務。正式 Blob 不會被這份 seed 覆蓋。
 
-學生註冊環境變數：`STUDENT_INVITE_CODE`（邀請碼；未設定則關閉註冊）、`STUDENT_EMAIL_ALLOWLIST`（逗號分隔的允許 Email；也可在 `data/db.json` 加 `allowedEmails` 陣列）。
+學生註冊：`POST /api/auth/register` 只建立學生。`STUDENT_INVITE_CODE` 未設定就關閉註冊；`STUDENT_EMAIL_ALLOWLIST`（或資料裡的 `allowedEmails`）未列入的 Email 不能註冊。
 
-## 示範帳號
-
-| 角色 | 姓名 | 帳號 | 密碼 |
-| --- | --- | --- | --- |
-| 學生 | 仲哲（試算表匯入） | `student@demo.local` | `student123` |
-| 學生 | 冠霖（舊課表匯入） | `guanlin@demo.local` | `guanlin123` |
-| 教練 | King | `coach@demo.local` | `coach123` |
-
-密碼是明碼，只給這個示範用。
+教練不能自行註冊。`COACH_EMAIL_ALLOWLIST` 未設定就是空的；公開註冊不會讀它，也不會因此建立教練。新教練只由管理員寫入資料庫。
 
 ## 學員試算表連結
 
@@ -116,7 +108,7 @@ node scripts/upload-news.mjs path/to/2026-11-09.json
 
 ## English
 
-Student/coach demo for a strength log. Rules are **v0.4**: readiness is log-only, loads are ranges, days are either anchored sets or capacity sets, and a clearly easy first work set suggests +3% up to the range max. `npm install && npm test && npm run dev`, then open port **4317**. Credentials are in the table above. The rule engine is pure TypeScript and covered by Vitest. No external services.
+Student/coach strength log. Rules are **v0.4**: readiness is log-only, loads are ranges, days are either anchored sets or capacity sets, and a clearly easy first work set suggests +3% up to the range max. `npm install && npm test && npm run dev`, then open port **4317**. The login screen has no built-in accounts. The rule engine is pure TypeScript and covered by Vitest. No external services.
 
 
 ## 冠霖舊課表匯入

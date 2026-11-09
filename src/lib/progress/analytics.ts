@@ -243,6 +243,43 @@ export function phaseScores(sets: FlatSet[]): PhaseScore[] {
   return out;
 }
 
+export interface LiftWindowDelta {
+  lift: MainLift;
+  label: string;
+  /** 視窗裡第一次出現的最佳 e1RM */
+  fromKg: number | null;
+  /** 視窗裡最近一次的最佳 e1RM */
+  toKg: number | null;
+  deltaKg: number | null;
+  deltaPct: number | null;
+  /** 有幾個週次估得出 e1RM */
+  samples: number;
+  /** 同一段時間最重的正式組重量 */
+  heaviestLoadKg: number | null;
+}
+
+/** 這段每週 e1RM 的頭尾差。只有一週時 delta 為 null，先看得到最新值。 */
+export function liftWindowDeltas(weekly: WeeklyE1rm[], sets: FlatSet[]): LiftWindowDelta[] {
+  return MAIN_LIFTS.map((lift) => {
+    const series = weekly.map((week) => week[lift]).filter((value): value is number => value != null);
+    const fromKg = series[0] ?? null;
+    const toKg = series.length > 0 ? series[series.length - 1] : null;
+    const deltaKg = series.length >= 2 && fromKg != null && toKg != null ? Math.round((toKg - fromKg) * 10) / 10 : null;
+    const deltaPct = fromKg && deltaKg != null ? Math.round((deltaKg / fromKg) * 1000) / 10 : null;
+    const loads = sets.filter((set) => set.isWorkingSet && set.lift === lift && set.loadKg > 0).map((set) => set.loadKg);
+    return {
+      lift,
+      label: LIFT_LABEL[lift],
+      fromKg,
+      toKg,
+      deltaKg,
+      deltaPct,
+      samples: series.length,
+      heaviestLoadKg: loads.length ? Math.max(...loads) : null,
+    };
+  });
+}
+
 export function sumTotal(values: LiftNumbers): number | null {
   if (MAIN_LIFTS.some((lift) => values[lift] === null)) return null;
   return Math.round(MAIN_LIFTS.reduce((s, lift) => s + (values[lift] ?? 0), 0) * 10) / 10;

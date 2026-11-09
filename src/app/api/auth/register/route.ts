@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
 import { publicUser, setSessionCookie } from "@/lib/auth";
 import type { User } from "@/lib/domain";
 import { hashPassword } from "@/lib/password";
@@ -8,11 +7,15 @@ import { fail, readJson } from "@/lib/request";
 import { updateDb } from "@/lib/store";
 
 const COACH_ID = "coach-king";
-const COACH_NAME = DEMO_ACCOUNTS.find((a) => a.role === "coach")?.name ?? "教練";
+const COACH_NAME = "King";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(request: Request) {
   const body = await readJson(request);
+  const requestedRole = typeof body?.role === "string" ? body.role.trim().toLowerCase() : "";
+  if (requestedRole && requestedRole !== "student") {
+    return fail("教練帳號不能自行註冊", 403);
+  }
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
   const name = typeof body?.name === "string" ? body.name.trim() : "";

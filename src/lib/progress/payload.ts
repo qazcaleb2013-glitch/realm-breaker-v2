@@ -1,9 +1,12 @@
+import { daysUntil } from "@/lib/calendar/competitions";
+import { isoWeekStart } from "@/lib/date-utils";
 import { dayOrPlaceholder } from "@/lib/empty-day";
 import type { Database, LiftBaseline } from "@/lib/domain";
-import { PHASE_LABEL } from "@/lib/labels";
+import { PHASE_LABEL, todayInTaipei } from "@/lib/labels";
 import {
   assessSteadyState,
   flattenSets,
+  liftWindowDeltas,
   MAIN_LIFTS,
   phaseScores,
   sessionLoads,
@@ -11,6 +14,7 @@ import {
   weeklyBestE1rm,
   weeklyVolume,
   type LiftNumbers,
+  type LiftWindowDelta,
   type PhaseScore,
   type SessionLoad,
   type SteadyStateAssessment,
@@ -28,9 +32,13 @@ export interface ProgressPayload {
   weeklyVolume: WeeklyVolume[];
   sessions: SessionLoad[];
   weeklyE1rm: WeeklyE1rm[];
+  /** 畫面上這段每週 e1RM 的頭尾變化。 */
+  liftDeltas: LiftWindowDelta[];
+  /** 賽事，用來在曲線上標比賽週，並連到行事曆。 */
+  meets: { date: string; name: string; weekStart: string; daysLeft: number }[];
 }
 
-export function buildProgress(db: Database, studentId: string): ProgressPayload {
+export function buildProgress(db: Database, studentId: string, today = todayInTaipei()): ProgressPayload {
   const student = db.students.find((s) => s.id === studentId);
   if (!student) throw new Error("找不到學員");
   const day = dayOrPlaceholder(db, studentId, student.coachId);
@@ -81,5 +89,15 @@ export function buildProgress(db: Database, studentId: string): ProgressPayload 
     weeklyVolume: weeklyVolume(sets),
     sessions: sessionLoads(sets),
     weeklyE1rm: weekly,
+    liftDeltas: liftWindowDeltas(weekly, sets),
+    meets: (db.competitions ?? [])
+      .filter((meet) => meet.studentId === studentId)
+      .map((meet) => ({
+        date: meet.date,
+        name: meet.name,
+        weekStart: isoWeekStart(meet.date),
+        daysLeft: daysUntil(meet.date, today),
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
   };
 }

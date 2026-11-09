@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CartesianGrid,
@@ -13,6 +14,7 @@ import {
   YAxis,
 } from "recharts";
 import { AppHeader } from "@/components/app-header";
+import { MeetContext } from "@/components/meet-context";
 import { PageEnter } from "@/components/page-enter";
 import { api } from "@/lib/api-client";
 import type { MainLift } from "@/lib/domain";
@@ -250,6 +252,38 @@ function Content({ data }: { data: ProgressPayload }) {
 
   return (
     <>
+      <section className="glass-card grid gap-3 px-4 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-[24px] leading-tight font-semibold">訓練趨勢</h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">每週 e1RM 的頭尾差。</p>
+          </div>
+          <div className="flex flex-col items-end gap-1">
+            <MeetContext meets={data.meets} />
+            <Link href="/student/body" className="text-sm font-medium text-brand">
+              體組成趨勢
+            </Link>
+          </div>
+        </div>
+        <ul className="grid gap-2 sm:grid-cols-3">
+          {data.liftDeltas.map((row) => (
+            <li key={row.lift} className="rounded-xl bg-white/[0.05] px-3 py-2">
+              <p className="text-[11px] text-muted-foreground">{row.label}</p>
+              <p className={`text-lg font-semibold tabular-nums ${row.deltaKg != null && row.deltaKg > 0 ? "text-success" : row.deltaKg != null && row.deltaKg < 0 ? "text-destructive" : ""}`}>
+                {row.deltaKg == null ? (row.toKg == null ? "—" : `e1RM ${formatKg(row.toKg)}`) : `${row.deltaKg > 0 ? "+" : ""}${formatKg(row.deltaKg)} kg`}
+              </p>
+              <p className="text-[11px] leading-5 text-muted-foreground">
+                {row.samples >= 2 && row.fromKg != null && row.toKg != null
+                  ? `${formatKg(row.fromKg)} → ${formatKg(row.toKg)}${row.deltaPct != null ? ` · ${row.deltaPct > 0 ? "+" : ""}${row.deltaPct}%` : ""}`
+                  : row.toKg != null
+                    ? "只有一週，還看不出變化"
+                    : "這段還沒有正式組"}
+                {row.heaviestLoadKg != null ? ` · 最重 ${formatKg(row.heaviestLoadKg)} kg` : ""}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </section>
       {/* 力量：蹲推拉的 e1RM 趨勢與穩態放在同一格 */}
       <section className="glass-card px-4 py-4">
         <div className="flex items-baseline justify-between gap-3">

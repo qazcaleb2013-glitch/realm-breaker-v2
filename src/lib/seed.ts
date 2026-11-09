@@ -1,5 +1,5 @@
 import { hashSync } from "bcryptjs";
-import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
+import { DEV_SEED_ACCOUNTS } from "@/lib/dev-seed-accounts";
 import type { Database, Student } from "@/lib/domain";
 import { ensureStudentSheetLinks } from "@/lib/student-sheets";
 
@@ -9,8 +9,8 @@ const STUDENT_IDS = ["stu-zhongzhe", "stu-guanlin"];
 const USER_IDS = ["user-student", "user-guanlin"];
 
 export function createSeed(_now = new Date()): Database {
-  const students = DEMO_ACCOUNTS.filter((a) => a.role === "student");
-  const coach = DEMO_ACCOUNTS.find((a) => a.role === "coach")!;
+  const students = DEV_SEED_ACCOUNTS.filter((a) => a.role === "student");
+  const coach = DEV_SEED_ACCOUNTS.find((a) => a.role === "coach")!;
   const studentRows: Student[] = students.map((a, i) => ({
     id: STUDENT_IDS[i] ?? `stu-demo-${i + 1}`,
     name: a.name,

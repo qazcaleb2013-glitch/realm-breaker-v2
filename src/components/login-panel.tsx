@@ -5,16 +5,11 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api-client";
-import { DEMO_ACCOUNTS } from "@/lib/demo-accounts";
 
 type Role = "student" | "coach";
-const ACCOUNTS_BY_ROLE: Record<Role, typeof DEMO_ACCOUNTS> = {
-  student: DEMO_ACCOUNTS.filter((a) => a.role === "student"),
-  coach: DEMO_ACCOUNTS.filter((a) => a.role === "coach"),
-};
 const ROLE_COPY: Record<Role, { tag: string; title: string; sub: string; home: string }> = {
   student: { tag: "學生端", title: "學生登入", sub: "登入查看今日課表與訓練紀錄", home: "/student" },
-  coach: { tag: "教練端", title: "教練登入", sub: "登入看學生名單", home: "/coach" },
+  coach: { tag: "教練端", title: "教練登入", sub: "教練帳號由管理員開立，不能在這裡註冊", home: "/coach" },
 };
 const STUDENT_ONLY_MSG = "此頁面需以學生身分登入";
 import { BrandMark } from "@/components/brand-mark";
@@ -26,17 +21,16 @@ const MONO = { fontFamily: "var(--font-geist-mono), ui-monospace, SFMono-Regular
 export function LoginPanel() {
   const router = useRouter();
   const [role, setRole] = useState<Role>("student");
-  const [email, setEmail] = useState(ACCOUNTS_BY_ROLE.student[0].email);
-  const [password, setPassword] = useState(ACCOUNTS_BY_ROLE.student[0].password);
-  const accounts = ACCOUNTS_BY_ROLE[role];
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const copy = ROLE_COPY[role];
 
   function selectRole(next: Role) {
     if (next === role) return;
     setRole(next);
     setMode("login");
-    setEmail(ACCOUNTS_BY_ROLE[next][0].email);
-    setPassword(ACCOUNTS_BY_ROLE[next][0].password);
+    setEmail("");
+    setPassword("");
     setError(null);
   }
   const [error, setError] = useState<string | null>(null);
@@ -300,37 +294,6 @@ export function LoginPanel() {
               </button>
             ) : null}
           </form>
-
-          {isRegister ? null : <div className="mt-7">
-            <div className="flex items-center gap-3 text-[10px] uppercase tracking-[0.2em] text-muted-foreground" style={MONO}>
-              <span className="h-px flex-1 bg-white/10" />
-              示範帳號
-              <span className="h-px flex-1 bg-white/10" />
-            </div>
-            <div className="mt-3 grid gap-2">
-              {accounts.map((account) => (
-                <button
-                  key={account.email}
-                  type="button"
-                  disabled={busy}
-                  className="group flex items-center justify-between rounded-lg border border-white/[0.08] bg-white/[0.03] px-3.5 py-3 text-left transition hover:border-brand/40 hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15 disabled:opacity-60"
-                  onClick={() => {
-                    setEmail(account.email);
-                    setPassword(account.password);
-                    void submit(account.email, account.password);
-                  }}
-                >
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-foreground">{account.name}</span>
-                    <span className="block truncate text-xs text-muted-foreground" style={MONO}>
-                      {account.email}
-                    </span>
-                  </span>
-                  <span className="text-subtle-foreground transition group-hover:translate-x-0.5 group-hover:text-brand-soft">→</span>
-                </button>
-              ))}
-            </div>
-          </div>}
         </div>
 
         <p className="mt-6 px-1 text-center text-[11px] leading-5 text-subtle-foreground">{MEDICAL_DISCLAIMER}</p>
