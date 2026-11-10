@@ -164,6 +164,17 @@ export interface Prescription {
   previousFromSheet?: boolean;
   /** 來自試算表的處方：寫回實際重量的位置 */
   sheet?: SheetCells;
+  /** 有寫才存。舊資料沒有這個欄位，畫面用 exerciseCategory 推。 */
+  category?: "main" | "accessory" | "isolation";
+}
+
+export interface VideoComment {
+  id: string;
+  authorId: string;
+  authorName: string;
+  role: "student" | "coach";
+  text: string;
+  createdAt: string;
 }
 
 export interface SetLog {
@@ -194,6 +205,8 @@ export interface SetLog {
     uploadedAt: string;
     stored: "blob" | "local";
     reviewedAt: string | null;
+    /** 教練與這位學生的留言。reviewedAt 不是留言。 */
+    comments?: VideoComment[];
   };
 }
 

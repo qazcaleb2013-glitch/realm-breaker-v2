@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCoachBoard } from "@/lib/coach/dashboard";
+import { buildCoachBoard, listReplyDays } from "@/lib/coach/dashboard";
 import type { Database, ReadinessEntry, SetLog, TrainingDay } from "@/lib/domain";
 
 const TODAY = "2026-11-06";
@@ -124,5 +124,46 @@ describe("coach board", () => {
       actual: { loadKg: 100, reps: 5, rpe: 9 },
     });
     expect(board.detail?.signals.sleep).toBe("red");
+    expect(board.students[0].reasons.join(" ")).toMatch(/睡 5h/);
+    expect(board.students[0].reasons.join(" ")).toMatch(/RPE/);
+    expect(board.detail?.progression[0].nextWeekKg).toBeNull();
+    expect(board.detail?.signals.weight).toBe("skip");
+  });
+
+  it("does not judge weight from fewer than four prior days and lists every past day", () => {
+    const dates = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"];
+    const readiness = dates.map((date, index) => ({
+      ...ready("red", date, 8),
+      bodyweightKg: index === 4 ? 83 : 80,
+    }));
+    const short = buildCoachBoard(db({ readiness: readiness.slice(1) }), "coach", TODAY, "red");
+    expect(short.detail?.signals.weight).toBe("skip");
+    const full = buildCoachBoard(db({ readiness }), "coach", TODAY, "red");
+    expect(full.detail?.signals.weight).toBe("red");
+    const days = Array.from({ length: 21 }, (_, index) => {
+      const date = `2026-10-${String(index + 1).padStart(2, "0")}`;
+      return {
+        id: `old-${index}`,
+        studentId: "red",
+        coachId: "coach",
+        date,
+        blockName: "舊",
+        phase: "base_strength" as const,
+        weekNo: 1,
+        dayNo: 1,
+        isD2Day: false,
+        earlyStopAcceptedIds: [],
+      };
+    });
+    const data = db({ days });
+    const first = listReplyDays(data, "red", { page: 0 });
+    expect(first.total).toBe(21);
+    expect(first.days).toHaveLength(20);
+    expect(first.days[0].date).toBe("2026-10-21");
+    expect(first.days.some((day) => day.date === "2026-10-01")).toBe(false);
+    const older = listReplyDays(data, "red", { date: "2026-10-01" });
+    expect(older.matched).toBe(true);
+    expect(older.days.some((day) => day.date === "2026-10-01")).toBe(true);
+    expect(listReplyDays(data, "ok").total).toBe(0);
   });
 });

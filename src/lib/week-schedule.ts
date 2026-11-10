@@ -5,6 +5,7 @@
  */
 import { addDays } from "@/lib/date-utils";
 import type { Database, Prescription, SetLog, TrainingDay } from "@/lib/domain";
+import { explicitCategory } from "@/lib/exercise-category";
 import type { WeekExercise, WeekSession } from "@/lib/imports/week-tab-parser";
 
 const IMPORTED_SET_PREFIX = "set-sheet-";
@@ -32,6 +33,7 @@ function prescriptionFor(ex: WeekExercise, index: number, ids: { studentId: stri
   const max = ex.loadMaxKg ?? 0;
   const planned = hasLoad ? Math.min(max, Math.max(min, round25((min + max) / 2))) : 0;
   const extra = ex.scheme === "3mrs" ? 0 : Math.min(3, Math.max(0, ex.setsMax - ex.setsMin));
+  const category = explicitCategory(`${ex.name} ${ex.cue}`);
   return {
     id: `rx-sheet-${ids.studentId}-${ids.key}-${index + 1}`,
     dayId: ids.dayId,
@@ -53,6 +55,7 @@ function prescriptionFor(ex: WeekExercise, index: number, ids: { studentId: stri
     previousLoadKg: ex.previousLoadKg,
     previousRpe: ex.previousRpe,
     previousFromSheet: ex.previousLoadKg != null || ex.previousRpe != null,
+    ...(category ? { category } : {}),
     ...(ex.cells ? { sheet: { ...ex.cells } } : {}),
   };
 }

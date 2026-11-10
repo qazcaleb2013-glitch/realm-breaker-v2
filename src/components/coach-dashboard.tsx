@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -13,6 +14,7 @@ import {
 } from "recharts";
 import type { CoachStudentDetail, CoachStudentSummary, SetPoint } from "@/lib/coach/dashboard";
 import type { Lamp, Signal } from "@/lib/coach/status";
+import { api } from "@/lib/api-client";
 import { formatKg } from "@/lib/labels";
 
 const LAMP_CLASS: Record<Lamp, string> = {
@@ -89,6 +91,9 @@ export function CoachStudentList({
                 {student.weekPlanned === 0 ? "—" : `${student.weekDone}/${student.weekPlanned}`}
               </span>
             </span>
+            {student.reasons.length > 0 ? (
+              <span className={`text-[12px] ${student.lamp === "red" ? "text-destructive" : "text-warning"}`}>{student.reasons.join(" · ")}</span>
+            ) : null}
             <span className="flex items-baseline justify-between gap-3 text-[12px] text-muted-foreground">
               <span className="rb-num">RPE {signed(student.rpeBias)}</span>
               <span className="rb-num truncate">
@@ -149,6 +154,65 @@ function Trend({
   );
 }
 
+function ReplyBox({ studentId, initialDays, initialTotal }: { studentId: string; initialDays: CoachStudentDetail["replies"]; initialTotal: number }) {
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(initialTotal);
+  const [days, setDays] = useState(initialDays);
+  const [dayId, setDayId] = useState(initialDays[0]?.id ?? "");
+  const [text, setText] = useState(initialDays[0]?.coachReply ?? "");
+  const [date, setDate] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+
+  function load(nextPage: number, nextDate?: string) {
+    const query = new URLSearchParams({ studentId, page: String(nextPage) });
+    if (nextDate) query.set("date", nextDate);
+    return api<{ total: number; page: number; matched: boolean; days: CoachStudentDetail["replies"] }>(`/api/coach/day-reply?${query}`).then((result) => {
+      setTotal(result.total);
+      setPage(result.page);
+      setDays(result.days);
+      const picked = (nextDate && result.days.find((day) => day.date === nextDate)) || result.days[0];
+      setDayId(picked?.id ?? "");
+      setText(picked?.coachReply ?? "");
+      setMessage(nextDate && !result.matched ? "這一天沒有課" : null);
+      return result;
+    });
+  }
+
+  const pages = Math.max(1, Math.ceil(total / 20));
+  return (
+    <form className="grid gap-2" onSubmit={(event) => {
+      event.preventDefault();
+      setMessage(null);
+      void api("/api/coach/day-reply", { method: "POST", body: JSON.stringify({ dayId, text }) })
+        .then(() => setMessage("已回覆"))
+        .catch((error: unknown) => setMessage(error instanceof Error ? error.message : "沒有存進去"));
+    }}>
+      <label className="grid gap-1 text-[12px] text-muted-foreground">
+        跳到日期
+        <input type="date" value={date} onChange={(event) => { setDate(event.target.value); if (event.target.value) void load(0, event.target.value); }} className="h-11 rounded-lg border border-[#2a2a2f] bg-[#1c1c20] px-3 text-[15px]" />
+      </label>
+      <label className="grid gap-1 text-[12px] text-muted-foreground">
+        回覆哪一天
+        <select className="h-11 rounded-lg border border-[#2a2a2f] bg-[#1c1c20] px-3 text-[15px] text-foreground" value={dayId} onChange={(event) => {
+          const next = days.find((day) => day.id === event.target.value);
+          setDayId(event.target.value);
+          setText(next?.coachReply ?? "");
+        }}>
+          {days.map((day) => <option key={day.id} value={day.id}>{md(day.date)} · D{day.dayNo}</option>)}
+        </select>
+      </label>
+      <div className="flex items-center justify-between text-[12px] text-muted-foreground">
+        <button type="button" disabled={page <= 0} onClick={() => void load(page - 1)}>上一頁</button>
+        <span>{page + 1} / {pages}</span>
+        <button type="button" disabled={page + 1 >= pages} onClick={() => void load(page + 1)}>下一頁</button>
+      </div>
+      <textarea value={text} onChange={(event) => setText(event.target.value)} className="min-h-16 rounded-lg border border-[#2a2a2f] bg-[#1c1c20] px-3 py-2 text-[15px]" />
+      <button type="submit" className="h-11 rounded-xl bg-brand text-[15px] text-black" disabled={!dayId}>送出回覆</button>
+      {message ? <p className="text-[12px]">{message}</p> : null}
+    </form>
+  );
+}
+
 function roundLine(value: number) {
   return Math.round(value * 10) / 10;
 }
@@ -157,7 +221,7 @@ export function CoachStudentDashboard({ detail }: { detail: CoachStudentDetail }
   const latest = detail.days[detail.days.length - 1];
   return (
     <div className="grid gap-3">
-      <section className="glass-card grid gap-2 px-4 py-4">
+      <section className={`glass-card grid gap-2 border px-4 py-4 ${detail.reasons.length === 0 ? "border-transparent" : detail.signals.hrv === "red" || detail.signals.sleep === "red" || detail.signals.rpe === "red" || detail.signals.weight === "red" ? "border-destructive" : "border-warning"}`}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-[24px] leading-tight font-semibold">本週</h2>
           {detail.sheetUrl ? (
@@ -180,16 +244,22 @@ export function CoachStudentDashboard({ detail }: { detail: CoachStudentDetail }
             {detail.progression.map((row) => (
               <li key={row.lift} className="grid gap-1">
                 <p className="text-[15px]">{row.exercise}</p>
-                <p className="rb-num text-[15px]">
+                <p className={`rb-num text-[15px] ${row.actual && row.target && row.actual.loadKg > row.target.loadKg ? "text-destructive" : "text-done"}`}>
                   目標 {setText(row.target)} → 實際 {setText(row.actual)}
-                </p>
-                <p className="rb-num text-[12px] text-muted-foreground">
-                  下週 {row.nextWeekKg == null ? "—" : `${formatKg(row.nextWeekKg)} kg`}
                 </p>
               </li>
             ))}
           </ul>
         )}
+      </section>
+
+      <section className="glass-card grid gap-2 px-4 py-4">
+        <h2 className="text-[24px] leading-tight font-semibold">今天狀況</h2>
+        {detail.note ? <p className="text-[15px]">{md(detail.note.date)} · {detail.note.text}</p> : <p className="text-[15px] text-muted-foreground">還沒有今天狀況。</p>}
+        {detail.mismatches.map((item) => (
+          <p key={`${item.date}-${item.exercise}`} className="text-[12px] text-destructive">{md(item.date)} {item.exercise} · {item.message}</p>
+        ))}
+        <ReplyBox key={detail.studentId} studentId={detail.studentId} initialDays={detail.replies} initialTotal={detail.replyTotal} />
       </section>
 
       <section className="glass-card grid gap-3 px-4 py-4">

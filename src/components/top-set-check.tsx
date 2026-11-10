@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { VideoComment } from "@/lib/domain";
 import { formatKg } from "@/lib/labels";
 import type { RirKey } from "@/lib/rpe-check";
 import { SPEED_CHOICES, type SpeedKey } from "@/lib/schedule-board";
@@ -75,6 +76,46 @@ export function TopSetCheck({
           {videoNote ? <p className="text-[12px] text-muted-foreground">{videoNote}</p> : null}
         </div>
       )}
+      {top.video ? <OwnerVideo setId={top.id} initial={top.video.comments ?? []} /> : null}
+    </div>
+  );
+}
+
+function OwnerVideo({ setId, initial }: { setId: string; initial: VideoComment[] }) {
+  const [comments, setComments] = useState(initial);
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="grid gap-2">
+      <video controls preload="metadata" className="w-full rounded-lg bg-black" src={`/api/student/videos/${setId}`} />
+      {comments.map((comment) => (
+        <p key={comment.id} className="text-[12px]">
+          <span className="text-muted-foreground">{comment.role === "coach" ? "教練" : "學生"} {comment.authorName} · </span>
+          {comment.text}
+        </p>
+      ))}
+      <textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="回覆教練" className="min-h-14 rounded-lg border border-border bg-transparent px-3 py-2 text-[15px]" />
+      <button
+        type="button"
+        className="h-11 rounded-xl border border-border text-[15px]"
+        onClick={() => {
+          setError(null);
+          void fetch(`/api/student/videos/${setId}/comments`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text }) })
+            .then(async (response) => {
+              const payload = (await response.json().catch(() => null)) as { error?: string; comments?: VideoComment[] } | null;
+              if (!response.ok || !payload?.comments) {
+                setError(payload?.error ?? "沒有送出");
+                return;
+              }
+              setComments(payload.comments);
+              setText("");
+            })
+            .catch(() => setError("沒有送出"));
+        }}
+      >
+        送出留言
+      </button>
+      {error ? <p className="text-[12px] text-destructive">{error}</p> : null}
     </div>
   );
 }
@@ -153,22 +194,29 @@ function prepareVideo(file: File): Promise<{ file: File; note: string }> {
 function measureDuration(file: File): Promise<number> {
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
-  video.preload = "metadata";
+  video.preload = "auto";
   video.src = url;
   return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => {
-      URL.revokeObjectURL(url);
-      reject(new Error("壓完讀不到長度，沒有上傳。請再試一次。"));
-    }, 8_000);
-    video.onerror = () => {
+    const finish = (seconds: number | null) => {
       window.clearTimeout(timer);
       URL.revokeObjectURL(url);
-      reject(new Error("壓完讀不到長度，沒有上傳。請再試一次。"));
+      if (seconds != null && Number.isFinite(seconds) && seconds > 0) resolve(seconds);
+      else reject(new Error("壓完讀不到長度，沒有上傳。請再試一次。"));
     };
+    const timer = window.setTimeout(() => finish(null), 8_000);
+    video.onerror = () => finish(null);
     video.onloadedmetadata = () => {
-      window.clearTimeout(timer);
-      URL.revokeObjectURL(url);
-      resolve(video.duration);
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        finish(video.duration);
+        return;
+      }
+      // MediaRecorder 產出的 webm 常沒有長度，跳到尾端讓瀏覽器算出來。
+      const onTime = () => {
+        video.removeEventListener("timeupdate", onTime);
+        finish(Number.isFinite(video.duration) ? video.duration : null);
+      };
+      video.addEventListener("timeupdate", onTime);
+      video.currentTime = 1e10;
     };
   });
 }

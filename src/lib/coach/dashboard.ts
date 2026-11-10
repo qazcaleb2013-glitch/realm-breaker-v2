@@ -13,7 +13,6 @@ import {
   type WeeklyE1rm,
   type WeeklyVolume,
 } from "@/lib/progress/analytics";
-import { evaluateSession } from "@/lib/rules/engine";
 import {
   average,
   combineSignals,
@@ -41,6 +40,7 @@ export interface CoachStudentSummary {
   weekPlanned: number;
   rpeBias: number | null;
   e1rmDelta: E1rmDelta[];
+  reasons: string[];
 }
 
 export interface SetPoint {
@@ -55,7 +55,8 @@ export interface ProgressionRow {
   exercise: string;
   target: SetPoint | null;
   actual: SetPoint | null;
-  nextWeekKg: number | null;
+  /** 保留欄位，v2 不計算下週建議重量。 */
+  nextWeekKg: null;
 }
 
 export interface DayPoint {
@@ -79,6 +80,10 @@ export interface CoachStudentDetail {
   grip: { date: string; kg: number }[];
   waist: { date: string; cm: number }[];
   e1rm: WeeklyE1rm[];
+  note: { date: string; text: string } | null;
+  mismatches: { date: string; exercise: string; message: string }[];
+  replies: { id: string; date: string; dayNo: number; studentNote: string; coachReply: string }[];
+  replyTotal: number;
 }
 
 export interface CoachBoardPayload {
@@ -131,41 +136,6 @@ function biasOf(sets: { rpe: number; target: number }[]): number | null {
   return round1(mean);
 }
 
-function nextWeekKg(day: TrainingDay, prescription: Prescription, sets: SetLog[]): number | null {
-  const drafts = evaluateSession({
-    prescription: {
-      id: prescription.id,
-      exercise: prescription.exercise,
-      isMainLift: prescription.isMainLift,
-      defaultSets: prescription.defaultSets,
-      reps: prescription.reps,
-      loadRangeMinKg: prescription.loadRangeMinKg,
-      loadRangeMaxKg: prescription.loadRangeMaxKg,
-      maxExtraSets: prescription.maxExtraSets,
-      volumeMode: prescription.volumeMode,
-      scheme: prescription.scheme,
-      targetRpe: prescription.targetRpe,
-      plannedLoadKg: prescription.plannedLoadKg,
-    },
-    sets: sets.map((set) => ({
-      setNo: set.setNo,
-      isWorkingSet: set.isWorkingSet,
-      loadKg: set.loadKg,
-      reps: set.reps,
-      rpe: set.rpe,
-      qualityOk: set.qualityOk,
-    })),
-    readinessAvg: null,
-    previousLoadKg: prescription.previousLoadKg,
-    isD2Day: day.isD2Day,
-    acceptedEarlyStop: day.earlyStopAcceptedIds.includes(prescription.id),
-  });
-  const next = [...drafts].reverse().find((draft) => draft.scope === "next_session" && draft.suggestedLoadKg != null);
-  if (next?.suggestedLoadKg != null) return round1(next.suggestedLoadKg);
-  if (sets.some((set) => set.isWorkingSet)) return round1(prescription.plannedLoadKg);
-  return prescription.plannedLoadKg > 0 ? round1(prescription.plannedLoadKg) : null;
-}
-
 function progressionFor(db: Database, studentId: string, weekStart: string): ProgressionRow[] {
   const weekEnd = addDays(weekStart, 6);
   const days = db.days
@@ -208,7 +178,7 @@ function progressionFor(db: Database, studentId: string, weekStart: string): Pro
         actual: best
           ? { loadKg: best.set.loadKg, reps: best.set.reps, rpe: best.set.rpe }
           : null,
-        nextWeekKg: nextWeekKg(latest.day, latest.prescription, latest.sets),
+        nextWeekKg: null,
       },
     ];
   });
@@ -268,13 +238,20 @@ function summarizeStudent(db: Database, studentId: string, today: string): Omit<
   const oldest = priorWeights[0];
   const changePct =
     todayWeight != null && oldest && oldest.kg > 0 ? ((todayWeight - oldest.kg) / oldest.kg) * 100 : null;
-  const weight = judgeWeightChange(changePct);
+  const weight = priorWeights.length < STATUS_THRESHOLDS.minBaselineDays ? "skip" : judgeWeightChange(changePct);
 
   const reasons: string[] = [];
-  if (hrv === "yellow" || hrv === "red") reasons.push("HRV 低於基準");
-  if (sleep === "yellow" || sleep === "red") reasons.push("睡眠偏少");
+  const hrvBase = average(priorHrv);
+  if ((hrv === "yellow" || hrv === "red") && todayRow && hrvBase) {
+    reasons.push(`HRV 低 ${Math.round(((hrvBase - (todayRow.hrvMs ?? 0)) / hrvBase) * 100)}%`);
+  }
+  if ((sleep === "yellow" || sleep === "red") && todayRow && typeof todayRow.sleepHours === "number") {
+    reasons.push(`睡 ${todayRow.sleepHours}h`);
+  }
   if (rpe === "yellow" || rpe === "red") reasons.push("RPE 偏高");
-  if (weight === "yellow" || weight === "red") reasons.push("體重變化");
+  if ((weight === "yellow" || weight === "red") && changePct != null) reasons.push(`體重 ${round1(changePct)}%`);
+  const newVideos = db.setLogs.filter((set) => set.studentId === studentId && set.video && !(set.video.comments ?? []).some((comment) => comment.role === "coach")).length;
+  if (newVideos > 0) reasons.push(`新影片 ${newVideos}`);
 
   return {
     lamp: combineSignals([hrv, sleep, rpe, weight]),
@@ -282,8 +259,8 @@ function summarizeStudent(db: Database, studentId: string, today: string): Omit<
     weekPlanned: weekDays.length,
     rpeBias,
     e1rmDelta: e1rmDelta(weeklyBestE1rm(flattenSets(db, studentId)), today),
-    signals: { hrv, sleep, rpe, weight },
     reasons,
+    signals: { hrv, sleep, rpe, weight },
   };
 }
 
@@ -348,6 +325,57 @@ function detailFor(db: Database, studentId: string, today: string, sheetUrl: str
       return cm == null ? [] : [{ date: row.date, cm }];
     }),
     e1rm: weeklyBestE1rm(flattenSets(db, studentId)),
+    note: latestNote(db, studentId),
+    mismatches: mismatchesFor(db, studentId),
+    replies: listReplyDays(db, studentId).days,
+    replyTotal: db.days.filter((day) => day.studentId === studentId).length,
+  };
+}
+
+function latestNote(db: Database, studentId: string): CoachStudentDetail["note"] {
+  const day = db.days
+    .filter((item) => item.studentId === studentId && item.studentNote?.trim())
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  return day?.studentNote ? { date: day.date, text: day.studentNote } : null;
+}
+
+function mismatchesFor(db: Database, studentId: string): CoachStudentDetail["mismatches"] {
+  return db.setLogs.flatMap((set) => {
+    if (set.studentId !== studentId || !set.topCheck || set.topCheck.consistent) return [];
+    const prescription = db.prescriptions.find((item) => item.id === set.prescriptionId);
+    const day = prescription ? db.days.find((item) => item.id === prescription.dayId) : undefined;
+    if (!prescription || !day) return [];
+    return [{ date: day.date, exercise: prescription.exercise, message: set.topCheck.message }];
+  });
+}
+
+export const REPLY_PAGE_SIZE = 20;
+
+export function listReplyDays(
+  db: Database,
+  studentId: string,
+  requested: { page?: number; date?: string | null } = {},
+): { total: number; page: number; pageSize: number; matched: boolean; days: CoachStudentDetail["replies"] } {
+  const all = db.days
+    .filter((day) => day.studentId === studentId)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.dayNo - a.dayNo);
+  const pageSize = REPLY_PAGE_SIZE;
+  const dateIndex = requested.date ? all.findIndex((day) => day.date === requested.date) : -1;
+  const rawPage = dateIndex >= 0 ? Math.floor(dateIndex / pageSize) : requested.page ?? 0;
+  const pages = Math.max(1, Math.ceil(all.length / pageSize));
+  const page = Math.min(Math.max(0, rawPage), pages - 1);
+  return {
+    total: all.length,
+    page,
+    pageSize,
+    matched: dateIndex >= 0,
+    days: all.slice(page * pageSize, page * pageSize + pageSize).map((day) => ({
+      id: day.id,
+      date: day.date,
+      dayNo: day.dayNo,
+      studentNote: day.studentNote ?? "",
+      coachReply: day.coachReply ?? "",
+    })),
   };
 }
 
@@ -368,6 +396,7 @@ export function buildCoachBoard(
       weekPlanned: summary.weekPlanned,
       rpeBias: summary.rpeBias,
       e1rmDelta: summary.e1rmDelta,
+      reasons: summary.reasons,
     };
   });
   students.sort((a, b) => LAMP_RANK[a.lamp] - LAMP_RANK[b.lamp] || a.name.localeCompare(b.name, "zh-Hant"));
