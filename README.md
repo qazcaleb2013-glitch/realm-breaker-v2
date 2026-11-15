@@ -41,6 +41,19 @@ King 可以這樣做（擇一）：
 
 分頁裡若同時有多週：有「實際重量」時採用尚未做完的那一週；沒有實際重量時先匯入第 1 週，畫面會註明，可用週次欄改。
 
+## 標準課表格式
+
+所有學員的「本週」統一成同一種版面：`WEEK n` → `DAY n　標題` → 表頭（`日期、動作、組數、次數、目標RPE、建議重量(kg)、實際重量(kg)、備註`）→ 動作列。解析器仍讀得懂舊版面，不會因此匯入失敗；`src/lib/schedule-format.ts` 負責檢查與轉換。
+
+* 每次同步會檢查格式，結果存在 `student.sheet.format`，教練端「學生與試算表」每位學員會顯示「標準格式」或「需要整理」與原因，頂端顯示幾位已標準化。
+* `GET /api/coach/schedule-format?template=1` 下載空白範本；`?studentId=` 把該學員目前的「本週」轉成標準格式 CSV；`POST` 貼任何版面的 CSV 回傳標準格式（不寫入）。
+* 網站不會改寫 Google 試算表；轉出的 CSV 由教練貼回「本週」。
+
+## 數據評估與問題討論（教練端）
+
+* 學員頁（`/coach?studentId=`）新增「數據評估」：近 8 週完成堂數／組數、RPE 偏差、噸位，三項 e1RM 與最重組，近 7 天恢復，以及規則產生的「發現」（警示／注意／良好）。門檻在 `src/lib/coach/evaluation.ts` 的 `EVAL_THRESHOLDS`，全部是固定規則。`GET /api/coach/evaluation?studentId=`。
+* 「問題討論」：每位學員一條討論串。學生在課表頁底部發問（可附上當天那一堂），教練在該學員頁回覆。教練學員列表的原因列會顯示「提問 N」。API：`/api/student/discussion`、`/api/coach/discussion`。舊的「今天狀況／教練回覆」保留不動。
+
 ## 訓練新聞（每日更新不用改程式）
 
 學生與教練的訓練新聞（「訓練新聞」／「頂尖教練看法」、藥檢標籤、點進去的 `body_zh`）都讀同一份 feed。伺服器先讀 Vercel Blob 的 `ipf-news/latest.json`（`access: private`，與 `db/db.json` 同一個 store、同一個 `BLOB_READ_WRITE_TOKEN`）。沒有 token、Blob 裡還沒有這份檔、或內容無法解析時，改讀專案內建的 `data/ipf-news/latest.json`。讀取在伺服器記憶體快取約 5 分鐘，Blob SDK 以 `useCache: false` 繞過 CDN；API 回應是 `Cache-Control: private, no-store`。所以上傳新的一天後，不用重新部署，大約 5 分鐘內會出現。

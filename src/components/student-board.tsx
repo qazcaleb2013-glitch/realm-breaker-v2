@@ -7,6 +7,7 @@ import { PageEnter } from "@/components/page-enter";
 import { CompetitionCountdown } from "@/components/competition-banner";
 import { ExerciseList } from "@/components/exercise-list";
 import { DayNote } from "@/components/day-note";
+import { DiscussionThread } from "@/components/discussion-thread";
 import { LiftCard } from "@/components/lift-card";
 import { ProfileGate, type ProfileResponse } from "@/components/profile-gate";
 import { ReadinessPanel } from "@/components/readiness-panel";
@@ -569,6 +570,11 @@ export function StudentBoard() {
                 onSaved={accept}
               />
             ) : null}
+            <DiscussionThread
+              role="student"
+              dayId={data.day.scheduled !== false ? data.day.id : undefined}
+              dayLabel={data.day.scheduled !== false ? data.day.dateLabel : undefined}
+            />
           </>
         ) : null}
       </main>

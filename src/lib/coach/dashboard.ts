@@ -2,6 +2,7 @@ import { activeCoachStudents } from "@/lib/coach-overview";
 import { addDays, isoWeekStart } from "@/lib/date-utils";
 import type { Database, MainLift, Prescription, ReadinessEntry, SetLog, TrainingDay } from "@/lib/domain";
 import { todayInTaipei } from "@/lib/labels";
+import { unansweredCount } from "@/lib/discussion";
 import { resolveStudentSheetUrl } from "@/lib/student-sheets";
 import {
   LIFT_LABEL,
@@ -41,6 +42,8 @@ export interface CoachStudentSummary {
   rpeBias: number | null;
   e1rmDelta: E1rmDelta[];
   reasons: string[];
+  /** 學生提問後教練還沒回覆的則數 */
+  unanswered: number;
 }
 
 export interface SetPoint {
@@ -111,7 +114,7 @@ function numOrNull(value: number | undefined | null): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 }
 
-function dayComplete(db: Database, day: TrainingDay): boolean {
+export function dayComplete(db: Database, day: TrainingDay): boolean {
   const prescriptions = db.prescriptions.filter((item) => item.dayId === day.id);
   if (prescriptions.length === 0) return false;
   return prescriptions.every((prescription) => {
@@ -252,6 +255,8 @@ function summarizeStudent(db: Database, studentId: string, today: string): Omit<
   if ((weight === "yellow" || weight === "red") && changePct != null) reasons.push(`體重 ${round1(changePct)}%`);
   const newVideos = db.setLogs.filter((set) => set.studentId === studentId && set.video && !(set.video.comments ?? []).some((comment) => comment.role === "coach")).length;
   if (newVideos > 0) reasons.push(`新影片 ${newVideos}`);
+  const unanswered = unansweredCount(db, studentId);
+  if (unanswered > 0) reasons.push(`提問 ${unanswered}`);
 
   return {
     lamp: combineSignals([hrv, sleep, rpe, weight]),
@@ -260,6 +265,7 @@ function summarizeStudent(db: Database, studentId: string, today: string): Omit<
     rpeBias,
     e1rmDelta: e1rmDelta(weeklyBestE1rm(flattenSets(db, studentId)), today),
     reasons,
+    unanswered,
     signals: { hrv, sleep, rpe, weight },
   };
 }
@@ -397,6 +403,7 @@ export function buildCoachBoard(
       rpeBias: summary.rpeBias,
       e1rmDelta: summary.e1rmDelta,
       reasons: summary.reasons,
+      unanswered: summary.unanswered,
     };
   });
   students.sort((a, b) => LAMP_RANK[a.lamp] - LAMP_RANK[b.lamp] || a.name.localeCompare(b.name, "zh-Hant"));

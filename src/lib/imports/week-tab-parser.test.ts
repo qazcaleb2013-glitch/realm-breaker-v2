@@ -137,14 +137,25 @@ describe("本週 empty and unparseable", () => {
     expect(headerOnly.notes.some((note) => note.includes("沒有可排的動作"))).toBe(true);
   });
 
-  it("skips a row whose reps are not reps, and keeps the rest of the day", () => {
+  it("keeps a timed row (1min) instead of skipping it", () => {
     const parsed = parseWeekSchedule([
       ["", "W1", "動作", "組數", "次數", "重量", "Rpe"],
       ["", "1", "高槓深蹲", "3", "5", "180", "8"],
       ["", "", "負重平板撐", "3", "1min", "", ""],
       ["", "", "引體", "3", "8", "", "7"],
     ]);
+    expect(parsed.sessions[0].exercises.map((exercise) => exercise.name)).toEqual(["高槓深蹲", "負重平板撐", "引體"]);
+    expect(parsed.notes.some((note) => note.includes("1min") && note.includes("略過"))).toBe(false);
+  });
+
+  it("skips a row whose reps are not reps, and keeps the rest of the day", () => {
+    const parsed = parseWeekSchedule([
+      ["", "W1", "動作", "組數", "次數", "重量", "Rpe"],
+      ["", "1", "高槓深蹲", "3", "5", "180", "8"],
+      ["", "", "負重平板撐", "3", "看狀況", "", ""],
+      ["", "", "引體", "3", "8", "", "7"],
+    ]);
     expect(parsed.sessions[0].exercises.map((exercise) => exercise.name)).toEqual(["高槓深蹲", "引體"]);
-    expect(parsed.notes.some((note) => note.includes("1min") && note.includes("略過"))).toBe(true);
+    expect(parsed.notes.some((note) => note.includes("看狀況") && note.includes("略過"))).toBe(true);
   });
 });

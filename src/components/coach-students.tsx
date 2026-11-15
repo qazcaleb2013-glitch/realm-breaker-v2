@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api-client";
 import type { CoachNote, StudentSheetLink } from "@/lib/domain";
+import { CANONICAL_HEADER, type ScheduleFormatReport } from "@/lib/schedule-format";
 import { formatTaipeiDateTime } from "@/lib/labels";
 import { SHEETS_SETUP_HINT, WEEK_TAB } from "@/lib/week-tab";
 
@@ -95,6 +96,20 @@ export function CoachStudents() {
     }
   }
 
+  async function convertCsv() {
+    setError(null);
+    try {
+      const result = await api<{ csv: string }>("/api/coach/schedule-format", {
+        method: "POST",
+        body: JSON.stringify({ csv: csvText }),
+      });
+      setCsvText(result.csv);
+      setMessage("已轉成標準格式。確認內容後，貼回試算表的「本週」，或直接按「匯入這份 CSV」。");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "轉換失敗");
+    }
+  }
+
   async function syncAll() {
     setBusy("sync:all");
     setError(null);
@@ -181,7 +196,14 @@ export function CoachStudents() {
         >
           {busy === "sync:all" ? "同步中…" : "同步全部學員的本週"}
         </Button>
+        <a
+          href="/api/coach/schedule-format?template=1"
+          className="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-black/5"
+        >
+          下載標準課表範本
+        </a>
       </div>
+      {data ? <FormatSummary students={data.students} /> : null}
 
       {data && !data.sheetsConfigured ? (
         <p className="rounded-xl bg-brand/10 px-3 py-2.5 text-sm leading-6 ring-1 ring-brand/40">{SHEETS_SETUP_HINT}</p>
@@ -240,6 +262,7 @@ export function CoachStudents() {
                   {student.sheet?.lastError ? (
                     <p className="text-xs text-destructive">{student.sheet.lastError}</p>
                   ) : null}
+                  <FormatBadge format={student.sheet?.format} />
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {student.sheetUrl ? (
@@ -271,6 +294,14 @@ export function CoachStudents() {
                     >
                       {busy === `sync:${student.id}` ? "同步中…" : "同步本週"}
                     </Button>
+                    {student.sheet?.format && !student.sheet.format.canonical ? (
+                      <a
+                        href={`/api/coach/schedule-format?studentId=${encodeURIComponent(student.id)}`}
+                        className="inline-flex h-11 items-center rounded-full border border-border px-4 text-sm font-medium hover:bg-black/5"
+                      >
+                        轉成標準格式
+                      </a>
+                    ) : null}
                     <Button
                       type="button"
                       variant="outline"
@@ -359,9 +390,20 @@ export function CoachStudents() {
                       placeholder={"WEEK 1\nDAY 1\n動作,組數,次數,目標RPE,建議重量"}
                     />
                   </label>
-                  <Button type="submit" className="h-11" disabled={busy !== null || !csvText.trim()}>
-                    {busy === `sync:${student.id}` ? "匯入中…" : "匯入這份 CSV"}
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit" className="h-11" disabled={busy !== null || !csvText.trim()}>
+                      {busy === `sync:${student.id}` ? "匯入中…" : "匯入這份 CSV"}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11"
+                      disabled={busy !== null || !csvText.trim()}
+                      onClick={() => void convertCsv()}
+                    >
+                      轉成標準格式（不匯入）
+                    </Button>
+                  </div>
                 </form>
               ) : null}
               {student.sheet && confirmId === student.id ? (
@@ -597,5 +639,36 @@ function NoteEditor({ studentId, initial }: { studentId: string; initial: string
         </Button>
       </div>
     </div>
+  );
+}
+
+function FormatBadge({ format }: { format: ScheduleFormatReport | undefined }) {
+  if (!format) return <p className="text-xs text-muted-foreground">課表格式：尚未檢查（同步後顯示）</p>;
+  if (format.canonical) {
+    return <p className="text-xs text-success">課表格式：標準格式 · {format.sessions} 堂／{format.exercises} 個動作</p>;
+  }
+  return (
+    <div className="grid gap-0.5 text-xs">
+      <p className="font-medium text-destructive">課表格式：需要整理（{format.issues.length} 項）</p>
+      <ul className="list-disc pl-4 text-muted-foreground">
+        {format.issues.map((issue) => (
+          <li key={issue}>{issue}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function FormatSummary({ students }: { students: Row[] }) {
+  const active = students.filter((student) => student.active && (student.sheet || student.spreadsheetId));
+  const checked = active.filter((student) => student.sheet?.format);
+  const standard = checked.filter((student) => student.sheet?.format?.canonical).length;
+  if (active.length === 0) return null;
+  return (
+    <p className="text-sm leading-6 text-muted-foreground">
+      課表格式：{standard} / {active.length} 位已是標準格式
+      {checked.length < active.length ? `（${active.length - checked.length} 位尚未同步檢查）` : ""}。
+      標準格式是 WEEK n ／ DAY n 分段，每段表頭固定為「{CANONICAL_HEADER.join("、")}」。
+    </p>
   );
 }

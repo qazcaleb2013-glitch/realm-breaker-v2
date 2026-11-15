@@ -10,6 +10,7 @@ import { parseWeekSchedule, selectScheduleWeek } from "@/lib/imports/week-tab-pa
 import { todayInTaipei } from "@/lib/labels";
 import { applyWeekSchedule, type ApplyWeekResult } from "@/lib/week-schedule";
 import { WEEK_TAB, SHEETS_SETUP_HINT } from "@/lib/week-tab";
+import { assessScheduleFormat } from "@/lib/schedule-format";
 import { sheetWritesFor } from "@/lib/sheet-program";
 import { updateDb, viewDb } from "@/lib/store";
 import type { StudentSheetLink } from "@/lib/domain";
@@ -68,6 +69,7 @@ async function remember(
       tab: WEEK_TAB,
       lastSyncedAt: patch.lastSyncedAt === undefined ? current?.lastSyncedAt ?? null : patch.lastSyncedAt,
       lastError: patch.lastError === undefined ? current?.lastError ?? null : patch.lastError,
+      ...(current?.format ? { format: current.format } : {}),
     };
   });
 }
@@ -100,7 +102,9 @@ export async function syncStudentFromSheet(studentId: string, options: SyncWeekO
     throw error;
   }
 
-  const selected = selectScheduleWeek(parseWeekSchedule(rows), options.weekNo);
+  const parsed = parseWeekSchedule(rows);
+  const format = assessScheduleFormat(rows, parsed);
+  const selected = selectScheduleWeek(parsed, options.weekNo);
   // 動作級別：讀「動作」欄的底色（藍＝1、綠＝2、橘＝3）。只有直接讀 Google 時才有；失敗就略過，
   // 畫面會改用動作名稱推測，不影響同步。
   if (csv == null && sheetsConfigured()) {
@@ -134,6 +138,7 @@ export async function syncStudentFromSheet(studentId: string, options: SyncWeekO
           tab: WEEK_TAB,
           lastSyncedAt: new Date().toISOString(),
           lastError: null,
+          format,
         };
         if (!student.spreadsheetId?.trim()) student.spreadsheetId = link.spreadsheetId;
       }

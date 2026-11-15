@@ -1,4 +1,5 @@
 import type { RuleId, VolumeMode } from "@/lib/rules/engine";
+import type { ScheduleFormatReport } from "@/lib/schedule-format";
 
 export type Role = "student" | "coach";
 export type { VolumeMode };
@@ -71,6 +72,8 @@ export interface StudentSheetLink {
   tab: string;
   lastSyncedAt: string | null;
   lastError: string | null;
+  /** 最近一次同步時檢查的課表格式（是否為標準格式、哪裡要整理）。舊資料沒有。 */
+  format?: ScheduleFormatReport;
 }
 
 /** 處方在試算表上的位置（寫回用）。row 從 1 起；欄號從 0 起，-1 表示不寫。 */
@@ -285,6 +288,24 @@ export interface Database {
   articles?: Article[];
   /** 教練手寫的本週重點。空字串就不顯示。 */
   weeklyFocus?: string;
+  /** 學生與教練的問題討論。舊資料檔沒有。 */
+  discussions?: DiscussionMessage[];
+}
+
+/** 問題討論的一則訊息。每位學員一條討論串，可選擇掛在某一堂或某個動作上。 */
+export interface DiscussionMessage {
+  id: string;
+  studentId: string;
+  authorRole: Role;
+  authorName: string;
+  text: string;
+  /** 關聯的某一堂（選填） */
+  dayId?: string | null;
+  /** 關聯的動作名稱（選填） */
+  exercise?: string | null;
+  createdAt: string;
+  /** 對方看過的時間。學生訊息由教練讀取、教練訊息由學生讀取。 */
+  readAt: string | null;
 }
 
 export type ArticleKind = "coach_view" | "plan" | "athlete" | "podcast";
