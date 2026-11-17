@@ -92,7 +92,7 @@ export function ExerciseList({
             {isGroup ? (
               <div className="flex items-center gap-2 px-4 pb-1 pt-3">
                 <h3 className="text-[18px] font-semibold leading-snug">{block.groupName}</h3>
-                <span className="rounded-md bg-black/30 px-1.5 py-0.5 text-[12px]">{TIER_LABEL[tier]}</span>
+                <span className="rounded-md bg-black/10 px-1.5 py-0.5 text-[12px]">{TIER_LABEL[tier]}</span>
               </div>
             ) : null}
             {block.items.map(({ lift, label }, index) => {
@@ -133,7 +133,7 @@ export function ExerciseList({
                     <span className="grid min-w-0 flex-1 gap-1">
                       <span className={`break-words text-[17px] leading-snug ${done ? "text-foreground/80" : "font-semibold"}`}>
                         {isGroup ? label || lift.prescription.exercise : lift.prescription.exercise}
-                        {!isGroup ? <span className="ml-2 rounded-md bg-black/30 px-1.5 py-0.5 align-middle text-[12px] font-normal">{TIER_LABEL[tier]}</span> : null}
+                        {!isGroup ? <span className="ml-2 rounded-md bg-black/10 px-1.5 py-0.5 align-middle text-[12px] font-normal">{TIER_LABEL[tier]}</span> : null}
                       </span>
                       <span className="rb-num text-[14px] text-muted-foreground">{done ? resultText(lift) : planText(lift)}</span>
                       {!done && !open && suggestion ? <span className="rb-num text-[14px] text-muted-foreground">{suggestion}</span> : null}

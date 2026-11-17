@@ -235,7 +235,7 @@ function StudentFocus({
       </div>
       {lift.lastSession ? (
         <p className="mt-3 flex flex-wrap items-center gap-2 text-[14px] text-muted-foreground">
-          <span className="rounded-md bg-black/30 px-2 py-0.5">上次</span>
+          <span className="rounded-md bg-black/10 px-2 py-0.5">上次</span>
           <span className="rb-num text-foreground/90">{formatLastSession(lift.lastSession.sets)}</span>
         </p>
       ) : null}
@@ -411,7 +411,7 @@ function SetRow({
   const [error, setError] = useState<string | null>(null);
   const scheme = lift.prescription.scheme;
   return (
-    <li className={done && !editing ? "rb-row-done flex items-center gap-3 rounded-xl px-3 py-2" : "rounded-xl bg-black/30 px-3 py-2.5"}>
+    <li className={done && !editing ? "rb-row-done flex items-center gap-3 rounded-xl px-3 py-2" : "rounded-xl bg-black/10 px-3 py-2.5"}>
       {editing && onEdit ? (
         <SetEditor
           title={`修改第 ${set.setNo} 組`}

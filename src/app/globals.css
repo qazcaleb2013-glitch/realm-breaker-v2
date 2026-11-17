@@ -132,19 +132,11 @@
   .rb-row-done {
     background: #ebebef;
   }
-  /* 動作級別：一級藍、二級綠、三級橘（對應教練試算表的底色） */
-  .glass-card.rb-tier-1 { background: #a3121d; border-color: #ff4d5a; }
-  .glass-card.rb-tier-2 { background: #14803f; border-color: #3ee07f; }
-  .glass-card.rb-tier-3 { background: #c4550b; border-color: #ff9d3f; }
-  .glass-card.rb-tier-1.rb-card-now,
-  .glass-card.rb-tier-2.rb-card-now,
-  .glass-card.rb-tier-3.rb-card-now { border-color: var(--brand); }
-  .glass-card[class*="rb-tier-"] .text-muted-foreground { color: rgb(255 255 255 / 0.85); }
-  .glass-card[class*="rb-tier-"] .border-white\/10 { border-color: rgb(255 255 255 / 0.25); }
-  .rb-tier-1 .rb-row-done, .rb-tier-2 .rb-row-done, .rb-tier-3 .rb-row-done { background: rgb(0 0 0 / 0.28); }
-  .rb-tier-chip-1 { border-color: #ff4d5a; background: #a3121d; }
-  .rb-tier-chip-2 { border-color: #3ee07f; background: #14803f; }
-  .rb-tier-chip-3 { border-color: #ff9d3f; background: #c4550b; }
+  /* 動作卡片統一用同一種中性底色，不依等級換色；等級只用「一級／二級／三級」文字標籤區分。 */
+  .glass-card[class*="rb-tier-"] .border-white\/10, .glass-card[class*="rb-tier-"] .border-white\/40 { border-color: #dcdce2; }
+  .glass-card[class*="rb-tier-"] .ring-white\/10 { --tw-ring-color: #dcdce2; }
+  .glass-card[class*="rb-tier-"] .bg-white\/\[0\.04\] { background-color: rgb(0 0 0 / 0.04); }
+  .rb-tier-chip-1, .rb-tier-chip-2, .rb-tier-chip-3 { border-color: #dcdce2; background: #ffffff; }
   .accent-text {
     color: var(--brand);
   }
@@ -272,11 +264,6 @@ body:has(.coach-bottom-nav) {
 .hover\:border-white\/50:hover { border-color: rgb(0 0 0 / 0.22); }
 .placeholder\:text-white\/25::placeholder { color: rgb(17 17 17 / 0.25); }
 .text-white { color: #111111; }
-.glass-card[class*="rb-tier-"] .bg-black\/30, .glass-card[class*="rb-tier-"] .bg-black\/40 { background-color: rgb(0 0 0 / 0.3); }
-.glass-card[class*="rb-tier-"] .text-foreground, .glass-card[class*="rb-tier-"] .text-foreground\/80, .glass-card[class*="rb-tier-"] .text-muted-foreground { color: #ffffff; }
 .ring-white\/10 { --tw-ring-color: rgb(0 0 0 / 0.1); }
 .ring-white\/15 { --tw-ring-color: rgb(0 0 0 / 0.15); }
 .ring-white\/20 { --tw-ring-color: rgb(0 0 0 / 0.2); }
-/* 彩色動作卡與級別標籤維持白字 */
-.glass-card[class*="rb-tier-"] { color: #ffffff; }
-.rb-tier-chip-1, .rb-tier-chip-2, .rb-tier-chip-3 { color: #ffffff; }
