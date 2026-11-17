@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CoachBottomNav } from "@/components/coach-nav";
 import { StudentEvaluationPanel } from "@/components/student-evaluation";
 import { DiscussionThread } from "@/components/discussion-thread";
+import { RpeProfilePanel } from "@/components/rpe-profile-panel";
 import { CoachStudentDashboard, CoachStudentList } from "@/components/coach-dashboard";
 import { LiftCard } from "@/components/lift-card";
 import { Button } from "@/components/ui/button";
@@ -135,6 +136,7 @@ export function CoachBoard() {
       <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4" aria-busy={loading || busy}>
         {board?.detail ? <CoachStudentDashboard detail={board.detail} /> : null}
         {board?.detail ? <StudentEvaluationPanel key={`eval-${board.detail.studentId}`} studentId={board.detail.studentId} /> : null}
+        {board?.detail ? <RpeProfilePanel key={`rpe-${board.detail.studentId}`} studentId={board.detail.studentId} /> : null}
         {board?.detail ? <DiscussionThread key={board.detail.studentId} role="coach" studentId={board.detail.studentId} /> : null}
         {error ? (
           <p className="text-sm text-destructive" role="alert">

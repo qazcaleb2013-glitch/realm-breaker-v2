@@ -3,32 +3,52 @@ import type { Prescription, SetLog, TrainingDay } from "@/lib/domain";
 import { pickScheduledDay } from "@/lib/empty-day";
 import { formatKg } from "@/lib/labels";
 import { estimateE1rm, liftFamilyOf } from "@/lib/progress/analytics";
-import { checkRpe, type RirKey } from "@/lib/rpe-check";
+import type { RirKey } from "@/lib/rpe-check";
 
-export type SpeedKey = "fast" | "normal" | "slow" | "grind";
+import {
+  RIR_KEYS,
+  SPEED_KEYS,
+  SPEED_LABEL,
+  checkPersonalRpe,
+  defaultRpeProfile,
+  type LiftRpeProfile,
+  type SpeedKey,
+} from "@/lib/rpe-profile";
 
-export const SPEED_CHOICES: { key: SpeedKey; label: string; rpe: number }[] = [
-  { key: "fast", label: "快", rpe: 7 },
-  { key: "normal", label: "正常", rpe: 8 },
-  { key: "slow", label: "慢", rpe: 9 },
-  { key: "grind", label: "磨", rpe: 10 },
-];
+export type { SpeedKey };
 
-const RIR_KEYS: RirKey[] = ["4+", "2-4", "1", "0"];
+/** 頂組確認的速度選項（標籤）。換算成 RPE 由個人量表決定。 */
+export const SPEED_CHOICES: { key: SpeedKey; label: string; hint: string }[] = SPEED_KEYS.map((key) => ({
+  key,
+  label: SPEED_LABEL[key].short,
+  hint: SPEED_LABEL[key].long,
+}));
 
 export function isRirKey(value: string): value is RirKey {
   return (RIR_KEYS as string[]).includes(value);
 }
 
 export function isSpeedKey(value: string): value is SpeedKey {
-  return SPEED_CHOICES.some((item) => item.key === value);
+  return (SPEED_KEYS as string[]).includes(value);
 }
 
-/** 頂組確認只記速度和保留次數，不改已存的 RPE。 */
-export function reviewTopSet(savedRpe: number, speed: SpeedKey, rir: RirKey) {
-  const speedRpe = SPEED_CHOICES.find((item) => item.key === speed)?.rpe ?? savedRpe;
-  const result = checkRpe(savedRpe, speedRpe, rir);
-  return { speed, rir, consistent: result.consistent, message: result.message, rpe: savedRpe };
+/** 頂組確認只記速度和保留次數，不改已存的 RPE。用這位學員這一項的個人量表判斷。 */
+export function reviewTopSet(
+  savedRpe: number,
+  speed: SpeedKey,
+  rir: RirKey,
+  profile: LiftRpeProfile = defaultRpeProfile("squat"),
+  velocityMs: number | null = null,
+) {
+  const result = checkPersonalRpe(profile, { feel: savedRpe, speed, rir, velocityMs });
+  return {
+    speed,
+    rir,
+    consistent: result.consistent,
+    verdict: result.verdict,
+    message: result.message,
+    rpe: savedRpe,
+  };
 }
 
 export function weekDaysFor(days: TrainingDay[], today: string): TrainingDay[] {

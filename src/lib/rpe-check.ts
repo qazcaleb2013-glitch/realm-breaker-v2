@@ -22,7 +22,7 @@ export const RIR_OPTIONS = [
   { key: "0", label: "0 下", rpe: 10, atMost: false },
 ] as const;
 
-export type RirKey = (typeof RIR_OPTIONS)[number]["key"];
+export type { RirKey } from "@/lib/rpe-profile";
 
 export interface RpeCheckResult {
   /** 最終 RPE（= 體感） */
@@ -32,7 +32,7 @@ export interface RpeCheckResult {
   message: string;
 }
 
-export function checkRpe(feel: number, speedRpe: number, rir: RirKey): RpeCheckResult {
+export function checkRpe(feel: number, speedRpe: number, rir: (typeof RIR_OPTIONS)[number]["key"]): RpeCheckResult {
   const rirOption = RIR_OPTIONS.find((option) => option.key === rir);
   if (!rirOption) throw new Error(`unknown RIR option: ${rir}`);
   const speedOk = Math.abs(feel - speedRpe) < 1;

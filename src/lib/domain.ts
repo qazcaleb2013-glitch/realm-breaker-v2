@@ -1,5 +1,6 @@
 import type { RuleId, VolumeMode } from "@/lib/rules/engine";
 import type { ScheduleFormatReport } from "@/lib/schedule-format";
+import type { LiftRpeProfile, RirKey, RpeVerdict, SpeedKey } from "@/lib/rpe-profile";
 
 export type Role = "student" | "coach";
 export type { VolumeMode };
@@ -59,6 +60,8 @@ export interface Student {
   sheet?: StudentSheetLink;
   /** 教練提醒：顯示在學生課表最上方，直到教練修改或清除 */
   coachNote?: CoachNote;
+  /** 個人 RPE 量表（蹲／推／拉各一份）。沒有就用該動作預設。 */
+  rpeProfiles?: Partial<Record<MainLift, LiftRpeProfile>>;
 }
 
 export interface CoachNote {
@@ -192,12 +195,17 @@ export interface SetLog {
   qualityOk: boolean | null;
   note: string;
   completedAt: string;
-  /** 頂組速度／保留次數確認。不改這一組的 RPE。 */
+  /** 頂組速度／保留次數確認。不改這一組的 RPE（體感優先）。 */
   topCheck?: {
-    speed: "fast" | "normal" | "slow" | "grind";
-    rir: "4+" | "2-4" | "1" | "0";
+    speed: SpeedKey;
+    rir: RirKey;
     consistent: boolean;
     message: string;
+    /** 以下為個人量表版本才有：用哪一項的量表、判斷結果、選填實測速度（m/s）。 */
+    lift?: MainLift;
+    verdict?: RpeVerdict;
+    velocityMs?: number | null;
+    checkedAt?: string;
   };
   /** 頂組影片。沒有上傳就是沒有這個欄位。 */
   video?: {

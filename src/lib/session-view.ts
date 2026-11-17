@@ -1,4 +1,6 @@
 import { addDays, isoWeekStart } from "@/lib/date-utils";
+import { rpeProfileFor } from "@/lib/rpe-calibration";
+import type { LiftRpeProfile } from "@/lib/rpe-profile";
 import { dayOrPlaceholder } from "@/lib/empty-day";
 import type {
   AdjustmentDecision,
@@ -43,6 +45,8 @@ export interface LiftView {
   acceptedEarlyStop: boolean;
   /** 上一次練這個動作的正式組（日期較早的最近一堂）。 */
   lastSession: { date: string; sets: { loadKg: number; reps: number; rpe: number }[] } | null;
+  /** 蹲／推／拉（含變化式）才有：這位學員這一項的個人 RPE 量表。 */
+  rpeProfile: LiftRpeProfile | null;
 }
 
 export interface WeekDayView {
@@ -256,6 +260,7 @@ function buildLift(
     adjustments,
     acceptedEarlyStop,
     lastSession: lastSessionOf(db, day, prescription),
+    rpeProfile: rpeProfileFor(db.students.find((student) => student.id === prescription.studentId), prescription.exercise),
     nextSet: {
       setNo: nextSetNo,
       loadKg: recommendedNextSetLoad(

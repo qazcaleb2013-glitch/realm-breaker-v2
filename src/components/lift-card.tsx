@@ -48,7 +48,7 @@ export function LiftCard({
   onAcceptStop?: (prescriptionId: string) => Promise<unknown>;
   onUndoStop?: (prescriptionId: string) => Promise<unknown>;
   /** 頂組速度／保留次數確認（不改 RPE）。 */
-  onCheck?: (setId: string, speed: SpeedKey, rir: RirKey) => Promise<unknown>;
+  onCheck?: (setId: string, speed: SpeedKey, rir: RirKey, velocityMs: number | null) => Promise<unknown>;
   onApprove?: (key: string) => Promise<unknown>;
   editor?: ReactNode;
 }) {
@@ -200,7 +200,7 @@ function StudentFocus({
   onReject?: (key: string) => Promise<unknown>;
   onAcceptStop?: (prescriptionId: string) => Promise<unknown>;
   onUndoStop?: (prescriptionId: string) => Promise<unknown>;
-  onCheck?: (setId: string, speed: SpeedKey, rir: RirKey) => Promise<unknown>;
+  onCheck?: (setId: string, speed: SpeedKey, rir: RirKey, velocityMs: number | null) => Promise<unknown>;
 }) {
   const prescription = lift.prescription;
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -321,7 +321,7 @@ function StudentFocus({
 
       {onCheck ? (
         <div className="mt-3">
-          <TopSetCheck lift={lift} busy={busy} onCheck={async (id, speed, rir) => void (await onCheck(id, speed, rir))} />
+          <TopSetCheck lift={lift} busy={busy} onCheck={async (id, speed, rir, velocityMs) => void (await onCheck(id, speed, rir, velocityMs))} />
         </div>
       ) : null}
 
@@ -644,6 +644,7 @@ function SetEditor({
           onChange={setRpe}
           onPick={saveOnRpe ? (value) => void save(value) : undefined}
           targetRpe={lift.prescription.targetRpe}
+          profile={lift.rpeProfile}
         />
       </div>
       <button

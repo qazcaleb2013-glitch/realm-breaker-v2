@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { VideoComment } from "@/lib/domain";
 import { formatKg } from "@/lib/labels";
 import type { RirKey } from "@/lib/rpe-check";
+import { RPE_LIFT_LABEL, type FeelLevel, type RpeVerdict } from "@/lib/rpe-profile";
 import { SPEED_CHOICES, type SpeedKey } from "@/lib/schedule-board";
 import type { LiftView } from "@/lib/session-view";
 import { durationMismatch, uploadPlan } from "@/lib/video-frame";
@@ -15,7 +16,14 @@ const RIR: { key: RirKey; label: string }[] = [
   { key: "0", label: "0" },
 ];
 
-/** 主項頂組：速度／保留次數確認（不改 RPE），以及頂組影片上傳。 */
+const VERDICT_STYLE: Record<RpeVerdict, string> = {
+  aligned: "text-done",
+  rir_only: "text-brand",
+  speed_off: "text-destructive",
+  both_off: "text-destructive",
+};
+
+/** 主項頂組：速度／保留次數確認（不改 RPE，體感優先），以及頂組影片上傳。 */
 export function TopSetCheck({
   lift,
   busy,
@@ -23,37 +31,77 @@ export function TopSetCheck({
 }: {
   lift: LiftView;
   busy: boolean;
-  onCheck: (id: string, speed: SpeedKey, rir: RirKey) => Promise<void>;
+  onCheck: (id: string, speed: SpeedKey, rir: RirKey, velocityMs: number | null) => Promise<void>;
 }) {
   const working = lift.sets.filter((set) => set.isWorkingSet && set.loadKg > 0);
   const top = working.reduce<(typeof working)[number] | null>((best, set) => (!best || set.loadKg >= best.loadKg ? set : best), null);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [videoNote, setVideoNote] = useState<string | null>(null);
   const [speed, setSpeed] = useState<SpeedKey | null>(null);
+  const [velocity, setVelocity] = useState("");
   if (!top || !lift.prescription.isMainLift) return null;
+  const profile = lift.rpeProfile;
+  const anchor = profile && top.rpe >= 6 ? profile.feelAnchors[Math.min(10, Math.round(top.rpe)) as FeelLevel] : null;
+  const velocityValue = velocity.trim() ? Number(velocity) : null;
+  const velocityBad = velocityValue != null && !(velocityValue > 0 && velocityValue <= 2);
   return (
     <div className="grid gap-2">
       {!top.topCheck ? (
         <div className="grid gap-2">
-          <p className="text-[12px] text-muted-foreground">頂組確認，不改 RPE {formatKg(top.rpe)}</p>
+          <p className="text-[12px] text-muted-foreground">
+            頂組確認，不改 RPE {formatKg(top.rpe)}
+            {profile ? `（用你的${RPE_LIFT_LABEL[profile.lift]}量表）` : ""}
+          </p>
+          {anchor ? <p className="text-[12px] text-muted-foreground">你記的 {formatKg(top.rpe)}：{anchor}</p> : null}
           <div className="flex flex-wrap gap-2">
             {SPEED_CHOICES.map((item) => (
-              <button key={item.key} type="button" className={`h-9 rounded-full border px-3 text-[12px] ${speed === item.key ? "border-brand text-brand" : "border-[#2a2a2f]"}`} onClick={() => setSpeed(item.key)}>
+              <button
+                key={item.key}
+                type="button"
+                title={item.hint}
+                className={`h-9 rounded-full border px-3 text-[12px] ${speed === item.key ? "border-brand text-brand" : "border-[#2a2a2f]"}`}
+                onClick={() => setSpeed(item.key)}
+              >
                 {item.label}
               </button>
             ))}
           </div>
+          {speed ? <p className="text-[12px] text-muted-foreground">{SPEED_CHOICES.find((item) => item.key === speed)?.hint}</p> : null}
+          {speed && profile?.velocity.at8 != null && profile.velocity.at10 != null ? (
+            <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+              實測速度（選填）
+              <input
+                inputMode="decimal"
+                value={velocity}
+                onChange={(event) => setVelocity(event.target.value)}
+                placeholder="0.45"
+                className="h-9 w-20 rounded-lg border border-border bg-transparent px-2 text-[15px] text-foreground"
+              />
+              m/s
+            </label>
+          ) : null}
+          {velocityBad ? <p className="text-[12px] text-destructive">速度要是 0–2 m/s</p> : null}
           {speed ? (
             <div className="flex flex-wrap gap-2">
               {RIR.map((rir) => (
-                <button key={rir.key} type="button" disabled={busy} className="h-9 rounded-full border border-[#2a2a2f] px-3 text-[12px]" onClick={() => void onCheck(top.id, speed, rir.key)}>
+                <button
+                  key={rir.key}
+                  type="button"
+                  disabled={busy || velocityBad}
+                  className="h-9 rounded-full border border-[#2a2a2f] px-3 text-[12px]"
+                  onClick={() => void onCheck(top.id, speed, rir.key, velocityBad ? null : velocityValue)}
+                >
                   RIR {rir.label}
                 </button>
               ))}
             </div>
           ) : null}
         </div>
-      ) : null}
+      ) : (
+        <p className={`text-[12px] ${VERDICT_STYLE[top.topCheck.verdict ?? (top.topCheck.consistent ? "aligned" : "speed_off")]}`}>
+          頂組確認：{top.topCheck.message}
+        </p>
+      )}
       {dismissed === top.id ? null : (
         <div className="grid gap-2 rounded-xl bg-[#1c1c20] px-3 py-3">
           <p className="text-[15px]">這是今天的頂組，要拍嗎？</p>

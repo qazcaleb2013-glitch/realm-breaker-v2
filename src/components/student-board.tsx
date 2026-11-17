@@ -541,11 +541,11 @@ export function StudentBoard() {
                         }),
                       )
                     }
-                    onCheck={(id, speed, rir) =>
+                    onCheck={(id, speed, rir, velocityMs) =>
                       run(() =>
                         api<TodayPayload>("/api/student/sets/check", {
                           method: "POST",
-                          body: JSON.stringify({ id, speed, rir }),
+                          body: JSON.stringify({ id, speed, rir, velocityMs }),
                         }),
                       )
                     }

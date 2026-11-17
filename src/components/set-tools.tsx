@@ -2,13 +2,20 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { platesPerSide, plateColor } from "@/lib/plates";
+import { FEEL_OPTIONS } from "@/lib/rpe-check";
 import {
-  FEEL_OPTIONS,
-  RIR_OPTIONS,
-  SPEED_OPTIONS,
-  checkRpe,
+  RIR_KEYS,
+  RIR_LABEL,
+  RPE_LIFT_LABEL,
+  SPEED_KEYS,
+  SPEED_LABEL,
+  checkPersonalRpe,
+  defaultRpeProfile,
+  type FeelLevel,
+  type LiftRpeProfile,
   type RirKey,
-} from "@/lib/rpe-check";
+  type SpeedKey,
+} from "@/lib/rpe-profile";
 import { formatKg } from "@/lib/labels";
 
 /** 快速 RPE：3–10 點整數，要半格先按「+0.5」。拿不準時按「不確定」開三維確認。 */
@@ -19,12 +26,15 @@ export function RpePicker({
   onChange,
   onPick,
   targetRpe,
+  profile,
 }: {
   value: string;
   onChange: (rpe: string) => void;
   /** 有給的話，點數字就立刻呼叫（用來「點 RPE 就存這一組」）。 */
   onPick?: (rpe: string) => void;
   targetRpe?: number;
+  /** 這位學員這一項的個人量表（蹲推拉才有）。 */
+  profile?: LiftRpeProfile | null;
 }) {
   const [helperOpen, setHelperOpen] = useState(false);
   const current = Number(value);
@@ -93,8 +103,14 @@ export function RpePicker({
         </button>
         <span>要半格先按 +0.5，再點數字（例：+0.5 → 7 就是 7.5）</span>
       </div>
+      {profile && targetRpe != null && anchorOf(profile, targetRpe) ? (
+        <p className="text-[12px] leading-5 text-muted-foreground">
+          你的{RPE_LIFT_LABEL[profile.lift]} RPE {Math.round(targetRpe)}：{anchorOf(profile, targetRpe)}
+        </p>
+      ) : null}
       {helperOpen ? (
         <RpeHelper
+          profile={profile ?? null}
           onDone={(rpe) => {
             onChange(String(rpe));
             setPlusHalf(rpe % 1 === 0.5);
@@ -106,16 +122,36 @@ export function RpePicker({
   );
 }
 
-/** 三維確認：體感 → 速度 → 次數，依序出現。最終 RPE 以體感為準。 */
-function RpeHelper({ onDone }: { onDone: (rpe: number) => void }) {
+function anchorOf(profile: LiftRpeProfile, rpe: number): string | null {
+  const level = Math.round(rpe);
+  return level >= 6 && level <= 10 ? profile.feelAnchors[level as FeelLevel] : null;
+}
+
+/**
+ * 三維確認：體感 → 速度 → 次數，依序出現。最終 RPE 以體感為準。
+ * 蹲推拉用這位學員這一項的個人量表；其他動作用通用對照。
+ */
+function RpeHelper({ onDone, profile }: { onDone: (rpe: number) => void; profile: LiftRpeProfile | null }) {
+  const scale = profile ?? defaultRpeProfile("squat");
   const [feel, setFeel] = useState<number | null>(null);
-  const [speed, setSpeed] = useState<number | null>(null);
+  const [speed, setSpeed] = useState<SpeedKey | null>(null);
   const [rir, setRir] = useState<RirKey | null>(null);
-  const result = feel != null && speed != null && rir != null ? checkRpe(feel, speed, rir) : null;
+  const result = feel != null && speed != null && rir != null ? checkPersonalRpe(scale, { feel, speed, rir }) : null;
+  const tone =
+    result == null
+      ? ""
+      : result.verdict === "aligned"
+        ? "bg-white text-[#13703a] ring-[#13703a]/40"
+        : result.verdict === "rir_only"
+          ? "bg-white text-brand ring-brand/50"
+          : "bg-white text-destructive ring-destructive";
+  const title = result
+    ? { aligned: "一致", rir_only: "體感與速度一致", speed_off: "速度不一致", both_off: "速度與次數都不一致" }[result.verdict]
+    : "";
 
   return (
     <div className="grid gap-3 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10">
-      <Step no={1} title="主觀體感" hint="不要想次數，憑感覺是 RPE 幾？">
+      <Step no={1} title="主觀體感" hint={profile ? `對照你的${RPE_LIFT_LABEL[profile.lift]}量表` : "不要想次數，憑感覺是 RPE 幾？"}>
         <div role="radiogroup" aria-label="主觀體感" className="grid grid-cols-6 gap-1.5">
           {FEEL_OPTIONS.map((option) => (
             <Choice
@@ -131,23 +167,33 @@ function RpeHelper({ onDone }: { onDone: (rpe: number) => void }) {
             </Choice>
           ))}
         </div>
+        {profile ? (
+          <ul className="mt-2 grid gap-1 text-[12px] leading-5 text-muted-foreground">
+            {([10, 9, 8, 7, 6] as FeelLevel[]).map((level) => (
+              <li key={level} className={feel === level ? "text-foreground" : undefined}>
+                <span className="mr-1.5 tabular-nums">{level}</span>
+                {profile.feelAnchors[level]}
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </Step>
 
       {feel != null ? (
         <Step no={2} title="客觀速度" hint="最後一下的速度">
           <div role="radiogroup" aria-label="最後一下的速度" className="grid gap-1.5">
-            {SPEED_OPTIONS.map((option) => (
+            {SPEED_KEYS.map((key) => (
               <Choice
-                key={option.rpe}
-                selected={speed === option.rpe}
+                key={key}
+                selected={speed === key}
                 align="left"
                 onClick={() => {
-                  setSpeed(option.rpe);
+                  setSpeed(key);
                   setRir(null);
                 }}
               >
-                <span className="mr-2 tabular-nums text-muted-foreground">{option.rpe}</span>
-                {option.label}
+                <span className="mr-2 text-muted-foreground">{SPEED_LABEL[key].short}</span>
+                {SPEED_LABEL[key].long}
               </Choice>
             ))}
           </div>
@@ -155,11 +201,11 @@ function RpeHelper({ onDone }: { onDone: (rpe: number) => void }) {
       ) : null}
 
       {speed != null ? (
-        <Step no={3} title="保留次數" hint="還能再做幾下？">
+        <Step no={3} title="保留次數" hint="還能再做幾下？（參考最弱）">
           <div role="radiogroup" aria-label="保留次數" className="grid grid-cols-4 gap-1.5">
-            {RIR_OPTIONS.map((option) => (
-              <Choice key={option.key} selected={rir === option.key} onClick={() => setRir(option.key)}>
-                {option.label}
+            {RIR_KEYS.map((key) => (
+              <Choice key={key} selected={rir === key} onClick={() => setRir(key)}>
+                {RIR_LABEL[key]}
               </Choice>
             ))}
           </div>
@@ -167,22 +213,17 @@ function RpeHelper({ onDone }: { onDone: (rpe: number) => void }) {
       ) : null}
 
       {result ? (
-        <div
-          className={`rounded-lg p-3 text-[15px] ring-1 ${
-            result.consistent ? "bg-[#15222f] ring-done/50" : "bg-destructive/15 ring-destructive"
-          }`}
-          role="status"
-        >
-          <p className={`font-semibold ${result.consistent ? "text-done" : "text-destructive"}`}>
-            {result.consistent ? "一致" : "RPE 不一致"} · {result.rpe}
+        <div className={`rounded-lg p-3 text-[15px] ring-1 ${tone}`} role="status">
+          <p className="font-semibold">
+            {title} · RPE {result.rpe}
           </p>
-          {result.consistent ? null : <p className="mt-1 text-[12px] text-destructive">{result.message}</p>}
+          {result.verdict === "aligned" ? null : <p className="mt-1 text-[12px]">{result.message}</p>}
           <button
             type="button"
             className="mt-3 h-11 w-full rounded-lg bg-brand text-sm font-semibold text-black"
             onClick={() => onDone(result.rpe)}
           >
-            用 RPE {result.rpe}
+            用 RPE {result.rpe}（以體感為準）
           </button>
         </div>
       ) : null}
