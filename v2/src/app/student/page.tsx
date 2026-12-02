@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
+import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
@@ -116,7 +117,10 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
         <ol className="mt-3 divide-y divide-line text-sm">
           {sets.map((s) => (
             <li key={s.id} className="flex items-center justify-between py-1.5">
-              <span>{s.setNo}. {kg(s.loadKg)} kg × {s.reps}　@{s.rpe}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}</span>
+              <span>
+                {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　@{s.rpe}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}
+                {s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+              </span>
               <button onClick={() => remove(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
             </li>
           ))}
@@ -137,6 +141,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
         <Field label="次數"><input className={inputCls} inputMode="numeric" value={reps} onChange={(e) => setReps(e.target.value)} /></Field>
         <Field label="RPE"><input className={inputCls} inputMode="decimal" value={rpe} onChange={(e) => setRpe(e.target.value)} /></Field>
       </div>
+      <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />
       <div className="mt-2 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={working} onChange={(e) => setWorking(e.target.checked)} />正式組
@@ -177,5 +182,43 @@ function DayNote({ dayId, initial }: { dayId: string; initial: string }) {
         <span className="text-sm text-muted">{msg}</span>
       </div>
     </Card>
+  );
+}
+
+const ZONE_STYLE: Record<Zone, string> = {
+  below: "bg-slate-100 text-slate-600",
+  low: "bg-green-50 text-ok",
+  mid: "bg-amber-50 text-warn",
+  high: "bg-brand-soft text-brand",
+  above: "bg-brand text-white",
+};
+
+/** 已記錄那一組的落點標籤。沒有區間時不顯示。 */
+function ZoneTag({ kg: weight, min, max }: { kg: number; min: number; max: number }) {
+  const pos = rangePosition(weight, min, max);
+  if (!pos) return null;
+  return <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-medium ${ZONE_STYLE[pos.zone]}`}>{pos.label}</span>;
+}
+
+/**
+ * 輸入重量時，即時看這個重量落在教練設的區間哪個位置。
+ * 區間只是參考，低於或超出都能記錄。
+ */
+function RangeMeter({ kg: weight, min, max }: { kg: number; min: number; max: number }) {
+  const pos = rangePosition(weight, min, max);
+  if (!pos) return null;
+  return (
+    <div className="mt-3 rounded-lg bg-bg p-2.5" aria-live="polite">
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-muted">{min}</span>
+        <span className={`rounded px-1.5 py-0.5 font-medium ${ZONE_STYLE[pos.zone]}`}>{kg(weight)} kg · {pos.label}{pos.zone !== "below" && pos.zone !== "above" ? `（${pos.pct}%）` : ""}</span>
+        <span className="text-muted">{max}</span>
+      </div>
+      <div className="relative mt-2 h-2 rounded-full bg-line">
+        <div className="absolute inset-y-0 left-0 rounded-full bg-brand/30" style={{ width: `${pos.pct}%` }} />
+        <div className="absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-brand shadow" style={{ left: `${pos.pct}%` }} />
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] text-muted"><span>低</span><span>中</span><span>高</span></div>
+    </div>
   );
 }
