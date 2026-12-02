@@ -37,7 +37,7 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
       const min = isNum(x.loadMinKg) ? x.loadMinKg : NaN, max = isNum(x.loadMaxKg) ? x.loadMaxKg : NaN;
       if (!(min >= 0) || !(max >= min) || max > 700) return void errors.push(`${where}：重量區間不正確（下限 ≤ 上限，0–700 kg）`);
       const planned = isNum(x.plannedKg) ? x.plannedKg : (min + max) / 2;
-      if (planned < min || planned > max) return void errors.push(`${where}：建議重量要落在區間內`);
+      if (planned < min || planned > max) return void errors.push(`${where}：建議重量 ${planned} kg 不在區間 ${min}～${max} kg 之間，請一併調整區間`);
       const mode = x.volumeMode === "capacity" ? "capacity" : "anchored";
       const extra = mode === "capacity" && isNum(x.maxExtraSets) ? Math.max(0, Math.min(10, Math.floor(x.maxExtraSets))) : 0;
       items.push({

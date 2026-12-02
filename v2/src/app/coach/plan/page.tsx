@@ -115,6 +115,11 @@ function AddDay({ week, existing, onAdd }: { week: string; existing: string[]; o
 
 function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (i: ItemDraft) => void; onRemove: () => void }) {
   const set = <K extends keyof PlanItemInput>(k: K, v: PlanItemInput[K]) => onChange({ ...item, [k]: v });
+  /** 採用建議重量：學員的強度區間跟著整段平移（寬度不變），否則新的重量會跑出區間而存不了。 */
+  const applyWeight = (kgValue: number) => {
+    const delta = kgValue - item.plannedKg;
+    onChange({ ...item, plannedKg: kgValue, loadMinKg: Math.max(0, item.loadMinKg + delta), loadMaxKg: item.loadMaxKg + delta });
+  };
   const n = (k: "sets" | "reps" | "targetRpe" | "loadMinKg" | "loadMaxKg" | "plannedKg" | "maxExtraSets") => (
     <input className={inputCls} inputMode="decimal" value={String(item[k])} onChange={(e) => set(k, Number(e.target.value) || 0)} />
   );
@@ -140,8 +145,8 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
           <p>上週 <b>{item.hint.prev}</b> kg　你的調整區間 {item.hint.step[0]}%～{item.hint.step[1]}%　→ 參考 <b>{item.hint.min}～{item.hint.max}</b> kg</p>
           <div className="mt-1 flex gap-2">
-            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => set("plannedKg", item.hint!.min)}>用 {item.hint.min}</button>
-            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => set("plannedKg", item.hint!.max)}>用 {item.hint.max}</button>
+            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => applyWeight(item.hint!.min)}>用 {item.hint.min}</button>
+            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => applyWeight(item.hint!.max)}>用 {item.hint.max}</button>
           </div>
         </div>
       )}

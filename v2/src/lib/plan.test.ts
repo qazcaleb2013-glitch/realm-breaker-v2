@@ -24,7 +24,9 @@ describe("parsePlan", () => {
     expect(r.errors).toHaveLength(4);
   });
   it("建議重量要在區間內", () => {
-    expect(parsePlan([{ date: WEEK, items: [item({ plannedKg: 200 })] }], WEEK).errors).toHaveLength(1);
+    const r = parsePlan([{ date: WEEK, items: [item({ plannedKg: 200 })] }], WEEK);
+    expect(r.errors).toHaveLength(1);
+    expect(r.errors[0]).toContain("請一併調整區間");
   });
 });
 

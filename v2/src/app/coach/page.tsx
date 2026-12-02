@@ -6,6 +6,7 @@ import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, dayLabel, useRemote } from "@/lib/client";
 import type { Readiness, Video } from "@/lib/types";
 import { CycleOverviewView } from "@/components/cycle-overview";
+import { CycleSheetView } from "@/components/cycle-sheet";
 import { InsightsPanel } from "@/components/insights-panel";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { daysUntilPurge } from "@/lib/video-retention";
@@ -14,7 +15,7 @@ import { daysUntilPurge } from "@/lib/video-retention";
 export default function CoachHome() {
   const { students, reload } = useStudents();
   const [picked, setPicked] = useState("");
-  const [tab, setTab] = useState<"cycle" | "data" | "video">("cycle");
+  const [tab, setTab] = useState<"cycle" | "sheet" | "data" | "video">("cycle");
   if (!students) return <p className="py-10 text-center text-muted">讀取中…</p>;
   const id = picked || students[0]?.id || "";
   const student = students.find((s) => s.id === id);
@@ -30,7 +31,7 @@ export default function CoachHome() {
           </h1>
           {student.email && <p className="-mt-3 text-xs text-muted">登入帳號：{student.email}</p>}
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
-            {([["cycle", "週期"], ["data", "數據"], ["video", "影片"]] as const).map(([k, l]) => (
+            {([["cycle", "週期"], ["sheet", "總表"], ["data", "數據"], ["video", "影片"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>
             ))}
           </div>
@@ -42,6 +43,7 @@ export default function CoachHome() {
             </>
           )}
           {tab === "cycle" && <CycleOverviewView key={`c-${id}`} studentId={id} />}
+          {tab === "sheet" && <CycleSheetView key={`t-${id}`} studentId={id} />}
           {tab === "video" && <Videos key={`v-${id}`} studentId={id} />}
         </>
       )}
