@@ -4,7 +4,7 @@ import { useState } from "react";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
-import type { Adjustment, Thread } from "@/lib/types";
+import type { Adjustment, Readiness, Thread } from "@/lib/types";
 
 type Row = Adjustment & { exercise: string; date: string };
 const STATUS = { open: "待處理", accepted: "學員已採用", rejected: "學員拒絕" } as const;
@@ -23,6 +23,7 @@ export default function CoachHome() {
         <span className="ml-2 text-sm font-normal text-muted">{student.lastActivity ? `最近紀錄 ${student.lastActivity.slice(0, 10)}` : "尚無紀錄"}</span>
       </h1>
       <Note key={`n-${id}`} studentId={id} initial={student.coachNote} />
+      <ReadinessView key={`r-${id}`} studentId={id} />
       <Adjustments key={`a-${id}`} studentId={id} />
       <Discussion key={`d-${id}`} studentId={id} />
     </div>
@@ -99,6 +100,31 @@ function Discussion({ studentId }: { studentId: string }) {
       </ul>
       <textarea className={`${inputCls} mt-2`} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="mt-2 flex items-center gap-3"><Btn onClick={send} disabled={!text.trim()}>回覆</Btn><ErrorList message={error} /></div>
+    </Card>
+  );
+}
+
+function ReadinessView({ studentId }: { studentId: string }) {
+  const { data } = useRemote(() => api<{ readiness: Readiness[] }>(`/api/coach/readiness?studentId=${studentId}`), studentId);
+  const rows = [...(data?.readiness ?? [])].reverse();
+  return (
+    <Card>
+      <h2 className="font-bold">近期狀態</h2>
+      {rows.length === 0 ? <p className="mt-2 text-sm text-muted">還沒有紀錄。</p> : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>體重</th><th>痠痛</th><th>壓力</th><th>心情</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-line">
+                  <td className="py-1">{r.date.slice(5)}</td><td>{r.sleepHours ?? "－"}</td><td>{r.hrv ?? "－"}</td><td>{r.restingHr ?? "－"}</td>
+                  <td>{r.gripKg ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Card>
   );
 }

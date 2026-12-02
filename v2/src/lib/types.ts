@@ -82,15 +82,23 @@ export interface Adjustment {
   coachReply: string;
 }
 
+/**
+ * 每日狀態。客觀數據為主，主觀分數為補充。全部選填，只做紀錄，不自動改重量。
+ * 各欄位單位：睡眠 小時、HRV 毫秒（RMSSD）、靜態心跳 bpm、握力 kg（慣用手）、體重 kg。
+ */
 export interface Readiness {
   id: string;
   studentId: string;
   date: string;
+  sleepHours: number | null;
+  hrv: number | null;
+  restingHr: number | null;
+  gripKg: number | null;
   bodyweightKg: number | null;
-  sleep: number;
-  soreness: number;
-  stress: number;
-  mood: number;
+  /** 主觀 1–5，越高越累／越痠／越有壓力（痠痛、壓力）或越好（心情） */
+  soreness: number | null;
+  stress: number | null;
+  mood: number | null;
 }
 
 export interface Thread {
