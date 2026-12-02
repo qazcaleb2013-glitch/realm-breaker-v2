@@ -17,7 +17,7 @@ interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraf
 interface Progression { stepRangePct: { squat: [number, number]; bench: [number, number]; deadlift: [number, number] } }
 interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number; progression?: Progression }
 const DEFAULT_PROG: Progression = { stepRangePct: { squat: [0, 2.5], bench: [0, 2.5], deadlift: [0, 2.5] } };
-interface Hint { prevMin: number; prevMax: number; step: [number, number]; low: { min: number; max: number }; high: { min: number; max: number } }
+interface Hint { basis: "actual" | "plan"; baseKg: number; topKg: number | null; step: [number, number]; suggested: { min: number; max: number } }
 
 const blank = (): PlanItemInput => ({
   exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, effort: "rir", targetRir: 2, loadMinKg: 0, loadMaxKg: 0,
@@ -202,12 +202,13 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
-          <p>上週區間 <b>{item.hint.prevMin}～{item.hint.prevMax}</b> kg　你的調整 {item.hint.step[0]}%～{item.hint.step[1]}%</p>
-          <div className="mt-1 flex flex-wrap gap-2">
-            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => setRange(item.hint!.low.min, item.hint!.low.max)}>
-              {item.hint.step[0]}% → {item.hint.low.min}～{item.hint.low.max}</button>
-            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => setRange(item.hint!.high.min, item.hint!.high.max)}>
-              {item.hint.step[1]}% → {item.hint.high.min}～{item.hint.high.max}</button>
+          <p>
+            {item.hint.basis === "actual" ? "上週實際平均" : "上週課表區間中點（上週沒有紀錄）"} <b>{item.hint.baseKg}</b> kg
+            {item.hint.topKg ? `（Top set ${item.hint.topKg}）` : ""}　你的調整 {item.hint.step[0]}%～{item.hint.step[1]}%
+          </p>
+          <div className="mt-1">
+            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => setRange(item.hint!.suggested.min, item.hint!.suggested.max)}>
+              套用建議區間 {item.hint.suggested.min}～{item.hint.suggested.max} kg</button>
           </div>
         </div>
       )}
@@ -246,7 +247,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
       {canCopy && (
         <div className="mt-2 rounded-lg bg-brand-soft p-3 text-sm">
           <p className="font-semibold text-brand">第 {cycle!.weekNo} 週：複製上一週</p>
-          <p className="mt-1 text-muted">把上一週的課原樣複製過來，重量區間不會自動變。蹲、臥、硬主項旁邊會顯示「上週區間 × 你設定的百分比」當參考，你自己決定。</p>
+          <p className="mt-1 text-muted">把上一週的課原樣複製過來，重量區間不會自動變。蹲、臥、硬主項旁邊會顯示「上週實際平均重量 × 你設定的百分比」算出的建議區間，要不要套用由你決定。</p>
           <Btn onClick={copyForward} disabled={busy} className="mt-2">{busy ? "複製中…" : "複製上一週"}</Btn>
         </div>
       )}
@@ -324,8 +325,8 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
   return (
     <Card>
       <h2 className="font-bold">{cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
-      <p className="mt-3 text-sm font-semibold">每週調整區間（相對上週重量的 %）</p>
-      <p className="text-xs text-muted">只有你看得到，可以填負數（減載）。複製上一週後，蹲、臥、硬主項旁邊會顯示「上週重量區間 ×（1 + 這個百分比）」當參考，要調多少由你決定。學員只看到你設的重量區間，區間內自己選。</p>
+      <p className="mt-3 text-sm font-semibold">每週調整區間（相對上週實際平均重量的 %）</p>
+      <p className="text-xs text-muted">只有你看得到，可以填負數（減載）。複製上一週後，蹲、臥、硬主項旁邊會顯示「上週實際平均重量 ×（1 + 這個百分比）」當建議區間，要調多少由你決定。學員只看到你設的重量區間，區間內自己選。</p>
       <div className="mt-2 space-y-2">
         {([["蹲舉", "squatLo", "squatHi"], ["臥推", "benchLo", "benchHi"], ["硬舉", "deadLo", "deadHi"]] as const).map(([label, lo, hi]) => (
           <div key={label} className="flex items-center gap-2 text-sm">

@@ -8,7 +8,7 @@ import { sampleDays } from "@/lib/seed";
 import { cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
 import { defaultPlanWeek, programLabel } from "@/lib/program";
-import { normalizeProgression, scaleRange, stepRangeFor } from "@/lib/progression";
+import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/lib/progression";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -31,10 +31,25 @@ export async function GET(req: Request) {
     const cycleHit = cycleWeekOf(db.cycles, studentId, week);
     const progression = normalizeProgression(cycleHit?.cycle.progression);
     const prevWeek = addDays(week, -7);
-    const prevRange = new Map<string, { min: number; max: number }>();
+    // 基準 = 上週實際正式組的平均重量；沒紀錄就用上週課表區間的中點
+    const prevBase = new Map<string, { avg: number | null; top: number | null; planned: number | null }>();
     if (cycleHit && cycleHit.weekNo > 1) {
       const prevDayIds = new Set(db.days.filter((d) => d.studentId === studentId && d.date >= prevWeek && d.date <= addDays(prevWeek, 6)).map((d) => d.id));
-      for (const p of db.prescriptions.filter((x) => prevDayIds.has(x.dayId))) prevRange.set(p.exercise, { min: p.loadMinKg, max: p.loadMaxKg });
+      const prevRx = db.prescriptions.filter((x) => prevDayIds.has(x.dayId));
+      for (const p of prevRx) {
+        const cur = prevBase.get(p.exercise) ?? { avg: null, top: null, planned: null };
+        prevBase.set(p.exercise, { ...cur, planned: p.loadMaxKg > 0 ? midpoint(p.loadMinKg, p.loadMaxKg) : cur.planned });
+      }
+      // 平均要用「所有組」重算，不是各處方平均的平均
+      for (const name of new Set(prevRx.map((p) => p.exercise))) {
+        const ids = new Set(prevRx.filter((p) => p.exercise === name).map((p) => p.id));
+        const loads = db.sets.filter((s) => ids.has(s.prescriptionId) && s.isWorking && s.loadKg > 0).map((s) => s.loadKg);
+        if (loads.length) {
+          const b = prevBase.get(name)!;
+          b.avg = Math.round((loads.reduce((a, c) => a + c, 0) / loads.length) * 100) / 100;
+          b.top = Math.max(...loads);
+        }
+      }
     }
     return days.map((d) => ({
       ...d,
@@ -42,9 +57,10 @@ export async function GET(req: Request) {
         .map((p) => {
           const last = lastVideoFor(db, studentId, p.exercise, d.date);
           const range = stepRangeFor(p.exercise, p.isMain, progression);
-          const prev = prevRange.get(p.exercise);
-          const hint = range && prev
-            ? { prevMin: prev.min, prevMax: prev.max, step: range, low: scaleRange(prev.min, prev.max, range[0]), high: scaleRange(prev.min, prev.max, range[1]) }
+          const prev = prevBase.get(p.exercise);
+          const baseKg = prev ? prev.avg ?? prev.planned : null;
+          const hint = range && prev && baseKg
+            ? { basis: prev.avg !== null ? "actual" as const : "plan" as const, baseKg, topKg: prev.top, step: range, suggested: suggestRange(baseKg, range) }
             : null;
           return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
         }),

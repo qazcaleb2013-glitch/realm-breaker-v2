@@ -43,3 +43,12 @@ describe("normalizeProgression", () => {
     expect(normalizeProgression({ stepRangePct: { squat: [5, 1], bench: [0, 1], deadlift: [0, 1] } })).toEqual(P);
   });
 });
+
+describe("suggestRange（以上週平均為基準）", () => {
+  it("平均 × (1+下限%) ～ 平均 × (1+上限%)，四捨五入到 1.25 kg", async () => {
+    const { suggestRange } = await import("./progression");
+    expect(suggestRange(100, [0, 2.5])).toEqual({ min: 100, max: 102.5 });
+    expect(suggestRange(142.5, [1, 3])).toEqual({ min: 143.75, max: 146.25 });
+    expect(suggestRange(100, [-10, -5])).toEqual({ min: 90, max: 95 });
+  });
+});
