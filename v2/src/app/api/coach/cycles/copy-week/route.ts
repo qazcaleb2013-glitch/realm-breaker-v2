@@ -38,6 +38,7 @@ export async function POST(req: Request) {
       date: addDays(sd.date, 7), title: sd.title, isD2: sd.isD2,
       items: rxOf(sd.id).map((rx) => ({
         exercise: rx.exercise, isMain: rx.isMain, sets: rx.sets, reps: rx.reps, targetRpe: rx.targetRpe,
+        effort: rx.effort ?? "rpe", ...(rx.targetRir !== undefined ? { targetRir: rx.targetRir } : {}),
         loadMinKg: rx.loadMinKg, loadMaxKg: rx.loadMaxKg, plannedKg: rx.plannedKg,
         volumeMode: rx.volumeMode, maxExtraSets: rx.maxExtraSets, note: rx.note,
       })),

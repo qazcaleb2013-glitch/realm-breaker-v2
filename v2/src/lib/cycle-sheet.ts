@@ -10,13 +10,16 @@ import type { Database } from "@/lib/types";
  */
 export interface SheetItem {
   exercise: string; isMain: boolean; sets: number; reps: number; targetRpe: number;
+  /** 強度指標：RPE、RIR、MRS（技術力竭）；輔助項沒有重量區間 */
+  effort: "rpe" | "rir" | "mrs"; targetRir: number | null;
   plannedKg: number; loadMinKg: number; loadMaxKg: number;
 }
 export interface SheetDay { title: string; items: SheetItem[] }
 export interface LiftSummary { topKg: number | null; sets: number; tonnage: number }
 export interface WeekSummary {
   lifts: Record<Lift, LiftSummary>;
-  accessory: { sets: number; tonnage: number };
+  /** 輔助項不設重量，所以容量看「排定組數／次數」與「學員實際記錄的噸位」 */
+  accessory: { sets: number; reps: number; tonnage: number; actualTonnage: number };
   totalTonnage: number;
 }
 export interface SheetWeek { weekNo: number; weekStart: string; days: SheetDay[]; summary: WeekSummary }
@@ -39,7 +42,7 @@ export function mainLiftOf(i: SheetItem): Lift | null {
 
 export function summarize(days: SheetDay[]): WeekSummary {
   const lifts = Object.fromEntries(LIFTS.map((l) => [l, { topKg: null, sets: 0, tonnage: 0 } as LiftSummary])) as Record<Lift, LiftSummary>;
-  const accessory = { sets: 0, tonnage: 0 };
+  const accessory = { sets: 0, reps: 0, tonnage: 0, actualTonnage: 0 };
   for (const d of days) {
     for (const i of d.items) {
       const lift = mainLiftOf(i);
@@ -48,7 +51,7 @@ export function summarize(days: SheetDay[]): WeekSummary {
         l.topKg = l.topKg === null ? i.plannedKg : Math.max(l.topKg, i.plannedKg);
         l.sets += i.sets; l.tonnage += tonnageOf(i);
       } else {
-        accessory.sets += i.sets; accessory.tonnage += tonnageOf(i);
+        accessory.sets += i.sets; accessory.reps += i.sets * i.reps; accessory.tonnage += tonnageOf(i);
       }
     }
   }
@@ -56,6 +59,21 @@ export function summarize(days: SheetDay[]): WeekSummary {
   accessory.tonnage = Math.round(accessory.tonnage);
   const totalTonnage = Math.round(LIFTS.reduce((a, l) => a + lifts[l].tonnage, 0) + accessory.tonnage);
   return { lifts, accessory, totalTonnage };
+}
+
+/** 這週學員實際記錄的輔助項噸位（正式組，重量 × 次數）。 */
+function actualAccessoryTonnage(db: Database, studentId: string, ws: string): number {
+  const end = addDays(ws, 6);
+  let total = 0;
+  for (const s of db.sets) {
+    if (s.studentId !== studentId || !s.isWorking) continue;
+    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
+    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    if (!rx || !day || day.date < ws || day.date > end) continue;
+    if (rx.isMain && liftOf(rx.exercise)) continue; // 主項不算輔助
+    total += s.loadKg * s.reps;
+  }
+  return Math.round(total);
 }
 
 function weekDays(db: Database, studentId: string, ws: string): SheetDay[] {
@@ -66,6 +84,7 @@ function weekDays(db: Database, studentId: string, ws: string): SheetDay[] {
       title: d.title,
       items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order).map((p) => ({
         exercise: p.exercise, isMain: p.isMain, sets: p.sets, reps: p.reps, targetRpe: p.targetRpe,
+        effort: p.effort ?? "rpe", targetRir: p.targetRir ?? null,
         plannedKg: p.plannedKg, loadMinKg: p.loadMinKg, loadMaxKg: p.loadMaxKg,
       })),
     }));
@@ -82,7 +101,9 @@ export function buildCycleSheet(db: Database, studentId: string, today: string):
   const weeks: SheetWeek[] = Array.from({ length: count }, (_, i) => {
     const ws = addDays(first, i * 7);
     const days = weekDays(db, studentId, ws);
-    return { weekNo: i + 1, weekStart: ws, days, summary: summarize(days) };
+    const summary = summarize(days);
+    summary.accessory.actualTonnage = actualAccessoryTonnage(db, studentId, ws);
+    return { weekNo: i + 1, weekStart: ws, days, summary };
   });
 
   const maxDays = Math.max(0, ...weeks.map((w) => w.days.length));

@@ -1,5 +1,5 @@
-import { Shell } from "@/components/shell";
+import { StudentShell } from "@/components/student-shell";
 
 export default function StudentLayout({ children }: LayoutProps<"/student">) {
-  return <Shell role="student">{children}</Shell>;
+  return <StudentShell>{children}</StudentShell>;
 }

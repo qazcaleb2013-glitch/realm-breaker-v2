@@ -47,16 +47,30 @@ describe("summarize", () => {
     expect(w.lifts.squat).toEqual({ topKg: 105, sets: 4, tonnage: 105 * 5 * 4 });
     expect(w.lifts.bench).toEqual({ topKg: 82.5, sets: 5, tonnage: Math.round(82.5 * 3 * 5) });
     expect(w.lifts.deadlift).toEqual({ topKg: null, sets: 0, tonnage: 0 });
-    expect(w.accessory).toEqual({ sets: 7, tonnage: 150 * 10 * 4 + 20 * 8 * 3 });
+    expect(w.accessory).toEqual({ sets: 7, reps: 4 * 10 + 3 * 8, tonnage: 150 * 10 * 4 + 20 * 8 * 3, actualTonnage: 0 });
     expect(w.totalTonnage).toBe(w.lifts.squat.tonnage + w.lifts.bench.tonnage + w.accessory.tonnage);
   });
   it("變化式（羅馬尼亞硬舉）與沒勾主項的動作算輔助", () => {
     const s = summarize([{ title: "x", items: [
-      { exercise: "羅馬尼亞硬舉", isMain: true, sets: 3, reps: 8, targetRpe: 7, plannedKg: 80, loadMinKg: 70, loadMaxKg: 90 },
-      { exercise: "背蹲", isMain: false, sets: 2, reps: 5, targetRpe: 7, plannedKg: 60, loadMinKg: 50, loadMaxKg: 70 },
+      { exercise: "羅馬尼亞硬舉", isMain: true, sets: 3, reps: 8, targetRpe: 7, effort: "rpe", targetRir: null, plannedKg: 80, loadMinKg: 70, loadMaxKg: 90 },
+      { exercise: "背蹲", isMain: false, sets: 2, reps: 5, targetRpe: 7, effort: "rpe", targetRir: null, plannedKg: 60, loadMinKg: 50, loadMaxKg: 70 },
     ] }]);
     expect(s.lifts.deadlift.sets).toBe(0);
     expect(s.lifts.squat.sets).toBe(0);
     expect(s.accessory.sets).toBe(5);
+  });
+});
+
+describe("輔助項實際噸位", () => {
+  it("只算學員實際記錄的正式組（重量 × 次數），主項不算", () => {
+    const db = seed();
+    const rx = db.prescriptions.find((p) => p.exercise === "腿推" && p.dayId === "b1")!;
+    const main = db.prescriptions.find((p) => p.exercise === "背蹲" && p.dayId === "b1")!;
+    const set = (id: string, rxId: string, kg: number, reps: number, working = true) =>
+      db.sets.push({ id, prescriptionId: rxId, studentId: "s", setNo: 1, isWorking: working, loadKg: kg, reps, rpe: 8, note: "", at: "" });
+    set("t1", rx.id, 150, 10); set("t2", rx.id, 150, 10); set("t3", rx.id, 60, 10, false); set("t4", main.id, 105, 5);
+    const w = buildCycleSheet(db, "s", "2026-12-02").weeks[1].summary;
+    expect(w.accessory.actualTonnage).toBe(150 * 10 * 2);
+    expect(buildCycleSheet(db, "s", "2026-12-02").weeks[0].summary.accessory.actualTonnage).toBe(0);
   });
 });

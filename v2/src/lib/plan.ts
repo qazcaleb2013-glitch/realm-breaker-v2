@@ -1,9 +1,11 @@
 import { addDays, isDateKey, weekStart } from "@/lib/dates";
 import { newId } from "@/lib/db";
-import type { Database, Day, Prescription } from "@/lib/types";
+import type { Database, Day, Effort, Prescription } from "@/lib/types";
 
 export interface PlanItemInput {
   exercise: string; isMain: boolean; sets: number; reps: number; targetRpe: number;
+  /** 輔助項才能用 rir／mrs；主項一律 rpe */
+  effort: Effort; targetRir?: number;
   loadMinKg: number; loadMaxKg: number; plannedKg: number;
   volumeMode: "anchored" | "capacity"; maxExtraSets: number; note: string;
 }
@@ -33,15 +35,27 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
       if (!exercise) return void errors.push(`${where}：缺動作名稱`);
       if (!isNum(x.sets) || !Number.isInteger(x.sets) || x.sets < 1 || x.sets > 20) return void errors.push(`${where}：組數需是 1–20 的整數`);
       if (!isNum(x.reps) || !Number.isInteger(x.reps) || x.reps < 1 || x.reps > 100) return void errors.push(`${where}：次數需是 1–100 的整數`);
-      if (!isNum(x.targetRpe) || x.targetRpe < 1 || x.targetRpe > 10) return void errors.push(`${where}：目標 RPE 需在 1–10`);
-      const min = isNum(x.loadMinKg) ? x.loadMinKg : NaN, max = isNum(x.loadMaxKg) ? x.loadMaxKg : NaN;
+      const isMain = x.isMain === true;
+      const effort: Effort = !isMain && (x.effort === "rir" || x.effort === "mrs") ? x.effort : "rpe";
+      let targetRpe = isNum(x.targetRpe) ? x.targetRpe : NaN;
+      let targetRir: number | undefined;
+      if (effort === "rpe") {
+        if (!(targetRpe >= 1 && targetRpe <= 10)) return void errors.push(`${where}：目標 RPE 需在 1–10`);
+      } else if (effort === "rir") {
+        if (!isNum(x.targetRir) || !Number.isInteger(x.targetRir) || x.targetRir < 0 || x.targetRir > 10) return void errors.push(`${where}：目標 RIR 需是 0–10 的整數`);
+        targetRir = x.targetRir; targetRpe = 10 - x.targetRir;
+      } else {
+        targetRpe = 10; // MRS：做到技術力竭
+      }
+      // 輔助項不設重量區間（學員只要記錄）；主項才要區間
+      const min = isNum(x.loadMinKg) ? x.loadMinKg : isMain ? NaN : 0, max = isNum(x.loadMaxKg) ? x.loadMaxKg : isMain ? NaN : 0;
       if (!(min >= 0) || !(max >= min) || max > 700) return void errors.push(`${where}：重量區間不正確（下限 ≤ 上限，0–700 kg）`);
       const planned = isNum(x.plannedKg) ? x.plannedKg : (min + max) / 2;
       if (planned < min || planned > max) return void errors.push(`${where}：建議重量 ${planned} kg 不在區間 ${min}～${max} kg 之間，請一併調整區間`);
       const mode = x.volumeMode === "capacity" ? "capacity" : "anchored";
       const extra = mode === "capacity" && isNum(x.maxExtraSets) ? Math.max(0, Math.min(10, Math.floor(x.maxExtraSets))) : 0;
       items.push({
-        exercise, isMain: x.isMain === true, sets: x.sets, reps: x.reps, targetRpe: x.targetRpe,
+        exercise, isMain, sets: x.sets, reps: x.reps, targetRpe, effort, ...(targetRir !== undefined ? { targetRir } : {}),
         loadMinKg: min, loadMaxKg: max, plannedKg: planned, volumeMode: mode, maxExtraSets: extra,
         note: typeof x.note === "string" ? x.note.trim().slice(0, 300) : "",
       });

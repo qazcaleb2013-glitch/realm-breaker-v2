@@ -50,14 +50,14 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
 }
 
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <section className={`rounded-xl border border-line bg-card p-4 ${className}`}>{children}</section>
+  <section className={`surface rounded-xl border border-line p-4 ${className}`}>{children}</section>
 );
 
 export const Btn = ({ variant = "primary", className = "", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) => (
   <button
     {...p}
     className={`rounded-lg px-4 py-2 text-sm font-medium disabled:opacity-50 ${
-      variant === "primary" ? "bg-brand text-white" : "border border-line bg-card text-ink"
+      variant === "primary" ? "btn-primary text-white" : "border border-line bg-card text-ink"
     } ${className}`}
   />
 );

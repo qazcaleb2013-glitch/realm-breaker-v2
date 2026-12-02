@@ -71,6 +71,9 @@ export interface Day {
   studentNote?: string;
 }
 
+/** 強度指標：RPE、RIR（還能做幾下）、MRS（做到技術力竭）。主項一律用 RPE。 */
+export type Effort = "rpe" | "rir" | "mrs";
+
 export interface Prescription {
   id: string;
   dayId: string;
@@ -81,6 +84,10 @@ export interface Prescription {
   sets: number;
   reps: number;
   targetRpe: number;
+  /** 沒有就是 "rpe"（舊資料） */
+  effort?: Effort;
+  /** effort 是 rir 時的目標（還能做幾下） */
+  targetRir?: number;
   loadMinKg: number;
   loadMaxKg: number;
   plannedKg: number;
@@ -97,7 +104,12 @@ export interface SetLog {
   isWorking: boolean;
   loadKg: number;
   reps: number;
+  /** effort 是 rir 時 = 10 − RIR；mrs 時 = 到達技術力竭 ? 10 : 0 */
   rpe: number;
+  /** 輔助項用 RIR 記錄時才有 */
+  rir?: number | null;
+  /** 輔助項用 MRS 記錄時才有：有沒有做到技術力竭 */
+  mrs?: boolean | null;
   note: string;
   at: string;
 }

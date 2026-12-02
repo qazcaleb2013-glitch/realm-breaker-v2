@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-bg: #f6f6f4;
+  --color-bg: #fafaf8;
   --color-card: #ffffff;
   --color-ink: #1a1a1a;
   --color-muted: #6b6b66;
-  --color-line: #e4e3df;
+  --color-line: #e6e5e0;
   --color-brand: #c8102e;
   --color-brand-soft: #fdecee;
   --color-ok: #1f8a4c;
@@ -16,3 +16,23 @@
 html { background: var(--color-bg); color: var(--color-ink); }
 body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
 input, select, textarea, button { font: inherit; }
+
+/* 團隊標誌：用遮罩上色，任何顏色都不會失真（預設品牌紅） */
+.logo-mask {
+  -webkit-mask: url(/logo-mask.png) center / contain no-repeat;
+  mask: url(/logo-mask.png) center / contain no-repeat;
+  background: var(--logo-color, var(--color-brand));
+  aspect-ratio: 540 / 674;
+  flex: none;
+}
+
+/* 卡片與按鈕：淡淡的漸層與上緣高光，有一點立體感 */
+.surface {
+  background: linear-gradient(#ffffff, #f9f8f5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(20, 20, 20, .05);
+}
+.btn-primary {
+  background: linear-gradient(#d3173a, #bb0e2a);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 1px 2px rgba(120, 0, 20, .25);
+  letter-spacing: .02em;
+}

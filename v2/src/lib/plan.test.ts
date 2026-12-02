@@ -4,7 +4,7 @@ import type { Database } from "./types";
 
 const WEEK = "2026-11-02"; // 週一
 const item = (over: Partial<PlanItemInput> = {}): PlanItemInput => ({
-  exercise: "背蹲", isMain: true, sets: 4, reps: 5, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110,
+  exercise: "背蹲", isMain: true, sets: 4, reps: 5, targetRpe: 8, effort: "rpe", loadMinKg: 100, loadMaxKg: 110,
   plannedKg: 105, volumeMode: "anchored", maxExtraSets: 0, note: "", ...over,
 });
 const emptyDb = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
@@ -27,6 +27,34 @@ describe("parsePlan", () => {
     const r = parsePlan([{ date: WEEK, items: [item({ plannedKg: 200 })] }], WEEK);
     expect(r.errors).toHaveLength(1);
     expect(r.errors[0]).toContain("請一併調整區間");
+  });
+});
+
+describe("輔助項強度指標（RPE／RIR／MRS）", () => {
+  const acc = (over: Record<string, unknown>) => ({ exercise: "腿推", isMain: false, sets: 3, reps: 10, ...over });
+  const one = (it: Record<string, unknown>) => parsePlan([{ date: WEEK, items: [it] }], WEEK);
+
+  it("輔助項不用設重量區間", () => {
+    const r = one(acc({ effort: "rir", targetRir: 2 }));
+    expect(r.errors).toEqual([]);
+    expect(r.days[0].items[0]).toMatchObject({ loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, effort: "rir", targetRir: 2, targetRpe: 8 });
+  });
+  it("RIR 要是 0–10 的整數", () => {
+    expect(one(acc({ effort: "rir", targetRir: 2.5 })).errors).toHaveLength(1);
+    expect(one(acc({ effort: "rir" })).errors).toHaveLength(1);
+  });
+  it("MRS（技術力竭）不需要數字", () => {
+    expect(one(acc({ effort: "mrs" })).days[0].items[0]).toMatchObject({ effort: "mrs", targetRpe: 10 });
+  });
+  it("輔助項仍可用 RPE，必須有 1–10 的目標", () => {
+    expect(one(acc({ effort: "rpe", targetRpe: 7.5 })).errors).toEqual([]);
+    expect(one(acc({ effort: "rpe" })).errors).toHaveLength(1);
+  });
+  it("主項一律用 RPE，而且一定要有重量區間", () => {
+    const r = one({ exercise: "背蹲", isMain: true, sets: 4, reps: 5, targetRpe: 8, effort: "mrs" });
+    expect(r.errors).toHaveLength(1); // 缺區間
+    const ok = one({ exercise: "背蹲", isMain: true, sets: 4, reps: 5, targetRpe: 8, effort: "mrs", loadMinKg: 100, loadMaxKg: 110 });
+    expect(ok.days[0].items[0].effort).toBe("rpe");
   });
 });
 

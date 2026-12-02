@@ -5,6 +5,7 @@ import { isDateKey, todayTaipei } from "@/lib/dates";
 import { fail } from "@/lib/http";
 import { cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
+import { lastTimeFor } from "@/lib/last-time";
 
 export async function GET(req: Request) {
   const gate = await requireRole("student");
@@ -31,6 +32,8 @@ export async function GET(req: Request) {
           const hit = cycleWeekOf(db.cycles, sid, date);
           return hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null;
         })(),
+        /** 每個動作「上一次」做的重量與次數（同動作、日期更早、有記錄的最近一天） */
+        lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, lastTimeFor(db, sid, p.exercise, date)])),
         /** 每個動作：這堂已上傳的影片、上一次訓練的影片 */
         videos: Object.fromEntries(prescriptions.map((p) => {
           const here = db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, date: v.date, note: v.note }));

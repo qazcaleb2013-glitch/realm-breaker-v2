@@ -53,6 +53,11 @@ export function toEvaluateInput(db: Database, rx: Prescription): EvaluateInput {
  * 同一條規則已經有紀錄就更新內容、保留學員的接受／拒絕；規則不再成立的未處理建議移除。
  */
 export function syncAdjustments(db: Database, rx: Prescription, now = new Date()): Adjustment[] {
+  // RIR／MRS 的輔助項只要紀錄，不套用依 RPE 設計的規則
+  if ((rx.effort ?? "rpe") !== "rpe") {
+    db.adjustments = db.adjustments.filter((a) => a.prescriptionId !== rx.id);
+    return [];
+  }
   const drafts: AdjustmentDraft[] = evaluateSession(toEvaluateInput(db, rx));
   const existing = db.adjustments.filter((a) => a.prescriptionId === rx.id);
   const keep = new Set<string>();

@@ -5,6 +5,8 @@ import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
+import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
+import type { PastSet, ReviewDay } from "@/lib/last-time";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
 interface DayData {
@@ -17,6 +19,7 @@ interface DayData {
   weekDates: { date: string; title: string }[];
   cycle: { name: string; weekNo: number; weeks: number } | null;
   videos: Record<string, RxVideos>;
+  lastTime: Record<string, { date: string; sets: PastSet[] } | null>;
 }
 
 interface VideoRef { id: string; date: string; note: string }
@@ -34,6 +37,7 @@ export default function StudentToday() {
   return (
     <div className="space-y-4 pb-6">
       <DatePicker data={data} onPick={setDate} />
+      <ReviewLastWeek date={data.date} />
       {data.coachNote && (
         <Card className="border-brand/30 bg-brand-soft text-sm">
           <b className="text-brand">教練提醒　</b>{data.coachNote}
@@ -52,6 +56,7 @@ export default function StudentToday() {
               sets={data.sets.filter((s) => s.prescriptionId === rx.id)}
               adjustments={data.adjustments.filter((a) => a.prescriptionId === rx.id)}
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
+              lastTime={data.lastTime?.[rx.id] ?? null}
               reload={reload} />
           ))}
           <DayNote key={data.day.id} dayId={data.day.id} initial={data.day.studentNote ?? ""} />
@@ -76,11 +81,18 @@ function DatePicker({ data, onPick }: { data: DayData; onPick: (d: string) => vo
   );
 }
 
-function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; reload: () => void }) {
+function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; sets: PastSet[] } | null; reload: () => void }) {
+  const effort = rx.effort ?? "rpe";
+  const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
   const last = sets[sets.length - 1];
-  const [load, setLoad] = useState(String(last?.loadKg ?? rx.plannedKg));
+  const lastPast = lastTime?.sets[lastTime.sets.length - 1];
+  // 重量預設值：這堂最後一組 → 上次最後一組 → 主項的區間中點（輔助項沒有建議重量，留空由學員填）
+  const startKg = last?.loadKg ?? lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null);
+  const [load, setLoad] = useState(startKg === null ? "" : String(startKg));
   const [reps, setReps] = useState(String(last?.reps ?? rx.reps));
   const [rpe, setRpe] = useState(String(last?.rpe ?? rx.targetRpe));
+  const [rir, setRir] = useState(String(last?.rir ?? rx.targetRir ?? 2));
+  const [mrs, setMrs] = useState<boolean>(last?.mrs ?? true);
   const [working, setWorking] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -90,8 +102,10 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
 
   async function add() {
     setBusy(true); setError("");
+    const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working };
+    const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
     try {
-      await api("/api/student/sets", { body: { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), rpe: Number(rpe), isWorking: working } });
+      await api("/api/student/sets", { body });
       await reload();
     } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
     setBusy(false);
@@ -108,18 +122,26 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
         <span className={`text-sm font-medium ${done >= need ? "text-ok" : "text-muted"}`}>{done}/{need} 組</span>
       </div>
       <p className="text-sm text-muted">
-        {rx.sets}×{rx.reps}　目標 RPE {rx.targetRpe}　重量區間 {kg(rx.loadMinKg)}–{kg(rx.loadMaxKg)} kg
+        {rx.sets}×{rx.reps}　{targetLabel(effort, rx.targetRpe, rx.targetRir)}
+        {hasRange ? `　重量區間 ${kg(rx.loadMinKg)}–${kg(rx.loadMaxKg)} kg` : ""}
         {rx.volumeMode === "capacity" && rx.maxExtraSets > 0 ? `　可加 ${rx.maxExtraSets} 組` : ""}
       </p>
       {rx.note && <p className="mt-1 text-sm">{rx.note}</p>}
+
+      {lastTime && (
+        <div className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs">
+          <p className="font-medium text-muted">上次（{lastTime.date.slice(5).replace("-", "/")}）做的</p>
+          <p className="mt-0.5 leading-relaxed">{lastTime.sets.filter((x) => x.isWorking).map((x) => pastSetLabel(effort, x)).join("　／　") || "只有熱身組"}</p>
+        </div>
+      )}
 
       {sets.length > 0 && (
         <ol className="mt-3 divide-y divide-line text-sm">
           {sets.map((s) => (
             <li key={s.id} className="flex items-center justify-between py-1.5">
               <span>
-                {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　@{s.rpe}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}
-                {s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+                {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}
+                {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
               </span>
               <button onClick={() => remove(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
             </li>
@@ -137,11 +159,22 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
       ))}
 
       <div className="mt-3 grid grid-cols-3 gap-2">
-        <Field label="重量 kg"><input className={inputCls} inputMode="decimal" value={load} onChange={(e) => setLoad(e.target.value)} /></Field>
+        <Field label="重量 kg"><input className={inputCls} inputMode="decimal" placeholder="自己選" value={load} onChange={(e) => setLoad(e.target.value)} /></Field>
         <Field label="次數"><input className={inputCls} inputMode="numeric" value={reps} onChange={(e) => setReps(e.target.value)} /></Field>
-        <Field label="RPE"><input className={inputCls} inputMode="decimal" value={rpe} onChange={(e) => setRpe(e.target.value)} /></Field>
+        {effort === "rpe" && <Field label="RPE"><input className={inputCls} inputMode="decimal" value={rpe} onChange={(e) => setRpe(e.target.value)} /></Field>}
+        {effort === "rir" && <Field label="RIR（還能做幾下）"><input className={inputCls} inputMode="numeric" value={rir} onChange={(e) => setRir(e.target.value)} /></Field>}
+        {effort === "mrs" && (
+          <Field label="技術力竭？">
+            <div className="flex gap-1">
+              {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
+                <button key={l} type="button" onClick={() => setMrs(v)}
+                  className={`flex-1 rounded-lg border px-2 py-2 text-sm ${mrs === v ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>{l}</button>
+              ))}
+            </div>
+          </Field>
+        )}
       </div>
-      <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />
+      {hasRange && <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />}
       <div className="mt-2 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={working} onChange={(e) => setWorking(e.target.checked)} />正式組
@@ -156,6 +189,46 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
         <VideoUploader prescriptionId={rx.id} onDone={reload} label="上傳這個動作的影片" />
       </div>
     </Card>
+  );
+}
+
+/** 回顧上週課表：點開才讀取，唯讀。 */
+function ReviewLastWeek({ date }: { date: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button onClick={() => setOpen(!open)} className="w-full rounded-xl border border-line bg-card px-4 py-2.5 text-left text-sm font-medium">
+        {open ? "▾ 收起上週課表" : "▸ 回顧上週課表"}
+      </button>
+      {open && <ReviewBody key={date} date={date} />}
+    </div>
+  );
+}
+
+function ReviewBody({ date }: { date: string }) {
+  const { data, error } = useRemote(() => api<{ weekStart: string; days: ReviewDay[] }>(`/api/student/review?date=${date}`), `review|${date}`);
+  if (!data) return <p className="py-4 text-center text-sm text-muted">{error || "讀取中…"}</p>;
+  if (data.days.length === 0) return <Card className="mt-2 text-sm text-muted">上週（{data.weekStart.slice(5).replace("-", "/")} 起）沒有課表。</Card>;
+  return (
+    <div className="mt-2 space-y-3">
+      {data.days.map((d) => (
+        <Card key={d.date}>
+          <p className="text-sm font-bold">{dayLabel(d.date)}　<span className="font-normal text-muted">{d.title}</span></p>
+          <ul className="mt-2 space-y-2.5">
+            {d.items.map((it) => (
+              <li key={it.exercise} className="text-sm">
+                <p><b className={it.isMain ? "text-brand" : ""}>{it.exercise}</b>
+                  <span className="ml-2 text-xs text-muted">{it.sets}×{it.reps}　{targetLabel(it.effort, it.targetRpe, it.targetRir)}{it.loadMaxKg > it.loadMinKg ? `　區間 ${kg(it.loadMinKg)}–${kg(it.loadMaxKg)} kg` : ""}</span></p>
+                <p className="mt-0.5 text-xs leading-relaxed">
+                  {it.logged.length ? it.logged.map((x, i) => <span key={i} className="mr-3 whitespace-nowrap">{x.isWorking ? "" : "熱身 "}{pastSetLabel(it.effort, x)}</span>) : <span className="text-muted">沒有記錄</span>}
+                </p>
+              </li>
+            ))}
+          </ul>
+          {d.note && <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs"><b>訓練筆記　</b>{d.note}</p>}
+        </Card>
+      ))}
+    </div>
   );
 }
 

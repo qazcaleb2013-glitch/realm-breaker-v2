@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Btn, ErrorList, Field, inputCls } from "@/components/shell";
+import { Logo } from "@/components/student-shell";
 import { api, ApiError } from "@/lib/client";
 
 export default function LoginPage() {
@@ -25,9 +26,11 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-6">
-      <div>
-        <h1 className="text-3xl font-bold text-brand">力量訓練紀錄</h1>
-        <p className="mt-1 text-sm text-muted">今日課表、每組紀錄、教練回饋。</p>
+      <div className="flex flex-col items-center text-center">
+        <Logo className="w-36" />
+        <h1 className="mt-3 text-2xl font-bold tracking-wide">力量訓練紀錄</h1>
+        <p className="text-[11px] tracking-[0.25em] text-muted">REALM BREAKER</p>
+        <p className="mt-3 text-sm text-muted">今日課表、每組紀錄、教練回饋。</p>
       </div>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email"><input className={inputCls} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>

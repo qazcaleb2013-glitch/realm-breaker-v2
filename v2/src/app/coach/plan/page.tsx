@@ -18,7 +18,7 @@ const DEFAULT_PROG: Progression = { stepRangePct: { squat: [0, 2.5], bench: [0, 
 interface Hint { prevMin: number; prevMax: number; step: [number, number]; low: { min: number; max: number }; high: { min: number; max: number } }
 
 const blank = (): PlanItemInput => ({
-  exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, loadMinKg: 0, loadMaxKg: 0,
+  exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, effort: "rir", targetRir: 2, loadMinKg: 0, loadMaxKg: 0,
   plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "",
 });
 
@@ -117,38 +117,74 @@ function AddDay({ week, existing, onAdd }: { week: string; existing: string[]; o
 
 function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (i: ItemDraft) => void; onRemove: () => void }) {
   const set = <K extends keyof PlanItemInput>(k: K, v: PlanItemInput[K]) => onChange({ ...item, [k]: v });
-  /** 重量區間：教練只設定下限～上限；系統內部用中點當預設起始重量。 */
+  /** 重量區間：教練只設定下限～上限；系統內部用中點當預設起始重量。只有主項才有。 */
   const setRange = (lo: number, hi: number) =>
     onChange({ ...item, loadMinKg: lo, loadMaxKg: hi, plannedKg: Math.round(((lo + hi) / 2) / 1.25) * 1.25 });
-  const n = (k: "sets" | "reps" | "targetRpe" | "maxExtraSets") => (
+  const n = (k: "sets" | "reps" | "maxExtraSets") => (
     <input className={inputCls} inputMode="decimal" value={String(item[k])} onChange={(e) => set(k, Number(e.target.value) || 0)} />
   );
   const cell = (label: string, node: React.ReactNode) => <label className="block text-[11px] text-muted">{label}{node}</label>;
+
+  /** 勾選／取消主項：主項一律 RPE 並要設重量區間；輔助項不設區間，改用 RPE／RIR／MRS。 */
+  const toggleMain = (main: boolean) =>
+    onChange(main
+      ? { ...item, isMain: true, effort: "rpe", targetRir: undefined, targetRpe: item.targetRpe >= 1 && item.targetRpe <= 10 ? item.targetRpe : 7.5 }
+      : { ...item, isMain: false, loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, hint: null });
+  const setEffort = (effort: "rpe" | "rir" | "mrs") =>
+    onChange({
+      ...item, effort,
+      targetRir: effort === "rir" ? (item.targetRir ?? 2) : undefined,
+      targetRpe: effort === "rpe" ? (item.targetRpe >= 1 && item.targetRpe <= 10 && item.effort === "rpe" ? item.targetRpe : 7.5) : effort === "rir" ? 10 - (item.targetRir ?? 2) : 10,
+    });
+  const setRir = (v: number) => onChange({ ...item, targetRir: v, targetRpe: 10 - v });
+
   return (
     <div className="rounded-lg bg-bg p-3">
       <div className="flex items-center gap-2">
         <input className={inputCls} placeholder="動作名稱" value={item.exercise} disabled={item.logged} onChange={(e) => set("exercise", e.target.value)} />
-        <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={item.isMain} onChange={(e) => set("isMain", e.target.checked)} />主項</label>
+        <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={item.isMain} onChange={(e) => toggleMain(e.target.checked)} />主項</label>
         {item.logged ? <span className="shrink-0 text-xs text-muted">已有紀錄</span> : <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>移除</button>}
       </div>
-      <div className="mt-2 grid grid-cols-4 gap-2">
-        {cell("組數", n("sets"))}{cell("次數", n("reps"))}{cell("目標RPE", n("targetRpe"))}{cell("最多加組", n("maxExtraSets"))}
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        {cell("重量區間 下限 kg", (
-          <input className={inputCls} inputMode="decimal" value={String(item.loadMinKg)} onChange={(e) => setRange(Number(e.target.value) || 0, item.loadMaxKg)} />))}
-        {cell("重量區間 上限 kg", (
-          <input className={inputCls} inputMode="decimal" value={String(item.loadMaxKg)} onChange={(e) => setRange(item.loadMinKg, Number(e.target.value) || 0)} />))}
-      </div>
-      <div className="mt-2">
-        {cell("模式", (
-          <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity")}>
-            <option value="anchored">組數固定</option><option value="capacity">容量（可加組）</option>
-          </select>))}
-      </div>
-      <p className="mt-1 text-[11px] text-muted">學員在這個區間內自己選重量，不用另外填建議重量。</p>
+
+      <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets"))}{cell("次數", n("reps"))}</div>
+
+      {item.isMain ? (
+        <>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {cell("目標 RPE", <input className={inputCls} inputMode="decimal" value={String(item.targetRpe)} onChange={(e) => set("targetRpe", Number(e.target.value) || 0)} />)}
+            {cell("最多加組", n("maxExtraSets"))}
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {cell("重量區間 下限 kg", (
+              <input className={inputCls} inputMode="decimal" value={String(item.loadMinKg)} onChange={(e) => setRange(Number(e.target.value) || 0, item.loadMaxKg)} />))}
+            {cell("重量區間 上限 kg", (
+              <input className={inputCls} inputMode="decimal" value={String(item.loadMaxKg)} onChange={(e) => setRange(item.loadMinKg, Number(e.target.value) || 0)} />))}
+          </div>
+          <div className="mt-2">
+            {cell("模式", (
+              <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity")}>
+                <option value="anchored">組數固定</option><option value="capacity">容量（可加組）</option>
+              </select>))}
+          </div>
+          <p className="mt-1 text-[11px] text-muted">學員在這個區間內自己選重量。</p>
+        </>
+      ) : (
+        <>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {cell("強度指標", (
+              <select className={inputCls} value={item.effort} onChange={(e) => setEffort(e.target.value as "rpe" | "rir" | "mrs")}>
+                <option value="rpe">RPE</option><option value="rir">RIR（還能做幾下）</option><option value="mrs">MRS（做到技術力竭）</option>
+              </select>))}
+            {item.effort === "rpe" && cell("目標 RPE", <input className={inputCls} inputMode="decimal" value={String(item.targetRpe)} onChange={(e) => set("targetRpe", Number(e.target.value) || 0)} />)}
+            {item.effort === "rir" && cell("目標 RIR", <input className={inputCls} inputMode="numeric" value={String(item.targetRir ?? 2)} onChange={(e) => setRir(Math.max(0, Math.min(10, Math.floor(Number(e.target.value) || 0))))} />)}
+            {item.effort === "mrs" && <div className="flex items-end pb-2 text-xs text-muted">每組做到技術力竭</div>}
+          </div>
+          <p className="mt-1 text-[11px] text-muted">輔助項不設重量，學員自己選，只要記錄就好。</p>
+        </>
+      )}
+
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
-      {item.hint && (
+      {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
           <p>上週區間 <b>{item.hint.prevMin}～{item.hint.prevMax}</b> kg　你的調整 {item.hint.step[0]}%～{item.hint.step[1]}%</p>
           <div className="mt-1 flex flex-wrap gap-2">

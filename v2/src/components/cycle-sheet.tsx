@@ -29,7 +29,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
   const trend = weeks.map((w) => ({
     label: `W${w.weekNo}`,
     squat: w.summary.lifts.squat.topKg, bench: w.summary.lifts.bench.topKg, deadlift: w.summary.lifts.deadlift.topKg,
-    accTonnage: w.summary.accessory.tonnage, accSets: w.summary.accessory.sets,
+    accTonnage: w.summary.accessory.actualTonnage, accSets: w.summary.accessory.sets, accReps: w.summary.accessory.reps,
   }));
   // 相對第 1 個有數字的那週的 %，讓三項（重量差很多）可以放在一起比推進幅度
   const base = Object.fromEntries(LIFTS.map((l) => [l, trend.find((t) => t[l] !== null)?.[l] ?? null])) as Record<Lift, number | null>;
@@ -92,7 +92,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-muted">格子：重量區間 kg／組×次 @RPE。▲▼ 是和上一週的區間中點相比，＋組／－組是組數變化。點週次可以看右下方對比。要修改請到「排課」。</p>
+        <p className="mt-2 text-[11px] text-muted">格子：重量區間 kg／組×次 與強度（@RPE、RIR 或 MRS）。輔助項沒有重量區間。▲▼ 是和上一週的區間中點相比，＋組／－組是組數變化。點週次可以看右下方對比。要修改請到「排課」。</p>
       </Card>
 
       <Card>
@@ -112,11 +112,11 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
                 );
               })}
               <tr className="border-t border-line text-muted">
-                <td className="py-1.5">輔助合計</td><td>—</td><td>{selWeek.summary.accessory.sets || "－"}</td>
-                <td>{selWeek.summary.accessory.tonnage ? selWeek.summary.accessory.tonnage.toLocaleString() : "－"}</td>
+                <td className="py-1.5">輔助（實際）</td><td>—</td><td>{selWeek.summary.accessory.sets || "－"}</td>
+                <td>{selWeek.summary.accessory.actualTonnage ? selWeek.summary.accessory.actualTonnage.toLocaleString() : "－"}</td>
               </tr>
               <tr className="border-t border-line font-semibold">
-                <td className="py-1.5">全部</td><td>—</td><td>—</td><td>{selWeek.summary.totalTonnage ? selWeek.summary.totalTonnage.toLocaleString() : "－"}</td>
+                <td className="py-1.5">主項噸位</td><td>—</td><td>—</td><td>{(selWeek.summary.lifts.squat.tonnage + selWeek.summary.lifts.bench.tonnage + selWeek.summary.lifts.deadlift.tonnage).toLocaleString()}</td>
               </tr>
             </tbody>
           </table>
@@ -146,7 +146,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
 
       <Card>
         <h2 className="font-bold">輔助項整體容量趨勢</h2>
-        <p className="text-xs text-muted">每週輔助動作排定的噸位（區間中點 × 次數 × 組數，徒手動作不計）。</p>
+        <p className="text-xs text-muted">輔助項不設重量，所以用學員每週實際記錄的噸位（重量 × 次數，正式組）。下方是每週排定的輔助總組數與總次數。</p>
         <div className="mt-2 h-48">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={trend} margin={{ left: -10, right: 8, top: 6 }}>
@@ -154,11 +154,11 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
               <XAxis dataKey="label" fontSize={11} />
               <YAxis fontSize={11} />
               <Tooltip />
-              <Bar dataKey="accTonnage" name="輔助噸位 kg" fill="#c8102e" radius={[3, 3, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="accTonnage" name="輔助實際噸位 kg" fill="#c8102e" radius={[3, 3, 0, 0]} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-1 text-[11px] text-muted">輔助總組數：{trend.map((t) => `${t.label} ${t.accSets}`).join("　")}</p>
+        <p className="mt-1 text-[11px] text-muted">排定總組數×次數：{trend.map((t) => `${t.label} ${t.accSets}組/${t.accReps}下`).join("　")}</p>
       </Card>
     </div>
   );
@@ -178,7 +178,7 @@ function Cell({ item, prev, current, main }: { item?: SheetItem; prev?: SheetIte
   return (
     <td className={base}>
       {item.loadMaxKg > 0 && <b className={main ? "text-brand" : ""}>{item.loadMinKg === item.loadMaxKg ? kg(item.loadMaxKg) : `${kg(item.loadMinKg)}–${kg(item.loadMaxKg)}`}</b>}
-      <div className="text-muted">{item.sets}×{item.reps} @{item.targetRpe}</div>
+      <div className="text-muted">{item.sets}×{item.reps} {item.effort === "rir" ? `RIR ${item.targetRir ?? ""}` : item.effort === "mrs" ? "MRS" : `@${item.targetRpe}`}</div>
       {mark && <div className={`text-[10px] font-semibold ${markColor}`}>{mark}</div>}
     </td>
   );
