@@ -25,23 +25,18 @@ export function cycleWeekOf(cycles: Cycle[], studentId: string, date: string): {
 /** 驗證週期輸入。開始日會對齊到週一。 */
 function parseProgression(raw: unknown): { value?: Progression; error?: string } {
   if (raw === undefined || raw === null) return { value: DEFAULT_PROGRESSION };
-  const o = raw as Record<string, unknown>;
-  const step = (o.stepKg ?? {}) as Record<string, unknown>;
-  const num = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+  const r = ((raw as Record<string, unknown>).stepRangeKg ?? {}) as Record<string, unknown>;
+  const out = {} as Progression["stepRangeKg"];
   for (const k of ["squat", "bench", "deadlift"] as const) {
-    if (!num(step[k], 0, 20)) return { error: "每週加重需在 0–20 kg" };
+    const v = r[k];
+    if (!Array.isArray(v) || v.length !== 2) return { error: "推進區間格式不正確" };
+    const [lo, hi] = v;
+    if (typeof lo !== "number" || typeof hi !== "number" || !Number.isFinite(lo) || !Number.isFinite(hi)) return { error: "推進區間需要是數字" };
+    if (lo < 0 || hi > 20) return { error: "每週加重需在 0–20 kg" };
+    if (lo > hi) return { error: "推進區間的下限不能大於上限" };
+    out[k] = [lo, hi];
   }
-  if (!num(o.deloadEvery, 0, 12) || !Number.isInteger(o.deloadEvery)) return { error: "減載間隔需是 0–12 週" };
-  if (!num(o.deloadPct, 50, 100)) return { error: "減載比例需在 50–100%" };
-  if (!num(o.accessoryExtraSetFromWeek, 0, MAX_CYCLE_WEEKS) || !Number.isInteger(o.accessoryExtraSetFromWeek)) return { error: "輔助加組週需是 0–26" };
-  return {
-    value: {
-      stepKg: { squat: step.squat as number, bench: step.bench as number, deadlift: step.deadlift as number },
-      deloadEvery: o.deloadEvery as number,
-      deloadPct: o.deloadPct as number,
-      accessoryExtraSetFromWeek: o.accessoryExtraSetFromWeek as number,
-    },
-  };
+  return { value: { stepRangeKg: out } };
 }
 
 export function parseCycle(body: Record<string, unknown>): { value?: { name: string; startWeek: string; weeks: number; progression: Progression }; error?: string } {

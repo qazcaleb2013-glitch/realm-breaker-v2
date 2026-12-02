@@ -7,6 +7,7 @@ import { applyPlan, parsePlan } from "@/lib/plan";
 import { sampleDays } from "@/lib/seed";
 import { cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
+import { normalizeProgression, stepRangeFor, suggestedRange } from "@/lib/progression";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -25,12 +26,24 @@ export async function GET(req: Request) {
   const data = await readDb((db) => {
     const days = db.days.filter((d) => d.studentId === studentId && d.date >= week && d.date <= addDays(week, 6))
       .sort((a, b) => a.date.localeCompare(b.date));
+    // 上一週各動作的建議重量，用來算「建議區間」（只在這週屬於某個週期、且不是第 1 週時才有）
+    const cycleHit = cycleWeekOf(db.cycles, studentId, week);
+    const progression = normalizeProgression(cycleHit?.cycle.progression);
+    const prevWeek = addDays(week, -7);
+    const prevKg = new Map<string, number>();
+    if (cycleHit && cycleHit.weekNo > 1) {
+      const prevDayIds = new Set(db.days.filter((d) => d.studentId === studentId && d.date >= prevWeek && d.date <= addDays(prevWeek, 6)).map((d) => d.id));
+      for (const p of db.prescriptions.filter((x) => prevDayIds.has(x.dayId))) prevKg.set(p.exercise, p.plannedKg);
+    }
     return days.map((d) => ({
       ...d,
       items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order)
         .map((p) => {
           const last = lastVideoFor(db, studentId, p.exercise, d.date);
-          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, date: last.date } : null };
+          const range = stepRangeFor(p.exercise, p.isMain, progression);
+          const prev = prevKg.get(p.exercise);
+          const hint = range && prev !== undefined ? { prev, step: range, ...suggestedRange(prev, range) } : null;
+          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, date: last.date } : null, hint };
         }),
     }));
   });

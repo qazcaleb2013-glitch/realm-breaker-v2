@@ -9,14 +9,12 @@ import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
 import type { PlanItemInput } from "@/lib/plan";
 
-type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; date: string } | null };
+type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; date: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
-interface Progression {
-  stepKg: { squat: number; bench: number; deadlift: number };
-  deloadEvery: number; deloadPct: number; accessoryExtraSetFromWeek: number;
-}
+interface Progression { stepRangeKg: { squat: [number, number]; bench: [number, number]; deadlift: [number, number] } }
 interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number; progression?: Progression }
-const DEFAULT_PROG: Progression = { stepKg: { squat: 2.5, bench: 1.25, deadlift: 2.5 }, deloadEvery: 4, deloadPct: 90, accessoryExtraSetFromWeek: 5 };
+const DEFAULT_PROG: Progression = { stepRangeKg: { squat: [0, 2.5], bench: [0, 1.25], deadlift: [0, 2.5] } };
+interface Hint { prev: number; step: [number, number]; min: number; max: number }
 
 const blank = (): PlanItemInput => ({
   exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, loadMinKg: 0, loadMaxKg: 0,
@@ -138,6 +136,15 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
         {cell("最多加組", n("maxExtraSets"))}
       </div>
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
+      {item.hint && (
+        <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
+          <p>上週 <b>{item.hint.prev}</b> kg　你的加重區間 +{item.hint.step[0]}～{item.hint.step[1]} kg　→ 參考 <b>{item.hint.min}～{item.hint.max}</b> kg</p>
+          <div className="mt-1 flex gap-2">
+            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => set("plannedKg", item.hint!.min)}>用 {item.hint.min}</button>
+            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => set("plannedKg", item.hint!.max)}>用 {item.hint.max}</button>
+          </div>
+        </div>
+      )}
       {item.lastVideo && <div className="mt-2"><VideoToggle id={item.lastVideo.id} label={`▶ 上一次訓練影片（${item.lastVideo.date.slice(5).replace("-", "/")}）`} /></div>}
     </div>
   );
@@ -172,9 +179,9 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
       <h2 className="font-bold">這一週還沒有課表</h2>
       {canCopy && (
         <div className="mt-2 rounded-lg bg-brand-soft p-3 text-sm">
-          <p className="font-semibold text-brand">第 {cycle!.weekNo} 週：複製上一週並推進</p>
-          <p className="mt-1 text-muted">把上一週的課整批複製過來，重量依推進規則調整（以第 1 週為基準）。複製後每一項都還能再改。</p>
-          <Btn onClick={copyForward} disabled={busy} className="mt-2">{busy ? "複製中…" : "複製上一週並推進"}</Btn>
+          <p className="font-semibold text-brand">第 {cycle!.weekNo} 週：複製上一週</p>
+          <p className="mt-1 text-muted">把上一週的課原樣複製過來，重量不會自動加。主項旁邊會顯示「建議區間」，你自己決定加多少。</p>
+          <Btn onClick={copyForward} disabled={busy} className="mt-2">{busy ? "複製中…" : "複製上一週"}</Btn>
         </div>
       )}
       <p className="mt-1 text-sm text-muted">可以按下面的按鈕放入一份示範課表（週一、三、五），放進去之後每個欄位都能改。也可以用下面的「＋」自己從頭排。</p>
@@ -202,23 +209,23 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
   const [name, setName] = useState(cycle?.name ?? "");
   const [weeks, setWeeks] = useState(String(cycle?.weeks ?? 4));
   const [start, setStart] = useState(cycle?.startWeek ?? week);
-  const prog = cycle?.progression ?? DEFAULT_PROG;
-  const [stepSquat, setStepSquat] = useState(String(prog.stepKg.squat));
-  const [stepBench, setStepBench] = useState(String(prog.stepKg.bench));
-  const [stepDeadlift, setStepDeadlift] = useState(String(prog.stepKg.deadlift));
-  const [deloadEvery, setDeloadEvery] = useState(String(prog.deloadEvery));
-  const [deloadPct, setDeloadPct] = useState(String(prog.deloadPct));
-  const [accFrom, setAccFrom] = useState(String(prog.accessoryExtraSetFromWeek));
+  const prog = cycle?.progression?.stepRangeKg ? cycle.progression : DEFAULT_PROG;
+  const [r, setR] = useState({
+    squatLo: String(prog.stepRangeKg.squat[0]), squatHi: String(prog.stepRangeKg.squat[1]),
+    benchLo: String(prog.stepRangeKg.bench[0]), benchHi: String(prog.stepRangeKg.bench[1]),
+    deadLo: String(prog.stepRangeKg.deadlift[0]), deadHi: String(prog.stepRangeKg.deadlift[1]),
+  });
   const [error, setError] = useState("");
 
   async function save() {
     setError("");
     const body = {
       studentId, name, startWeek: start, weeks: Number(weeks),
-      progression: {
-        stepKg: { squat: Number(stepSquat), bench: Number(stepBench), deadlift: Number(stepDeadlift) },
-        deloadEvery: Number(deloadEvery), deloadPct: Number(deloadPct), accessoryExtraSetFromWeek: Number(accFrom),
-      },
+      progression: { stepRangeKg: {
+        squat: [Number(r.squatLo), Number(r.squatHi)],
+        bench: [Number(r.benchLo), Number(r.benchHi)],
+        deadlift: [Number(r.deadLo), Number(r.deadHi)],
+      } },
     };
     try {
       if (cycle) await api("/api/coach/cycles", { method: "PUT", body: { id: cycle.id, ...body } });
@@ -252,15 +259,17 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
   return (
     <Card>
       <h2 className="font-bold">{cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
-      <p className="mt-3 text-sm font-semibold">每週推進規則</p>
-      <p className="text-xs text-muted">「複製上一週並推進」時套用，之後每週仍可在排課頁手動改。</p>
-      <div className="mt-2 grid grid-cols-3 gap-2">
-        <label className="block text-xs text-muted">蹲 每週 kg<input className={`${inputCls} mt-1`} inputMode="decimal" value={stepSquat} onChange={(e) => setStepSquat(e.target.value)} /></label>
-        <label className="block text-xs text-muted">臥 每週 kg<input className={`${inputCls} mt-1`} inputMode="decimal" value={stepBench} onChange={(e) => setStepBench(e.target.value)} /></label>
-        <label className="block text-xs text-muted">硬 每週 kg<input className={`${inputCls} mt-1`} inputMode="decimal" value={stepDeadlift} onChange={(e) => setStepDeadlift(e.target.value)} /></label>
-        <label className="block text-xs text-muted">每幾週減載<input className={`${inputCls} mt-1`} inputMode="numeric" value={deloadEvery} onChange={(e) => setDeloadEvery(e.target.value)} /></label>
-        <label className="block text-xs text-muted">減載為 %<input className={`${inputCls} mt-1`} inputMode="numeric" value={deloadPct} onChange={(e) => setDeloadPct(e.target.value)} /></label>
-        <label className="block text-xs text-muted">輔助第幾週起加 1 組（0 不加）<input className={`${inputCls} mt-1`} inputMode="numeric" value={accFrom} onChange={(e) => setAccFrom(e.target.value)} /></label>
+      <p className="mt-3 text-sm font-semibold">每週加重區間（kg）</p>
+      <p className="text-xs text-muted">只有你看得到。複製上一週後，主項旁邊會顯示「上週重量 + 這個區間」當參考，加多少由你決定。學員只看到你排的強度區間。</p>
+      <div className="mt-2 space-y-2">
+        {([["蹲舉", "squatLo", "squatHi"], ["臥推", "benchLo", "benchHi"], ["硬舉", "deadLo", "deadHi"]] as const).map(([label, lo, hi]) => (
+          <div key={label} className="flex items-center gap-2 text-sm">
+            <span className="w-12 shrink-0">{label}</span>
+            <input className={inputCls} inputMode="decimal" value={r[lo]} onChange={(e) => setR({ ...r, [lo]: e.target.value })} aria-label={`${label} 下限`} />
+            <span className="text-muted">～</span>
+            <input className={inputCls} inputMode="decimal" value={r[hi]} onChange={(e) => setR({ ...r, [hi]: e.target.value })} aria-label={`${label} 上限`} />
+          </div>
+        ))}
       </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="col-span-2 block text-xs text-muted">名稱

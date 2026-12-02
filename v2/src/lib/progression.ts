@@ -1,50 +1,46 @@
 import { liftOf, type Lift } from "@/lib/analytics";
 
 /**
- * 週期推進規則（只在「複製上一週」時套用，之後每週都能在排課頁再改）。
- * 重量以第 1 週的基準課表為起點：第 w 週 = 基準 + 每週加重 × (w − 1)，減載週再乘上減載比例。
+ * 每週推進「區間」（由教練設定，每位學員各自一組）。
+ * 系統不替教練決定加多少：複製上一週時主項重量維持不變，
+ * 只在排課頁旁邊顯示「上週重量 + 區間」當作參考。
+ * 學員看不到這組數字，只看到教練排給他的強度區間。
  */
 export interface Progression {
-  /** 主項每週加重（kg）：蹲、臥、硬分開設定 */
-  stepKg: Record<Lift, number>;
-  /** 每幾週減載一次；0 = 不減載 */
-  deloadEvery: number;
-  /** 減載週的重量比例，例如 90 = 九折 */
-  deloadPct: number;
-  /** 從第幾週起，輔助項多加 1 組；0 = 不加 */
-  accessoryExtraSetFromWeek: number;
+  /** 主項每週可加重的範圍 [下限, 上限]（kg） */
+  stepRangeKg: Record<Lift, [number, number]>;
 }
 
 export const DEFAULT_PROGRESSION: Progression = {
-  stepKg: { squat: 2.5, bench: 1.25, deadlift: 2.5 },
-  deloadEvery: 4,
-  deloadPct: 90,
-  accessoryExtraSetFromWeek: 5,
+  stepRangeKg: { squat: [0, 2.5], bench: [0, 1.25], deadlift: [0, 2.5] },
 };
 
 const PLATE = 1.25;
-const roundPlate = (kg: number) => Math.round(kg / PLATE) * PLATE;
+export const roundPlate = (kg: number) => Math.round(kg / PLATE) * PLATE;
 
-export function isDeloadWeek(weekNo: number, p: Progression): boolean {
-  return p.deloadEvery > 0 && weekNo > 1 && weekNo % p.deloadEvery === 0;
+/** 舊資料（固定步進）或格式不對時，退回預設區間。 */
+export function normalizeProgression(raw: unknown): Progression {
+  const r = (raw as { stepRangeKg?: Record<string, unknown> } | null | undefined)?.stepRangeKg;
+  if (!r) return DEFAULT_PROGRESSION;
+  const out = {} as Progression["stepRangeKg"];
+  for (const k of ["squat", "bench", "deadlift"] as Lift[]) {
+    const v = r[k];
+    if (!Array.isArray(v) || v.length !== 2 || typeof v[0] !== "number" || typeof v[1] !== "number" || v[0] > v[1]) {
+      return DEFAULT_PROGRESSION;
+    }
+    out[k] = [v[0], v[1]];
+  }
+  return { stepRangeKg: out };
 }
 
-/** 主項：依動作名稱判斷是蹲／臥／硬，變化式與輔助項不加重。 */
-export function stepFor(exercise: string, isMain: boolean, p: Progression): number {
-  if (!isMain) return 0;
+/** 這個動作適用的推進區間；只有主項、而且是蹲／臥／硬本體才有。 */
+export function stepRangeFor(exercise: string, isMain: boolean, p: Progression): [number, number] | null {
+  if (!isMain) return null;
   const lift = liftOf(exercise);
-  return lift ? p.stepKg[lift] : 0;
+  return lift ? p.stepRangeKg[lift] : null;
 }
 
-/** 第 weekNo 週的重量（基準是第 1 週的建議重量）。 */
-export function progressLoad(baseKg: number, weekNo: number, stepKg: number, p: Progression): number {
-  const raw = baseKg + stepKg * (weekNo - 1);
-  const adjusted = isDeloadWeek(weekNo, p) ? raw * (p.deloadPct / 100) : raw;
-  return roundPlate(Math.max(0, adjusted));
-}
-
-/** 第 weekNo 週的組數。 */
-export function progressSets(baseSets: number, weekNo: number, isMain: boolean, p: Progression): number {
-  if (isMain || p.accessoryExtraSetFromWeek <= 0) return baseSets;
-  return weekNo >= p.accessoryExtraSetFromWeek ? baseSets + 1 : baseSets;
+/** 上週重量加上區間，得到這週的參考範圍（四捨五入到 1.25 kg）。 */
+export function suggestedRange(prevKg: number, range: [number, number]): { min: number; max: number } {
+  return { min: roundPlate(prevKg + range[0]), max: roundPlate(prevKg + range[1]) };
 }
