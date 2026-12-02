@@ -3,7 +3,9 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { mutateDb, readDb } from "@/lib/db";
 import { fail, jsonBody, str } from "@/lib/http";
-import { stableId } from "@/lib/seed";
+import { sampleDays, stableId } from "@/lib/seed";
+import { applyPlan } from "@/lib/plan";
+import { todayTaipei, weekStart } from "@/lib/dates";
 
 export async function GET() {
   const gate = await requireRole("coach");
@@ -42,6 +44,8 @@ export async function POST(req: Request) {
     const id = stableId("stu", email);
     db.students.push({ id, coachId: gate.user.profileId, name, active: true, coachNote: "", targetWeightKg: null });
     db.users.push({ id: stableId("user", email), email, passwordHash: hash, name, role: "student", profileId: id });
+    // 預設課表：本週的示範課（週一、三、五），學員登入就能看到怎麼記錄；教練可再修改
+    applyPlan(db, id, weekStart(todayTaipei()), sampleDays(weekStart(todayTaipei())), 1);
     return { id, name, email };
   });
   return created ? NextResponse.json({ student: created }) : fail("這個 Email 已經有帳號", 409);
