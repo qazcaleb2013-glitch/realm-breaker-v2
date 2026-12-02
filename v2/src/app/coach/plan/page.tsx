@@ -133,15 +133,15 @@ function ItemEditor({ item, onChange, onRemove }: { item: PlanItemInput & { logg
 }
 
 function EmptyWeek({ studentId, week, onLoaded }: { studentId: string; week: string; onLoaded: () => void }) {
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ message: string; details: string[] }>({ message: "", details: [] });
   const [busy, setBusy] = useState(false);
   async function load() {
-    setBusy(true); setError("");
+    setBusy(true); setError({ message: "", details: [] });
     try {
       await api("/api/coach/plan", { method: "PUT", body: { studentId, week, sample: true } });
       onLoaded();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "載入失敗");
+      setError({ message: e instanceof ApiError ? e.message : "載入失敗", details: e instanceof ApiError ? e.details : [] });
     }
     setBusy(false);
   }
@@ -152,13 +152,15 @@ function EmptyWeek({ studentId, week, onLoaded }: { studentId: string; week: str
       <div className="mt-3 flex items-center gap-3">
         <Btn onClick={load} disabled={busy}>{busy ? "載入中…" : "載入示範課表"}</Btn>
       </div>
-      <ErrorList message={error} />
+      <ErrorList message={error.message} details={error.details} />
       <AddDay week={week} existing={[]} onAdd={async (date) => {
-        setBusy(true);
+        setBusy(true); setError({ message: "", details: [] });
         try {
-          await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [{ date, title: "", isD2: false, items: [blank()] }] } });
+          // 先放一個占位動作，課表才會通過驗證；之後直接改名即可
+          const placeholder = { ...blank(), exercise: "新動作" };
+          await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [{ date, title: "", isD2: false, items: [placeholder] }] } });
           onLoaded();
-        } catch (e) { setError(e instanceof ApiError ? e.message : "新增失敗"); }
+        } catch (e) { setError({ message: e instanceof ApiError ? e.message : "新增失敗", details: e instanceof ApiError ? e.details : [] }); }
         setBusy(false);
       }} />
     </Card>
