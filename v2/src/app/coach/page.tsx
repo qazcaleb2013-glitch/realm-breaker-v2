@@ -7,6 +7,7 @@ import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
 import type { Adjustment, Readiness, Thread, Video } from "@/lib/types";
 import { InsightsPanel } from "@/components/insights-panel";
 import { VideoToggle, VideoUploader } from "@/components/video";
+import { daysUntilPurge } from "@/lib/video-retention";
 
 type Row = Adjustment & { exercise: string; date: string };
 const STATUS = { open: "待處理", accepted: "學員已採用", rejected: "學員拒絕" } as const;
@@ -169,6 +170,7 @@ function Videos({ studentId }: { studentId: string }) {
                 <button className="text-xs text-muted hover:text-brand" onClick={() => remove(v.id)}>刪除</button>
               </div>
               {v.note && <p className="text-xs text-muted">{v.note}</p>}
+              <p className="text-[11px] text-muted">將於 {daysUntilPurge(v.createdAt)} 天後自動刪除</p>
               <div className="flex items-center gap-4">
                 <VideoToggle id={v.id} label="▶ 播放" />
                 <a href={`/api/videos/${v.id}?download=1`} className="text-sm font-medium text-brand underline-offset-2 hover:underline">⬇ 下載</a>

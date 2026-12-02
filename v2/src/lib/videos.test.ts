@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { downloadName, lastVideoFor, rangeResponse, videoRejectReason } from "./videos";
+import { daysUntilPurge, expiredVideos } from "./video-retention";
 import type { Database, Video } from "./types";
 
 const v = (over: Partial<Video>): Video => ({
@@ -49,5 +50,19 @@ describe("downloadName", () => {
     expect(downloadName({ date: "2026-11-30", exercise: "背蹲/測試", note: "頂組:110", mime: "video/quicktime", id: "x" }))
       .toBe("2026-11-30_背蹲測試_頂組110.mov");
     expect(downloadName({ date: "2026-11-30", exercise: "背蹲", note: "", mime: "video/mp4", id: "x" })).toBe("2026-11-30_背蹲.mp4");
+  });
+});
+
+describe("影片保留期", () => {
+  const NOW = Date.parse("2026-12-02T00:00:00Z");
+  const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
+  it("超過 60 天才會被選中", () => {
+    const list = [{ id: "old", createdAt: daysAgo(61) }, { id: "edge", createdAt: daysAgo(59) }, { id: "new", createdAt: daysAgo(1) }];
+    expect(expiredVideos(list, NOW).map((v) => v.id)).toEqual(["old"]);
+  });
+  it("剩餘天數：剛上傳是 60 天，過期後是 0", () => {
+    expect(daysUntilPurge(daysAgo(0), NOW)).toBe(60);
+    expect(daysUntilPurge(daysAgo(59), NOW)).toBe(1);
+    expect(daysUntilPurge(daysAgo(70), NOW)).toBe(0);
   });
 });

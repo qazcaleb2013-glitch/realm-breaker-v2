@@ -62,3 +62,5 @@ export function downloadName(v: { date: string; exercise: string; note: string; 
   const note = v.note ? `_${v.note.replace(/[\\/:*?"<>|]/g, "")}` : "";
   return `${v.date}_${v.exercise.replace(/[\\/:*?"<>|]/g, "")}${note}.${ext}`;
 }
+
+export { VIDEO_RETENTION_DAYS, daysUntilPurge, expiredVideos } from "@/lib/video-retention";
