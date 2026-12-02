@@ -26,9 +26,10 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
   }
   return (
     <div className="mx-auto min-h-dvh max-w-2xl pb-24">
-      <header className="flex items-center justify-between px-4 py-3">
-        <span className="text-lg font-bold tracking-tight text-brand">力量訓練紀錄</span>
-        <button onClick={logout} className="text-sm text-muted underline-offset-2 hover:underline">登出</button>
+      <header className="-mx-4 flex items-center justify-between bg-black px-4 py-2 text-white">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/realm-breaker-bw.png" alt="Realm Breaker" className="h-12 w-auto" />
+        <button onClick={logout} className="text-sm text-neutral-300 underline-offset-2 hover:underline">登出</button>
       </header>
       <main className="px-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 border-t border-line bg-card pb-[env(safe-area-inset-bottom)]">

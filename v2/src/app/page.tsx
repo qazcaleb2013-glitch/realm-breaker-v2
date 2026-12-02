@@ -24,11 +24,14 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 px-6">
-      <div>
-        <h1 className="text-3xl font-bold text-brand">力量訓練紀錄</h1>
-        <p className="mt-1 text-sm text-muted">今日課表、每組紀錄、教練回饋。</p>
+    <div className="min-h-dvh">
+      <div className="bg-black px-6 pb-8 pt-14 text-center">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/realm-breaker-bw.png" alt="Realm Breaker" className="mx-auto h-44 w-auto" />
+        <p className="mt-3 text-sm tracking-widest text-neutral-400">力量訓練紀錄</p>
       </div>
+    <main className="mx-auto flex max-w-sm flex-col gap-6 px-6 pb-10 pt-6">
+      <p className="text-sm text-muted">今日課表、每組紀錄、教練回饋。</p>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Email"><input className={inputCls} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         <Field label="密碼"><input className={inputCls} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
@@ -36,5 +39,6 @@ export default function LoginPage() {
         <Btn type="submit" disabled={busy} className="w-full py-3">{busy ? "登入中…" : "登入"}</Btn>
       </form>
     </main>
+    </div>
   );
 }
