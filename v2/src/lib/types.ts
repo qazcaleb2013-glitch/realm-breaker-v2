@@ -1,0 +1,115 @@
+import type { AdjustmentDraft, VolumeMode } from "@/lib/rules";
+
+export type Role = "student" | "coach";
+
+export interface User {
+  id: string;
+  email: string;
+  passwordHash: string;
+  name: string;
+  role: Role;
+  /** student 帳號指向 students.id；coach 帳號指向 coaches.id */
+  profileId: string;
+}
+
+export interface Coach {
+  id: string;
+  name: string;
+}
+
+export interface Student {
+  id: string;
+  coachId: string;
+  name: string;
+  active: boolean;
+  /** 教練留給學員的提醒，顯示在課表最上方 */
+  coachNote: string;
+}
+
+/** 一天的課。date 是 YYYY-MM-DD（台北時間日曆日）。 */
+export interface Day {
+  id: string;
+  studentId: string;
+  date: string;
+  title: string;
+  weekNo: number;
+  /** 技術／D2 日：主項 RPE ≥ 8 時，進階上限 2.5% */
+  isD2: boolean;
+}
+
+export interface Prescription {
+  id: string;
+  dayId: string;
+  studentId: string;
+  order: number;
+  exercise: string;
+  isMain: boolean;
+  sets: number;
+  reps: number;
+  targetRpe: number;
+  loadMinKg: number;
+  loadMaxKg: number;
+  plannedKg: number;
+  volumeMode: VolumeMode;
+  maxExtraSets: number;
+  note: string;
+}
+
+export interface SetLog {
+  id: string;
+  prescriptionId: string;
+  studentId: string;
+  setNo: number;
+  isWorking: boolean;
+  loadKg: number;
+  reps: number;
+  rpe: number;
+  note: string;
+  at: string;
+}
+
+export type AdjustmentStatus = "open" | "accepted" | "rejected";
+
+export interface Adjustment {
+  id: string;
+  studentId: string;
+  dayId: string;
+  prescriptionId: string;
+  draft: AdjustmentDraft;
+  status: AdjustmentStatus;
+  createdAt: string;
+  /** 教練看過並回覆的文字 */
+  coachReply: string;
+}
+
+export interface Readiness {
+  id: string;
+  studentId: string;
+  date: string;
+  bodyweightKg: number | null;
+  sleep: number;
+  soreness: number;
+  stress: number;
+  mood: number;
+}
+
+export interface Thread {
+  id: string;
+  studentId: string;
+  authorRole: Role;
+  authorName: string;
+  text: string;
+  at: string;
+}
+
+export interface Database {
+  users: User[];
+  coaches: Coach[];
+  students: Student[];
+  days: Day[];
+  prescriptions: Prescription[];
+  sets: SetLog[];
+  adjustments: Adjustment[];
+  readiness: Readiness[];
+  threads: Thread[];
+}

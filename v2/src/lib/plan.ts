@@ -1,0 +1,97 @@
+import { addDays, isDateKey, weekStart } from "@/lib/dates";
+import { newId } from "@/lib/db";
+import type { Database, Day, Prescription } from "@/lib/types";
+
+export interface PlanItemInput {
+  exercise: string; isMain: boolean; sets: number; reps: number; targetRpe: number;
+  loadMinKg: number; loadMaxKg: number; plannedKg: number;
+  volumeMode: "anchored" | "capacity"; maxExtraSets: number; note: string;
+}
+export interface PlanDayInput { date: string; title: string; isD2: boolean; items: PlanItemInput[] }
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** 驗證整週輸入。回傳逐條錯誤，不會默默略過。 */
+export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; errors: string[] } {
+  const errors: string[] = [];
+  const days: PlanDayInput[] = [];
+  if (!Array.isArray(raw)) return { days, errors: ["days 必須是陣列"] };
+  const seen = new Set<string>();
+  raw.forEach((d, i) => {
+    const label = `第 ${i + 1} 天`;
+    const o = (d ?? {}) as Record<string, unknown>;
+    if (!isDateKey(o.date)) { errors.push(`${label}：日期格式錯誤`); return; }
+    if (weekStart(o.date) !== week) { errors.push(`${label}：${o.date} 不在這一週`); return; }
+    if (seen.has(o.date)) { errors.push(`${label}：${o.date} 重複`); return; }
+    seen.add(o.date);
+    if (!Array.isArray(o.items) || o.items.length === 0) { errors.push(`${label}：至少要有一個動作`); return; }
+    const items: PlanItemInput[] = [];
+    o.items.forEach((it, j) => {
+      const x = (it ?? {}) as Record<string, unknown>;
+      const where = `${o.date} 第 ${j + 1} 個動作`;
+      const exercise = typeof x.exercise === "string" ? x.exercise.trim().slice(0, 60) : "";
+      if (!exercise) return void errors.push(`${where}：缺動作名稱`);
+      if (!isNum(x.sets) || !Number.isInteger(x.sets) || x.sets < 1 || x.sets > 20) return void errors.push(`${where}：組數需是 1–20 的整數`);
+      if (!isNum(x.reps) || !Number.isInteger(x.reps) || x.reps < 1 || x.reps > 100) return void errors.push(`${where}：次數需是 1–100 的整數`);
+      if (!isNum(x.targetRpe) || x.targetRpe < 1 || x.targetRpe > 10) return void errors.push(`${where}：目標 RPE 需在 1–10`);
+      const min = isNum(x.loadMinKg) ? x.loadMinKg : NaN, max = isNum(x.loadMaxKg) ? x.loadMaxKg : NaN;
+      if (!(min >= 0) || !(max >= min) || max > 700) return void errors.push(`${where}：重量區間不正確（下限 ≤ 上限，0–700 kg）`);
+      const planned = isNum(x.plannedKg) ? x.plannedKg : (min + max) / 2;
+      if (planned < min || planned > max) return void errors.push(`${where}：建議重量要落在區間內`);
+      const mode = x.volumeMode === "capacity" ? "capacity" : "anchored";
+      const extra = mode === "capacity" && isNum(x.maxExtraSets) ? Math.max(0, Math.min(10, Math.floor(x.maxExtraSets))) : 0;
+      items.push({
+        exercise, isMain: x.isMain === true, sets: x.sets, reps: x.reps, targetRpe: x.targetRpe,
+        loadMinKg: min, loadMaxKg: max, plannedKg: planned, volumeMode: mode, maxExtraSets: extra,
+        note: typeof x.note === "string" ? x.note.trim().slice(0, 300) : "",
+      });
+    });
+    days.push({ date: o.date, title: typeof o.title === "string" ? o.title.trim().slice(0, 40) : "", isD2: o.isD2 === true, items });
+  });
+  return { days, errors };
+}
+
+/**
+ * 以整週覆寫該學員的課表。已有紀錄的動作不能被換掉或刪掉（會讓紀錄對不上），
+ * 有違反就整批不寫，回傳原因。
+ */
+export function applyPlan(db: Database, studentId: string, week: string, days: PlanDayInput[], weekNo: number): string[] {
+  const inWeek = (date: string) => date >= week && date <= addDays(week, 6);
+  const oldDays = db.days.filter((d) => d.studentId === studentId && inWeek(d.date));
+  const logged = (rxId: string) => db.sets.some((s) => s.prescriptionId === rxId);
+
+  const errors: string[] = [];
+  const next: { day: Day; rx: Prescription[] }[] = [];
+  const keptRx = new Set<string>();
+
+  for (const input of days) {
+    const old = oldDays.find((d) => d.date === input.date);
+    const day: Day = {
+      id: old?.id ?? newId("day"), studentId, date: input.date, title: input.title, weekNo, isD2: input.isD2,
+    };
+    const oldRx = old ? db.prescriptions.filter((p) => p.dayId === old.id).sort((a, b) => a.order - b.order) : [];
+    const rx = input.items.map((item, order): Prescription => {
+      const prev = oldRx[order];
+      if (prev && logged(prev.id)) {
+        if (prev.exercise !== item.exercise) errors.push(`${input.date} 第 ${order + 1} 個動作「${prev.exercise}」已有紀錄，不能換成「${item.exercise}」`);
+        keptRx.add(prev.id);
+      }
+      return { id: prev?.id ?? newId("rx"), dayId: day.id, studentId, order, ...item };
+    });
+    next.push({ day, rx });
+  }
+  for (const old of oldDays) {
+    for (const p of db.prescriptions.filter((x) => x.dayId === old.id)) {
+      if (logged(p.id) && !keptRx.has(p.id)) errors.push(`${old.date}「${p.exercise}」已有紀錄，不能刪除`);
+    }
+  }
+  if (errors.length) return errors;
+
+  const oldIds = new Set(oldDays.map((d) => d.id));
+  const oldRxIds = new Set(db.prescriptions.filter((p) => oldIds.has(p.dayId)).map((p) => p.id));
+  db.days = db.days.filter((d) => !oldIds.has(d.id)).concat(next.map((n) => n.day));
+  db.prescriptions = db.prescriptions.filter((p) => !oldIds.has(p.dayId)).concat(next.flatMap((n) => n.rx));
+  const live = new Set(db.prescriptions.map((p) => p.id));
+  db.adjustments = db.adjustments.filter((a) => !oldRxIds.has(a.prescriptionId) || live.has(a.prescriptionId));
+  return [];
+}
