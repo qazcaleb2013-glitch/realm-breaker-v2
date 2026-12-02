@@ -51,6 +51,12 @@ export function libraryOf(db: Database): ExerciseDef[] {
   return db.exerciseLibrary && db.exerciseLibrary.length ? db.exerciseLibrary : defaultLibrary();
 }
 
+/** 某位學員實際用的動作庫：全體預設 + 教練替這位學員設的個別比例。 */
+export function libraryFor(db: Database, studentId: string): ExerciseDef[] {
+  const ov = db.students.find((s) => s.id === studentId)?.ratioOverrides ?? {};
+  return libraryOf(db).map((e) => (e.kind === "variant" && ov[e.id] > 0 ? { ...e, ratio: ov[e.id], guess: false } : e));
+}
+
 const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 
 /** 依動作名稱找庫裡的定義（完全相同優先，其次互相包含，取最長名稱）。 */

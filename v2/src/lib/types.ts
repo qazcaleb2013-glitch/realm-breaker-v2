@@ -26,6 +26,8 @@ export interface Student {
   coachNote: string;
   /** 教練設定的目標體重（kg），選填 */
   targetWeightKg?: number | null;
+  /** 這位學員自己的換算比例（動作庫 id → 比例），只由教練設定；沒設的動作用動作庫預設。 */
+  ratioOverrides?: Record<string, number>;
 }
 
 /** 訓練週期：從某個週一開始，持續 weeks 週。 */

@@ -1,6 +1,6 @@
 import type { Lift } from "@/lib/analytics";
 import { weekStart } from "@/lib/dates";
-import { libraryOf, toCompetitionKg } from "@/lib/exercise-library";
+import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { weekLabelOf } from "@/lib/program";
 import type { Database } from "@/lib/types";
 
@@ -24,7 +24,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const LIFTS: Lift[] = ["squat", "bench", "deadlift"];
 
 export function liftFamilyTrend(db: Database, studentId: string): FamilyTrend[] {
-  const lib = libraryOf(db);
+  const lib = libraryFor(db, studentId);
   const acc = new Map<Lift, Map<string, { kgs: number[]; conv: number; src: Set<string> }>>();
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking || !(s.loadKg > 0)) continue;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { liftFamilyTrend } from "./lift-family";
-import { findDef, defaultLibrary, toCompetitionKg } from "./exercise-library";
+import { findDef, defaultLibrary, libraryFor, toCompetitionKg } from "./exercise-library";
 import type { Database } from "./types";
 
 function mk(rows: { ex: string; kg: number }[]): Database {
@@ -14,6 +14,14 @@ function mk(rows: { ex: string; kg: number }[]): Database {
 }
 
 describe("動作庫換算", () => {
+  it("每位學員可以有自己的比例（只覆蓋變化式）", () => {
+    const db = mk([{ ex: "安全槓深蹲", kg: 80 }]);
+    db.students.push({ id: "s", ratioOverrides: { "squat-safety": 0.8, "squat-low": 0.5 } } as never);
+    const f = liftFamilyTrend(db, "s");
+    expect(f[0].weeks[0].topKg).toBe(100); // 80 / 0.8
+    expect(libraryFor(db, "s").find((e) => e.id === "squat-low")!.ratio).toBe(1); // 比賽動作不受影響
+    expect(libraryFor(db, "other").find((e) => e.id === "squat-safety")!.ratio).toBe(0.85);
+  });
   it("名稱比對：完全相同與包含", () => {
     const lib = defaultLibrary();
     expect(findDef(lib, "安全槓深蹲")?.id).toBe("squat-safety");
