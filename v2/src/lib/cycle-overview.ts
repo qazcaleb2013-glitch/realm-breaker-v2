@@ -1,5 +1,6 @@
 import { e1rm, LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
 import { cycleWeekOf } from "@/lib/cycles";
+import { programLabel } from "@/lib/program";
 import { addDays, weekStart } from "@/lib/dates";
 import type { Cycle, Database } from "@/lib/types";
 
@@ -31,7 +32,7 @@ export interface WeekRow {
   sleepHours: number | null;
   steps: number | null;
   bodyweightKg: number | null;
-  notes: { date: string; title: string; text: string }[];
+  notes: { date: string; label: string; title: string; text: string }[];
 }
 
 export interface CycleOverview {
@@ -79,7 +80,7 @@ export function weekRow(db: Database, studentId: string, ws: string, weekNo: num
     doneSets: working.length,
     tonnageKg: Math.round(working.reduce((a, s) => a + s.loadKg * s.reps, 0)),
     hrv: pick("hrv"), restingHr: pick("restingHr"), sleepHours: pick("sleepHours"), steps: (() => { const v = pick("steps"); return v === null ? null : Math.round(v); })(), bodyweightKg: pick("bodyweightKg"),
-    notes: days.filter((d) => d.studentNote?.trim()).map((d) => ({ date: d.date, title: d.title, text: d.studentNote as string })),
+    notes: days.filter((d) => d.studentNote?.trim()).map((d) => ({ date: d.date, label: programLabel(db, studentId, d.date), title: d.title, text: d.studentNote as string })),
   };
 }
 

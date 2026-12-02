@@ -4,101 +4,144 @@ import { useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { rangePosition, type Zone } from "@/lib/range-position";
-import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
-import { addDays, weekStart } from "@/lib/dates";
+import { api, ApiError, kg, useRemote } from "@/lib/client";
 import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
+type DayStatus = "done" | "skipped" | "todo";
 interface DayData {
-  date: string;
   coachNote: string;
   day: Day | null;
-  prescriptions: Prescription[];
-  sets: SetLog[];
-  adjustments: Adjustment[];
-  weekDates: { date: string; title: string }[];
-  cycle: { name: string; weekNo: number; weeks: number } | null;
-  videos: Record<string, RxVideos>;
-  lastTime: Record<string, { date: string; sets: PastSet[] } | null>;
+  /** 內部排序用的錨點，只拿來呼叫回顧上週，不要顯示 */
+  date?: string;
+  label?: string;
+  dayNo?: number;
+  isCurrent?: boolean;
+  status?: { status: DayStatus; doneOn: string | null };
+  prescriptions?: Prescription[];
+  sets?: SetLog[];
+  adjustments?: Adjustment[];
+  cycle?: { name: string; weekNo: number; weeks: number } | null;
+  weekDays?: { id: string; dayNo: number; title: string; status: DayStatus; doneOn: string | null }[];
+  prevWeekDayId?: string | null;
+  nextWeekDayId?: string | null;
+  videos?: Record<string, RxVideos>;
+  lastTime?: Record<string, { date: string; label: string; sets: PastSet[] } | null>;
 }
 
-interface VideoRef { id: string; date: string; note: string }
+interface VideoRef { id: string; label: string; note: string }
 interface RxVideos { here: VideoRef[]; last: VideoRef | null }
 
+const STATUS_MARK: Record<DayStatus, string> = { done: "✓", skipped: "－", todo: "" };
+
 export default function StudentToday() {
-  const [date, setDate] = useState<string | null>(null);
+  const [dayId, setDayId] = useState<string | null>(null);
   const { data, error, reload } = useRemote(
-    () => api<DayData>(`/api/student/day${date ? `?date=${date}` : ""}`),
-    date ?? "today",
+    () => api<DayData>(`/api/student/day${dayId ? `?dayId=${dayId}` : ""}`),
+    dayId ?? "current",
   );
 
   if (!data) return <p className="py-10 text-center text-muted">{error || "讀取中…"}</p>;
+  const day = data.day;
 
   return (
     <div className="space-y-4 pb-6">
-      <DatePicker data={data} onPick={setDate} />
-      <ReviewLastWeek date={data.date} />
+      {day && <WeekPicker data={data} onPick={setDayId} />}
+      {day && data.date && <ReviewLastWeek date={data.date} />}
       {data.coachNote && (
         <Card className="border-brand/30 bg-brand-soft text-sm">
           <b className="text-brand">教練提醒　</b>{data.coachNote}
         </Card>
       )}
-      {!data.day ? (
-        <Card className="text-center text-muted">{dayLabel(data.date)}沒有排課。</Card>
+      {!day ? (
+        <Card className="text-center text-muted">教練還沒有排課。</Card>
       ) : (
         <>
           <div>
-            <h1 className="text-xl font-bold">{data.day.title || "今日課表"}</h1>
-            <p className="text-sm text-muted">{dayLabel(data.date)}{data.cycle ? `　${data.cycle.name} 第 ${data.cycle.weekNo} / ${data.cycle.weeks} 週` : ""}</p>
+            <h1 className="text-xl font-bold">{day.title || `D${data.dayNo}`}</h1>
+            <p className="text-sm text-muted">
+              {data.label}{data.cycle ? `　${data.cycle.name} 第 ${data.cycle.weekNo} / ${data.cycle.weeks} 週` : ""}
+              {data.status?.status === "done" && data.status.doneOn ? `　✓ ${data.status.doneOn.slice(5).replace("-", "/")} 完成` : ""}
+              {data.status?.status === "skipped" ? "　－ 這天沒練" : ""}
+            </p>
           </div>
-          {data.prescriptions.map((rx) => (
+          {(data.prescriptions ?? []).map((rx) => (
             <ExerciseCard key={rx.id} rx={rx}
-              sets={data.sets.filter((s) => s.prescriptionId === rx.id)}
-              adjustments={data.adjustments.filter((a) => a.prescriptionId === rx.id)}
+              sets={(data.sets ?? []).filter((s) => s.prescriptionId === rx.id)}
+              adjustments={(data.adjustments ?? []).filter((a) => a.prescriptionId === rx.id)}
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
               lastTime={data.lastTime?.[rx.id] ?? null}
               reload={reload} />
           ))}
-          <DayNote key={data.day.id} dayId={data.day.id} initial={data.day.studentNote ?? ""} />
+          <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
+          <DayStatusButtons key={`st-${day.id}`} dayId={day.id} status={data.status?.status ?? "todo"} onDone={(next) => { if (next) setDayId(null); void reload(); }} />
         </>
       )}
     </div>
   );
 }
 
-/** 顯示所選日期所在那一週的訓練日，左右箭頭切換上一週／下一週（有課的週才會跳）。 */
-function DatePicker({ data, onPick }: { data: DayData; onPick: (d: string) => void }) {
-  const all = [...data.weekDates].map((d) => d.date).sort();
-  if (all.length === 0) return null;
-  const ws = weekStart(data.date), we = addDays(ws, 6);
-  const thisWeek = data.weekDates.filter((d) => d.date >= ws && d.date <= we).sort((a, b) => a.date.localeCompare(b.date));
-  const prev = [...all].reverse().find((d) => d < ws);
-  const next = all.find((d) => d > we);
-  const jump = (d: string | undefined, first: boolean) => {
-    if (!d) return;
-    const w0 = weekStart(d), w1 = addDays(w0, 6);
-    const days = all.filter((x) => x >= w0 && x <= w1);
-    onPick(first ? days[0] : days[days.length - 1]);
-  };
+/** 這一週的 D1、D2…，想先練哪天都可以；‹ › 切換上一週／下一週。 */
+function WeekPicker({ data, onPick }: { data: DayData; onPick: (id: string) => void }) {
+  const days = data.weekDays ?? [];
   return (
-    <div className="flex items-center gap-2">
-      <button onClick={() => jump(prev, false)} disabled={!prev} aria-label="上一週" className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">‹</button>
-      <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
-        {thisWeek.length === 0 && <span className="px-1 py-1.5 text-sm text-muted">這週沒有排課</span>}
-        {thisWeek.map((d) => (
-          <button key={d.date} onClick={() => onPick(d.date)}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${d.date === data.date ? "btn-primary border-transparent text-white" : "border-line bg-card"}`}>
-            {dayLabel(d.date)}
-          </button>
-        ))}
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <button onClick={() => data.prevWeekDayId && onPick(data.prevWeekDayId)} disabled={!data.prevWeekDayId} aria-label="上一週"
+          className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">‹</button>
+        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+          {days.map((d) => (
+            <button key={d.id} onClick={() => onPick(d.id)}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${d.id === data.day?.id ? "btn-primary border-transparent text-white" : "border-line bg-card"}`}>
+              D{d.dayNo}{STATUS_MARK[d.status] ? ` ${STATUS_MARK[d.status]}` : ""}
+            </button>
+          ))}
+        </div>
+        <button onClick={() => data.nextWeekDayId && onPick(data.nextWeekDayId)} disabled={!data.nextWeekDayId} aria-label="下一週"
+          className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">›</button>
       </div>
-      <button onClick={() => jump(next, true)} disabled={!next} aria-label="下一週" className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">›</button>
+      <p className="px-1 text-xs text-muted">
+        {data.cycle ? `第 ${data.cycle.weekNo} 週` : "本週"}　{days.filter((d) => d.status !== "todo").length}/{days.length} 天已處理
+        {data.isCurrent ? "　· 現在這一天" : "　· 不是現在這一天"}
+      </p>
     </div>
   );
 }
 
-function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; sets: PastSet[] } | null; reload: () => void }) {
+/** 做完這天、或這天沒練。處理完會自動換到下一天（這週都處理完就換下一週）。 */
+function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: DayStatus; onDone: (advanced: boolean) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function act(action: "complete" | "skip" | "reopen") {
+    setBusy(true); setError("");
+    try { await api("/api/student/day-status", { body: { dayId, action } }); onDone(action !== "reopen"); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    setBusy(false);
+  }
+  return (
+    <Card>
+      <h2 className="font-bold">這一天</h2>
+      {status === "todo" ? (
+        <>
+          <p className="text-xs text-muted">練完按「完成這天」；今天沒辦法練，就按「這天沒練」。處理完會自動換到下一天。</p>
+          <div className="mt-3 flex gap-2">
+            <Btn onClick={() => act("complete")} disabled={busy} className="flex-1">完成這天</Btn>
+            <Btn variant="ghost" onClick={() => act("skip")} disabled={busy} className="flex-1">這天沒練</Btn>
+          </div>
+        </>
+      ) : (
+        <div className="mt-2 flex items-center justify-between">
+          <p className="text-sm">{status === "done" ? "✓ 已完成" : "－ 這天沒練"}</p>
+          <Btn variant="ghost" onClick={() => act("reopen")} disabled={busy}>取消標記</Btn>
+        </div>
+      )}
+      <ErrorList message={error} />
+    </Card>
+  );
+}
+
+function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; reload: () => void }) {
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
   const last = sets[sets.length - 1];
@@ -147,7 +190,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
 
       {lastTime && (
         <div className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs">
-          <p className="font-medium text-muted">上次（{lastTime.date.slice(5).replace("-", "/")}）做的</p>
+          <p className="font-medium text-muted">上次（{lastTime.label}）做的</p>
           <p className="mt-0.5 leading-relaxed">{lastTime.sets.filter((x) => x.isWorking).map((x) => pastSetLabel(effort, x)).join("　／　") || "只有熱身組"}</p>
         </div>
       )}
@@ -201,7 +244,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
 
       <div className="mt-3 border-t border-line pt-3">
-        {videos.last && <VideoToggle id={videos.last.id} label={`▶ 上一次訓練影片（${videos.last.date.slice(5).replace("-", "/")}）`} />}
+        {videos.last && <VideoToggle id={videos.last.id} label={`▶ 上一次訓練影片（${videos.last.label}）`} />}
         {videos.here.map((v, i) => <VideoToggle key={v.id} id={v.id} label={`▶ 這堂的影片 ${i + 1}${v.note ? `：${v.note}` : ""}`} />)}
         <VideoUploader prescriptionId={rx.id} onDone={reload} label="上傳這個動作的影片" />
       </div>
@@ -225,12 +268,12 @@ function ReviewLastWeek({ date }: { date: string }) {
 function ReviewBody({ date }: { date: string }) {
   const { data, error } = useRemote(() => api<{ weekStart: string; days: ReviewDay[] }>(`/api/student/review?date=${date}`), `review|${date}`);
   if (!data) return <p className="py-4 text-center text-sm text-muted">{error || "讀取中…"}</p>;
-  if (data.days.length === 0) return <Card className="mt-2 text-sm text-muted">上週（{data.weekStart.slice(5).replace("-", "/")} 起）沒有課表。</Card>;
+  if (data.days.length === 0) return <Card className="mt-2 text-sm text-muted">上一週沒有課表。</Card>;
   return (
     <div className="mt-2 space-y-3">
       {data.days.map((d) => (
         <Card key={d.date}>
-          <p className="text-sm font-bold">{dayLabel(d.date)}　<span className="font-normal text-muted">{d.title}</span></p>
+          <p className="text-sm font-bold">{d.label}　<span className="font-normal text-muted">{d.title}</span></p>
           <ul className="mt-2 space-y-2.5">
             {d.items.map((it) => (
               <li key={it.exercise} className="text-sm">

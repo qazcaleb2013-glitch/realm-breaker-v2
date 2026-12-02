@@ -28,7 +28,7 @@ describe("weightTrend（每週）", () => {
     const t = weightTrend(seed(), "s").find((e) => e.name === "背蹲")!;
     expect(t.weeks).toHaveLength(2);
     // W1：100、105、102.5、107.5 → top 107.5、平均 103.75、2 個訓練日
-    expect(t.weeks[0]).toMatchObject({ weekStart: "2026-11-23", topKg: 107.5, avgKg: 103.75, sets: 4, days: 2, rangeMin: 100, rangeMax: 110 });
+    expect(t.weeks[0]).toMatchObject({ weekStart: "2026-11-23", label: "", topKg: 107.5, avgKg: 103.75, sets: 4, days: 2, rangeMin: 100, rangeMax: 110 });
     expect(t.weeks[1]).toMatchObject({ weekStart: "2026-11-30", topKg: 110, avgKg: 110, sets: 2, days: 1, rangeMin: 105, rangeMax: 115 });
   });
   it("輔助項沒有重量區間（為 0）", () => {

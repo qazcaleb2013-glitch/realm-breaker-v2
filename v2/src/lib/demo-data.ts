@@ -24,10 +24,10 @@ const DAYS: { offset: number; title: string; isD2: boolean; main: MainDef; acc: 
   { offset: 0, title: "下肢 容量", isD2: false,
     main: { exercise: "背蹲", sets: 4, reps: 5, rpe: 7.5, min: 100, max: 110, weeklyPct: 2.5 },
     acc: [{ exercise: "羅馬尼亞硬舉", sets: 3, reps: 8, effort: "rir", value: 2, kg: 80, step: 1.25 }, { exercise: "腿推", sets: 3, reps: 10, effort: "mrs", value: 0, kg: 150, step: 2.5 }] },
-  { offset: 2, title: "上肢 技術", isD2: true,
+  { offset: 1, title: "上肢 技術", isD2: true,
     main: { exercise: "槓鈴臥推", sets: 5, reps: 3, rpe: 7.5, min: 80, max: 87.5, weeklyPct: 1.5 },
     acc: [{ exercise: "引體向上", sets: 4, reps: 6, effort: "rir", value: 1, kg: 5, step: 1.25 }, { exercise: "划船", sets: 3, reps: 10, effort: "rpe", value: 7.5, kg: 60, step: 1.25 }] },
-  { offset: 4, title: "硬舉 強度", isD2: false,
+  { offset: 2, title: "硬舉 強度", isD2: false,
     main: { exercise: "硬舉", sets: 4, reps: 3, rpe: 8, min: 140, max: 150, weeklyPct: 2.5 },
     acc: [{ exercise: "前蹲", sets: 3, reps: 5, effort: "rpe", value: 7.5, kg: 80, step: 1.25 }, { exercise: "保加利亞分腿蹲", sets: 3, reps: 8, effort: "mrs", value: 0, kg: 20, step: 1.25 }] },
 ];
@@ -80,17 +80,20 @@ export function loadDemoData(db: Database, studentId: string, today: string): { 
     const ws = addDays(start, (w - 1) * 7);
     applyPlan(db, studentId, ws, planDays(w, ws), w);
     for (const [di, d] of DAYS.entries()) {
-      const date = addDays(ws, d.offset);
-      if (date > today) continue; // 還沒到的日子不記錄
+      const date = addDays(ws, d.offset); // 內部排序用的錨點（D1、D2、D3）
+      // 本週只做完前兩天，第三天還沒做；之後的週都還沒做
+      if (w > CURRENT_WEEK || (w === CURRENT_WEEK && di >= 2)) continue;
+      // 真正做的日子（日曆日期）：過去的週大致排在一、三、五，本週最多到今天
+      const doneOn = (() => { const d0 = addDays(weekStart(today), 7 * (w - CURRENT_WEEK) + di * 2); return d0 > today ? today : d0; })();
       const day = db.days.find((x) => x.studentId === studentId && x.date === date);
       if (!day) continue;
-      if (rand() < 0.08 && w !== CURRENT_WEEK) continue; // 偶爾缺課
+      if (rand() < 0.08 && w !== CURRENT_WEEK) { day.skipped = true; continue; } // 偶爾缺課：學員按了「這天沒練」
       loggedDays++;
       const rxs = db.prescriptions.filter((p) => p.dayId === day.id).sort((a, b) => a.order - b.order);
       let n = 0;
       const push = (rx: Prescription, over: Partial<SetLog>) => db.sets.push({
         id: newId("set"), prescriptionId: rx.id, studentId, setNo: ++n, isWorking: true, loadKg: 0, reps: rx.reps, rpe: 8, note: "",
-        at: `${date}T0${9 + (di % 3)}:${String(10 + n).padStart(2, "0")}:00.000Z`, ...over,
+        at: `${doneOn}T0${9 + (di % 3)}:${String(10 + n).padStart(2, "0")}:00.000Z`, ...over,
       });
       for (const rx of rxs) {
         n = 0;
@@ -112,6 +115,9 @@ export function loadDemoData(db: Database, studentId: string, today: string): { 
         }
       }
       if (rand() < 0.45) day.studentNote = NOTES[Math.floor(rand() * NOTES.length)];
+      // 這天做完了：完成時間取最後一組的時間（學員登入後「目前」會停在第一個還沒做完的那天）
+      const last = db.sets.filter((x) => rxs.some((p) => p.id === x.prescriptionId)).map((x) => x.at).sort().pop();
+      if (last) day.completedAt = last;
     }
   }
 

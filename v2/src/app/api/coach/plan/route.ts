@@ -7,6 +7,7 @@ import { applyPlan, parsePlan } from "@/lib/plan";
 import { sampleDays } from "@/lib/seed";
 import { cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
+import { defaultPlanWeek, programLabel } from "@/lib/program";
 import { normalizeProgression, scaleRange, stepRangeFor } from "@/lib/progression";
 
 async function ownStudent(coachId: string, studentId: string) {
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
   const raw = url.searchParams.get("week");
   if (raw && !isDateKey(raw)) return fail("日期格式錯誤");
   if (!(await ownStudent(gate.user.profileId, studentId))) return fail("找不到學員", 404);
-  const week = weekStart(raw ?? todayTaipei());
+  const week = raw ? weekStart(raw) : await readDb((db) => defaultPlanWeek(db, studentId, todayTaipei()));
 
   const data = await readDb((db) => {
     const days = db.days.filter((d) => d.studentId === studentId && d.date >= week && d.date <= addDays(week, 6))
@@ -45,7 +46,7 @@ export async function GET(req: Request) {
           const hint = range && prev
             ? { prevMin: prev.min, prevMax: prev.max, step: range, low: scaleRange(prev.min, prev.max, range[0]), high: scaleRange(prev.min, prev.max, range[1]) }
             : null;
-          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, date: last.date } : null, hint };
+          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
         }),
     }));
   });

@@ -1,4 +1,5 @@
 import { weekStart } from "@/lib/dates";
+import { weekLabelOf } from "@/lib/program";
 import type { Database } from "@/lib/types";
 
 export type Lift = "squat" | "bench" | "deadlift";
@@ -30,6 +31,8 @@ export function e1rm(loadKg: number, reps: number, rpe: number): number | null {
 
 export interface WeekPoint {
   week: string;
+  /** 顯示用：「W6」；不在週期內就是空字串 */
+  label: string;
   squat: number | null;
   bench: number | null;
   deadlift: number | null;
@@ -45,7 +48,7 @@ export function weeklyProgress(db: Database, studentId: string): WeekPoint[] {
     const day = rx && db.days.find((d) => d.id === rx.dayId);
     if (!rx || !day) continue;
     const key = weekStart(day.date);
-    const point = weeks.get(key) ?? { week: key, squat: null, bench: null, deadlift: null, tonnageKg: 0, workingSets: 0 };
+    const point = weeks.get(key) ?? { week: key, label: weekLabelOf(db, studentId, key) ?? "", squat: null, bench: null, deadlift: null, tonnageKg: 0, workingSets: 0 };
     point.tonnageKg += set.loadKg * set.reps;
     point.workingSets += 1;
     const lift = liftOf(rx.exercise);

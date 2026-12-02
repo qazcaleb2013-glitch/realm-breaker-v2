@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { parseCycle } from "@/lib/cycles";
 import { mutateDb, newId, readDb } from "@/lib/db";
+import { todayTaipei } from "@/lib/dates";
+import { nextCycleStart } from "@/lib/program";
 import { fail, jsonBody, str } from "@/lib/http";
 import type { Database } from "@/lib/types";
 
@@ -27,7 +29,7 @@ export async function POST(req: Request) {
   if (!value) return fail(error ?? "格式錯誤");
   const cycle = await mutateDb((db) => {
     if (!own(db, gate.user.profileId, sid)) return null;
-    const c = { id: newId("cyc"), studentId: sid, ...value };
+    const c = { id: newId("cyc"), studentId: sid, ...value, startWeek: value.startWeek ?? nextCycleStart(db, sid, todayTaipei()) };
     db.cycles.push(c);
     return c;
   });
@@ -45,7 +47,8 @@ export async function PUT(req: Request) {
   const cycle = await mutateDb((db) => {
     const c = db.cycles.find((x) => x.id === id);
     if (!c || !own(db, gate.user.profileId, c.studentId)) return null;
-    Object.assign(c, value);
+    const { startWeek, ...rest } = value;
+    Object.assign(c, rest, startWeek ? { startWeek } : {});
     return c;
   });
   return cycle ? NextResponse.json({ cycle }) : fail("找不到週期", 404);

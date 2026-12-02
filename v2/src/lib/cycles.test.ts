@@ -31,5 +31,10 @@ describe("parseCycle", () => {
     expect(parseCycle({ name: "A", startWeek: "2026-11-02", weeks: 27 }).error).toBeTruthy();
     expect(parseCycle({ name: "A", startWeek: "2026-11-02", weeks: 2.5 }).error).toBeTruthy();
   });
+  it("開始日可以省略（由伺服器自動排）", () => {
+    const r = parseCycle({ name: "A", weeks: 4 });
+    expect(r.error).toBeUndefined();
+    expect(r.value?.startWeek).toBeUndefined();
+  });
   it("要有名稱", () => expect(parseCycle({ name: " ", startWeek: "2026-11-02", weeks: 4 }).error).toBeTruthy());
 });

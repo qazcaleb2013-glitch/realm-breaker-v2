@@ -2,7 +2,7 @@
 
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "@/components/shell";
-import { api, dayLabel, useRemote } from "@/lib/client";
+import { api, useRemote } from "@/lib/client";
 import type { CycleOverview, LiftWeek } from "@/lib/cycle-overview";
 import type { Lift } from "@/lib/analytics";
 
@@ -81,7 +81,7 @@ export function CycleOverviewView({ studentId }: { studentId: string }) {
             <tbody>
               {weeks.map((w) => (
                 <tr key={w.weekStart} className={`border-t border-line ${isCurrent(w.weekNo) ? "bg-brand-soft" : ""}`}>
-                  <td className="py-1.5">W{w.weekNo}<br /><span className="text-muted">{w.weekStart.slice(5)}</span></td>
+                  <td className="py-1.5">W{w.weekNo}</td>
                   <td>{w.doneSets}/{w.plannedSets}</td>
                   <td>{w.tonnageKg ? w.tonnageKg.toLocaleString() : "－"}</td>
                   <td>{v(w.hrv)}</td><td>{v(w.restingHr)}</td><td>{v(w.sleepHours)}</td><td>{w.steps === null ? "－" : w.steps.toLocaleString()}</td><td>{v(w.bodyweightKg)}</td>
@@ -99,7 +99,7 @@ export function CycleOverviewView({ studentId }: { studentId: string }) {
         <ul className="mt-2 space-y-3">
           {[...weeks].reverse().flatMap((w) => [...w.notes].reverse().map((n) => (
             <li key={n.date} className="rounded-lg bg-bg p-3 text-sm">
-              <p className="text-xs text-muted">W{w.weekNo}　{dayLabel(n.date)}{n.title ? `　${n.title}` : ""}</p>
+              <p className="text-xs text-muted">{n.label}{n.title ? `　${n.title}` : ""}</p>
               <p className="mt-1 whitespace-pre-wrap">{n.text}</p>
             </li>
           )))}

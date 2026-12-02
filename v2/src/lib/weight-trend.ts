@@ -1,5 +1,6 @@
 import { liftOf } from "@/lib/analytics";
 import { weekStart } from "@/lib/dates";
+import { weekLabelOf } from "@/lib/program";
 import type { Database } from "@/lib/types";
 
 /**
@@ -9,8 +10,10 @@ import type { Database } from "@/lib/types";
  * 熱身組不算。輔助項沒有重量區間，rangeMin / rangeMax 為 0。
  */
 export interface WeightWeek {
-  /** 該週週一 */
+  /** 該週週一（內部排序用，不顯示） */
   weekStart: string;
+  /** 顯示用：「W6」；不在週期內就是空字串 */
+  label: string;
   topKg: number;
   avgKg: number;
   sets: number;
@@ -50,6 +53,7 @@ export function weightTrend(db: Database, studentId: string): ExerciseTrend[] {
     name, isMain: ex.main,
     weeks: [...ex.weeks].sort(([a], [b]) => a.localeCompare(b)).map(([ws, v]): WeightWeek => ({
       weekStart: ws,
+      label: weekLabelOf(db, studentId, ws) ?? "",
       topKg: Math.max(...v.loads),
       avgKg: r2(v.loads.reduce((a, b) => a + b, 0) / v.loads.length),
       sets: v.loads.length,

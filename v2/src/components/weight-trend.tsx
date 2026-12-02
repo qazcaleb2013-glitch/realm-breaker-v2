@@ -29,7 +29,7 @@ export function WeightTrend({ studentId }: { studentId?: string }) {
     );
   }
   const ex = list.find((e) => e.name === picked) ?? list[0];
-  const rows = ex.weeks.map((w) => ({ ...w, label: w.weekStart.slice(5).replace("-", "/") }));
+  const rows = ex.weeks.map((w, i) => ({ ...w, label: w.label || `第${i + 1}週` }));
   const hasRange = rows.some((r) => r.rangeMax > 0);
   const first = ex.weeks[0], last = ex.weeks[ex.weeks.length - 1];
 
@@ -78,7 +78,7 @@ export function WeightTrend({ studentId }: { studentId?: string }) {
           <tbody>
             {[...ex.weeks].reverse().slice(0, 12).map((s) => (
               <tr key={s.weekStart} className="border-t border-line">
-                <td className="py-1.5">{s.weekStart.slice(5).replace("-", "/")}</td>
+                <td className="py-1.5">{s.label || "—"}</td>
                 <td className="font-semibold">{kg(s.topKg)}</td><td>{kg(s.avgKg)}</td><td>{s.sets}</td><td>{s.days}</td>
                 <td className="text-muted">{s.rangeMax > 0 ? `${kg(s.rangeMin)}–${kg(s.rangeMax)}` : "－"}</td>
               </tr>

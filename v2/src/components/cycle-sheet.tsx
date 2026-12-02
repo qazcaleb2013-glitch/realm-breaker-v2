@@ -50,7 +50,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
       <Card>
         <p className="text-xs text-muted">{cycle ? "訓練週期" : "最近 8 週（尚未設定週期）"}</p>
         <h2 className="text-lg font-bold">{cycle?.name ?? "課表總表"}</h2>
-        {cycle && <p className="text-sm text-muted">{cycle.startWeek} 起，共 {cycle.weeks} 週{cycle.currentWeek ? `　目前第 ${cycle.currentWeek} 週` : ""}</p>}
+        {cycle && <p className="text-sm text-muted">共 {cycle.weeks} 週{cycle.currentWeek ? `　目前第 ${cycle.currentWeek} 週` : ""}</p>}
       </Card>
 
       <Card>
@@ -71,7 +71,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
                 {weeks.map((w) => (
                   <th key={w.weekNo} onClick={() => setWeek(w.weekNo)}
                     className={`cursor-pointer whitespace-nowrap border-l border-line px-2 py-2 font-semibold ${w.weekNo === cycle?.currentWeek ? "bg-brand-soft text-brand" : "bg-[#f1f0ec] text-muted"}`}>
-                    W{w.weekNo}<br /><span className="font-normal">{w.weekStart.slice(5)}</span>
+                    W{w.weekNo}
                   </th>
                 ))}
               </tr>

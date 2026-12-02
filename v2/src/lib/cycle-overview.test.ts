@@ -36,7 +36,7 @@ describe("cycleOverview", () => {
   it("帶出恢復、體重與學員筆記", () => {
     const w = cycleOverview(seed(), "s", "2026-12-02").weeks[1];
     expect(w).toMatchObject({ hrv: 60, sleepHours: 7, steps: 8200, bodyweightKg: 80 });
-    expect(w.notes).toEqual([{ date: "2026-11-30", title: "下肢", text: "底部有點不穩" }]);
+    expect(w.notes).toEqual([{ date: "2026-11-30", label: "W2 D1", title: "下肢", text: "底部有點不穩" }]);
   });
   it("沒有週期時列最近 6 週", () => {
     const db = seed();

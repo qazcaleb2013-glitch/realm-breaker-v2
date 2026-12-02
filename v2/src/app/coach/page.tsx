@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
-import { api, ApiError, dayLabel, useRemote } from "@/lib/client";
+import { api, ApiError, useRemote } from "@/lib/client";
 import type { Readiness, Video } from "@/lib/types";
 import { CycleOverviewView } from "@/components/cycle-overview";
 import { CycleSheetView } from "@/components/cycle-sheet";
@@ -151,7 +151,7 @@ function Videos({ studentId }: { studentId: string }) {
         <ul className="mt-2 space-y-3">
           {[...latestByExercise.values()].map((v) => (
             <li key={v.id}>
-              <p className="text-sm"><b>{v.exercise}</b>　<span className="text-muted">{dayLabel(v.date)}{v.note ? `　${v.note}` : ""}</span></p>
+              <p className="text-sm"><b>{v.exercise}</b>　<span className="text-muted">{(v as Video & { label?: string }).label ?? ""}{v.note ? `　${v.note}` : ""}</span></p>
               <VideoToggle id={v.id} label="▶ 播放" />
             </li>
           ))}
@@ -169,7 +169,7 @@ function Videos({ studentId }: { studentId: string }) {
           {videos.map((v) => (
             <li key={v.id} className="py-2">
               <div className="flex items-baseline justify-between gap-2 text-sm">
-                <span><b>{v.exercise}</b>　<span className="text-muted">{dayLabel(v.date)}　{v.uploadedBy === "coach" ? "教練上傳" : "學員上傳"}</span></span>
+                <span><b>{v.exercise}</b>　<span className="text-muted">{(v as Video & { label?: string }).label ?? ""}　{v.uploadedBy === "coach" ? "教練上傳" : "學員上傳"}</span></span>
                 <button className="text-xs text-muted hover:text-brand" onClick={() => remove(v.id)}>刪除</button>
               </div>
               {v.note && <p className="text-xs text-muted">{v.note}</p>}

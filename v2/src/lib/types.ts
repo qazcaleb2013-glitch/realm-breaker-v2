@@ -69,6 +69,10 @@ export interface Day {
   isD2: boolean;
   /** 學員自己寫的今天訓練筆記 */
   studentNote?: string;
+  /** 學員按「完成這天」的時間（沒按也會因為組數做完而自動算完成） */
+  completedAt?: string | null;
+  /** 學員按「這天沒練」 */
+  skipped?: boolean;
 }
 
 /** 強度指標：RPE、RIR（還能做幾下）、MRS（做到技術力竭）。主項一律用 RPE。 */

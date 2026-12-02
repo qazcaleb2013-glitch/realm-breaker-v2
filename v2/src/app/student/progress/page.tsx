@@ -26,7 +26,7 @@ export default function Progress() {
     </div>
   );
 
-  const rows = weeks.map((w) => ({ ...w, label: w.week.slice(5) }));
+  const rows = weeks.map((w, i) => ({ ...w, label: w.label || `第${i + 1}週` }));
   return (
     <div className="space-y-4 pb-6">
       <WeightTrend />
@@ -51,7 +51,7 @@ export default function Progress() {
         <h2 className="font-bold">每週訓練量</h2>
         <table className="mt-2 w-full text-sm">
           <thead className="text-left text-xs text-muted"><tr><th>週</th><th>正式組</th><th className="text-right">噸位 kg</th></tr></thead>
-          <tbody>{weeks.map((w) => <tr key={w.week} className="border-t border-line"><td className="py-1">{w.week.slice(5)}</td><td>{w.workingSets}</td><td className="text-right">{Math.round(w.tonnageKg).toLocaleString()}</td></tr>)}</tbody>
+          <tbody>{weeks.map((w) => <tr key={w.week} className="border-t border-line"><td className="py-1">{w.label || "—"}</td><td>{w.workingSets}</td><td className="text-right">{Math.round(w.tonnageKg).toLocaleString()}</td></tr>)}</tbody>
         </table>
       </Card>
     </div>

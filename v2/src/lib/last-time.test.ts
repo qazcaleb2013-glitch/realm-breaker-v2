@@ -23,6 +23,7 @@ describe("lastTimeFor", () => {
   it("同動作、日期較早、有記錄的最近一天", () => {
     const r = lastTimeFor(seed(), "s", "引體向上", "2026-12-02");
     expect(r?.date).toBe("2026-11-25");
+    expect(r?.label).toBe("D3"); // 沒有週期時只有 D
     expect(r?.sets).toEqual([{ loadKg: 5, reps: 8, rpe: 8, rir: 2, mrs: null, isWorking: true }]);
   });
   it("今天這堂（還沒記錄）不算，沒有更早的紀錄就是 null", () => {

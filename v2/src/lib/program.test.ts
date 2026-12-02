@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import { adjacentWeekDay, currentDay, dayNoOf, dayStatus, defaultPlanWeek, nextCycleStart, programLabel, sameWeekDays } from "./program";
+import type { Database } from "./types";
+
+const empty = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
+
+function seed() {
+  const db = empty();
+  db.cycles.push({ id: "c", studentId: "s", name: "x", startWeek: "2026-11-23", weeks: 4 });
+  // W1：D1、D2、D3（錨點日期 11/23、11/24、11/25）；W2：D1、D2（11/30、12/01）
+  const day = (id: string, date: string) => db.days.push({ id, studentId: "s", date, title: id, weekNo: 1, isD2: false });
+  day("w1d1", "2026-11-23"); day("w1d2", "2026-11-24"); day("w1d3", "2026-11-25"); day("w2d1", "2026-11-30"); day("w2d2", "2026-12-01");
+  for (const d of db.days) db.prescriptions.push({ id: `${d.id}-rx`, dayId: d.id, studentId: "s", order: 0, exercise: "背蹲", isMain: true, sets: 2, reps: 5, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110, plannedKg: 105, volumeMode: "anchored", maxExtraSets: 0, note: "" });
+  return db;
+}
+const log = (db: Database, dayId: string, n: number, working = true, at = "2026-11-24T10:00:00.000Z") => {
+  for (let i = 0; i < n; i++) db.sets.push({ id: `${dayId}-${db.sets.length}`, prescriptionId: `${dayId}-rx`, studentId: "s", setNo: i + 1, isWorking: working, loadKg: 100, reps: 5, rpe: 8, note: "", at });
+};
+
+describe("標籤", () => {
+  it("W 與 D：錨點日期的星期幾就是第幾天", () => {
+    expect(dayNoOf("2026-11-23")).toBe(1);
+    expect(dayNoOf("2026-11-27")).toBe(5);
+    expect(programLabel(seed(), "s", "2026-12-01")).toBe("W2 D2");
+    expect(programLabel(seed(), "s", "2027-06-01")).toBe("D2"); // 不在週期內
+  });
+});
+
+describe("dayStatus", () => {
+  it("組數做完（只算正式組）就自動算完成，並帶出實際完成日", () => {
+    const db = seed();
+    log(db, "w1d1", 3, false); // 熱身不算
+    expect(dayStatus(db, db.days[0]).status).toBe("todo");
+    log(db, "w1d1", 2, true, "2026-11-26T09:00:00.000Z");
+    expect(dayStatus(db, db.days[0])).toEqual({ status: "done", doneOn: "2026-11-26" });
+  });
+  it("按「完成這天」或「這天沒練」", () => {
+    const db = seed();
+    db.days[1].completedAt = "2026-11-27T08:30:00.000Z";
+    db.days[2].skipped = true;
+    expect(dayStatus(db, db.days[1])).toEqual({ status: "done", doneOn: "2026-11-27" });
+    expect(dayStatus(db, db.days[2])).toEqual({ status: "skipped", doneOn: null });
+  });
+});
+
+describe("currentDay：做完自動換到下一天／下一週", () => {
+  it("第一個還沒完成的天", () => {
+    const db = seed();
+    expect(currentDay(db, "s")?.id).toBe("w1d1");
+    log(db, "w1d1", 2);
+    expect(currentDay(db, "s")?.id).toBe("w1d2");
+  });
+  it("跳過的天不擋路；W1 全部處理完就換到 W2", () => {
+    const db = seed();
+    log(db, "w1d1", 2); db.days[1].skipped = true; db.days[2].completedAt = "2026-11-28T00:00:00.000Z";
+    expect(currentDay(db, "s")?.id).toBe("w2d1");
+  });
+  it("全部做完停在最後一天；沒有課是 null", () => {
+    const db = seed();
+    for (const d of db.days) d.completedAt = "2026-12-05T00:00:00.000Z";
+    expect(currentDay(db, "s")?.id).toBe("w2d2");
+    expect(currentDay(empty(), "s")).toBeNull();
+  });
+});
+
+describe("週的切換", () => {
+  it("同一週的天，與上一週／下一週的第一天", () => {
+    const db = seed();
+    expect(sameWeekDays(db, "s", "2026-11-24").map((d) => d.id)).toEqual(["w1d1", "w1d2", "w1d3"]);
+    expect(adjacentWeekDay(db, "s", "2026-11-24", 1)?.id).toBe("w2d1");
+    expect(adjacentWeekDay(db, "s", "2026-12-01", -1)?.id).toBe("w1d1");
+    expect(adjacentWeekDay(db, "s", "2026-11-24", -1)).toBeNull();
+    expect(adjacentWeekDay(db, "s", "2026-12-01", 1)).toBeNull();
+  });
+});
+
+describe("排課的預設週與新週期起點", () => {
+  it("預設停在學員目前那天所在的週", () => {
+    const db = seed();
+    expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe("2026-11-23");
+    log(db, "w1d1", 2); log(db, "w1d2", 2); log(db, "w1d3", 2);
+    expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe("2026-11-30");
+  });
+  it("沒有課就用最近週期的第 1 週，再沒有就是今天所在的週", () => {
+    const db = seed(); db.days = []; db.prescriptions = [];
+    expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe("2026-11-23");
+    db.cycles = [];
+    expect(defaultPlanWeek(db, "s", "2026-12-23")).toBe("2026-12-21");
+  });
+  it("新週期接在最後一個週期後面，不重疊", () => {
+    const db = seed(); // 週期 11/23 起 4 週 → 12/21 結束後
+    expect(nextCycleStart(db, "s", "2026-11-25")).toBe("2026-12-21");
+    expect(nextCycleStart(db, "s", "2027-02-10")).toBe("2027-02-08"); // 今天已經超過，就用今天所在的週
+    expect(nextCycleStart(db, "other", "2026-11-25")).toBe("2026-11-23");
+  });
+});

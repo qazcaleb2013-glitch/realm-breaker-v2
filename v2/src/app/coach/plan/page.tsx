@@ -3,14 +3,15 @@
 import { useState } from "react";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
-import { api, ApiError, dayLabel, useRemote } from "@/lib/client";
+import { api, ApiError, useRemote } from "@/lib/client";
 import { VideoToggle } from "@/components/video";
 import { RecoveryCard } from "@/components/insights-panel";
 import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
-import { addDays, todayTaipei, weekStart } from "@/lib/dates";
+import { addDays } from "@/lib/dates";
+import { dayNoOf } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 
-type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; date: string } | null; hint?: Hint | null };
+type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
 interface Progression { stepRangePct: { squat: [number, number]; bench: [number, number]; deadlift: [number, number] } }
 interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number; progression?: Progression }
@@ -25,30 +26,41 @@ const blank = (): PlanItemInput => ({
 export default function PlanPage() {
   const { students } = useStudents();
   const [picked, setPicked] = useState("");
-  const [week, setWeek] = useState(weekStart(todayTaipei()));
+  // null = 讓伺服器挑「學員目前做到的那一週」
+  const [week, setWeek] = useState<string | null>(null);
   const studentId = picked || students?.[0]?.id || "";
   const { data, error, reload } = useRemote(
-    () => (studentId ? api<{ days: DayDraft[]; cycle: CycleInfo | null }>(`/api/coach/plan?studentId=${studentId}&week=${week}`) : Promise.resolve({ days: [], cycle: null })),
-    `${studentId}|${week}`,
+    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null })),
+    `${studentId}|${week ?? "auto"}`,
   );
 
   if (!students) return <p className="py-10 text-center text-muted">讀取中…</p>;
   if (!studentId) return <Card className="text-center text-muted">目前沒有學員。</Card>;
+  const cur = week ?? data?.week ?? "";
+  const cycle = data?.cycle ?? null;
+  const pick = (id: string) => { setPicked(id); setWeek(null); };
 
   return (
     <div className="space-y-4 pb-6">
-      <StudentPicker students={students} value={studentId} onChange={setPicked} />
-      <div className="flex items-center justify-between">
-        <Btn variant="ghost" onClick={() => setWeek(addDays(week, -7))}>上一週</Btn>
-        <b>{week} 起</b>
-        <Btn variant="ghost" onClick={() => setWeek(addDays(week, 7))}>下一週</Btn>
-      </div>
+      <StudentPicker students={students} value={studentId} onChange={pick} />
+      {cycle && (
+        <div className="flex items-center justify-between">
+          <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => setWeek(addDays(cur, -7))}>‹ 上一週</Btn>
+          <div className="text-center">
+            <b className="text-lg">W{cycle.weekNo}</b><span className="text-sm text-muted"> / {cycle.weeks}</span>
+            <p className="text-xs text-muted">{cycle.name}</p>
+          </div>
+          <Btn variant="ghost" disabled={cycle.weekNo >= cycle.weeks} onClick={() => setWeek(addDays(cur, 7))}>下一週 ›</Btn>
+        </div>
+      )}
       <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
-      {data && <CycleCard key={`${studentId}|${week}|${data.cycle?.id ?? "none"}|${data.cycle?.weeks ?? 0}`} studentId={studentId} week={week} cycle={data.cycle} onChanged={reload} />}
-      {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : data.days.length === 0 ? (
-        <EmptyWeek studentId={studentId} week={week} cycle={data.cycle} onLoaded={reload} />
+      {data && <CycleCard key={`${studentId}|${cycle?.id ?? "none"}|${cycle?.weeks ?? 0}`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
+      {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : !cycle ? (
+        <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。</Card>
+      ) : data.days.length === 0 ? (
+        <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
       ) : (
-        <PlanEditor key={`${studentId}|${week}|${JSON.stringify(data.days).length}`} studentId={studentId} week={week} initial={data.days} onSaved={reload} />
+        <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} onSaved={reload} />
       )}
     </div>
   );
@@ -79,7 +91,7 @@ function PlanEditor({ studentId, week, initial, onSaved }: { studentId: string; 
       {days.map((d, i) => (
         <Card key={d.date}>
           <div className="flex items-center gap-2">
-            <b className="shrink-0">{dayLabel(d.date)}</b>
+            <b className="shrink-0">D{dayNoOf(d.date)}</b>
             <input className={inputCls} placeholder="標題" value={d.title} onChange={(e) => update(i, (x) => ({ ...x, title: e.target.value }))} />
             <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={d.isD2} onChange={(e) => update(i, (x) => ({ ...x, isD2: e.target.checked }))} />D2</label>
             <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={() => setDays(days.filter((_, n) => n !== i))}>刪除這天</button>
@@ -110,7 +122,7 @@ function AddDay({ week, existing, onAdd }: { week: string; existing: string[]; o
   if (free.length === 0) return null;
   return (
     <div className="flex flex-wrap gap-2">
-      {free.map((d) => <Btn key={d} variant="ghost" onClick={() => onAdd(d)}>＋ {dayLabel(d)}</Btn>)}
+      {free.map((d) => <Btn key={d} variant="ghost" onClick={() => onAdd(d)}>＋ D{dayNoOf(d)}</Btn>)}
     </div>
   );
 }
@@ -195,7 +207,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
           </div>
         </div>
       )}
-      {item.lastVideo && <div className="mt-2"><VideoToggle id={item.lastVideo.id} label={`▶ 上一次訓練影片（${item.lastVideo.date.slice(5).replace("-", "/")}）`} /></div>}
+      {item.lastVideo && <div className="mt-2"><VideoToggle id={item.lastVideo.id} label={`▶ 上一次訓練影片（${item.lastVideo.label}）`} /></div>}
     </div>
   );
 }
@@ -254,11 +266,10 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
 }
 
 /** 訓練週期：顯示這週在第幾週，可新增、改長度、改名稱、刪除。 */
-function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; week: string; cycle: CycleInfo | null; onChanged: () => void }) {
+function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: CycleInfo | null; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(cycle?.name ?? "");
   const [weeks, setWeeks] = useState(String(cycle?.weeks ?? 4));
-  const [start, setStart] = useState(cycle?.startWeek ?? week);
   const prog = cycle?.progression?.stepRangePct ? cycle.progression : DEFAULT_PROG;
   const [r, setR] = useState({
     squatLo: String(prog.stepRangePct.squat[0]), squatHi: String(prog.stepRangePct.squat[1]),
@@ -270,7 +281,7 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
   async function save() {
     setError("");
     const body = {
-      studentId, name, startWeek: start, weeks: Number(weeks),
+      studentId, name, weeks: Number(weeks),
       progression: { stepRangePct: {
         squat: [Number(r.squatLo), Number(r.squatHi)],
         bench: [Number(r.benchLo), Number(r.benchHi)],
@@ -296,9 +307,9 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
           <div>
             <p className="text-xs text-muted">訓練週期</p>
             <p className="font-bold">{cycle.name}　第 {cycle.weekNo} / {cycle.weeks} 週</p>
-            <p className="text-xs text-muted">{cycle.startWeek} 開始，共 {cycle.weeks} 週</p>
+            <p className="text-xs text-muted">共 {cycle.weeks} 週，目前看的是第 {cycle.weekNo} 週</p>
           </div>
-        ) : <p className="text-sm text-muted">這週不在任何訓練週期內。</p>}
+        ) : <p className="text-sm text-muted">這位學員還沒有訓練週期。</p>}
         <div className="flex shrink-0 gap-2">
           <Btn variant="ghost" onClick={() => setEditing(true)}>{cycle ? "修改" : "＋ 新增週期"}</Btn>
           {cycle && <Btn variant="ghost" onClick={remove}>刪除</Btn>}
@@ -326,10 +337,7 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
         <label className="col-span-2 block text-xs text-muted">名稱
           <input className={`${inputCls} mt-1`} placeholder="例：基礎力量期" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="block text-xs text-muted">開始週（週一）
-          <input className={`${inputCls} mt-1`} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        </label>
-        <label className="block text-xs text-muted">長度（週，1–{MAX_CYCLE_WEEKS}）
+        <label className="col-span-2 block text-xs text-muted">長度（週，1–{MAX_CYCLE_WEEKS}）
           <div className="mt-1 flex items-center gap-1">
             <button className="rounded-lg border border-line bg-white px-3 py-2" onClick={() => setWeeks(String(Math.max(1, Number(weeks) - 1)))}>−</button>
             <input className={`${inputCls} text-center`} inputMode="numeric" value={weeks} onChange={(e) => setWeeks(e.target.value)} />

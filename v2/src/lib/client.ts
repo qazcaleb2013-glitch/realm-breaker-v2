@@ -21,11 +21,6 @@ export async function api<T>(url: string, init?: { method?: string; body?: unkno
 }
 
 export const kg = (n: number) => `${Math.round(n * 100) / 100}`;
-export const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
-export function dayLabel(date: string) {
-  const d = new Date(`${date}T00:00:00Z`);
-  return `${date.slice(5).replace("-", "/")}（${WEEKDAY[d.getUTCDay()]}）`;
-}
 
 import { useEffect, useRef, useState } from "react";
 

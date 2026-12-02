@@ -39,11 +39,12 @@ function parseProgression(raw: unknown): { value?: Progression; error?: string }
   return { value: { stepRangePct: out } };
 }
 
-export function parseCycle(body: Record<string, unknown>): { value?: { name: string; startWeek: string; weeks: number; progression: Progression }; error?: string } {
+export function parseCycle(body: Record<string, unknown>): { value?: { name: string; startWeek?: string; weeks: number; progression: Progression }; error?: string } {
   const name = typeof body.name === "string" ? body.name.trim().slice(0, 40) : "";
   if (!name) return { error: "請輸入週期名稱" };
+  // 開始日只是內部排序的錨點，不給教練和學員看；沒帶就由伺服器自動排
   const start = body.startWeek;
-  if (typeof start !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(Date.parse(start))) {
+  if (start !== undefined && start !== null && (typeof start !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(start) || Number.isNaN(Date.parse(start)))) {
     return { error: "開始日期格式錯誤" };
   }
   const weeks = body.weeks;
@@ -52,5 +53,5 @@ export function parseCycle(body: Record<string, unknown>): { value?: { name: str
   }
   const prog = parseProgression(body.progression);
   if (prog.error) return { error: prog.error };
-  return { value: { name, startWeek: weekStart(start), weeks, progression: prog.value as Progression } };
+  return { value: { name, startWeek: typeof start === "string" ? weekStart(start) : undefined, weeks, progression: prog.value as Progression } };
 }
