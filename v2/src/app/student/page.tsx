@@ -4,9 +4,6 @@ import { useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
-import { READINESS_FIELDS, SUBJECTIVE_FIELDS } from "@/lib/readiness";
-import { todayTaipei } from "@/lib/dates";
-import type { Readiness as ReadinessRow } from "@/lib/types";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
 interface DayData {
@@ -58,7 +55,6 @@ export default function StudentToday() {
           ))}
         </>
       )}
-      <Readiness />
       <Questions />
     </div>
   );
@@ -103,10 +99,6 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
     await api(`/api/student/sets?id=${id}`, { method: "DELETE" });
     await reload();
   }
-  async function decide(id: string, status: "accepted" | "rejected") {
-    await api("/api/student/adjustments", { body: { id, status } });
-    await reload();
-  }
 
   return (
     <Card className={`border-l-4 ${rx.isMain ? "border-l-brand" : "border-l-line"}`}>
@@ -137,14 +129,6 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
           <p>{a.draft.explanation}</p>
           <p className="mt-1 text-xs text-muted">{a.draft.ruleId}</p>
           {a.coachReply && <p className="mt-1 text-muted">教練：{a.coachReply}</p>}
-          {a.status === "open" ? (
-            <div className="mt-2 flex gap-2">
-              <Btn onClick={() => decide(a.id, "accepted")} className="py-1">採用</Btn>
-              <Btn variant="ghost" onClick={() => decide(a.id, "rejected")} className="py-1">拒絕並通知教練</Btn>
-            </div>
-          ) : (
-            <p className="mt-1 text-xs text-muted">{a.status === "accepted" ? "已採用" : "已拒絕，教練會看到"}</p>
-          )}
         </div>
       ))}
 
@@ -166,71 +150,6 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
         {videos.here.map((v, i) => <VideoToggle key={v.id} id={v.id} label={`▶ 這堂的影片 ${i + 1}${v.note ? `：${v.note}` : ""}`} />)}
         <VideoUploader prescriptionId={rx.id} onDone={reload} label="上傳這個動作的影片" />
       </div>
-    </Card>
-  );
-}
-
-function Readiness() {
-  const { data, reload } = useRemote(() => api<{ readiness: ReadinessRow[] }>("/api/student/readiness"), "readiness");
-  const rows = data?.readiness ?? [];
-  const today = todayTaipei();
-  const existing = rows.find((r) => r.date === today);
-  const [form, setForm] = useState<Record<string, string>>({});
-  const [msg, setMsg] = useState("");
-  const [error, setError] = useState("");
-  const val = (k: string) => (k in form ? form[k] : existing ? (existing[k as keyof ReadinessRow] ?? "")?.toString() ?? "" : "");
-  const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
-
-  async function save() {
-    setMsg(""); setError("");
-    const body: Record<string, string> = {};
-    for (const k of [...Object.keys(READINESS_FIELDS), ...Object.keys(SUBJECTIVE_FIELDS)]) body[k] = val(k);
-    try {
-      await api("/api/student/readiness", { body: { ...body, date: today } });
-      setForm({}); setMsg("已儲存"); reload();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
-  }
-
-  const recentRows = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
-  return (
-    <Card>
-      <h2 className="font-bold">今天的狀態</h2>
-      <p className="text-xs text-muted">客觀數據為主，全部選填。只做紀錄，不會自動改重量。</p>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        {(Object.keys(READINESS_FIELDS) as (keyof typeof READINESS_FIELDS)[]).map((k) => (
-          <Field key={k} label={READINESS_FIELDS[k].label}>
-            <input className={inputCls} inputMode="decimal" placeholder={READINESS_FIELDS[k].hint} value={val(k)} onChange={(e) => set(k, e.target.value)} />
-          </Field>
-        ))}
-      </div>
-      <p className="mt-4 text-xs text-muted">補充（1–5，可留空）</p>
-      <div className="mt-2 grid grid-cols-3 gap-3">
-        {(Object.keys(SUBJECTIVE_FIELDS) as (keyof typeof SUBJECTIVE_FIELDS)[]).map((k) => (
-          <Field key={k} label={SUBJECTIVE_FIELDS[k].label}>
-            <select className={inputCls} value={val(k)} onChange={(e) => set(k, e.target.value)}>
-              <option value="">—</option>
-              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </Field>
-        ))}
-      </div>
-      <div className="mt-3 flex items-center gap-3"><Btn onClick={save}>{existing ? "更新今天" : "儲存"}</Btn><span className="text-sm text-muted">{msg}</span></div>
-      <ErrorList message={error} />
-      {recentRows.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>體重</th><th>痠痛</th><th>壓力</th><th>心情</th></tr></thead>
-            <tbody>
-              {recentRows.map((r) => (
-                <tr key={r.id} className="border-t border-line">
-                  <td className="py-1">{r.date.slice(5)}</td><td>{r.sleepHours ?? "－"}</td><td>{r.hrv ?? "－"}</td><td>{r.restingHr ?? "－"}</td>
-                  <td>{r.gripKg ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </Card>
   );
 }

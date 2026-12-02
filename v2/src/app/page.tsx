@@ -16,7 +16,7 @@ export default function LoginPage() {
     setError("");
     try {
       const { user } = await api<{ user: { role: "student" | "coach" } }>("/api/auth/login", { body: { email, password } });
-      window.location.href = user.role === "coach" ? "/coach" : "/student";
+      window.location.href = user.role === "coach" ? "/coach" : "/student/checkin";
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "無法連線");
       setBusy(false);
