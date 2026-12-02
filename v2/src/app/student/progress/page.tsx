@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { InsightsPanel } from "@/components/insights-panel";
+import { WeightTrend } from "@/components/weight-trend";
 import { Card } from "@/components/shell";
 import { api } from "@/lib/client";
 import type { WeekPoint } from "@/lib/analytics";
@@ -19,6 +20,7 @@ export default function Progress() {
   if (!weeks) return <p className="py-10 text-center text-muted">讀取中…</p>;
   if (weeks.length === 0) return (
     <div className="space-y-4 pb-6">
+      <WeightTrend />
       <InsightsPanel />
       <Card className="text-center text-muted">還沒有正式組紀錄。記錄幾組之後，這裡會出現估計 1RM 曲線。</Card>
     </div>
@@ -27,6 +29,7 @@ export default function Progress() {
   const rows = weeks.map((w) => ({ ...w, label: w.week.slice(5) }));
   return (
     <div className="space-y-4 pb-6">
+      <WeightTrend />
       <InsightsPanel />
       <Card>
         <h2 className="font-bold">估計 1RM（每週最佳）</h2>

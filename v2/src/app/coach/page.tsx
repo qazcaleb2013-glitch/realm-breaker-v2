@@ -7,6 +7,7 @@ import { api, ApiError, dayLabel, useRemote } from "@/lib/client";
 import type { Readiness, Video } from "@/lib/types";
 import { CycleOverviewView } from "@/components/cycle-overview";
 import { CycleSheetView } from "@/components/cycle-sheet";
+import { WeightTrend } from "@/components/weight-trend";
 import { InsightsPanel } from "@/components/insights-panel";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { daysUntilPurge } from "@/lib/video-retention";
@@ -42,7 +43,12 @@ export default function CoachHome() {
               <ReadinessView key={`r-${id}`} studentId={id} />
             </>
           )}
-          {tab === "cycle" && <CycleOverviewView key={`c-${id}`} studentId={id} />}
+          {tab === "cycle" && (
+            <>
+              <WeightTrend key={`w-${id}`} studentId={id} />
+              <CycleOverviewView key={`c-${id}`} studentId={id} />
+            </>
+          )}
           {tab === "sheet" && <CycleSheetView key={`t-${id}`} studentId={id} />}
           {tab === "video" && <Videos key={`v-${id}`} studentId={id} />}
         </>
