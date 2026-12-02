@@ -53,3 +53,12 @@ export function rangeResponse(bytes: Buffer, range: string | null, type: string)
     status: 206, headers: { ...base, "content-length": String(slice.length), "content-range": `bytes ${start}-${end}/${size}` },
   });
 }
+
+const EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/x-m4v": "m4v" };
+
+/** 下載用檔名：日期 動作 備註（有的話）＋正確副檔名。 */
+export function downloadName(v: { date: string; exercise: string; note: string; mime: string; id: string }): string {
+  const ext = EXT[v.mime] ?? "mp4";
+  const note = v.note ? `_${v.note.replace(/[\\/:*?"<>|]/g, "")}` : "";
+  return `${v.date}_${v.exercise.replace(/[\\/:*?"<>|]/g, "")}${note}.${ext}`;
+}

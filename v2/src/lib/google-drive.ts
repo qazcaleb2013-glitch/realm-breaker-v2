@@ -124,7 +124,7 @@ export async function fileMeta(id: string): Promise<{ id: string; size?: string;
 }
 
 /** 串流影片，轉送 Range，讓 iPhone Safari 能播放。 */
-export async function streamFile(id: string, range: string | null): Promise<Response> {
+export async function streamFile(id: string, range: string | null, download?: string): Promise<Response> {
   const res = await call(`${API}/files/${encodeURIComponent(id)}?alt=media`, { headers: range ? { range } : {} });
   const headers = new Headers();
   for (const h of ["content-type", "content-length", "content-range", "accept-ranges"]) {
@@ -133,9 +133,16 @@ export async function streamFile(id: string, range: string | null): Promise<Resp
   }
   if (!headers.has("accept-ranges")) headers.set("accept-ranges", "bytes");
   headers.set("cache-control", "private, max-age=300");
+  if (download) headers.set("content-disposition", contentDisposition(download));
   return new Response(res.body, { status: res.status, headers });
 }
 
 export async function deleteFile(id: string): Promise<void> {
   await call(`${API}/files/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
+}
+
+/** 下載檔名：支援中文，ASCII 後備名稱避免舊瀏覽器出錯。 */
+export function contentDisposition(filename: string): string {
+  const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }

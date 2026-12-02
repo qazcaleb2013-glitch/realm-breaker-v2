@@ -3,7 +3,8 @@ import { currentUser } from "@/lib/auth";
 import { mutateDb, readDb, storageMode } from "@/lib/db";
 import { deleteFile, streamFile } from "@/lib/google-drive";
 import { fail } from "@/lib/http";
-import { canAccessStudent, rangeResponse, readLocal } from "@/lib/videos";
+import { canAccessStudent, downloadName, rangeResponse, readLocal } from "@/lib/videos";
+import { contentDisposition } from "@/lib/google-drive";
 
 /** 播放影片：學員看自己的，教練看自己學員的。支援 Range。 */
 export async function GET(req: Request, ctx: RouteContext<"/api/videos/[id]">) {
@@ -16,13 +17,17 @@ export async function GET(req: Request, ctx: RouteContext<"/api/videos/[id]">) {
   });
   if (!video) return new Response("找不到影片", { status: 404 });
   const range = req.headers.get("range");
+  const wantDownload = new URL(req.url).searchParams.get("download") === "1";
+  const filename = wantDownload ? downloadName(video) : undefined;
   if (video.driveFileId) {
-    try { return await streamFile(video.driveFileId, range); }
+    try { return await streamFile(video.driveFileId, range, filename); }
     catch { return new Response("雲端硬碟讀取失敗", { status: 502 }); }
   }
   const bytes = readLocal(id);
   if (!bytes) return new Response("檔案不在這台機器上", { status: 404 });
-  return rangeResponse(bytes, range, video.mime);
+  const res = rangeResponse(bytes, range, video.mime);
+  if (filename) res.headers.set("content-disposition", contentDisposition(filename));
+  return res;
 }
 
 /** 刪除影片：上傳者本人或教練。 */

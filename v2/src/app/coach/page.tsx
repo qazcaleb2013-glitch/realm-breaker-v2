@@ -169,7 +169,10 @@ function Videos({ studentId }: { studentId: string }) {
                 <button className="text-xs text-muted hover:text-brand" onClick={() => remove(v.id)}>刪除</button>
               </div>
               {v.note && <p className="text-xs text-muted">{v.note}</p>}
-              <VideoToggle id={v.id} label="▶ 播放" />
+              <div className="flex items-center gap-4">
+                <VideoToggle id={v.id} label="▶ 播放" />
+                <a href={`/api/videos/${v.id}?download=1`} className="text-sm font-medium text-brand underline-offset-2 hover:underline">⬇ 下載</a>
+              </div>
             </li>
           ))}
         </ul>

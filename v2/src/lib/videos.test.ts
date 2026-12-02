@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastVideoFor, rangeResponse, videoRejectReason } from "./videos";
+import { downloadName, lastVideoFor, rangeResponse, videoRejectReason } from "./videos";
 import type { Database, Video } from "./types";
 
 const v = (over: Partial<Video>): Video => ({
@@ -42,4 +42,12 @@ describe("rangeResponse", () => {
     expect(await r.text()).toBe("01");
   });
   it("超出範圍回 416", () => expect(rangeResponse(bytes, "bytes=20-", "video/mp4").status).toBe(416));
+});
+
+describe("downloadName", () => {
+  it("補上正確副檔名，去掉不能用在檔名的字元", () => {
+    expect(downloadName({ date: "2026-11-30", exercise: "背蹲/測試", note: "頂組:110", mime: "video/quicktime", id: "x" }))
+      .toBe("2026-11-30_背蹲測試_頂組110.mov");
+    expect(downloadName({ date: "2026-11-30", exercise: "背蹲", note: "", mime: "video/mp4", id: "x" })).toBe("2026-11-30_背蹲.mp4");
+  });
 });
