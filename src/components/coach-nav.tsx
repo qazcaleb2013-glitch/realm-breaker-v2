@@ -8,7 +8,7 @@ import { COACH_NAV, isCoachNavActive } from "@/lib/nav";
 
 const subscribeNoop = () => () => {};
 
-/** 教練底部三項。手機優先，桌面也固定在底部。 */
+/** 教練底部四項。手機優先，桌面也固定在底部。 */
 export function CoachBottomNav() {
   const pathname = usePathname();
   const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
@@ -18,7 +18,7 @@ export function CoachBottomNav() {
       aria-label="教練頁面"
       className="coach-bottom-nav fixed inset-x-0 bottom-0 z-30 border-t border-[#2a2a2f] bg-[#0e0e10] pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="mx-auto grid max-w-xl grid-cols-3">
+      <div className="mx-auto grid max-w-xl grid-cols-4">
         {COACH_NAV.map((item) => {
           const current = isCoachNavActive(pathname, item.href);
           return (

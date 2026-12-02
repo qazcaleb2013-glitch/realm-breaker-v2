@@ -4,7 +4,7 @@
  * 不刪其他學員、不刪準備度、不刪與這些課無關的組數紀錄。
  */
 import { addDays } from "@/lib/date-utils";
-import type { Database, Prescription, SetLog, TrainingDay } from "@/lib/domain";
+import type { Database, Phase, Prescription, SetLog, TrainingDay } from "@/lib/domain";
 import { explicitCategory } from "@/lib/exercise-category";
 import type { WeekExercise, WeekSession } from "@/lib/imports/week-tab-parser";
 
@@ -85,14 +85,26 @@ export function applyWeekSchedule(
   db: Database,
   studentId: string,
   sessions: WeekSession[],
-  options: { weekStart: string; today: string; notes?: string[] },
+  options: {
+    weekStart: string;
+    today: string;
+    notes?: string[];
+    phase?: Phase;
+    /**
+     * 每一堂的識別碼。預設是試算表的 wNdN（同一份「本週」換起始日會搬過去）。
+     * 網站課表頁傳入跟日期綁定的識別碼，避免不同週的「第 1 週第 1 天」互相覆蓋。
+     */
+    keyFor?: (session: WeekSession) => string;
+  },
 ): ApplyWeekResult {
+  const keyOf = options.keyFor ?? ((session: WeekSession) => sheetSessionKey(session.weekNo, session.dayNo));
+  const dayIdOf = (session: WeekSession) => `day-sheet-${studentId}-${keyOf(session)}`;
   const student = db.students.find((item) => item.id === studentId);
   if (!student) throw new Error("找不到學員");
   const notes = [...(options.notes ?? [])];
   const weekStart = options.weekStart;
   const weekEnd = addDays(weekStart, 6);
-  const importedIds = new Set(sessions.map((session) => sheetDayId(studentId, session.weekNo, session.dayNo)));
+  const importedIds = new Set(sessions.map(dayIdOf));
 
   const replaced = db.days.filter((day) => {
     if (day.studentId !== studentId || !day.sheetKey) return false;
@@ -118,8 +130,8 @@ export function applyWeekSchedule(
     dated.push({
       session,
       date: placed.date,
-      key: sheetSessionKey(session.weekNo, session.dayNo),
-      dayId: sheetDayId(studentId, session.weekNo, session.dayNo),
+      key: keyOf(session),
+      dayId: dayIdOf(session),
     });
   }
 
@@ -135,7 +147,7 @@ export function applyWeekSchedule(
       coachId: student.coachId,
       date: item.date,
       blockName: `本週 · 第${item.session.weekNo}週 第${item.session.dayNo}天${title}`.slice(0, 80),
-      phase: "base_strength",
+      phase: options.phase ?? "base_strength",
       weekNo: item.session.weekNo,
       dayNo: item.session.dayNo,
       isD2Day: false,

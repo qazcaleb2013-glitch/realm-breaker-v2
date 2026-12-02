@@ -130,7 +130,10 @@ export function CoachBoard() {
           <button type="button" className="text-[15px] text-muted-foreground" onClick={() => router.replace("/coach")}>
             返回
           </button>
-          <h1 className="truncate text-[24px] font-semibold">{selectedName || "學生"}</h1>
+          <h1 className="min-w-0 flex-1 truncate text-[24px] font-semibold">{selectedName || "學生"}</h1>
+          <a href={`/coach/plan?studentId=${encodeURIComponent(requestedId)}`} className="shrink-0 text-[15px] font-semibold text-brand">
+            排課表
+          </a>
         </div>
       </header>
       <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-3 px-4 py-4" aria-busy={loading || busy}>

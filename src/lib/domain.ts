@@ -298,6 +298,22 @@ export interface Database {
   weeklyFocus?: string;
   /** 學生與教練的問題討論。舊資料檔沒有。 */
   discussions?: DiscussionMessage[];
+  /** 教練替學員設定的訓練週期。舊資料檔沒有。 */
+  cycles?: TrainingCycle[];
+}
+
+/** 訓練週期：從某一週的週一開始，連續幾週。排課時用來算「第幾週」與時期。 */
+export interface TrainingCycle {
+  id: string;
+  studentId: string;
+  name: string;
+  phase: Phase;
+  /** 第 1 週的週一（YYYY-MM-DD） */
+  startWeek: string;
+  /** 週期長度（週） */
+  weeks: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** 問題討論的一則訊息。每位學員一條討論串，可選擇掛在某一堂或某個動作上。 */

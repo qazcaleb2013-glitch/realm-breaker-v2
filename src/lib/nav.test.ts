@@ -14,8 +14,8 @@ describe("bottom navigation", () => {
   });
 
   it("keeps the coach tabs", () => {
-    expect(COACH_NAV.map((item) => item.label)).toEqual(["學生", "影片", "設定"]);
-    expect(COACH_NAV.map((item) => item.href)).toEqual(["/coach", "/coach/videos", "/coach/settings"]);
+    expect(COACH_NAV.map((item) => item.label)).toEqual(["學生", "課表", "影片", "設定"]);
+    expect(COACH_NAV.map((item) => item.href)).toEqual(["/coach", "/coach/plan", "/coach/videos", "/coach/settings"]);
   });
 
   it("does not mark the schedule tab active on calendar or learning", () => {

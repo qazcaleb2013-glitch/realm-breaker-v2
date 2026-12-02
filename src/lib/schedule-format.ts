@@ -96,12 +96,17 @@ function loadCell(exercise: WeekExercise): string {
   return min === max ? String(min) : `${min}-${max}`;
 }
 
-function noteCell(exercise: WeekExercise): string {
-  return exercise.cue
+/** 去掉解析器自動加的提示，只留教練自己寫的備註。 */
+export function stripAutoCue(cue: string): string {
+  return cue
     .split("；")
     .map((part) => part.trim())
     .filter((part) => part && !AUTO_CUE.test(part))
     .join("；");
+}
+
+function noteCell(exercise: WeekExercise): string {
+  return stripAutoCue(exercise.cue);
 }
 
 function exerciseRow(exercise: WeekExercise): string[] {
