@@ -1,36 +1,21 @@
+import { randomUUID } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
 import type { Database, Day, Prescription } from "@/lib/types";
 
 /**
- * 第一次啟動才建立。開發環境有示範帳號；正式環境只建立環境變數指定的教練，
- * 不會有任何寫死的帳密。
+ * 空白資料庫。開發環境再加上示範課表。
+ * 教練與學員帳號由 ensureAccounts 依環境變數建立，正式環境不會有寫死的帳密。
  */
 export function createSeed(): Database {
-  const prod = process.env.NODE_ENV === "production";
-  const coachEmail = process.env.COACH_EMAIL ?? (prod ? "" : "coach@example.com");
-  const coachPassword = process.env.COACH_PASSWORD ?? (prod ? "" : "coach1234");
-
   const db: Database = {
     users: [], coaches: [], students: [], days: [], prescriptions: [],
     sets: [], adjustments: [], readiness: [], threads: [],
   };
-  if (!coachEmail || !coachPassword) return db;
+  if (process.env.NODE_ENV === "production") return db;
 
   db.coaches.push({ id: "coach-1", name: "教練" });
-  db.users.push({
-    id: "user-coach-1", email: coachEmail.toLowerCase(),
-    passwordHash: bcrypt.hashSync(coachPassword, 10),
-    name: "教練", role: "coach", profileId: "coach-1",
-  });
-  if (prod) return db;
-
   db.students.push({ id: "stu-1", coachId: "coach-1", name: "示範學員", active: true, coachNote: "這週重點：深蹲底部穩定，頂組控制在 RPE 8。" });
-  db.users.push({
-    id: "user-stu-1", email: "student@example.com",
-    passwordHash: bcrypt.hashSync("student1234", 10),
-    name: "示範學員", role: "student", profileId: "stu-1",
-  });
 
   const monday = weekStart(todayTaipei());
   const plan: { offset: number; title: string; d2: boolean; items: [string, boolean, number, number, number, number, number][] }[] = [
@@ -55,4 +40,53 @@ export function createSeed(): Database {
     });
   });
   return db;
+}
+
+/**
+ * 依環境變數補上教練與學員帳號（只建立缺少的，不改既有帳號的密碼）。
+ *   COACH_EMAIL / COACH_PASSWORD
+ *   STUDENT_EMAIL / STUDENT_PASSWORD / STUDENT_NAME（選填）
+ * 回傳是否有改動。已存在的資料也會補上，所以設定好環境變數後不用清資料。
+ */
+export function ensureAccounts(db: Database): boolean {
+  const prod = process.env.NODE_ENV === "production";
+  const coachEmail = (process.env.COACH_EMAIL ?? (prod ? "" : "coach@example.com")).trim().toLowerCase();
+  const coachPassword = process.env.COACH_PASSWORD ?? (prod ? "" : "coach1234");
+  const studentEmail = (process.env.STUDENT_EMAIL ?? (prod ? "" : "student@example.com")).trim().toLowerCase();
+  const studentPassword = process.env.STUDENT_PASSWORD ?? (prod ? "" : "student1234");
+  const studentName = process.env.STUDENT_NAME?.trim() || "學員";
+
+  let changed = false;
+
+  if (coachEmail && coachPassword && !db.users.some((u) => u.email === coachEmail)) {
+    let coach = db.coaches[0];
+    if (!coach) {
+      coach = { id: "coach-1", name: "教練" };
+      db.coaches.push(coach);
+    }
+    db.users.push({
+      id: `user-${randomUUID().slice(0, 8)}`, email: coachEmail,
+      passwordHash: bcrypt.hashSync(coachPassword, 10),
+      name: "教練", role: "coach", profileId: coach.id,
+    });
+    changed = true;
+  }
+
+  if (studentEmail && studentPassword && !db.users.some((u) => u.email === studentEmail)) {
+    const coach = db.coaches[0];
+    if (coach) {
+      let student = db.students.find((s) => s.coachId === coach.id);
+      if (!student) {
+        student = { id: `stu-${randomUUID().slice(0, 8)}`, coachId: coach.id, name: studentName, active: true, coachNote: "" };
+        db.students.push(student);
+      }
+      db.users.push({
+        id: `user-${randomUUID().slice(0, 8)}`, email: studentEmail,
+        passwordHash: bcrypt.hashSync(studentPassword, 10),
+        name: student.name, role: "student", profileId: student.id,
+      });
+      changed = true;
+    }
+  }
+  return changed;
 }

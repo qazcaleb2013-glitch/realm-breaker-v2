@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Database } from "@/lib/types";
-import { createSeed } from "@/lib/seed";
+import { createSeed, ensureAccounts } from "@/lib/seed";
 
 const dataDir = process.env.DATA_DIR
   ? path.resolve(process.env.DATA_DIR)
@@ -26,10 +26,12 @@ function load(): Database {
   try {
     const db = JSON.parse(readFileSync(dbPath, "utf8")) as Database;
     for (const key of KEYS) if (!Array.isArray(db[key])) (db[key] as unknown[]) = [];
+    if (ensureAccounts(db)) save(db);
     return db;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     const seeded = createSeed();
+    ensureAccounts(seeded);
     save(seeded);
     return seeded;
   }
