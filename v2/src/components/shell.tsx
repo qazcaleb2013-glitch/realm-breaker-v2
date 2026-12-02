@@ -14,6 +14,7 @@ const NAV = {
   coach: [
     { href: "/coach", label: "學員" },
     { href: "/coach/plan", label: "排課" },
+    { href: "/coach/library", label: "動作庫" },
   ],
 } as const;
 

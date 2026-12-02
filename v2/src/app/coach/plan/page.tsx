@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
@@ -10,6 +10,7 @@ import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
 import { addDays } from "@/lib/dates";
 import { dayNoOf } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
+import type { ExerciseDef } from "@/lib/exercise-library";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -25,6 +26,8 @@ const blank = (): PlanItemInput => ({
 
 export default function PlanPage() {
   const { students } = useStudents();
+  const [lib, setLib] = useState<ExerciseDef[]>([]);
+  useEffect(() => { api<{ library: ExerciseDef[] }>("/api/coach/library").then((r) => setLib(r.library)).catch(() => undefined); }, []);
   const [picked, setPicked] = useState("");
   // null = 讓伺服器挑「學員目前做到的那一週」
   const [week, setWeek] = useState<string | null>(null);
@@ -43,6 +46,7 @@ export default function PlanPage() {
   return (
     <div className="space-y-4 pb-6">
       <StudentPicker students={students} value={studentId} onChange={pick} />
+      <datalist id="exercise-library">{lib.map((e) => <option key={e.id} value={e.name} />)}</datalist>
       {cycle && (
         <div className="flex items-center justify-between">
           <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => setWeek(addDays(cur, -7))}>‹ 上一週</Btn>
@@ -153,7 +157,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
   return (
     <div className="rounded-lg bg-bg p-3">
       <div className="flex items-center gap-2">
-        <input className={inputCls} placeholder="動作名稱" value={item.exercise} disabled={item.logged} onChange={(e) => set("exercise", e.target.value)} />
+        <input className={inputCls} list="exercise-library" placeholder="動作名稱（可從動作庫選）" value={item.exercise} disabled={item.logged} onChange={(e) => set("exercise", e.target.value)} />
         <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={item.isMain} onChange={(e) => toggleMain(e.target.checked)} />主項</label>
         {item.logged ? <span className="shrink-0 text-xs text-muted">已有紀錄</span> : <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>移除</button>}
       </div>
