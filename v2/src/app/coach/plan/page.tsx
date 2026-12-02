@@ -11,9 +11,9 @@ import type { PlanItemInput } from "@/lib/plan";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; date: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
-interface Progression { stepRangeKg: { squat: [number, number]; bench: [number, number]; deadlift: [number, number] } }
+interface Progression { stepRangePct: { squat: [number, number]; bench: [number, number]; deadlift: [number, number] } }
 interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number; progression?: Progression }
-const DEFAULT_PROG: Progression = { stepRangeKg: { squat: [0, 2.5], bench: [0, 1.25], deadlift: [0, 2.5] } };
+const DEFAULT_PROG: Progression = { stepRangePct: { squat: [0, 2.5], bench: [0, 2.5], deadlift: [0, 2.5] } };
 interface Hint { prev: number; step: [number, number]; min: number; max: number }
 
 const blank = (): PlanItemInput => ({
@@ -138,7 +138,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       {item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
-          <p>上週 <b>{item.hint.prev}</b> kg　你的加重區間 +{item.hint.step[0]}～{item.hint.step[1]} kg　→ 參考 <b>{item.hint.min}～{item.hint.max}</b> kg</p>
+          <p>上週 <b>{item.hint.prev}</b> kg　你的調整區間 {item.hint.step[0]}%～{item.hint.step[1]}%　→ 參考 <b>{item.hint.min}～{item.hint.max}</b> kg</p>
           <div className="mt-1 flex gap-2">
             <button className="rounded border border-line bg-white px-2 py-1" onClick={() => set("plannedKg", item.hint!.min)}>用 {item.hint.min}</button>
             <button className="rounded border border-line bg-white px-2 py-1" onClick={() => set("plannedKg", item.hint!.max)}>用 {item.hint.max}</button>
@@ -209,11 +209,11 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
   const [name, setName] = useState(cycle?.name ?? "");
   const [weeks, setWeeks] = useState(String(cycle?.weeks ?? 4));
   const [start, setStart] = useState(cycle?.startWeek ?? week);
-  const prog = cycle?.progression?.stepRangeKg ? cycle.progression : DEFAULT_PROG;
+  const prog = cycle?.progression?.stepRangePct ? cycle.progression : DEFAULT_PROG;
   const [r, setR] = useState({
-    squatLo: String(prog.stepRangeKg.squat[0]), squatHi: String(prog.stepRangeKg.squat[1]),
-    benchLo: String(prog.stepRangeKg.bench[0]), benchHi: String(prog.stepRangeKg.bench[1]),
-    deadLo: String(prog.stepRangeKg.deadlift[0]), deadHi: String(prog.stepRangeKg.deadlift[1]),
+    squatLo: String(prog.stepRangePct.squat[0]), squatHi: String(prog.stepRangePct.squat[1]),
+    benchLo: String(prog.stepRangePct.bench[0]), benchHi: String(prog.stepRangePct.bench[1]),
+    deadLo: String(prog.stepRangePct.deadlift[0]), deadHi: String(prog.stepRangePct.deadlift[1]),
   });
   const [error, setError] = useState("");
 
@@ -221,7 +221,7 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
     setError("");
     const body = {
       studentId, name, startWeek: start, weeks: Number(weeks),
-      progression: { stepRangeKg: {
+      progression: { stepRangePct: {
         squat: [Number(r.squatLo), Number(r.squatHi)],
         bench: [Number(r.benchLo), Number(r.benchHi)],
         deadlift: [Number(r.deadLo), Number(r.deadHi)],
@@ -259,15 +259,16 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
   return (
     <Card>
       <h2 className="font-bold">{cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
-      <p className="mt-3 text-sm font-semibold">每週加重區間（kg）</p>
-      <p className="text-xs text-muted">只有你看得到。複製上一週後，主項旁邊會顯示「上週重量 + 這個區間」當參考，加多少由你決定。學員只看到你排的強度區間。</p>
+      <p className="mt-3 text-sm font-semibold">每週調整區間（相對上週重量的 %）</p>
+      <p className="text-xs text-muted">只有你看得到，可以填負數（減載）。複製上一週後，主項旁邊會顯示「上週重量 ×（1 + 這個百分比）」當參考，要調多少由你決定。學員只看到你排的強度區間。</p>
       <div className="mt-2 space-y-2">
         {([["蹲舉", "squatLo", "squatHi"], ["臥推", "benchLo", "benchHi"], ["硬舉", "deadLo", "deadHi"]] as const).map(([label, lo, hi]) => (
           <div key={label} className="flex items-center gap-2 text-sm">
             <span className="w-12 shrink-0">{label}</span>
             <input className={inputCls} inputMode="decimal" value={r[lo]} onChange={(e) => setR({ ...r, [lo]: e.target.value })} aria-label={`${label} 下限`} />
-            <span className="text-muted">～</span>
+            <span className="text-muted">% ～</span>
             <input className={inputCls} inputMode="decimal" value={r[hi]} onChange={(e) => setR({ ...r, [hi]: e.target.value })} aria-label={`${label} 上限`} />
+            <span className="text-muted">%</span>
           </div>
         ))}
       </div>

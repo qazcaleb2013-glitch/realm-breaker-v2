@@ -1,6 +1,6 @@
 import { addDays, weekStart } from "@/lib/dates";
 import type { Cycle } from "@/lib/types";
-import { DEFAULT_PROGRESSION, type Progression } from "@/lib/progression";
+import { DEFAULT_PROGRESSION, PCT_LIMIT, type Progression } from "@/lib/progression";
 
 export const MAX_CYCLE_WEEKS = 26;
 
@@ -25,18 +25,18 @@ export function cycleWeekOf(cycles: Cycle[], studentId: string, date: string): {
 /** 驗證週期輸入。開始日會對齊到週一。 */
 function parseProgression(raw: unknown): { value?: Progression; error?: string } {
   if (raw === undefined || raw === null) return { value: DEFAULT_PROGRESSION };
-  const r = ((raw as Record<string, unknown>).stepRangeKg ?? {}) as Record<string, unknown>;
-  const out = {} as Progression["stepRangeKg"];
+  const r = ((raw as Record<string, unknown>).stepRangePct ?? {}) as Record<string, unknown>;
+  const out = {} as Progression["stepRangePct"];
   for (const k of ["squat", "bench", "deadlift"] as const) {
     const v = r[k];
     if (!Array.isArray(v) || v.length !== 2) return { error: "推進區間格式不正確" };
     const [lo, hi] = v;
     if (typeof lo !== "number" || typeof hi !== "number" || !Number.isFinite(lo) || !Number.isFinite(hi)) return { error: "推進區間需要是數字" };
-    if (lo < 0 || hi > 20) return { error: "每週加重需在 0–20 kg" };
+    if (lo < -PCT_LIMIT || hi > PCT_LIMIT) return { error: `每週調整需在 ${-PCT_LIMIT}%～${PCT_LIMIT}%` };
     if (lo > hi) return { error: "推進區間的下限不能大於上限" };
     out[k] = [lo, hi];
   }
-  return { value: { stepRangeKg: out } };
+  return { value: { stepRangePct: out } };
 }
 
 export function parseCycle(body: Record<string, unknown>): { value?: { name: string; startWeek: string; weeks: number; progression: Progression }; error?: string } {
