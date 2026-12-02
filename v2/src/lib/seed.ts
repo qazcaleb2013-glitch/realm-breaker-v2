@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
 import type { Database, Day, Prescription } from "@/lib/types";
@@ -43,6 +43,14 @@ export function createSeed(): Database {
 }
 
 /**
+ * 由 email 決定的穩定 ID。Vercel 每個實例的資料庫各自獨立，
+ * 隨機 ID 會讓登入 cookie 在另一個實例找不到使用者，於是一直被導回登入頁。
+ */
+export function stableId(prefix: string, email: string): string {
+  return `${prefix}-${createHash("sha256").update(email).digest("hex").slice(0, 12)}`;
+}
+
+/**
  * 依環境變數補上教練與學員帳號（只建立缺少的，不改既有帳號的密碼）。
  *   COACH_EMAIL / COACH_PASSWORD
  *   STUDENT_EMAIL / STUDENT_PASSWORD / STUDENT_NAME（選填）
@@ -61,11 +69,11 @@ export function ensureAccounts(db: Database): boolean {
   if (coachEmail && coachPassword && !db.users.some((u) => u.email === coachEmail)) {
     let coach = db.coaches[0];
     if (!coach) {
-      coach = { id: "coach-1", name: "教練" };
+      coach = { id: stableId("coach", coachEmail), name: "教練" };
       db.coaches.push(coach);
     }
     db.users.push({
-      id: `user-${randomUUID().slice(0, 8)}`, email: coachEmail,
+      id: stableId("user", coachEmail), email: coachEmail,
       passwordHash: bcrypt.hashSync(coachPassword, 10),
       name: "教練", role: "coach", profileId: coach.id,
     });
@@ -77,11 +85,11 @@ export function ensureAccounts(db: Database): boolean {
     if (coach) {
       let student = db.students.find((s) => s.coachId === coach.id);
       if (!student) {
-        student = { id: `stu-${randomUUID().slice(0, 8)}`, coachId: coach.id, name: studentName, active: true, coachNote: "" };
+        student = { id: stableId("stu", studentEmail), coachId: coach.id, name: studentName, active: true, coachNote: "" };
         db.students.push(student);
       }
       db.users.push({
-        id: `user-${randomUUID().slice(0, 8)}`, email: studentEmail,
+        id: stableId("user", studentEmail), email: studentEmail,
         passwordHash: bcrypt.hashSync(studentPassword, 10),
         name: student.name, role: "student", profileId: student.id,
       });

@@ -45,3 +45,17 @@ describe("ensureAccounts", () => {
     expect(db.users.some((u) => u.role === "student")).toBe(false);
   });
 });
+
+describe("穩定 ID", () => {
+  it("同樣的 email 在不同資料庫得到同樣的 ID（多實例登入才不會失效）", () => {
+    process.env.COACH_EMAIL = "c@example.com";
+    process.env.COACH_PASSWORD = "c-pass";
+    process.env.STUDENT_EMAIL = "s@example.com";
+    process.env.STUDENT_PASSWORD = "s-pass";
+    const a = empty(), b = empty();
+    ensureAccounts(a);
+    ensureAccounts(b);
+    expect(a.users.map((u) => u.id)).toEqual(b.users.map((u) => u.id));
+    expect(a.students[0].id).toBe(b.students[0].id);
+  });
+});
