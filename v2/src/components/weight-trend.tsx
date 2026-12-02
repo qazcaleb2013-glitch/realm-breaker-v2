@@ -4,6 +4,8 @@ import { useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Card } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
+import { LIFT_LABEL } from "@/lib/analytics";
+import type { FamilyTrend } from "@/lib/lift-family";
 import type { ExerciseTrend } from "@/lib/weight-trend";
 
 const kg = (n: number) => String(Math.round(n * 100) / 100);
@@ -14,12 +16,22 @@ const kg = (n: number) => String(Math.round(n * 100) / 100);
  */
 export function WeightTrend({ studentId }: { studentId?: string }) {
   const { data, error } = useRemote(
-    () => api<{ exercises: ExerciseTrend[] }>(`/api/weights${studentId ? `?studentId=${studentId}` : ""}`),
+    () => api<{ exercises: ExerciseTrend[]; families: FamilyTrend[] }>(`/api/weights${studentId ? `?studentId=${studentId}` : ""}`),
     `weights|${studentId ?? "me"}`,
   );
   const [picked, setPicked] = useState<string | null>(null);
   if (!data) return <Card className="text-sm text-muted">{error || "讀取中…"}</Card>;
-  const list = data.exercises;
+  // 大項走勢（變化式依動作庫比例折回比賽動作）排在最前面
+  const fam = new Map<string, FamilyTrend["weeks"]>();
+  const familyList: (ExerciseTrend & { family: true })[] = data.families.map((f) => {
+    const name = `${LIFT_LABEL[f.lift]}（折算）`;
+    fam.set(name, f.weeks);
+    return {
+      name, isMain: true, family: true as const,
+      weeks: f.weeks.map((w) => ({ weekStart: w.weekStart, label: w.label, topKg: w.topKg, avgKg: w.avgKg, sets: w.sets, days: w.convertedSets, avgReps: 0, rangeMin: 0, rangeMax: 0 })),
+    };
+  });
+  const list: (ExerciseTrend & { family?: boolean })[] = [...familyList, ...data.exercises];
   if (list.length === 0) {
     return (
       <Card>
@@ -31,12 +43,13 @@ export function WeightTrend({ studentId }: { studentId?: string }) {
   const ex = list.find((e) => e.name === picked) ?? list[0];
   const rows = ex.weeks.map((w, i) => ({ ...w, label: w.label || `第${i + 1}週` }));
   const hasRange = rows.some((r) => r.rangeMax > 0);
+  const isFamily = fam.has(ex.name);
   const first = ex.weeks[0], last = ex.weeks[ex.weeks.length - 1];
 
   return (
     <Card>
       <h2 className="font-bold">重量走勢</h2>
-      <p className="text-xs text-muted">每週一個點，熱身不算。Top set = 這週最重的一組；平均 = 這週正式組的平均重量。</p>
+      <p className="text-xs text-muted">每週一個點，熱身不算。Top set = 這週最重的一組；平均 = 這週正式組的平均重量。{isFamily && "「折算」= 變化式依動作庫比例換回比賽動作的估計值，只看趨勢。"}</p>
 
       <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
         {list.map((e) => (
@@ -74,7 +87,7 @@ export function WeightTrend({ studentId }: { studentId?: string }) {
 
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-xs">
-          <thead className="text-left text-muted"><tr><th className="py-1">週</th><th>Top set</th><th>平均</th><th>組數</th><th>練幾天</th><th>區間</th></tr></thead>
+          <thead className="text-left text-muted"><tr><th className="py-1">週</th><th>Top set</th><th>平均</th><th>組數</th><th>{isFamily ? "折算組" : "練幾天"}</th><th>區間</th></tr></thead>
           <tbody>
             {[...ex.weeks].reverse().slice(0, 12).map((s) => (
               <tr key={s.weekStart} className="border-t border-line">
