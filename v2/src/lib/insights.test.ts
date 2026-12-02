@@ -44,7 +44,7 @@ describe("steadyState", () => {
 });
 
 const row = (date: string, over: Partial<Readiness>): Readiness => ({
-  id: date, studentId: "s", date, sleepHours: null, hrv: null, restingHr: null, gripKg: null, bodyweightKg: null, soreness: null, stress: null, mood: null, ...over,
+  id: date, studentId: "s", date, sleepHours: null, hrv: null, restingHr: null, gripKg: null, steps: null, bodyweightKg: null, soreness: null, stress: null, mood: null, ...over,
 });
 
 describe("recovery", () => {

@@ -73,7 +73,7 @@ export type RecoveryFlag = "ok" | "watch" | "unknown";
 export const RECOVERY_RULE = { shortDays: 7, baseDays: 28, hrvDropPct: 5, rhrRiseBpm: 3, sleepMinHours: 7 } as const;
 
 export interface RecoveryMetric {
-  key: "hrv" | "restingHr" | "sleepHours";
+  key: "hrv" | "restingHr" | "sleepHours" | "steps";
   label: string;
   unit: string;
   avg7: number | null;
@@ -93,6 +93,7 @@ export function recovery(rows: Readiness[], today: string): { metrics: RecoveryM
   const hrv7 = avg(short, "hrv"), hrv28 = avg(base, "hrv");
   const rhr7 = avg(short, "restingHr"), rhr28 = avg(base, "restingHr");
   const sl7 = avg(short, "sleepHours"), sl28 = avg(base, "sleepHours");
+  const st7 = avg(short, "steps"), st28 = avg(base, "steps");
 
   const hrvFlag: RecoveryFlag = hrv7 === null || hrv28 === null ? "unknown"
     : hrv7 < hrv28 * (1 - RECOVERY_RULE.hrvDropPct / 100) ? "watch" : "ok";
@@ -108,6 +109,8 @@ export function recovery(rows: Readiness[], today: string): { metrics: RecoveryM
         note: rhrFlag === "watch" ? `近 7 天比基準高 ${RECOVERY_RULE.rhrRiseBpm} bpm 以上` : "" },
       { key: "sleepHours", label: "睡眠", unit: "小時", avg7: sl7, avg28: sl28, flag: slFlag,
         note: slFlag === "watch" ? `近 7 天平均少於 ${RECOVERY_RULE.sleepMinHours} 小時` : "" },
+      // 步數只呈現，不設警示門檻（活動量高低要由教練結合訓練安排判斷）
+      { key: "steps", label: "步數", unit: "步", avg7: st7 === null ? null : Math.round(st7), avg28: st28 === null ? null : Math.round(st28), flag: "unknown", note: "" },
     ],
     series: [...base].sort((a, b) => a.date.localeCompare(b.date)),
   };

@@ -25,12 +25,20 @@ describe("parseReadiness", () => {
 
 describe("recent", () => {
   it("依日期排序、跳過缺值、取最後 N 筆", () => {
-    const base = { studentId: "s", sleepHours: null, hrv: null, restingHr: null, gripKg: null, bodyweightKg: null, soreness: null, stress: null, mood: null } as const;
+    const base = { studentId: "s", sleepHours: null, hrv: null, restingHr: null, gripKg: null, steps: null, bodyweightKg: null, soreness: null, stress: null, mood: null } as const;
     const rows: Readiness[] = [
       { ...base, id: "b", date: "2026-11-03", hrv: 60 },
       { ...base, id: "a", date: "2026-11-01", hrv: 55 },
       { ...base, id: "c", date: "2026-11-02", hrv: null },
     ];
     expect(recent(rows, "hrv", 14)).toEqual([{ date: "2026-11-01", value: 55 }, { date: "2026-11-03", value: 60 }]);
+  });
+});
+
+describe("步數", () => {
+  it("存成整數，範圍 0–100000", () => {
+    expect(parseReadiness({ steps: "8234.6" }).value?.steps).toBe(8235);
+    expect(parseReadiness({ steps: 120000 }).errors).toHaveLength(1);
+    expect(parseReadiness({ steps: -5 }).errors).toHaveLength(1);
   });
 });

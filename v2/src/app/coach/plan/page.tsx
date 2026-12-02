@@ -5,6 +5,7 @@ import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, dayLabel, useRemote } from "@/lib/client";
 import { VideoToggle } from "@/components/video";
+import { RecoveryCard } from "@/components/insights-panel";
 import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
 import type { PlanItemInput } from "@/lib/plan";
@@ -14,7 +15,7 @@ interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraf
 interface Progression { stepRangePct: { squat: [number, number]; bench: [number, number]; deadlift: [number, number] } }
 interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number; progression?: Progression }
 const DEFAULT_PROG: Progression = { stepRangePct: { squat: [0, 2.5], bench: [0, 2.5], deadlift: [0, 2.5] } };
-interface Hint { prev: number; step: [number, number]; min: number; max: number }
+interface Hint { prevMin: number; prevMax: number; step: [number, number]; low: { min: number; max: number }; high: { min: number; max: number } }
 
 const blank = (): PlanItemInput => ({
   exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, loadMinKg: 0, loadMaxKg: 0,
@@ -42,6 +43,7 @@ export default function PlanPage() {
         <b>{week} 起</b>
         <Btn variant="ghost" onClick={() => setWeek(addDays(week, 7))}>下一週</Btn>
       </div>
+      <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
       {data && <CycleCard key={`${studentId}|${week}|${data.cycle?.id ?? "none"}|${data.cycle?.weeks ?? 0}`} studentId={studentId} week={week} cycle={data.cycle} onChanged={reload} />}
       {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : data.days.length === 0 ? (
         <EmptyWeek studentId={studentId} week={week} cycle={data.cycle} onLoaded={reload} />
@@ -115,12 +117,10 @@ function AddDay({ week, existing, onAdd }: { week: string; existing: string[]; o
 
 function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (i: ItemDraft) => void; onRemove: () => void }) {
   const set = <K extends keyof PlanItemInput>(k: K, v: PlanItemInput[K]) => onChange({ ...item, [k]: v });
-  /** 採用建議重量：學員的強度區間跟著整段平移（寬度不變），否則新的重量會跑出區間而存不了。 */
-  const applyWeight = (kgValue: number) => {
-    const delta = kgValue - item.plannedKg;
-    onChange({ ...item, plannedKg: kgValue, loadMinKg: Math.max(0, item.loadMinKg + delta), loadMaxKg: item.loadMaxKg + delta });
-  };
-  const n = (k: "sets" | "reps" | "targetRpe" | "loadMinKg" | "loadMaxKg" | "plannedKg" | "maxExtraSets") => (
+  /** 重量區間：教練只設定下限～上限；系統內部用中點當預設起始重量。 */
+  const setRange = (lo: number, hi: number) =>
+    onChange({ ...item, loadMinKg: lo, loadMaxKg: hi, plannedKg: Math.round(((lo + hi) / 2) / 1.25) * 1.25 });
+  const n = (k: "sets" | "reps" | "targetRpe" | "maxExtraSets") => (
     <input className={inputCls} inputMode="decimal" value={String(item[k])} onChange={(e) => set(k, Number(e.target.value) || 0)} />
   );
   const cell = (label: string, node: React.ReactNode) => <label className="block text-[11px] text-muted">{label}{node}</label>;
@@ -132,21 +132,30 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
         {item.logged ? <span className="shrink-0 text-xs text-muted">已有紀錄</span> : <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>移除</button>}
       </div>
       <div className="mt-2 grid grid-cols-4 gap-2">
-        {cell("組數", n("sets"))}{cell("次數", n("reps"))}{cell("目標RPE", n("targetRpe"))}{cell("建議kg", n("plannedKg"))}
-        {cell("下限kg", n("loadMinKg"))}{cell("上限kg", n("loadMaxKg"))}
+        {cell("組數", n("sets"))}{cell("次數", n("reps"))}{cell("目標RPE", n("targetRpe"))}{cell("最多加組", n("maxExtraSets"))}
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        {cell("重量區間 下限 kg", (
+          <input className={inputCls} inputMode="decimal" value={String(item.loadMinKg)} onChange={(e) => setRange(Number(e.target.value) || 0, item.loadMaxKg)} />))}
+        {cell("重量區間 上限 kg", (
+          <input className={inputCls} inputMode="decimal" value={String(item.loadMaxKg)} onChange={(e) => setRange(item.loadMinKg, Number(e.target.value) || 0)} />))}
+      </div>
+      <div className="mt-2">
         {cell("模式", (
           <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity")}>
             <option value="anchored">組數固定</option><option value="capacity">容量（可加組）</option>
           </select>))}
-        {cell("最多加組", n("maxExtraSets"))}
       </div>
+      <p className="mt-1 text-[11px] text-muted">學員在這個區間內自己選重量，不用另外填建議重量。</p>
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       {item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
-          <p>上週 <b>{item.hint.prev}</b> kg　你的調整區間 {item.hint.step[0]}%～{item.hint.step[1]}%　→ 參考 <b>{item.hint.min}～{item.hint.max}</b> kg</p>
-          <div className="mt-1 flex gap-2">
-            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => applyWeight(item.hint!.min)}>用 {item.hint.min}</button>
-            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => applyWeight(item.hint!.max)}>用 {item.hint.max}</button>
+          <p>上週區間 <b>{item.hint.prevMin}～{item.hint.prevMax}</b> kg　你的調整 {item.hint.step[0]}%～{item.hint.step[1]}%</p>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => setRange(item.hint!.low.min, item.hint!.low.max)}>
+              {item.hint.step[0]}% → {item.hint.low.min}～{item.hint.low.max}</button>
+            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => setRange(item.hint!.high.min, item.hint!.high.max)}>
+              {item.hint.step[1]}% → {item.hint.high.min}～{item.hint.high.max}</button>
           </div>
         </div>
       )}
@@ -185,7 +194,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
       {canCopy && (
         <div className="mt-2 rounded-lg bg-brand-soft p-3 text-sm">
           <p className="font-semibold text-brand">第 {cycle!.weekNo} 週：複製上一週</p>
-          <p className="mt-1 text-muted">把上一週的課原樣複製過來，重量不會自動加。主項旁邊會顯示「建議區間」，你自己決定加多少。</p>
+          <p className="mt-1 text-muted">把上一週的課原樣複製過來，重量區間不會自動變。蹲、臥、硬主項旁邊會顯示「上週區間 × 你設定的百分比」當參考，你自己決定。</p>
           <Btn onClick={copyForward} disabled={busy} className="mt-2">{busy ? "複製中…" : "複製上一週"}</Btn>
         </div>
       )}
@@ -265,7 +274,7 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
     <Card>
       <h2 className="font-bold">{cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
       <p className="mt-3 text-sm font-semibold">每週調整區間（相對上週重量的 %）</p>
-      <p className="text-xs text-muted">只有你看得到，可以填負數（減載）。複製上一週後，主項旁邊會顯示「上週重量 ×（1 + 這個百分比）」當參考，要調多少由你決定。學員只看到你排的強度區間。</p>
+      <p className="text-xs text-muted">只有你看得到，可以填負數（減載）。複製上一週後，蹲、臥、硬主項旁邊會顯示「上週重量區間 ×（1 + 這個百分比）」當參考，要調多少由你決定。學員只看到你設的重量區間，區間內自己選。</p>
       <div className="mt-2 space-y-2">
         {([["蹲舉", "squatLo", "squatHi"], ["臥推", "benchLo", "benchHi"], ["硬舉", "deadLo", "deadHi"]] as const).map(([label, lo, hi]) => (
           <div key={label} className="flex items-center gap-2 text-sm">

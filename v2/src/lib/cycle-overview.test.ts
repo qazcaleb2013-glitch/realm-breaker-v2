@@ -15,7 +15,7 @@ function seed() {
     db.sets.push({ id, prescriptionId: rx, studentId: "s", setNo: 1, isWorking: working, loadKg: kg, reps: rx === "p1" ? 5 : 10, rpe, note: "", at: "" });
   set("a", "p1", 100, 7.5); set("b", "p1", 102.5, 8); set("c", "p1", 102.5, 9); set("w", "p1", 60, 5, false);
   set("e", "p2", 150, 8);
-  db.readiness.push({ id: "r", studentId: "s", date: "2026-12-01", sleepHours: 7, hrv: 60, restingHr: 52, gripKg: null, bodyweightKg: 80, soreness: null, stress: null, mood: null });
+  db.readiness.push({ id: "r", studentId: "s", date: "2026-12-01", sleepHours: 7, hrv: 60, restingHr: 52, gripKg: null, steps: 8200, bodyweightKg: 80, soreness: null, stress: null, mood: null });
   return db;
 }
 
@@ -35,7 +35,7 @@ describe("cycleOverview", () => {
   });
   it("帶出恢復、體重與學員筆記", () => {
     const w = cycleOverview(seed(), "s", "2026-12-02").weeks[1];
-    expect(w).toMatchObject({ hrv: 60, sleepHours: 7, bodyweightKg: 80 });
+    expect(w).toMatchObject({ hrv: 60, sleepHours: 7, steps: 8200, bodyweightKg: 80 });
     expect(w.notes).toEqual([{ date: "2026-11-30", title: "下肢", text: "底部有點不穩" }]);
   });
   it("沒有週期時列最近 6 週", () => {

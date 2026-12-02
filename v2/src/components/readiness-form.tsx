@@ -56,12 +56,12 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
       {recentRows.length > 0 && (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>體重</th><th>痠痛</th><th>壓力</th><th>心情</th></tr></thead>
+            <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>步數</th><th>體重</th><th>痠痛</th><th>壓力</th><th>心情</th></tr></thead>
             <tbody>
               {recentRows.map((r) => (
                 <tr key={r.id} className="border-t border-line">
                   <td className="py-1">{r.date.slice(5)}</td><td>{r.sleepHours ?? "－"}</td><td>{r.hrv ?? "－"}</td><td>{r.restingHr ?? "－"}</td>
-                  <td>{r.gripKg ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td>
+                  <td>{r.gripKg ?? "－"}</td><td>{r.steps?.toLocaleString() ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td>
                 </tr>
               ))}
             </tbody>

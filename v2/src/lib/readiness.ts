@@ -5,6 +5,7 @@ export const READINESS_FIELDS = {
   hrv: { label: "HRV（ms）", min: 5, max: 300, step: 1, hint: "晨起量測，每天同條件" },
   restingHr: { label: "靜態心跳（bpm）", min: 30, max: 120, step: 1, hint: "起床後躺著或坐著量" },
   gripKg: { label: "握力（kg）", min: 0, max: 150, step: 0.5, hint: "慣用手，每次同一台儀器" },
+  steps: { label: "步數", min: 0, max: 100000, step: 1, hint: "今天累積步數（手機或手環）" },
   bodyweightKg: { label: "體重（kg）", min: 20, max: 400, step: 0.1, hint: "晨起空腹" },
 } as const;
 
@@ -27,7 +28,7 @@ function parseNumber(raw: unknown, min: number, max: number, label: string): { v
 }
 
 export interface ReadinessInput {
-  sleepHours: number | null; hrv: number | null; restingHr: number | null; gripKg: number | null; bodyweightKg: number | null;
+  sleepHours: number | null; hrv: number | null; restingHr: number | null; gripKg: number | null; steps: number | null; bodyweightKg: number | null;
   soreness: number | null; stress: number | null; mood: number | null;
 }
 
@@ -47,6 +48,7 @@ export function parseReadiness(body: Record<string, unknown>): { value?: Readine
     else if (r.value !== null && !Number.isInteger(r.value)) errors.push(`${SUBJECTIVE_FIELDS[k].label} 需是整數 1–5`);
     value[k] = r.value;
   });
+  if (value.steps !== null) value.steps = Math.round(value.steps); // 步數一定是整數
   if (errors.length) return { errors };
   const filled = Object.values(value).some((v) => v !== null);
   if (!filled) return { errors: ["至少填一項"] };

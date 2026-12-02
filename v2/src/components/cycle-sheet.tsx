@@ -92,15 +92,15 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-muted">格子：頂組重量 kg／組×次 @RPE。▲▼ 是和上一週的重量相比，＋組／－組是組數變化。點週次可以看右下方對比。要修改請到「排課」。</p>
+        <p className="mt-2 text-[11px] text-muted">格子：重量區間 kg／組×次 @RPE。▲▼ 是和上一週的區間中點相比，＋組／－組是組數變化。點週次可以看右下方對比。要修改請到「排課」。</p>
       </Card>
 
       <Card>
         <h2 className="font-bold">蹲／臥／硬 對比</h2>
-        <p className="text-xs text-muted">W{sel} 排定的數字（點上面的週次切換）。噸位 = 重量 × 次數 × 組數。</p>
+        <p className="text-xs text-muted">W{sel} 排定的數字（點上面的週次切換）。噸位 = 區間中點 × 次數 × 組數（估計值）。</p>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="text-left text-muted"><tr><th className="py-1">項目</th><th>頂組 kg</th><th>組數</th><th>噸位</th></tr></thead>
+            <thead className="text-left text-muted"><tr><th className="py-1">項目</th><th>區間中點 kg</th><th>組數</th><th>噸位</th></tr></thead>
             <tbody>
               {LIFTS.map((l) => {
                 const s = selWeek.summary.lifts[l];
@@ -123,7 +123,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
         </div>
 
         <div className="mt-4 flex items-center justify-between">
-          <h3 className="text-sm font-semibold">頂組重量走勢（整個週期）</h3>
+          <h3 className="text-sm font-semibold">重量區間中點走勢（整個週期）</h3>
           <div className="flex rounded-lg border border-line text-xs">
             {([["kg", "kg"], ["pct", "相對 W1 %"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setMode(k)} className={`px-2.5 py-1 ${mode === k ? "bg-brand font-semibold text-white" : "text-muted"} ${k === "kg" ? "rounded-l-lg" : "rounded-r-lg"}`}>{l}</button>
@@ -146,7 +146,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
 
       <Card>
         <h2 className="font-bold">輔助項整體容量趨勢</h2>
-        <p className="text-xs text-muted">每週輔助動作排定的噸位（重量 × 次數 × 組數，徒手動作不計）。</p>
+        <p className="text-xs text-muted">每週輔助動作排定的噸位（區間中點 × 次數 × 組數，徒手動作不計）。</p>
         <div className="mt-2 h-48">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={trend} margin={{ left: -10, right: 8, top: 6 }}>
@@ -177,7 +177,7 @@ function Cell({ item, prev, current, main }: { item?: SheetItem; prev?: SheetIte
   const markColor = mark === "▼" || mark === "－組" ? "text-brand" : "text-ok";
   return (
     <td className={base}>
-      {item.plannedKg > 0 && <b className={main ? "text-brand" : ""}>{kg(item.plannedKg)}</b>}
+      {item.loadMaxKg > 0 && <b className={main ? "text-brand" : ""}>{item.loadMinKg === item.loadMaxKg ? kg(item.loadMaxKg) : `${kg(item.loadMinKg)}–${kg(item.loadMaxKg)}`}</b>}
       <div className="text-muted">{item.sets}×{item.reps} @{item.targetRpe}</div>
       {mark && <div className={`text-[10px] font-semibold ${markColor}`}>{mark}</div>}
     </td>

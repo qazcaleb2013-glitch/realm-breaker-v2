@@ -2,9 +2,10 @@ import { liftOf, type Lift } from "@/lib/analytics";
 
 /**
  * 每週推進「區間」（百分比，由教練設定，每位學員各自一組）。
- * 以上週的重量為基準：參考重量 = 上週重量 ×（1 + 百分比）。
- * 系統不替教練決定加多少：複製上一週時主項重量維持不變，
- * 只在排課頁旁邊顯示參考範圍。學員看不到這組數字。
+ * 以上週的重量區間為基準：參考區間 = 上週區間 ×（1 + 百分比）。
+ * 教練只設定「重量區間」（下限～上限），學員在區間內自己選。
+ * 系統不替教練決定加多少：複製上一週時重量區間維持不變，
+ * 只在排課頁旁邊顯示「整段區間 × (1 + 百分比)」當參考。學員看不到這組數字。
  * 負數可以用來表示減載（例如 −10%）。
  */
 export interface Progression {
@@ -43,8 +44,12 @@ export function stepRangeFor(exercise: string, isMain: boolean, p: Progression):
   return lift ? p.stepRangePct[lift] : null;
 }
 
-/** 上週重量 ×（1 + 百分比），得到這週的參考範圍（四捨五入到 1.25 kg）。 */
-export function suggestedRange(prevKg: number, rangePct: [number, number]): { min: number; max: number } {
-  const at = (pct: number) => roundPlate(prevKg * (1 + pct / 100));
-  return { min: at(rangePct[0]), max: at(rangePct[1]) };
+/** 把一段重量區間整個乘上 (1 + 百分比)，下限與上限各自四捨五入到 1.25 kg。 */
+export function scaleRange(min: number, max: number, pct: number): { min: number; max: number } {
+  return { min: roundPlate(min * (1 + pct / 100)), max: roundPlate(max * (1 + pct / 100)) };
+}
+
+/** 區間的中點（四捨五入到 1.25 kg），系統內部當作預設起始重量。 */
+export function midpoint(min: number, max: number): number {
+  return roundPlate((min + max) / 2);
 }

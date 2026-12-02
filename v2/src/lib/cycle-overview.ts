@@ -29,6 +29,7 @@ export interface WeekRow {
   hrv: number | null;
   restingHr: number | null;
   sleepHours: number | null;
+  steps: number | null;
   bodyweightKg: number | null;
   notes: { date: string; title: string; text: string }[];
 }
@@ -69,7 +70,7 @@ export function weekRow(db: Database, studentId: string, ws: string, weekNo: num
   }
 
   const ready = db.readiness.filter((r) => r.studentId === studentId && r.date >= ws && r.date <= we);
-  const pick = (k: "hrv" | "restingHr" | "sleepHours" | "bodyweightKg") =>
+  const pick = (k: "hrv" | "restingHr" | "sleepHours" | "steps" | "bodyweightKg") =>
     avg(ready.map((r) => r[k]).filter((v): v is number => typeof v === "number"));
 
   return {
@@ -77,7 +78,7 @@ export function weekRow(db: Database, studentId: string, ws: string, weekNo: num
     plannedSets: rxs.reduce((a, p) => a + p.sets, 0),
     doneSets: working.length,
     tonnageKg: Math.round(working.reduce((a, s) => a + s.loadKg * s.reps, 0)),
-    hrv: pick("hrv"), restingHr: pick("restingHr"), sleepHours: pick("sleepHours"), bodyweightKg: pick("bodyweightKg"),
+    hrv: pick("hrv"), restingHr: pick("restingHr"), sleepHours: pick("sleepHours"), steps: (() => { const v = pick("steps"); return v === null ? null : Math.round(v); })(), bodyweightKg: pick("bodyweightKg"),
     notes: days.filter((d) => d.studentNote?.trim()).map((d) => ({ date: d.date, title: d.title, text: d.studentNote as string })),
   };
 }

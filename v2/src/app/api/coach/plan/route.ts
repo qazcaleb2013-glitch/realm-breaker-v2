@@ -7,7 +7,7 @@ import { applyPlan, parsePlan } from "@/lib/plan";
 import { sampleDays } from "@/lib/seed";
 import { cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
-import { normalizeProgression, stepRangeFor, suggestedRange } from "@/lib/progression";
+import { normalizeProgression, scaleRange, stepRangeFor } from "@/lib/progression";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -30,10 +30,10 @@ export async function GET(req: Request) {
     const cycleHit = cycleWeekOf(db.cycles, studentId, week);
     const progression = normalizeProgression(cycleHit?.cycle.progression);
     const prevWeek = addDays(week, -7);
-    const prevKg = new Map<string, number>();
+    const prevRange = new Map<string, { min: number; max: number }>();
     if (cycleHit && cycleHit.weekNo > 1) {
       const prevDayIds = new Set(db.days.filter((d) => d.studentId === studentId && d.date >= prevWeek && d.date <= addDays(prevWeek, 6)).map((d) => d.id));
-      for (const p of db.prescriptions.filter((x) => prevDayIds.has(x.dayId))) prevKg.set(p.exercise, p.plannedKg);
+      for (const p of db.prescriptions.filter((x) => prevDayIds.has(x.dayId))) prevRange.set(p.exercise, { min: p.loadMinKg, max: p.loadMaxKg });
     }
     return days.map((d) => ({
       ...d,
@@ -41,8 +41,10 @@ export async function GET(req: Request) {
         .map((p) => {
           const last = lastVideoFor(db, studentId, p.exercise, d.date);
           const range = stepRangeFor(p.exercise, p.isMain, progression);
-          const prev = prevKg.get(p.exercise);
-          const hint = range && prev !== undefined ? { prev, step: range, ...suggestedRange(prev, range) } : null;
+          const prev = prevRange.get(p.exercise);
+          const hint = range && prev
+            ? { prevMin: prev.min, prevMax: prev.max, step: range, low: scaleRange(prev.min, prev.max, range[0]), high: scaleRange(prev.min, prev.max, range[1]) }
+            : null;
           return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, date: last.date } : null, hint };
         }),
     }));

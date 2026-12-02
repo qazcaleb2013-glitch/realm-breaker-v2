@@ -107,7 +107,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
         <span className={`text-sm font-medium ${done >= need ? "text-ok" : "text-muted"}`}>{done}/{need} 組</span>
       </div>
       <p className="text-sm text-muted">
-        {rx.sets}×{rx.reps}　目標 RPE {rx.targetRpe}　區間 {kg(rx.loadMinKg)}–{kg(rx.loadMaxKg)} kg　建議 {kg(rx.plannedKg)} kg
+        {rx.sets}×{rx.reps}　目標 RPE {rx.targetRpe}　重量區間 {kg(rx.loadMinKg)}–{kg(rx.loadMaxKg)} kg
         {rx.volumeMode === "capacity" && rx.maxExtraSets > 0 ? `　可加 ${rx.maxExtraSets} 組` : ""}
       </p>
       {rx.note && <p className="mt-1 text-sm">{rx.note}</p>}

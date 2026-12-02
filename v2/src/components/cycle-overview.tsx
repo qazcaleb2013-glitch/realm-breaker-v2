@@ -76,7 +76,7 @@ export function CycleOverviewView({ studentId }: { studentId: string }) {
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="text-left text-muted">
-              <tr><th className="py-1">週</th><th>完成組數</th><th>噸位</th><th>HRV</th><th>靜態HR</th><th>睡眠</th><th>體重</th></tr>
+              <tr><th className="py-1">週</th><th>完成組數</th><th>噸位</th><th>HRV</th><th>靜態HR</th><th>睡眠</th><th>步數</th><th>體重</th></tr>
             </thead>
             <tbody>
               {weeks.map((w) => (
@@ -84,13 +84,13 @@ export function CycleOverviewView({ studentId }: { studentId: string }) {
                   <td className="py-1.5">W{w.weekNo}<br /><span className="text-muted">{w.weekStart.slice(5)}</span></td>
                   <td>{w.doneSets}/{w.plannedSets}</td>
                   <td>{w.tonnageKg ? w.tonnageKg.toLocaleString() : "－"}</td>
-                  <td>{v(w.hrv)}</td><td>{v(w.restingHr)}</td><td>{v(w.sleepHours)}</td><td>{v(w.bodyweightKg)}</td>
+                  <td>{v(w.hrv)}</td><td>{v(w.restingHr)}</td><td>{v(w.sleepHours)}</td><td>{w.steps === null ? "－" : w.steps.toLocaleString()}</td><td>{v(w.bodyweightKg)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-2 text-[11px] text-muted">HRV、靜態心跳、睡眠、體重為該週平均。</p>
+        <p className="mt-2 text-[11px] text-muted">HRV、靜態心跳、睡眠、步數、體重為該週平均。</p>
       </Card>
 
       <Card>

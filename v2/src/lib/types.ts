@@ -128,6 +128,8 @@ export interface Readiness {
   hrv: number | null;
   restingHr: number | null;
   gripKg: number | null;
+  /** 當天步數（之後可由手機健康／手環自動帶入） */
+  steps: number | null;
   bodyweightKg: number | null;
   /** 主觀 1–5，越高越累／越痠／越有壓力（痠痛、壓力）或越好（心情） */
   soreness: number | null;

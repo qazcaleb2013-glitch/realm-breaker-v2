@@ -57,12 +57,12 @@ function Recovery({ data }: { data: Insights }) {
     <Card>
       <h2 className="font-bold">恢復水平</h2>
       <p className="text-xs text-muted">近 {RECOVERY_RULE.shortDays} 天平均對比近 {RECOVERY_RULE.baseDays} 天基準。只做參考，不會自動改重量。</p>
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         {data.recovery.metrics.map((m) => (
           <div key={m.key} className={`rounded-lg p-2 ${m.flag === "watch" ? "bg-brand-soft" : "bg-bg"}`}>
             <p className="text-xs text-muted">{m.label}</p>
-            <p className="text-lg font-bold">{fmt(m.avg7)}<span className="ml-0.5 text-xs font-normal">{m.unit}</span></p>
-            <p className="text-[11px] text-muted">基準 {fmt(m.avg28)}</p>
+            <p className="text-lg font-bold">{m.key === "steps" && m.avg7 !== null ? m.avg7.toLocaleString() : fmt(m.avg7)}<span className="ml-0.5 text-xs font-normal">{m.unit}</span></p>
+            <p className="text-[11px] text-muted">基準 {m.key === "steps" && m.avg28 !== null ? m.avg28.toLocaleString() : fmt(m.avg28)}</p>
             {m.flag === "watch" && <p className="mt-1 text-[11px] font-medium text-brand">留意：{m.note}</p>}
           </div>
         ))}
@@ -114,6 +114,30 @@ function Weight({ data }: { data: Insights }) {
           </ResponsiveContainer>
         </div>
       ) : <p className="mt-3 text-sm text-muted">體重紀錄至少兩筆後會出現曲線。</p>}
+    </Card>
+  );
+}
+
+
+/** 排課時的恢復參考：近 7 天平均對比 28 天基準。只呈現，不判讀（偏離只標「留意」）。 */
+export function RecoveryCard({ studentId }: { studentId: string }) {
+  const { data } = useRemote(() => api<Insights>(`/api/insights?studentId=${studentId}`), `recovery-card|${studentId}`);
+  if (!data) return null;
+  const fmtVal = (n: number | null, steps: boolean) => (n === null ? "－" : steps ? n.toLocaleString() : fmt(n));
+  return (
+    <Card>
+      <h2 className="font-bold">恢復參考</h2>
+      <p className="text-xs text-muted">近 {RECOVERY_RULE.shortDays} 天平均／近 {RECOVERY_RULE.baseDays} 天基準，決定這週重量區間時參考。</p>
+      <div className="mt-2 grid grid-cols-4 gap-2 text-center">
+        {data.recovery.metrics.map((m) => (
+          <div key={m.key} className={`rounded-lg p-2 ${m.flag === "watch" ? "bg-brand-soft" : "bg-bg"}`}>
+            <p className="text-[11px] text-muted">{m.label}</p>
+            <p className="text-sm font-bold">{fmtVal(m.avg7, m.key === "steps")}</p>
+            <p className="text-[10px] text-muted">/ {fmtVal(m.avg28, m.key === "steps")}</p>
+            {m.flag === "watch" && <p className="mt-0.5 text-[10px] font-medium text-brand">留意</p>}
+          </div>
+        ))}
+      </div>
     </Card>
   );
 }
