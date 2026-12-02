@@ -31,6 +31,7 @@ export default function CoachHome() {
             <span className="ml-2 text-sm font-normal text-muted">{student.lastActivity ? `最近紀錄 ${student.lastActivity.slice(0, 10)}` : "尚無紀錄"}</span>
           </h1>
           {student.email && <p className="-mt-3 text-xs text-muted">登入帳號：{student.email}</p>}
+          <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
             {([["cycle", "週期"], ["sheet", "總表"], ["data", "數據"], ["video", "影片"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>
@@ -207,5 +208,29 @@ function ReadinessView({ studentId }: { studentId: string }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** 載入完整示範資料：12 週課表＋學員記錄＋狀態，用來看完整的樣子。會先確認。 */
+function DemoLoader({ studentId, name, onDone }: { studentId: string; name: string; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function run() {
+    if (!confirm(`這會清掉「${name}」原有的課表、訓練紀錄、週期與狀態，換成一份完整的示範資料（12 週課表、逐週記錄、恢復數據）。影片不會動。\n\n確定要載入嗎？`)) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await api<{ weeks: number; loggedDays: number; readinessRows: number }>("/api/coach/demo", { body: { studentId, confirm: true } });
+      setMsg(`已載入：${r.weeks} 週課表、${r.loggedDays} 天訓練記錄、${r.readinessRows} 天狀態數據。`);
+      onDone();
+    } catch (e) { setMsg(e instanceof ApiError ? e.message : "載入失敗"); }
+    setBusy(false);
+  }
+  return (
+    <div className="-mt-1">
+      <button onClick={run} disabled={busy} className="rounded-lg border border-dashed border-line bg-card px-3 py-1.5 text-xs text-muted disabled:opacity-50">
+        {busy ? "載入中…" : "載入完整示範資料（看完整畫面用）"}
+      </button>
+      {msg && <p className="mt-1 text-xs text-muted">{msg}　現在可以切到「週期」「總表」「數據」看，或用學員帳號登入看學員端。</p>}
+    </div>
   );
 }

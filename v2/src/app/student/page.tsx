@@ -5,6 +5,7 @@ import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
+import { addDays, weekStart } from "@/lib/dates";
 import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
@@ -66,17 +67,33 @@ export default function StudentToday() {
   );
 }
 
+/** 顯示所選日期所在那一週的訓練日，左右箭頭切換上一週／下一週（有課的週才會跳）。 */
 function DatePicker({ data, onPick }: { data: DayData; onPick: (d: string) => void }) {
-  const dates = [...data.weekDates].sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
-  if (dates.length === 0) return null;
+  const all = [...data.weekDates].map((d) => d.date).sort();
+  if (all.length === 0) return null;
+  const ws = weekStart(data.date), we = addDays(ws, 6);
+  const thisWeek = data.weekDates.filter((d) => d.date >= ws && d.date <= we).sort((a, b) => a.date.localeCompare(b.date));
+  const prev = [...all].reverse().find((d) => d < ws);
+  const next = all.find((d) => d > we);
+  const jump = (d: string | undefined, first: boolean) => {
+    if (!d) return;
+    const w0 = weekStart(d), w1 = addDays(w0, 6);
+    const days = all.filter((x) => x >= w0 && x <= w1);
+    onPick(first ? days[0] : days[days.length - 1]);
+  };
   return (
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-      {dates.map((d) => (
-        <button key={d.date} onClick={() => onPick(d.date)}
-          className={`shrink-0 rounded-full border px-3 py-1 text-sm ${d.date === data.date ? "border-brand bg-brand text-white" : "border-line bg-card"}`}>
-          {dayLabel(d.date)}
-        </button>
-      ))}
+    <div className="flex items-center gap-2">
+      <button onClick={() => jump(prev, false)} disabled={!prev} aria-label="上一週" className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">‹</button>
+      <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+        {thisWeek.length === 0 && <span className="px-1 py-1.5 text-sm text-muted">這週沒有排課</span>}
+        {thisWeek.map((d) => (
+          <button key={d.date} onClick={() => onPick(d.date)}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${d.date === data.date ? "btn-primary border-transparent text-white" : "border-line bg-card"}`}>
+            {dayLabel(d.date)}
+          </button>
+        ))}
+      </div>
+      <button onClick={() => jump(next, true)} disabled={!next} aria-label="下一週" className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">›</button>
     </div>
   );
 }
