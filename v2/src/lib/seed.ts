@@ -57,7 +57,7 @@ export function stableId(prefix: string, email: string): string {
  *   STUDENT_EMAIL / STUDENT_PASSWORD / STUDENT_NAME（選填）
  * 回傳是否有改動。已存在的資料也會補上，所以設定好環境變數後不用清資料。
  */
-export function ensureAccounts(db: Database): boolean {
+export function ensureAccounts(db: Database, opts: { syncPasswords?: boolean } = {}): boolean {
   const prod = process.env.NODE_ENV === "production";
   const coachEmail = (process.env.COACH_EMAIL ?? (prod ? "" : "coach@example.com")).trim().toLowerCase();
   const coachPassword = process.env.COACH_PASSWORD ?? (prod ? "" : "coach1234");
@@ -66,6 +66,18 @@ export function ensureAccounts(db: Database): boolean {
   const studentName = process.env.STUDENT_NAME?.trim() || "學員";
 
   let changed = false;
+
+  // 既有帳號：若環境變數的密碼已改，同步成新密碼（只在每個實例啟動時做一次）
+  const sync = (email: string, password: string) => {
+    const user = db.users.find((u) => u.email === email);
+    if (!user || !opts.syncPasswords || !password) return;
+    if (!bcrypt.compareSync(password, user.passwordHash)) {
+      user.passwordHash = bcrypt.hashSync(password, 10);
+      changed = true;
+    }
+  };
+  sync(coachEmail, coachPassword);
+  sync(studentEmail, studentPassword);
 
   if (coachEmail && coachPassword && !db.users.some((u) => u.email === coachEmail)) {
     let coach = db.coaches[0];

@@ -59,3 +59,18 @@ describe("穩定 ID", () => {
     expect(a.students[0].id).toBe(b.students[0].id);
   });
 });
+
+describe("密碼同步", () => {
+  it("syncPasswords 會把既有帳號改成新密碼；預設不改", () => {
+    process.env.STUDENT_EMAIL = "s@example.com";
+    process.env.STUDENT_PASSWORD = "old-pass";
+    const db = empty();
+    ensureAccounts(db);
+    process.env.STUDENT_PASSWORD = "666666";
+    expect(ensureAccounts(db)).toBe(false);
+    const hash = () => db.users.find((u) => u.email === "s@example.com")!.passwordHash;
+    expect(bcrypt.compareSync("old-pass", hash())).toBe(true);
+    expect(ensureAccounts(db, { syncPasswords: true })).toBe(true);
+    expect(bcrypt.compareSync("666666", hash())).toBe(true);
+  });
+});

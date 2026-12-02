@@ -22,16 +22,23 @@ const KEYS = [
   "threads",
 ] as const;
 
+// 每個伺服器實例只做一次帳號檢查與密碼同步，避免每次請求都跑 bcrypt。
+let accountsChecked = false;
+
 function load(): Database {
   try {
     const db = JSON.parse(readFileSync(dbPath, "utf8")) as Database;
     for (const key of KEYS) if (!Array.isArray(db[key])) (db[key] as unknown[]) = [];
-    if (ensureAccounts(db)) save(db);
+    if (!accountsChecked) {
+      accountsChecked = true;
+      if (ensureAccounts(db, { syncPasswords: true })) save(db);
+    }
     return db;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     const seeded = createSeed();
-    ensureAccounts(seeded);
+    accountsChecked = true;
+    ensureAccounts(seeded, { syncPasswords: true });
     save(seeded);
     return seeded;
   }
