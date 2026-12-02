@@ -39,7 +39,7 @@ export default function StudentToday() {
         <Card className="text-center text-muted">{dayLabel(data.date)}沒有排課。</Card>
       ) : (
         <>
-          <h1 className="text-xl font-bold">{data.day.title || "今日課表"}<span className="ml-2 text-sm font-normal text-muted">{dayLabel(data.date)}</span></h1>
+          <div><h1 className="text-xl font-bold">{data.day.title || "今日課表"}</h1><p className="text-sm text-muted">{dayLabel(data.date)}</p></div>
           {data.prescriptions.map((rx) => (
             <ExerciseCard key={rx.id} rx={rx}
               sets={data.sets.filter((s) => s.prescriptionId === rx.id)}
@@ -99,7 +99,7 @@ function ExerciseCard({ rx, sets, adjustments, reload }: { rx: Prescription; set
   }
 
   return (
-    <Card className={rx.isMain ? "border-l-4 border-l-brand" : ""}>
+    <Card className={`border-l-4 ${rx.isMain ? "border-l-brand" : "border-l-line"}`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{rx.exercise}</h2>
         <span className={`text-sm font-medium ${done >= need ? "text-ok" : "text-muted"}`}>{done}/{need} 組</span>
@@ -123,8 +123,9 @@ function ExerciseCard({ rx, sets, adjustments, reload }: { rx: Prescription; set
 
       {adjustments.map((a) => (
         <div key={a.id} className="mt-3 rounded-lg bg-bg p-3 text-sm">
+          {a.draft.suggestedLoadKg !== null && <p className="font-bold">建議 {kg(a.draft.suggestedLoadKg)} kg</p>}
           <p>{a.draft.explanation}</p>
-          {a.draft.suggestedLoadKg !== null && <p className="mt-1 font-medium">建議重量 {kg(a.draft.suggestedLoadKg)} kg</p>}
+          <p className="mt-1 text-xs text-muted">{a.draft.ruleId}</p>
           {a.coachReply && <p className="mt-1 text-muted">教練：{a.coachReply}</p>}
           {a.status === "open" ? (
             <div className="mt-2 flex gap-2">
