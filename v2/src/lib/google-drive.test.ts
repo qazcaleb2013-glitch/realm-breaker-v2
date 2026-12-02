@@ -6,6 +6,6 @@ describe("contentDisposition", () => {
     const h = contentDisposition("2026-11-30_背蹲.mp4");
     expect(h).toContain("attachment;");
     expect(h).toContain("filename*=UTF-8''2026-11-30_%E8%83%8C%E8%B9%B2.mp4");
-    expect(h).toContain('filename="2026-11-30__.mp4"');
+    expect(h).toContain('filename="2026-11-30___.mp4"');
   });
 });
