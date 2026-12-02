@@ -1,0 +1,34 @@
+import { describe, expect, it } from "vitest";
+import { liftFamilyTrend } from "./lift-family";
+import { findDef, defaultLibrary, toCompetitionKg } from "./exercise-library";
+import type { Database } from "./types";
+
+function mk(rows: { ex: string; kg: number }[]): Database {
+  const db = { users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] } as unknown as Database;
+  db.days.push({ id: "d", studentId: "s", date: "2026-11-30", title: "" } as never);
+  rows.forEach((r, i) => {
+    db.prescriptions.push({ id: `p${i}`, dayId: "d", exercise: r.ex } as never);
+    db.sets.push({ id: `s${i}`, studentId: "s", prescriptionId: `p${i}`, isWorking: true, loadKg: r.kg, reps: 5 } as never);
+  });
+  return db;
+}
+
+describe("動作庫換算", () => {
+  it("名稱比對：完全相同與包含", () => {
+    const lib = defaultLibrary();
+    expect(findDef(lib, "安全槓深蹲")?.id).toBe("squat-safety");
+    expect(findDef(lib, "安全槓")?.id).toBe("squat-safety");
+    expect(findDef(lib, "引體向上")).toBeNull();
+  });
+  it("變化式折回比賽動作；不追蹤的不算", () => {
+    const lib = defaultLibrary();
+    expect(toCompetitionKg(lib, "安全槓深蹲", 85)?.kg).toBe(100);
+    expect(toCompetitionKg(lib, "節奏臥推", 80)).toBeNull();
+  });
+  it("大項走勢：比賽＋變化式合併成每週 Top / 平均", () => {
+    const f = liftFamilyTrend(mk([{ ex: "低槓深蹲", kg: 100 }, { ex: "安全槓深蹲", kg: 85 }, { ex: "安全槓深蹲", kg: 93.5 }, { ex: "節奏臥推", kg: 60 }]), "s");
+    expect(f).toHaveLength(1);
+    expect(f[0].lift).toBe("squat");
+    expect(f[0].weeks[0]).toMatchObject({ topKg: 110, avgKg: 103.33, sets: 3, convertedSets: 2 });
+  });
+});

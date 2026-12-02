@@ -174,4 +174,6 @@ export interface Database {
   threads: Thread[];
   cycles: Cycle[];
   videos: Video[];
+  /** 動作庫（沒設定就用預設）。 */
+  exerciseLibrary?: import("@/lib/exercise-library").ExerciseDef[];
 }
