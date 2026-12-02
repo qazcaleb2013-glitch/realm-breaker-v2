@@ -4,6 +4,7 @@ import { mutateDb, readDb } from "@/lib/db";
 import { addDays, isDateKey, todayTaipei, weekStart } from "@/lib/dates";
 import { fail, jsonBody, str } from "@/lib/http";
 import { applyPlan, parsePlan } from "@/lib/plan";
+import { sampleDays } from "@/lib/seed";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -40,7 +41,8 @@ export async function PUT(req: Request) {
   const week = weekStart(body.week);
   if (!(await ownStudent(gate.user.profileId, studentId))) return fail("找不到學員", 404);
 
-  const { days, errors } = parsePlan(body?.days, week);
+  const parsed = body?.sample === true ? { days: sampleDays(week), errors: [] as string[] } : parsePlan(body?.days, week);
+  const { days, errors } = parsed;
   if (errors.length) return NextResponse.json({ error: "課表有問題，沒有儲存", errors }, { status: 400 });
   const weekNo = Number.isInteger(body?.weekNo) && (body?.weekNo as number) > 0 ? (body?.weekNo as number) : 1;
 

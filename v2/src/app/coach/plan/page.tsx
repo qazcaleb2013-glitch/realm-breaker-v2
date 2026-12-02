@@ -35,7 +35,9 @@ export default function PlanPage() {
         <b>{week} 起</b>
         <Btn variant="ghost" onClick={() => setWeek(addDays(week, 7))}>下一週</Btn>
       </div>
-      {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : (
+      {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : data.days.length === 0 ? (
+        <EmptyWeek studentId={studentId} week={week} onLoaded={reload} />
+      ) : (
         <PlanEditor key={`${studentId}|${week}|${JSON.stringify(data.days).length}`} studentId={studentId} week={week} initial={data.days} onSaved={reload} />
       )}
     </div>
@@ -127,5 +129,38 @@ function ItemEditor({ item, onChange, onRemove }: { item: PlanItemInput & { logg
       </div>
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
     </div>
+  );
+}
+
+function EmptyWeek({ studentId, week, onLoaded }: { studentId: string; week: string; onLoaded: () => void }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function load() {
+    setBusy(true); setError("");
+    try {
+      await api("/api/coach/plan", { method: "PUT", body: { studentId, week, sample: true } });
+      onLoaded();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "載入失敗");
+    }
+    setBusy(false);
+  }
+  return (
+    <Card>
+      <h2 className="font-bold">這一週還沒有課表</h2>
+      <p className="mt-1 text-sm text-muted">可以按下面的按鈕放入一份示範課表（週一、三、五），放進去之後每個欄位都能改。也可以用下面的「＋」自己從頭排。</p>
+      <div className="mt-3 flex items-center gap-3">
+        <Btn onClick={load} disabled={busy}>{busy ? "載入中…" : "載入示範課表"}</Btn>
+      </div>
+      <ErrorList message={error} />
+      <AddDay week={week} existing={[]} onAdd={async (date) => {
+        setBusy(true);
+        try {
+          await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [{ date, title: "", isD2: false, items: [blank()] }] } });
+          onLoaded();
+        } catch (e) { setError(e instanceof ApiError ? e.message : "新增失敗"); }
+        setBusy(false);
+      }} />
+    </Card>
   );
 }

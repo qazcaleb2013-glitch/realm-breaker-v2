@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
+import type { PlanDayInput } from "@/lib/plan";
 import type { Database, Day, Prescription } from "@/lib/types";
 
 /**
@@ -97,4 +98,22 @@ export function ensureAccounts(db: Database): boolean {
     }
   }
   return changed;
+}
+
+/** 示範一週課表（週一、三、五），給教練一鍵放入後再自行修改。 */
+export function sampleDays(week: string): PlanDayInput[] {
+  const item = (exercise: string, isMain: boolean, sets: number, reps: number, targetRpe: number, min: number, max: number) => ({
+    exercise, isMain, sets, reps, targetRpe, loadMinKg: min, loadMaxKg: max,
+    plannedKg: Math.round(((min + max) / 2) / 1.25) * 1.25,
+    volumeMode: (isMain ? "anchored" : "capacity") as "anchored" | "capacity",
+    maxExtraSets: isMain ? 0 : 1, note: "",
+  });
+  return [
+    { date: addDays(week, 0), title: "下肢 容量", isD2: false, items: [
+      item("背蹲", true, 4, 5, 7.5, 100, 110), item("羅馬尼亞硬舉", false, 3, 8, 7, 80, 90), item("腿推", false, 3, 10, 8, 140, 160)] },
+    { date: addDays(week, 2), title: "上肢 技術", isD2: true, items: [
+      item("槓鈴臥推", true, 5, 3, 7.5, 80, 87.5), item("引體向上", false, 4, 6, 8, 0, 10)] },
+    { date: addDays(week, 4), title: "硬舉 強度", isD2: false, items: [
+      item("硬舉", true, 4, 3, 8, 140, 150), item("前蹲", false, 3, 5, 7.5, 80, 90)] },
+  ];
 }
