@@ -36,6 +36,8 @@ export interface Cycle {
   /** 週一，YYYY-MM-DD */
   startWeek: string;
   weeks: number;
+  /** 每週推進規則。沒有就用預設值。 */
+  progression?: import("@/lib/progression").Progression;
 }
 
 /** 訓練影片。實際檔案在雲端硬碟（或本機開發時的 data/media）。 */

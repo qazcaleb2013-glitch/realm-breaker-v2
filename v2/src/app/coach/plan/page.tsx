@@ -11,7 +11,12 @@ import type { PlanItemInput } from "@/lib/plan";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; date: string } | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
-interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number }
+interface Progression {
+  stepKg: { squat: number; bench: number; deadlift: number };
+  deloadEvery: number; deloadPct: number; accessoryExtraSetFromWeek: number;
+}
+interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number; progression?: Progression }
+const DEFAULT_PROG: Progression = { stepKg: { squat: 2.5, bench: 1.25, deadlift: 2.5 }, deloadEvery: 4, deloadPct: 90, accessoryExtraSetFromWeek: 5 };
 
 const blank = (): PlanItemInput => ({
   exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, loadMinKg: 0, loadMaxKg: 0,
@@ -41,7 +46,7 @@ export default function PlanPage() {
       </div>
       {data && <CycleCard key={`${studentId}|${week}|${data.cycle?.id ?? "none"}|${data.cycle?.weeks ?? 0}`} studentId={studentId} week={week} cycle={data.cycle} onChanged={reload} />}
       {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : data.days.length === 0 ? (
-        <EmptyWeek studentId={studentId} week={week} onLoaded={reload} />
+        <EmptyWeek studentId={studentId} week={week} cycle={data.cycle} onLoaded={reload} />
       ) : (
         <PlanEditor key={`${studentId}|${week}|${JSON.stringify(data.days).length}`} studentId={studentId} week={week} initial={data.days} onSaved={reload} />
       )}
@@ -138,7 +143,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
   );
 }
 
-function EmptyWeek({ studentId, week, onLoaded }: { studentId: string; week: string; onLoaded: () => void }) {
+function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; week: string; cycle: CycleInfo | null; onLoaded: () => void }) {
   const [error, setError] = useState<{ message: string; details: string[] }>({ message: "", details: [] });
   const [busy, setBusy] = useState(false);
   async function load() {
@@ -151,9 +156,27 @@ function EmptyWeek({ studentId, week, onLoaded }: { studentId: string; week: str
     }
     setBusy(false);
   }
+  const canCopy = !!cycle && cycle.weekNo > 1;
+  async function copyForward() {
+    setBusy(true); setError({ message: "", details: [] });
+    try {
+      await api("/api/coach/cycles/copy-week", { body: { studentId, week } });
+      onLoaded();
+    } catch (e) {
+      setError({ message: e instanceof ApiError ? e.message : "複製失敗", details: [] });
+    }
+    setBusy(false);
+  }
   return (
     <Card>
       <h2 className="font-bold">這一週還沒有課表</h2>
+      {canCopy && (
+        <div className="mt-2 rounded-lg bg-brand-soft p-3 text-sm">
+          <p className="font-semibold text-brand">第 {cycle!.weekNo} 週：複製上一週並推進</p>
+          <p className="mt-1 text-muted">把上一週的課整批複製過來，重量依推進規則調整（以第 1 週為基準）。複製後每一項都還能再改。</p>
+          <Btn onClick={copyForward} disabled={busy} className="mt-2">{busy ? "複製中…" : "複製上一週並推進"}</Btn>
+        </div>
+      )}
       <p className="mt-1 text-sm text-muted">可以按下面的按鈕放入一份示範課表（週一、三、五），放進去之後每個欄位都能改。也可以用下面的「＋」自己從頭排。</p>
       <div className="mt-3 flex items-center gap-3">
         <Btn onClick={load} disabled={busy}>{busy ? "載入中…" : "載入示範課表"}</Btn>
@@ -179,11 +202,24 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
   const [name, setName] = useState(cycle?.name ?? "");
   const [weeks, setWeeks] = useState(String(cycle?.weeks ?? 4));
   const [start, setStart] = useState(cycle?.startWeek ?? week);
+  const prog = cycle?.progression ?? DEFAULT_PROG;
+  const [stepSquat, setStepSquat] = useState(String(prog.stepKg.squat));
+  const [stepBench, setStepBench] = useState(String(prog.stepKg.bench));
+  const [stepDeadlift, setStepDeadlift] = useState(String(prog.stepKg.deadlift));
+  const [deloadEvery, setDeloadEvery] = useState(String(prog.deloadEvery));
+  const [deloadPct, setDeloadPct] = useState(String(prog.deloadPct));
+  const [accFrom, setAccFrom] = useState(String(prog.accessoryExtraSetFromWeek));
   const [error, setError] = useState("");
 
   async function save() {
     setError("");
-    const body = { studentId, name, startWeek: start, weeks: Number(weeks) };
+    const body = {
+      studentId, name, startWeek: start, weeks: Number(weeks),
+      progression: {
+        stepKg: { squat: Number(stepSquat), bench: Number(stepBench), deadlift: Number(stepDeadlift) },
+        deloadEvery: Number(deloadEvery), deloadPct: Number(deloadPct), accessoryExtraSetFromWeek: Number(accFrom),
+      },
+    };
     try {
       if (cycle) await api("/api/coach/cycles", { method: "PUT", body: { id: cycle.id, ...body } });
       else await api("/api/coach/cycles", { body });
@@ -216,6 +252,16 @@ function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; w
   return (
     <Card>
       <h2 className="font-bold">{cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
+      <p className="mt-3 text-sm font-semibold">每週推進規則</p>
+      <p className="text-xs text-muted">「複製上一週並推進」時套用，之後每週仍可在排課頁手動改。</p>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        <label className="block text-xs text-muted">蹲 每週 kg<input className={`${inputCls} mt-1`} inputMode="decimal" value={stepSquat} onChange={(e) => setStepSquat(e.target.value)} /></label>
+        <label className="block text-xs text-muted">臥 每週 kg<input className={`${inputCls} mt-1`} inputMode="decimal" value={stepBench} onChange={(e) => setStepBench(e.target.value)} /></label>
+        <label className="block text-xs text-muted">硬 每週 kg<input className={`${inputCls} mt-1`} inputMode="decimal" value={stepDeadlift} onChange={(e) => setStepDeadlift(e.target.value)} /></label>
+        <label className="block text-xs text-muted">每幾週減載<input className={`${inputCls} mt-1`} inputMode="numeric" value={deloadEvery} onChange={(e) => setDeloadEvery(e.target.value)} /></label>
+        <label className="block text-xs text-muted">減載為 %<input className={`${inputCls} mt-1`} inputMode="numeric" value={deloadPct} onChange={(e) => setDeloadPct(e.target.value)} /></label>
+        <label className="block text-xs text-muted">輔助第幾週起加 1 組（0 不加）<input className={`${inputCls} mt-1`} inputMode="numeric" value={accFrom} onChange={(e) => setAccFrom(e.target.value)} /></label>
+      </div>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <label className="col-span-2 block text-xs text-muted">名稱
           <input className={`${inputCls} mt-1`} placeholder="例：基礎力量期" value={name} onChange={(e) => setName(e.target.value)} />
