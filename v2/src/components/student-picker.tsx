@@ -19,7 +19,7 @@ export function StudentPicker({ students, value, onChange }: { students: Student
       {students.map((s) => (
         <button key={s.id} onClick={() => onChange(s.id)}
           className={`shrink-0 rounded-full border px-3 py-1 text-sm ${s.id === value ? "border-brand bg-brand text-white" : "border-line bg-card"}`}>
-          {s.name}{s.rejected + s.questions > 0 ? ` · ${s.rejected + s.questions}` : ""}
+          {s.name}
         </button>
       ))}
     </div>

@@ -3,19 +3,18 @@
 import { useState } from "react";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
-import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
-import type { Adjustment, Readiness, Thread, Video } from "@/lib/types";
+import { api, ApiError, dayLabel, useRemote } from "@/lib/client";
+import type { Readiness, Video } from "@/lib/types";
+import { CycleOverviewView } from "@/components/cycle-overview";
 import { InsightsPanel } from "@/components/insights-panel";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { daysUntilPurge } from "@/lib/video-retention";
 
-type Row = Adjustment & { exercise: string; date: string };
-const STATUS = { open: "待處理", accepted: "學員已採用", rejected: "學員拒絕" } as const;
 
 export default function CoachHome() {
   const { students, reload } = useStudents();
   const [picked, setPicked] = useState("");
-  const [tab, setTab] = useState<"data" | "video" | "feedback">("data");
+  const [tab, setTab] = useState<"cycle" | "data" | "video">("cycle");
   if (!students) return <p className="py-10 text-center text-muted">讀取中…</p>;
   const id = picked || students[0]?.id || "";
   const student = students.find((s) => s.id === id);
@@ -31,7 +30,7 @@ export default function CoachHome() {
           </h1>
           {student.email && <p className="-mt-3 text-xs text-muted">登入帳號：{student.email}</p>}
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
-            {([["data", "數據"], ["video", "影片"], ["feedback", "回饋"]] as const).map(([k, l]) => (
+            {([["cycle", "週期"], ["data", "數據"], ["video", "影片"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>
             ))}
           </div>
@@ -42,13 +41,8 @@ export default function CoachHome() {
               <ReadinessView key={`r-${id}`} studentId={id} />
             </>
           )}
+          {tab === "cycle" && <CycleOverviewView key={`c-${id}`} studentId={id} />}
           {tab === "video" && <Videos key={`v-${id}`} studentId={id} />}
-          {tab === "feedback" && (
-            <>
-              <Adjustments key={`a-${id}`} studentId={id} />
-              <Discussion key={`d-${id}`} studentId={id} />
-            </>
-          )}
         </>
       )}
     </div>
@@ -180,64 +174,6 @@ function Videos({ studentId }: { studentId: string }) {
         </ul>
       </Card>
     </div>
-  );
-}
-
-function Adjustments({ studentId }: { studentId: string }) {
-  const { data, reload } = useRemote(() => api<{ adjustments: Row[] }>(`/api/coach/adjustments?studentId=${studentId}`), studentId);
-  if (!data) return null;
-  const rows = data.adjustments;
-  return (
-    <Card>
-      <h2 className="font-bold">調整建議</h2>
-      {rows.length === 0 && <p className="mt-2 text-sm text-muted">沒有建議。</p>}
-      <ul className="mt-2 space-y-3">
-        {rows.slice(0, 20).map((r) => <AdjustmentItem key={r.id} row={r} onSaved={reload} />)}
-      </ul>
-    </Card>
-  );
-}
-
-function AdjustmentItem({ row, onSaved }: { row: Row; onSaved: () => void }) {
-  const [reply, setReply] = useState(row.coachReply);
-  const [error, setError] = useState("");
-  async function send() {
-    try { await api("/api/coach/adjustments", { method: "PATCH", body: { id: row.id, reply } }); setError(""); onSaved(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "送出失敗"); }
-  }
-  return (
-    <li className="rounded-lg bg-bg p-3 text-sm">
-      <p className="text-xs text-muted">{dayLabel(row.date)}　{row.exercise}　{row.draft.ruleId}　{STATUS[row.status]}</p>
-      <p className="mt-1">{row.draft.explanation}</p>
-      {row.draft.suggestedLoadKg !== null && <p className="mt-1 font-medium">建議 {kg(row.draft.suggestedLoadKg)} kg</p>}
-      <div className="mt-2 flex gap-2">
-        <input className={inputCls} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="回覆學員" />
-        <Btn onClick={send} disabled={!reply.trim()}>送出</Btn>
-      </div>
-      {error && <div className="mt-1"><ErrorList message={error} /></div>}
-    </li>
-  );
-}
-
-function Discussion({ studentId }: { studentId: string }) {
-  const { data, reload } = useRemote(() => api<{ threads: Thread[] }>(`/api/coach/threads?studentId=${studentId}`), studentId);
-  const threads = data?.threads ?? [];
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  async function send() {
-    try { await api("/api/coach/threads", { body: { studentId, text } }); setText(""); setError(""); reload(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "送出失敗"); }
-  }
-  return (
-    <Card>
-      <h2 className="font-bold">問題討論</h2>
-      <ul className="mt-2 space-y-2 text-sm">
-        {threads.map((t) => <li key={t.id} className={t.authorRole === "coach" ? "rounded-lg bg-brand-soft p-2" : "rounded-lg bg-bg p-2"}><b>{t.authorName}</b>　{t.text}</li>)}
-        {threads.length === 0 && <li className="text-muted">還沒有討論。</li>}
-      </ul>
-      <textarea className={`${inputCls} mt-2`} rows={2} value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="mt-2 flex items-center gap-3"><Btn onClick={send} disabled={!text.trim()}>回覆</Btn><ErrorList message={error} /></div>
-    </Card>
   );
 }
 

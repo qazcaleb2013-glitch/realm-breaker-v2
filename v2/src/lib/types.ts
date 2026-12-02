@@ -65,6 +65,8 @@ export interface Day {
   weekNo: number;
   /** 技術／D2 日：主項 RPE ≥ 8 時，進階上限 2.5% */
   isD2: boolean;
+  /** 學員自己寫的今天訓練筆記 */
+  studentNote?: string;
 }
 
 export interface Prescription {

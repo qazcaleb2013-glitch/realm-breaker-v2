@@ -53,9 +53,9 @@ export default function StudentToday() {
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
               reload={reload} />
           ))}
+          <DayNote key={data.day.id} dayId={data.day.id} initial={data.day.studentNote ?? ""} />
         </>
       )}
-      <Questions />
     </div>
   );
 }
@@ -154,27 +154,28 @@ function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescript
   );
 }
 
-function Questions() {
-  const { data, reload } = useRemote(() => api<{ threads: { id: string; authorRole: string; authorName: string; text: string }[] }>("/api/student/threads"), "threads");
-  const threads = data?.threads ?? [];
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  async function send() {
-    try { await api("/api/student/threads", { body: { text } }); setText(""); setError(""); reload(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "送出失敗"); }
+/** 今天的訓練筆記：學員自己寫，教練在「週期」分頁看得到。 */
+function DayNote({ dayId, initial }: { dayId: string; initial: string }) {
+  const [text, setText] = useState(initial);
+  const [saved, setSaved] = useState(initial);
+  const [msg, setMsg] = useState("");
+  async function save() {
+    setMsg("");
+    try {
+      await api("/api/student/day-note", { method: "PUT", body: { dayId, text } });
+      setSaved(text); setMsg("已儲存");
+    } catch (e) { setMsg(e instanceof ApiError ? e.message : "儲存失敗"); }
   }
   return (
     <Card>
-      <h2 className="font-bold">問教練</h2>
-      <ul className="mt-2 space-y-2 text-sm">
-        {threads.map((t) => (
-          <li key={t.id} className={t.authorRole === "coach" ? "rounded-lg bg-brand-soft p-2" : "rounded-lg bg-bg p-2"}>
-            <b>{t.authorName}</b>　{t.text}
-          </li>
-        ))}
-      </ul>
-      <textarea className={`${inputCls} mt-2`} rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="例如：今天蹲舉底部不穩，要降重嗎？" />
-      <div className="mt-2 flex items-center gap-3"><Btn onClick={send} disabled={!text.trim()}>送出</Btn><ErrorList message={error} /></div>
+      <h2 className="font-bold">今天的訓練筆記</h2>
+      <p className="text-xs text-muted">感覺、哪裡不順、技術提醒都可以寫，教練看得到。</p>
+      <textarea className={`${inputCls} mt-2`} rows={4} value={text} onChange={(e) => setText(e.target.value)}
+        placeholder="例如：蹲舉第三組底部有點晃，膝蓋沒有不舒服。" />
+      <div className="mt-2 flex items-center gap-3">
+        <Btn onClick={save} disabled={text === saved}>儲存筆記</Btn>
+        <span className="text-sm text-muted">{msg}</span>
+      </div>
     </Card>
   );
 }
