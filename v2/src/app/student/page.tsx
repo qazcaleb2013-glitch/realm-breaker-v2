@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
+import { VideoToggle, VideoUploader } from "@/components/video";
 import { api, ApiError, dayLabel, kg, useRemote } from "@/lib/client";
 import { READINESS_FIELDS, SUBJECTIVE_FIELDS } from "@/lib/readiness";
 import { todayTaipei } from "@/lib/dates";
@@ -16,7 +17,12 @@ interface DayData {
   sets: SetLog[];
   adjustments: Adjustment[];
   weekDates: { date: string; title: string }[];
+  cycle: { name: string; weekNo: number; weeks: number } | null;
+  videos: Record<string, RxVideos>;
 }
+
+interface VideoRef { id: string; date: string; note: string }
+interface RxVideos { here: VideoRef[]; last: VideoRef | null }
 
 export default function StudentToday() {
   const [date, setDate] = useState<string | null>(null);
@@ -39,11 +45,15 @@ export default function StudentToday() {
         <Card className="text-center text-muted">{dayLabel(data.date)}沒有排課。</Card>
       ) : (
         <>
-          <div><h1 className="text-xl font-bold">{data.day.title || "今日課表"}</h1><p className="text-sm text-muted">{dayLabel(data.date)}</p></div>
+          <div>
+            <h1 className="text-xl font-bold">{data.day.title || "今日課表"}</h1>
+            <p className="text-sm text-muted">{dayLabel(data.date)}{data.cycle ? `　${data.cycle.name} 第 ${data.cycle.weekNo} / ${data.cycle.weeks} 週` : ""}</p>
+          </div>
           {data.prescriptions.map((rx) => (
             <ExerciseCard key={rx.id} rx={rx}
               sets={data.sets.filter((s) => s.prescriptionId === rx.id)}
               adjustments={data.adjustments.filter((a) => a.prescriptionId === rx.id)}
+              videos={data.videos?.[rx.id] ?? { here: [], last: null }}
               reload={reload} />
           ))}
         </>
@@ -69,7 +79,7 @@ function DatePicker({ data, onPick }: { data: DayData; onPick: (d: string) => vo
   );
 }
 
-function ExerciseCard({ rx, sets, adjustments, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; reload: () => void }) {
+function ExerciseCard({ rx, sets, adjustments, videos, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; reload: () => void }) {
   const last = sets[sets.length - 1];
   const [load, setLoad] = useState(String(last?.loadKg ?? rx.plannedKg));
   const [reps, setReps] = useState(String(last?.reps ?? rx.reps));
@@ -150,6 +160,12 @@ function ExerciseCard({ rx, sets, adjustments, reload }: { rx: Prescription; set
         <Btn onClick={add} disabled={busy}>{busy ? "儲存中…" : "記錄這一組"}</Btn>
       </div>
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
+
+      <div className="mt-3 border-t border-line pt-3">
+        {videos.last && <VideoToggle id={videos.last.id} label={`▶ 上一次訓練影片（${videos.last.date.slice(5).replace("-", "/")}）`} />}
+        {videos.here.map((v, i) => <VideoToggle key={v.id} id={v.id} label={`▶ 這堂的影片 ${i + 1}${v.note ? `：${v.note}` : ""}`} />)}
+        <VideoUploader prescriptionId={rx.id} onDone={reload} label="上傳這個動作的影片" />
+      </div>
     </Card>
   );
 }

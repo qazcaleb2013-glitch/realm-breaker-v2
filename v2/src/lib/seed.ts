@@ -11,7 +11,7 @@ import type { Database, Day, Prescription } from "@/lib/types";
 export function createSeed(): Database {
   const db: Database = {
     users: [], coaches: [], students: [], days: [], prescriptions: [],
-    sets: [], adjustments: [], readiness: [], threads: [],
+    sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [],
   };
   if (process.env.NODE_ENV === "production") return db;
 

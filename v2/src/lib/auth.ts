@@ -20,6 +20,21 @@ function sign(payload: string): string {
   return createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
+/** 簽章任意字串（例如 OAuth state），驗證時用 verifySigned。 */
+export function signValue(value: string): string {
+  return `${value}.${sign(`v:${value}`)}`;
+}
+
+export function verifySigned(signed: string): string | null {
+  const i = signed.lastIndexOf(".");
+  if (i <= 0) return null;
+  const value = signed.slice(0, i);
+  const expected = Buffer.from(sign(`v:${value}`));
+  const given = Buffer.from(signed.slice(i + 1));
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return null;
+  return value;
+}
+
 /** 簽章 cookie：userId.到期時間.簽章。偽造或過期都讀不出來。 */
 export function makeToken(userId: string, now = Date.now()): string {
   const payload = `${userId}.${Math.floor(now / 1000) + MAX_AGE}`;

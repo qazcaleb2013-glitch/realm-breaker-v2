@@ -4,10 +4,14 @@ import { useState } from "react";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, dayLabel, useRemote } from "@/lib/client";
+import { VideoToggle } from "@/components/video";
+import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
 import type { PlanItemInput } from "@/lib/plan";
 
-interface DayDraft { date: string; title: string; isD2: boolean; items: (PlanItemInput & { logged?: boolean })[] }
+type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; date: string } | null };
+interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
+interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number }
 
 const blank = (): PlanItemInput => ({
   exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, loadMinKg: 0, loadMaxKg: 0,
@@ -15,12 +19,12 @@ const blank = (): PlanItemInput => ({
 });
 
 export default function PlanPage() {
-  const students = useStudents();
+  const { students } = useStudents();
   const [picked, setPicked] = useState("");
   const [week, setWeek] = useState(weekStart(todayTaipei()));
   const studentId = picked || students?.[0]?.id || "";
   const { data, error, reload } = useRemote(
-    () => (studentId ? api<{ days: DayDraft[] }>(`/api/coach/plan?studentId=${studentId}&week=${week}`) : Promise.resolve({ days: [] })),
+    () => (studentId ? api<{ days: DayDraft[]; cycle: CycleInfo | null }>(`/api/coach/plan?studentId=${studentId}&week=${week}`) : Promise.resolve({ days: [], cycle: null })),
     `${studentId}|${week}`,
   );
 
@@ -35,6 +39,7 @@ export default function PlanPage() {
         <b>{week} 起</b>
         <Btn variant="ghost" onClick={() => setWeek(addDays(week, 7))}>下一週</Btn>
       </div>
+      {data && <CycleCard key={`${studentId}|${week}|${data.cycle?.id ?? "none"}|${data.cycle?.weeks ?? 0}`} studentId={studentId} week={week} cycle={data.cycle} onChanged={reload} />}
       {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : data.days.length === 0 ? (
         <EmptyWeek studentId={studentId} week={week} onLoaded={reload} />
       ) : (
@@ -105,7 +110,7 @@ function AddDay({ week, existing, onAdd }: { week: string; existing: string[]; o
   );
 }
 
-function ItemEditor({ item, onChange, onRemove }: { item: PlanItemInput & { logged?: boolean }; onChange: (i: PlanItemInput & { logged?: boolean }) => void; onRemove: () => void }) {
+function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (i: ItemDraft) => void; onRemove: () => void }) {
   const set = <K extends keyof PlanItemInput>(k: K, v: PlanItemInput[K]) => onChange({ ...item, [k]: v });
   const n = (k: "sets" | "reps" | "targetRpe" | "loadMinKg" | "loadMaxKg" | "plannedKg" | "maxExtraSets") => (
     <input className={inputCls} inputMode="decimal" value={String(item[k])} onChange={(e) => set(k, Number(e.target.value) || 0)} />
@@ -128,6 +133,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: PlanItemInput & { logg
         {cell("最多加組", n("maxExtraSets"))}
       </div>
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
+      {item.lastVideo && <div className="mt-2"><VideoToggle id={item.lastVideo.id} label={`▶ 上一次訓練影片（${item.lastVideo.date.slice(5).replace("-", "/")}）`} /></div>}
     </div>
   );
 }
@@ -163,6 +169,70 @@ function EmptyWeek({ studentId, week, onLoaded }: { studentId: string; week: str
         } catch (e) { setError({ message: e instanceof ApiError ? e.message : "新增失敗", details: e instanceof ApiError ? e.details : [] }); }
         setBusy(false);
       }} />
+    </Card>
+  );
+}
+
+/** 訓練週期：顯示這週在第幾週，可新增、改長度、改名稱、刪除。 */
+function CycleCard({ studentId, week, cycle, onChanged }: { studentId: string; week: string; cycle: CycleInfo | null; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(cycle?.name ?? "");
+  const [weeks, setWeeks] = useState(String(cycle?.weeks ?? 4));
+  const [start, setStart] = useState(cycle?.startWeek ?? week);
+  const [error, setError] = useState("");
+
+  async function save() {
+    setError("");
+    const body = { studentId, name, startWeek: start, weeks: Number(weeks) };
+    try {
+      if (cycle) await api("/api/coach/cycles", { method: "PUT", body: { id: cycle.id, ...body } });
+      else await api("/api/coach/cycles", { body });
+      setEditing(false); onChanged();
+    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+  }
+  async function remove() {
+    if (!cycle || !confirm(`刪除週期「${cycle.name}」？已排好的課不會被刪除。`)) return;
+    try { await api(`/api/coach/cycles?id=${cycle.id}`, { method: "DELETE" }); onChanged(); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "刪除失敗"); }
+  }
+
+  if (!editing) {
+    return (
+      <Card className="flex items-center justify-between gap-2">
+        {cycle ? (
+          <div>
+            <p className="text-xs text-muted">訓練週期</p>
+            <p className="font-bold">{cycle.name}　第 {cycle.weekNo} / {cycle.weeks} 週</p>
+            <p className="text-xs text-muted">{cycle.startWeek} 開始，共 {cycle.weeks} 週</p>
+          </div>
+        ) : <p className="text-sm text-muted">這週不在任何訓練週期內。</p>}
+        <div className="flex shrink-0 gap-2">
+          <Btn variant="ghost" onClick={() => setEditing(true)}>{cycle ? "修改" : "＋ 新增週期"}</Btn>
+          {cycle && <Btn variant="ghost" onClick={remove}>刪除</Btn>}
+        </div>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <h2 className="font-bold">{cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <label className="col-span-2 block text-xs text-muted">名稱
+          <input className={`${inputCls} mt-1`} placeholder="例：基礎力量期" value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="block text-xs text-muted">開始週（週一）
+          <input className={`${inputCls} mt-1`} type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        </label>
+        <label className="block text-xs text-muted">長度（週，1–{MAX_CYCLE_WEEKS}）
+          <div className="mt-1 flex items-center gap-1">
+            <button className="rounded-lg border border-line bg-white px-3 py-2" onClick={() => setWeeks(String(Math.max(1, Number(weeks) - 1)))}>−</button>
+            <input className={`${inputCls} text-center`} inputMode="numeric" value={weeks} onChange={(e) => setWeeks(e.target.value)} />
+            <button className="rounded-lg border border-line bg-white px-3 py-2" onClick={() => setWeeks(String(Math.min(MAX_CYCLE_WEEKS, Number(weeks) + 1)))}>＋</button>
+          </div>
+        </label>
+      </div>
+      <div className="mt-3 flex gap-2"><Btn onClick={save}>儲存</Btn><Btn variant="ghost" onClick={() => setEditing(false)}>取消</Btn></div>
+      <ErrorList message={error} />
     </Card>
   );
 }

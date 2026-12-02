@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import { lastVideoFor, rangeResponse, videoRejectReason } from "./videos";
+import type { Database, Video } from "./types";
+
+const v = (over: Partial<Video>): Video => ({
+  id: "v", studentId: "s", prescriptionId: null, exercise: "背蹲", date: "2026-11-20", mime: "video/mp4", size: 10,
+  note: "", uploadedBy: "student", createdAt: "2026-11-20T00:00:00Z", status: "ready", driveFileId: null, ...over,
+});
+const db = (videos: Video[]) => ({ videos } as unknown as Database);
+
+describe("lastVideoFor", () => {
+  it("取同動作、日期較早的最新一支，跳過上傳中與別的學員", () => {
+    const list = [
+      v({ id: "old", date: "2026-11-10" }),
+      v({ id: "new", date: "2026-11-24" }),
+      v({ id: "today", date: "2026-12-02" }),
+      v({ id: "uploading", date: "2026-11-30", status: "uploading" }),
+      v({ id: "other", date: "2026-11-30", studentId: "x" }),
+      v({ id: "bench", date: "2026-11-30", exercise: "臥推" }),
+    ];
+    expect(lastVideoFor(db(list), "s", "背蹲", "2026-12-02")?.id).toBe("new");
+    expect(lastVideoFor(db(list), "s", "硬舉", "2026-12-02")).toBeNull();
+  });
+});
+
+describe("videoRejectReason", () => {
+  it("只收影片、不收空檔與過大的檔", () => {
+    expect(videoRejectReason("image/png", 10)).toBeTruthy();
+    expect(videoRejectReason("video/mp4", 0)).toBeTruthy();
+    expect(videoRejectReason("video/mp4", 400 * 1024 * 1024)).toBeTruthy();
+    expect(videoRejectReason("video/quicktime", 5_000_000)).toBeNull();
+  });
+});
+
+describe("rangeResponse", () => {
+  const bytes = Buffer.from("0123456789");
+  it("沒有 Range 回整檔", () => expect(rangeResponse(bytes, null, "video/mp4").status).toBe(200));
+  it("bytes=0-1 回 206 與正確的 content-range", async () => {
+    const r = rangeResponse(bytes, "bytes=0-1", "video/mp4");
+    expect(r.status).toBe(206);
+    expect(r.headers.get("content-range")).toBe("bytes 0-1/10");
+    expect(await r.text()).toBe("01");
+  });
+  it("超出範圍回 416", () => expect(rangeResponse(bytes, "bytes=20-", "video/mp4").status).toBe(416));
+});

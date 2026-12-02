@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ensureAccounts } from "./seed";
 import type { Database } from "./types";
 
-const empty = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [] });
+const empty = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
 const keys = ["COACH_EMAIL", "COACH_PASSWORD", "STUDENT_EMAIL", "STUDENT_PASSWORD", "STUDENT_NAME"] as const;
 afterEach(() => keys.forEach((k) => delete process.env[k]));
 

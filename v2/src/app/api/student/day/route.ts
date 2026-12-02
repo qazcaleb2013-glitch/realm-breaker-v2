@@ -3,6 +3,8 @@ import { requireRole } from "@/lib/auth";
 import { readDb } from "@/lib/db";
 import { isDateKey, todayTaipei } from "@/lib/dates";
 import { fail } from "@/lib/http";
+import { cycleWeekOf } from "@/lib/cycles";
+import { lastVideoFor } from "@/lib/videos";
 
 export async function GET(req: Request) {
   const gate = await requireRole("student");
@@ -25,6 +27,16 @@ export async function GET(req: Request) {
         sets: db.sets.filter((s) => ids.has(s.prescriptionId)).sort((a, b) => a.setNo - b.setNo),
         adjustments: db.adjustments.filter((a) => ids.has(a.prescriptionId)),
         weekDates: db.days.filter((d) => d.studentId === sid).map((d) => ({ date: d.date, title: d.title })),
+        cycle: (() => {
+          const hit = cycleWeekOf(db.cycles, sid, date);
+          return hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null;
+        })(),
+        /** 每個動作：這堂已上傳的影片、上一次訓練的影片 */
+        videos: Object.fromEntries(prescriptions.map((p) => {
+          const here = db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, date: v.date, note: v.note }));
+          const last = lastVideoFor(db, sid, p.exercise, date);
+          return [p.id, { here, last: last ? { id: last.id, date: last.date, note: last.note } : null }];
+        })),
       };
     }),
   );

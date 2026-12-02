@@ -3,12 +3,14 @@
 import { api, useRemote } from "@/lib/client";
 
 export interface StudentRow {
-  id: string; name: string; coachNote: string; lastActivity: string | null;
+  id: string; name: string; email: string; coachNote: string; targetWeightKg: number | null; lastActivity: string | null;
   openAdjustments: number; rejected: number; questions: number;
 }
 
+/** 教練的學員列表；新增學員後呼叫 reload。 */
 export function useStudents() {
-  return useRemote(() => api<{ students: StudentRow[] }>("/api/coach/students"), "students").data?.students ?? null;
+  const { data, reload } = useRemote(() => api<{ students: StudentRow[] }>("/api/coach/students"), "students");
+  return { students: data?.students ?? null, reload };
 }
 
 export function StudentPicker({ students, value, onChange }: { students: StudentRow[]; value: string; onChange: (id: string) => void }) {

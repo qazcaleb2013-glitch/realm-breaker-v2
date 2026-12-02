@@ -24,6 +24,36 @@ export interface Student {
   active: boolean;
   /** 教練留給學員的提醒，顯示在課表最上方 */
   coachNote: string;
+  /** 教練設定的目標體重（kg），選填 */
+  targetWeightKg?: number | null;
+}
+
+/** 訓練週期：從某個週一開始，持續 weeks 週。 */
+export interface Cycle {
+  id: string;
+  studentId: string;
+  name: string;
+  /** 週一，YYYY-MM-DD */
+  startWeek: string;
+  weeks: number;
+}
+
+/** 訓練影片。實際檔案在雲端硬碟（或本機開發時的 data/media）。 */
+export interface Video {
+  id: string;
+  studentId: string;
+  /** 對應的動作（可選）；用來找「上一次訓練影片」 */
+  prescriptionId: string | null;
+  exercise: string;
+  date: string;
+  mime: string;
+  size: number;
+  note: string;
+  uploadedBy: Role;
+  createdAt: string;
+  status: "uploading" | "ready";
+  /** 雲端硬碟檔案 ID；本機開發時為 null */
+  driveFileId: string | null;
 }
 
 /** 一天的課。date 是 YYYY-MM-DD（台北時間日曆日）。 */
@@ -120,4 +150,6 @@ export interface Database {
   adjustments: Adjustment[];
   readiness: Readiness[];
   threads: Thread[];
+  cycles: Cycle[];
+  videos: Video[];
 }

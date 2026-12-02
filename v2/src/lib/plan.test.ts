@@ -7,7 +7,7 @@ const item = (over: Partial<PlanItemInput> = {}): PlanItemInput => ({
   exercise: "背蹲", isMain: true, sets: 4, reps: 5, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110,
   plannedKg: 105, volumeMode: "anchored", maxExtraSets: 0, note: "", ...over,
 });
-const emptyDb = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [] });
+const emptyDb = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
 
 describe("parsePlan", () => {
   it("合法輸入通過", () => {
