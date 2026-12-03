@@ -55,7 +55,7 @@ export default function LibraryPage() {
         {perStudent && <p className="mt-2 text-sm text-brand">正在設定這位學員自己的比例；沒改的動作沿用全體預設。只有你看得到、改得了。</p>}
         <p className="mt-1 text-sm text-muted">
           變化式的重量 ÷ 比例 = 折算的比賽動作重量，用來看大項（蹲／推／拉）穩態有沒有進步。例：安全槓 0.85，做 85 kg 約等於低槓蹲 100 kg。
-          「追蹤」關掉的動作（例如節奏臥推）不進走勢。標「待確認」的比例是預設猜測，請依學員實際調整。
+          「追蹤」關掉的動作（例如節奏臥推）不進走勢。「有研究」= 有對照研究的平均值（高槓、安全槓）；「經驗值」= 教練實務常用數字，沒有可靠研究，請依學員實際調整。個體差異（槓位、肢長、技術）很大，比例只用來看趨勢，不是精確換算。
         </p>
       </Card>
       {(["squat", "bench", "deadlift"] as Lift[]).map((lift) => (
@@ -81,7 +81,7 @@ export default function LibraryPage() {
                     : <span className="text-xs text-muted">沿用全體</span>
                 )}
                 {!perStudent && <label className="flex items-center gap-1 text-xs text-muted"><input type="checkbox" checked={e.track} onChange={(ev) => upd(i, { track: ev.target.checked })} />追蹤</label>}
-                {!perStudent && e.guess && <span className="text-xs text-brand">待確認</span>}
+                {e.kind === "variant" && (e.basis === "study" ? <span className="text-xs text-green-700">有研究</span> : e.basis === "rule" ? <span className="text-xs text-muted">經驗值</span> : e.guess ? <span className="text-xs text-brand">待確認</span> : null)}
                 {!perStudent && <button className="text-xs text-muted hover:text-brand" onClick={() => setLib(lib.filter((_, j) => j !== i))}>刪除</button>}
               </div>
             ))}

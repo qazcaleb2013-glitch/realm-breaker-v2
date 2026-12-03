@@ -69,6 +69,7 @@ export async function PUT(req: Request) {
     out.push({
       id: str(raw?.id, 60) || `lib-${out.length}-${name}`, name, lift: lift as ExerciseDef["lift"], kind,
       ratio: kind === "competition" ? 1 : ratio, track: raw?.track !== false, guess: raw?.guess === true,
+      basis: raw?.basis === "study" || raw?.basis === "rule" ? raw.basis : undefined,
     });
   }
   if (out.length === 0) return fail("至少要有一個動作");

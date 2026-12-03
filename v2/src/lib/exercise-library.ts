@@ -20,30 +20,36 @@ export interface ExerciseDef {
   track: boolean;
   /** 比例是預設猜測（教練還沒確認） */
   guess?: boolean;
+  /** 預設比例的依據：study = 有對照研究；rule = 教練實務經驗值（沒有可靠研究） */
+  basis?: "study" | "rule";
 }
 
-const d = (id: string, name: string, lift: Lift, kind: ExerciseKind, ratio: number, track = true): ExerciseDef =>
-  ({ id, name, lift, kind, ratio, track, guess: kind === "variant" });
+const d = (id: string, name: string, lift: Lift, kind: ExerciseKind, ratio: number, track = true, basis?: "study" | "rule"): ExerciseDef =>
+  ({ id, name, lift, kind, ratio, track, basis, guess: kind === "variant" && !basis });
 
-/** 預設動作庫；比例只是起點的猜測值，請教練依學員實際調整。 */
+/**
+ * 預設動作庫。比例 = 此動作 1RM ÷ 比賽動作 1RM。
+ * 只有「高槓」「安全槓」有對照研究（平均值，個體差異大）；其餘是教練實務常用的經驗值，沒有可靠的研究支持，
+ * 請當作起點，之後用每位學員自己的紀錄校正。
+ */
 export function defaultLibrary(): ExerciseDef[] {
   return [
     d("squat-low", "低槓深蹲", "squat", "competition", 1),
-    d("squat-high", "高槓深蹲", "squat", "variant", 0.9),
-    d("squat-safety", "安全槓深蹲", "squat", "variant", 0.85),
-    d("squat-zercher", "澤奇深蹲", "squat", "variant", 0.7),
-    d("squat-buffalo", "水牛槓深蹲", "squat", "variant", 0.9),
+    d("squat-high", "高槓深蹲", "squat", "variant", 0.94, true, "study"), // 低槓約比高槓多 6–7%
+    d("squat-safety", "安全槓深蹲", "squat", "variant", 0.9, true, "study"), // 研究範圍 0.89–0.95
+    d("squat-zercher", "澤奇深蹲", "squat", "variant", 0.7, true, "rule"),
+    d("squat-buffalo", "水牛槓深蹲", "squat", "variant", 0.92, true, "rule"),
     d("bench-comp", "比賽臥推", "bench", "competition", 1),
-    d("bench-close", "窄距臥推", "bench", "variant", 0.9),
-    d("bench-medium", "中距臥推", "bench", "variant", 0.95),
-    d("bench-long-pause", "長暫停臥推", "bench", "variant", 0.85),
-    d("bench-incline", "上斜臥推", "bench", "variant", 0.8),
-    d("bench-tempo", "節奏臥推", "bench", "variant", 0.8, false),
+    d("bench-close", "窄距臥推", "bench", "variant", 0.92, true, "rule"),
+    d("bench-medium", "中距臥推", "bench", "variant", 0.95, true, "rule"),
+    d("bench-long-pause", "長暫停臥推", "bench", "variant", 0.92, true, "rule"),
+    d("bench-incline", "上斜臥推", "bench", "variant", 0.82, true, "rule"),
+    d("bench-tempo", "節奏臥推", "bench", "variant", 0.8, false, "rule"),
     d("dl-sumo", "相撲硬舉", "deadlift", "competition", 1),
     d("dl-conv", "傳統硬舉", "deadlift", "competition", 1),
-    d("dl-rdl", "羅馬尼亞硬舉", "deadlift", "variant", 0.7),
-    d("dl-deficit-sumo", "赤字相撲硬舉", "deadlift", "variant", 0.9),
-    d("dl-deficit-conv", "赤字傳統硬舉", "deadlift", "variant", 0.9),
+    d("dl-rdl", "羅馬尼亞硬舉", "deadlift", "variant", 0.7, true, "rule"),
+    d("dl-deficit-sumo", "赤字相撲硬舉", "deadlift", "variant", 0.92, true, "rule"),
+    d("dl-deficit-conv", "赤字傳統硬舉", "deadlift", "variant", 0.92, true, "rule"),
   ];
 }
 

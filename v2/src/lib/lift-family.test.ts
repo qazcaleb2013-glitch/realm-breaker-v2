@@ -20,7 +20,7 @@ describe("動作庫換算", () => {
     const f = liftFamilyTrend(db, "s");
     expect(f[0].weeks[0].topKg).toBe(100); // 80 / 0.8
     expect(libraryFor(db, "s").find((e) => e.id === "squat-low")!.ratio).toBe(1); // 比賽動作不受影響
-    expect(libraryFor(db, "other").find((e) => e.id === "squat-safety")!.ratio).toBe(0.85);
+    expect(libraryFor(db, "other").find((e) => e.id === "squat-safety")!.ratio).toBe(0.9);
   });
   it("名稱比對：完全相同與包含", () => {
     const lib = defaultLibrary();
@@ -30,11 +30,11 @@ describe("動作庫換算", () => {
   });
   it("變化式折回比賽動作；不追蹤的不算", () => {
     const lib = defaultLibrary();
-    expect(toCompetitionKg(lib, "安全槓深蹲", 85)?.kg).toBe(100);
+    expect(toCompetitionKg(lib, "安全槓深蹲", 90)?.kg).toBe(100);
     expect(toCompetitionKg(lib, "節奏臥推", 80)).toBeNull();
   });
   it("大項走勢：比賽＋變化式合併成每週 Top / 平均", () => {
-    const f = liftFamilyTrend(mk([{ ex: "低槓深蹲", kg: 100 }, { ex: "安全槓深蹲", kg: 85 }, { ex: "安全槓深蹲", kg: 93.5 }, { ex: "節奏臥推", kg: 60 }]), "s");
+    const f = liftFamilyTrend(mk([{ ex: "低槓深蹲", kg: 100 }, { ex: "安全槓深蹲", kg: 90 }, { ex: "安全槓深蹲", kg: 99 }, { ex: "節奏臥推", kg: 60 }]), "s");
     expect(f).toHaveLength(1);
     expect(f[0].lift).toBe("squat");
     expect(f[0].weeks[0]).toMatchObject({ topKg: 110, avgKg: 103.33, sets: 3, convertedSets: 2 });
