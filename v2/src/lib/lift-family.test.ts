@@ -27,6 +27,10 @@ describe("動作庫換算", () => {
     expect(findDef(lib, "安全槓深蹲")?.id).toBe("squat-safety");
     expect(findDef(lib, "安全槓")?.id).toBe("squat-safety");
     expect(findDef(lib, "引體向上")).toBeNull();
+    expect(findDef(lib, "RDL")?.id).toBe("dl-rdl");
+    expect(findDef(lib, "羅馬尼亞硬舉")?.id).toBe("dl-rdl");
+    expect(findDef(lib, "直腿硬舉")?.id).toBe("dl-stiff");
+    expect(findDef(lib, "窄距臥推")?.id).toBe("bench-close");
   });
   it("變化式折回比賽動作；不追蹤的不算", () => {
     const lib = defaultLibrary();

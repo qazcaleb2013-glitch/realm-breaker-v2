@@ -37,19 +37,15 @@ export function defaultLibrary(): ExerciseDef[] {
     d("squat-low", "低槓深蹲", "squat", "competition", 1),
     d("squat-high", "高槓深蹲", "squat", "variant", 0.94, true, "study"), // 低槓約比高槓多 6–7%
     d("squat-safety", "安全槓深蹲", "squat", "variant", 0.9, true, "study"), // 研究範圍 0.89–0.95
-    d("squat-zercher", "澤奇深蹲", "squat", "variant", 0.7, true, "rule"),
-    d("squat-buffalo", "水牛槓深蹲", "squat", "variant", 0.92, true, "rule"),
+    // 臥推只做握距轉換：比賽握距為基準
     d("bench-comp", "比賽臥推", "bench", "competition", 1),
-    d("bench-close", "窄距臥推", "bench", "variant", 0.92, true, "rule"),
     d("bench-medium", "中距臥推", "bench", "variant", 0.95, true, "rule"),
-    d("bench-long-pause", "長暫停臥推", "bench", "variant", 0.92, true, "rule"),
-    d("bench-incline", "上斜臥推", "bench", "variant", 0.82, true, "rule"),
-    d("bench-tempo", "節奏臥推", "bench", "variant", 0.8, false, "rule"),
-    d("dl-sumo", "相撲硬舉", "deadlift", "competition", 1),
+    d("bench-close", "窄距臥推", "bench", "variant", 0.92, true, "rule"),
+    // 硬舉：傳統／相撲是比賽動作（非賽季可能拉傳統，照樣記錄），RDL 與直腿換算
     d("dl-conv", "傳統硬舉", "deadlift", "competition", 1),
-    d("dl-rdl", "羅馬尼亞硬舉", "deadlift", "variant", 0.7, true, "rule"),
-    d("dl-deficit-sumo", "赤字相撲硬舉", "deadlift", "variant", 0.92, true, "rule"),
-    d("dl-deficit-conv", "赤字傳統硬舉", "deadlift", "variant", 0.92, true, "rule"),
+    d("dl-sumo", "相撲硬舉", "deadlift", "competition", 1),
+    d("dl-rdl", "RDL（羅馬尼亞硬舉）", "deadlift", "variant", 0.7, true, "rule"),
+    d("dl-stiff", "直腿硬舉", "deadlift", "variant", 0.65, true, "rule"),
   ];
 }
 
