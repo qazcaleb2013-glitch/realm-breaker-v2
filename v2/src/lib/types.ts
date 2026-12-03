@@ -176,6 +176,23 @@ export interface Database {
   threads: Thread[];
   cycles: Cycle[];
   videos: Video[];
+  /** 學員（或教練）手動填的 PR / 3、5、8、10RM。同一動作同一次數只留一筆，會覆蓋自動統計。 */
+  repRecords?: RepRecord[];
   /** 動作庫（沒設定就用預設）。 */
   exerciseLibrary?: import("@/lib/exercise-library").ExerciseDef[];
+}
+
+/** 手動輸入的最佳紀錄（覆蓋該動作該次數的自動統計值）。 */
+export interface RepRecord {
+  id: string;
+  studentId: string;
+  exercise: string;
+  /** 1 = PR（1RM）；也可以是 3、5、8、10 */
+  reps: number;
+  kg: number;
+  /** 達成日期 YYYY-MM-DD */
+  date: string;
+  note: string;
+  updatedBy: Role;
+  updatedAt: string;
 }

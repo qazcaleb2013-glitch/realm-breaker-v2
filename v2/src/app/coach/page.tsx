@@ -7,6 +7,7 @@ import { api, ApiError, useRemote } from "@/lib/client";
 import type { Readiness, Video } from "@/lib/types";
 import { CycleOverviewView } from "@/components/cycle-overview";
 import { CycleSheetView } from "@/components/cycle-sheet";
+import { RecordsPanel } from "@/components/records-panel";
 import { WeightTrend } from "@/components/weight-trend";
 import { InsightsPanel } from "@/components/insights-panel";
 import { VideoToggle, VideoUploader } from "@/components/video";
@@ -47,6 +48,7 @@ export default function CoachHome() {
           {tab === "cycle" && (
             <>
               <WeightTrend key={`w-${id}`} studentId={id} />
+              <RecordsPanel key={`rec-${id}`} studentId={id} />
               <CycleOverviewView key={`c-${id}`} studentId={id} />
             </>
           )}

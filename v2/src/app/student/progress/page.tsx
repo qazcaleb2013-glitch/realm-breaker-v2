@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { InsightsPanel } from "@/components/insights-panel";
+import { RecordsPanel } from "@/components/records-panel";
 import { WeightTrend } from "@/components/weight-trend";
 import { Card } from "@/components/shell";
 import { api } from "@/lib/client";
@@ -21,6 +22,7 @@ export default function Progress() {
   if (weeks.length === 0) return (
     <div className="space-y-4 pb-6">
       <WeightTrend />
+      <RecordsPanel />
       <InsightsPanel />
       <Card className="text-center text-muted">還沒有正式組紀錄。記錄幾組之後，這裡會出現估計 1RM 曲線。</Card>
     </div>
@@ -30,6 +32,7 @@ export default function Progress() {
   return (
     <div className="space-y-4 pb-6">
       <WeightTrend />
+      <RecordsPanel />
       <InsightsPanel />
       <Card>
         <h2 className="font-bold">估計 1RM（每週最佳）</h2>
