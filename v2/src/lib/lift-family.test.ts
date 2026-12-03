@@ -35,7 +35,8 @@ describe("動作庫換算", () => {
   it("變化式折回比賽動作；不追蹤的不算", () => {
     const lib = defaultLibrary();
     expect(toCompetitionKg(lib, "安全槓深蹲", 90)?.kg).toBe(100);
-    expect(toCompetitionKg(lib, "節奏臥推", 80)).toBeNull();
+    expect(toCompetitionKg(lib, "RDL", 100)).toBeNull();
+    expect(toCompetitionKg(lib, "直腿硬舉", 100)).toBeNull();
   });
   it("大項走勢：比賽＋變化式合併成每週 Top / 平均", () => {
     const f = liftFamilyTrend(mk([{ ex: "低槓深蹲", kg: 100 }, { ex: "安全槓深蹲", kg: 90 }, { ex: "安全槓深蹲", kg: 99 }, { ex: "節奏臥推", kg: 60 }]), "s");

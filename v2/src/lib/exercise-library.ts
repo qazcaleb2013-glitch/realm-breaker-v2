@@ -41,11 +41,11 @@ export function defaultLibrary(): ExerciseDef[] {
     d("bench-comp", "比賽臥推", "bench", "competition", 1),
     d("bench-medium", "中距臥推", "bench", "variant", 0.95, true, "rule"),
     d("bench-close", "窄距臥推", "bench", "variant", 0.92, true, "rule"),
-    // 硬舉：傳統／相撲是比賽動作（非賽季可能拉傳統，照樣記錄），RDL 與直腿換算
+    // 硬舉：傳統／相撲是比賽動作（非賽季可能拉傳統，照樣記錄）；RDL、直腿預設不追蹤（不進主項穩態），要的話在動作庫勾「追蹤」
     d("dl-conv", "傳統硬舉", "deadlift", "competition", 1),
     d("dl-sumo", "相撲硬舉", "deadlift", "competition", 1),
-    d("dl-rdl", "RDL（羅馬尼亞硬舉）", "deadlift", "variant", 0.7, true, "rule"),
-    d("dl-stiff", "直腿硬舉", "deadlift", "variant", 0.65, true, "rule"),
+    d("dl-rdl", "RDL（羅馬尼亞硬舉）", "deadlift", "variant", 0.7, false, "rule"), // 不計入主項穩態
+    d("dl-stiff", "直腿硬舉", "deadlift", "variant", 0.65, false, "rule"), // 不計入主項穩態
   ];
 }
 
