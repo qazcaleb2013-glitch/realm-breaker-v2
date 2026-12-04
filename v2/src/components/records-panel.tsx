@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Card } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
-import { RM_REPS, type ExerciseRecords, type RmReps } from "@/lib/records";
+import { RM_REPS, SHOWN_REPS, type ExerciseRecords, type RmReps } from "@/lib/records";
 import { inputCls } from "@/components/shell";
 
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
@@ -15,6 +15,7 @@ export function RecordsPanel({ studentId }: { studentId?: string }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [edit, setEdit] = useState<{ exercise: string; reps: RmReps; kg: string; date: string } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [msg, setMsg] = useState("");
   if (!data) return <Card className="text-sm text-muted">{error || "讀取中…"}</Card>;
   const list = data.records;
@@ -35,7 +36,7 @@ export function RecordsPanel({ studentId }: { studentId?: string }) {
 
   return (
     <Card>
-      <h2 className="font-bold">最佳紀錄（PR・3／5／8／10RM）</h2>
+      <h2 className="font-bold">最佳紀錄（PR・RM）</h2>
       <p className="text-xs text-muted">
         自動統計：正式組裡「次數 ≥ n」最重的一組（做 6 下的重量也算 5RM），熱身不算。有誤或想補登舊紀錄，可以直接修改；刪除手動值就回到自動統計。
       </p>
@@ -52,7 +53,7 @@ export function RecordsPanel({ studentId }: { studentId?: string }) {
         <table className="mt-3 w-full text-sm">
           <thead className="text-left text-xs text-muted"><tr><th className="py-1">次數</th><th>重量</th><th>日期</th><th></th></tr></thead>
           <tbody>
-            {RM_REPS.map((n) => {
+            {RM_REPS.filter((n) => showAll || SHOWN_REPS.includes(n) || (cur.rms[n]?.source === "manual")).map((n) => {
               const c = cur.rms[n];
               const editing = edit && edit.exercise === cur.exercise && edit.reps === n;
               return (
@@ -79,6 +80,9 @@ export function RecordsPanel({ studentId }: { studentId?: string }) {
             })}
           </tbody>
         </table>
+      )}
+      {cur && (
+        <button className="mt-2 text-xs text-muted hover:text-brand" onClick={() => setShowAll(!showAll)}>{showAll ? "只顯示 1・3・5・8・10RM" : "顯示全部 1～10RM"}</button>
       )}
       {msg && <p role="alert" className="mt-2 text-sm text-brand">{msg}</p>}
       {adding ? (

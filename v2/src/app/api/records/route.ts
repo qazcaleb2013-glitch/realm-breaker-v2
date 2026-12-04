@@ -31,7 +31,7 @@ export async function PUT(req: Request) {
   const kg = num(body.kg);
   const date = body.date;
   if (!exercise) return fail("請填動作名稱");
-  if (reps === null || !(RM_REPS as readonly number[]).includes(reps)) return fail("次數只能是 1、3、5、8、10");
+  if (reps === null || !(RM_REPS as readonly number[]).includes(reps)) return fail("次數只能是 1～10");
   if (kg === null || kg <= 0 || kg > 700) return fail("重量要在 0～700 kg 之間");
   if (!isDateKey(date)) return fail("日期格式錯誤");
   if (date > todayTaipei()) return fail("日期不能是未來");

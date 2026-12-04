@@ -1,7 +1,9 @@
 import { findDef, libraryFor } from "@/lib/exercise-library";
 import type { Database } from "@/lib/types";
 
-export const RM_REPS = [1, 3, 5, 8, 10] as const;
+/** 1～10RM 全部都統計、都存得下來；畫面預設只顯示 SHOWN_REPS，其餘按「顯示全部」。 */
+export const RM_REPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+export const SHOWN_REPS: readonly number[] = [1, 3, 5, 8, 10];
 export type RmReps = (typeof RM_REPS)[number];
 
 export interface RmCell {
@@ -17,7 +19,7 @@ export interface RmCell {
 export interface ExerciseRecords { exercise: string; rms: Record<RmReps, RmCell | null> }
 
 /**
- * 各動作的 PR 與 3 / 5 / 8 / 10RM。
+ * 各動作的 PR 與 1～10RM。
  * 自動：正式組裡「次數 ≥ n」且最重的一組（做 6 下的重量也算 5RM）。熱身組不算。
  * 手動：學員或教練填的，同一動作同一次數會覆蓋自動值。
  * 納入：動作庫裡有的動作（包含不計入主項穩態的 RDL、直腿，各自獨立）、課表標主項的動作、以及有手動紀錄的動作。

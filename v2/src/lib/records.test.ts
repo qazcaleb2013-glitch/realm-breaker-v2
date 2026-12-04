@@ -22,8 +22,12 @@ describe("PR 與 RM 紀錄", () => {
     expect(r.rms[5]).toMatchObject({ kg: 120 });
     expect(r.rms[8]).toBeNull();
   });
-  it("6 下的重量也算 5RM，但不算 8RM", () => {
+  it("1～10RM 每一格都有統計（6 下的重量也算 4、5、6RM）", () => {
     const r = studentRecords(mk([{ ex: "低槓深蹲", kg: 110, reps: 6 }]), "s")[0];
+    expect(Object.keys(r.rms)).toHaveLength(10);
+    expect(r.rms[6]?.kg).toBe(110);
+    expect(r.rms[4]?.kg).toBe(110);
+    expect(r.rms[7]).toBeNull();
     expect(r.rms[5]?.kg).toBe(110);
     expect(r.rms[3]?.kg).toBe(110);
     expect(r.rms[8]).toBeNull();
