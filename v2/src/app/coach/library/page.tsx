@@ -54,8 +54,8 @@ export default function LibraryPage() {
         <div className="mt-2"><StudentPicker students={[{ id: "", name: "全體預設" } as never, ...(students ?? [])]} value={studentId} onChange={(id) => { setLib(null); setMsg(""); setErr(""); setStudentId(id); }} /></div>
         {perStudent && <p className="mt-2 text-sm text-brand">正在設定這位學員自己的比例；沒改的動作沿用全體預設。只有你看得到、改得了。</p>}
         <p className="mt-1 text-sm text-muted">
-          變化式的重量 ÷ 比例 = 折算的比賽動作重量，用來看大項（蹲／推／拉）穩態有沒有進步。例：安全槓 0.85，做 85 kg 約等於低槓蹲 100 kg。
-          「追蹤」關掉的動作（例如節奏臥推）不進走勢。「有研究」= 有對照研究的平均值（高槓、安全槓）；「經驗值」= 教練實務常用數字，沒有可靠研究，請依學員實際調整。個體差異（槓位、肢長、技術）很大，比例只用來看趨勢，不是精確換算。
+          變化式的重量 ÷ 比例 = 折算的比賽動作重量，用來看大項（蹲／推／拉）穩態有沒有進步。例：SSB深蹲 0.90，做 90 kg 約等於低槓深蹲 100 kg。
+          「追蹤」關掉的動作（節奏臥推、RDL、直腿硬舉）仍會記錄，但不進走勢。「有研究」= 有對照研究的平均值（高槓深蹲、SSB深蹲）；「經驗值」= 教練實務常用數字，沒有可靠研究，請依學員實際調整。個體差異（槓位、肢長、技術）很大，比例只用來看趨勢，不是精確換算。
         </p>
       </Card>
       {(["squat", "bench", "deadlift"] as Lift[]).map((lift) => (

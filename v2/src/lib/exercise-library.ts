@@ -14,7 +14,7 @@ export interface ExerciseDef {
   name: string;
   lift: Lift;
   kind: ExerciseKind;
-  /** 此動作重量 ÷ 比賽動作重量，例如安全槓 0.85 = 約為低槓蹲的 85% */
+  /** 此動作重量 ÷ 比賽動作重量，例如 SSB深蹲 0.90 = 約為低槓深蹲的 90% */
   ratio: number;
   /** 是否納入大項走勢 */
   track: boolean;
@@ -22,30 +22,41 @@ export interface ExerciseDef {
   guess?: boolean;
   /** 預設比例的依據：study = 有對照研究；rule = 教練實務經驗值（沒有可靠研究） */
   basis?: "study" | "rule";
+  /** 其他叫法（舊課表用的名字也能對到這個動作），例：SSB深蹲 的別名「安全槓深蹲」 */
+  aliases?: string[];
 }
 
-const d = (id: string, name: string, lift: Lift, kind: ExerciseKind, ratio: number, track = true, basis?: "study" | "rule"): ExerciseDef =>
-  ({ id, name, lift, kind, ratio, track, basis, guess: kind === "variant" && !basis });
+const d = (
+  id: string, name: string, lift: Lift, kind: ExerciseKind, ratio: number,
+  opts: { track?: boolean; basis?: "study" | "rule"; aliases?: string[] } = {},
+): ExerciseDef => {
+  const track = opts.track ?? true;
+  return { id, name, lift, kind, ratio, track, basis: opts.basis, aliases: opts.aliases, guess: kind === "variant" && !opts.basis };
+};
 
 /**
- * 預設動作庫。比例 = 此動作 1RM ÷ 比賽動作 1RM。
- * 只有「高槓」「安全槓」有對照研究（平均值，個體差異大）；其餘是教練實務常用的經驗值，沒有可靠的研究支持，
- * 請當作起點，之後用每位學員自己的紀錄校正。
+ * 預設動作庫（名稱就是教練實際排課用的名字；不用「背蹲」）。
+ * 比例 = 此動作 1RM ÷ 比賽動作 1RM。
+ * 「有研究」：高槓、SSB（安全槓）有對照研究的平均值；「經驗值」：教練實務常用數字，沒有可靠研究。
+ * 「追蹤」關掉的動作（節奏臥推、RDL、直腿硬舉）仍然記錄，只是不進大項走勢。
  */
 export function defaultLibrary(): ExerciseDef[] {
   return [
-    d("squat-low", "低槓深蹲", "squat", "competition", 1),
-    d("squat-high", "高槓深蹲", "squat", "variant", 0.94, true, "study"), // 低槓約比高槓多 6–7%
-    d("squat-safety", "安全槓深蹲", "squat", "variant", 0.9, true, "study"), // 研究範圍 0.89–0.95
-    // 臥推只做握距轉換：比賽握距為基準
-    d("bench-comp", "比賽臥推", "bench", "competition", 1),
-    d("bench-medium", "中距臥推", "bench", "variant", 0.95, true, "rule"),
-    d("bench-close", "窄距臥推", "bench", "variant", 0.92, true, "rule"),
-    // 硬舉：傳統／相撲是比賽動作（非賽季可能拉傳統，照樣記錄）；RDL、直腿預設不追蹤（不進主項穩態），要的話在動作庫勾「追蹤」
-    d("dl-conv", "傳統硬舉", "deadlift", "competition", 1),
-    d("dl-sumo", "相撲硬舉", "deadlift", "competition", 1),
-    d("dl-rdl", "RDL（羅馬尼亞硬舉）", "deadlift", "variant", 0.7, false, "rule"), // 不計入主項穩態
-    d("dl-stiff", "直腿硬舉", "deadlift", "variant", 0.65, false, "rule"), // 不計入主項穩態
+    // 蹲舉
+    d("squat-low", "低槓深蹲", "squat", "competition", 1, { aliases: ["低槓"] }),
+    d("squat-high", "高槓深蹲", "squat", "variant", 0.94, { basis: "study", aliases: ["高槓"] }), // 低槓約比高槓多 6–7%
+    d("squat-safety", "SSB深蹲", "squat", "variant", 0.9, { basis: "study", aliases: ["安全槓深蹲", "安全槓", "SSB"] }), // 研究範圍 0.89–0.95
+    // 臥推（只做握距與變化的換算；賽推是比賽動作）
+    d("bench-comp", "賽推", "bench", "competition", 1, { aliases: ["比賽臥推", "比賽推"] }),
+    d("bench-medium", "中距臥推", "bench", "variant", 0.95, { basis: "rule" }),
+    d("bench-close", "窄距臥推", "bench", "variant", 0.92, { basis: "rule", aliases: ["窄推"] }),
+    d("bench-incline", "上斜臥推", "bench", "variant", 0.82, { basis: "rule" }),
+    d("bench-tempo", "節奏臥推", "bench", "variant", 0.8, { track: false, basis: "rule" }), // 不進走勢，只記錄
+    // 硬舉
+    d("dl-conv", "傳統硬舉", "deadlift", "competition", 1, { aliases: ["傳統"] }),
+    d("dl-sumo", "相撲硬舉", "deadlift", "competition", 1, { aliases: ["相撲"] }),
+    d("dl-rdl", "RDL", "deadlift", "variant", 0.7, { track: false, basis: "rule", aliases: ["羅馬尼亞硬舉", "羅馬尼亞"] }), // 不計入主項穩態，獨立記錄
+    d("dl-stiff", "直腿硬舉", "deadlift", "variant", 0.65, { track: false, basis: "rule", aliases: ["直腿"] }), // 同上
   ];
 }
 
@@ -64,10 +75,16 @@ const norm = (s: string) => s.replace(/\s+/g, "").toLowerCase();
 /** 依動作名稱找庫裡的定義（完全相同優先，其次互相包含，取最長名稱）。 */
 export function findDef(lib: ExerciseDef[], exercise: string): ExerciseDef | null {
   const n = norm(exercise);
-  const exact = lib.find((e) => norm(e.name) === n);
+  const names = (e: ExerciseDef) => [e.name, ...(e.aliases ?? [])].map(norm);
+  const exact = lib.find((e) => names(e).includes(n));
   if (exact) return exact;
-  const hits = lib.filter((e) => n.includes(norm(e.name)) || norm(e.name).includes(n));
-  return hits.sort((a, b) => b.name.length - a.name.length)[0] ?? null;
+  // 寬鬆比對：課表名稱包含（或被包含於）某個名字，取最長的那個
+  let best: { def: ExerciseDef; len: number } | null = null;
+  for (const e of lib) for (const nm of names(e)) {
+    if (nm.length < 2) continue;
+    if (n.includes(nm) || nm.includes(n)) if (!best || nm.length > best.len) best = { def: e, len: nm.length };
+  }
+  return best?.def ?? null;
 }
 
 /** 折算成比賽動作的等效重量；不在庫或不追蹤就回 null。 */

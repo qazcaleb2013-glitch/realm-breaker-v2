@@ -70,6 +70,7 @@ export async function PUT(req: Request) {
       id: str(raw?.id, 60) || `lib-${out.length}-${name}`, name, lift: lift as ExerciseDef["lift"], kind,
       ratio: kind === "competition" ? 1 : ratio, track: raw?.track !== false, guess: raw?.guess === true,
       basis: raw?.basis === "study" || raw?.basis === "rule" ? raw.basis : undefined,
+      aliases: Array.isArray(raw?.aliases) ? (raw.aliases as unknown[]).filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, 40)).filter(Boolean).slice(0, 10) : undefined,
     });
   }
   if (out.length === 0) return fail("至少要有一個動作");

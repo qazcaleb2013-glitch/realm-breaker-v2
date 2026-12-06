@@ -15,7 +15,7 @@ function mk(rows: { ex: string; kg: number }[]): Database {
 
 describe("動作庫換算", () => {
   it("每位學員可以有自己的比例（只覆蓋變化式）", () => {
-    const db = mk([{ ex: "安全槓深蹲", kg: 80 }]);
+    const db = mk([{ ex: "SSB深蹲", kg: 80 }]);
     db.students.push({ id: "s", ratioOverrides: { "squat-safety": 0.8, "squat-low": 0.5 } } as never);
     const f = liftFamilyTrend(db, "s");
     expect(f[0].weeks[0].topKg).toBe(100); // 80 / 0.8
@@ -31,15 +31,20 @@ describe("動作庫換算", () => {
     expect(findDef(lib, "羅馬尼亞硬舉")?.id).toBe("dl-rdl");
     expect(findDef(lib, "直腿硬舉")?.id).toBe("dl-stiff");
     expect(findDef(lib, "窄距臥推")?.id).toBe("bench-close");
+    expect(findDef(lib, "SSB深蹲")?.id).toBe("squat-safety");
+    expect(findDef(lib, "賽推")?.id).toBe("bench-comp");
+    expect(findDef(lib, "比賽臥推")?.id).toBe("bench-comp"); // 舊名字仍對得到
+    expect(findDef(lib, "上斜臥推")?.id).toBe("bench-incline");
+    expect(findDef(lib, "相撲硬舉")?.id).toBe("dl-sumo");
   });
   it("變化式折回比賽動作；不追蹤的不算", () => {
     const lib = defaultLibrary();
-    expect(toCompetitionKg(lib, "安全槓深蹲", 90)?.kg).toBe(100);
+    expect(toCompetitionKg(lib, "SSB深蹲", 90)?.kg).toBe(100);
     expect(toCompetitionKg(lib, "RDL", 100)).toBeNull();
     expect(toCompetitionKg(lib, "直腿硬舉", 100)).toBeNull();
   });
   it("大項走勢：比賽＋變化式合併成每週 Top / 平均", () => {
-    const f = liftFamilyTrend(mk([{ ex: "低槓深蹲", kg: 100 }, { ex: "安全槓深蹲", kg: 90 }, { ex: "安全槓深蹲", kg: 99 }, { ex: "節奏臥推", kg: 60 }]), "s");
+    const f = liftFamilyTrend(mk([{ ex: "低槓深蹲", kg: 100 }, { ex: "SSB深蹲", kg: 90 }, { ex: "SSB深蹲", kg: 99 }, { ex: "節奏臥推", kg: 60 }]), "s");
     expect(f).toHaveLength(1);
     expect(f[0].lift).toBe("squat");
     expect(f[0].weeks[0]).toMatchObject({ topKg: 110, avgKg: 103.33, sets: 3, convertedSets: 2 });
