@@ -100,7 +100,14 @@ export interface Prescription {
   volumeMode: VolumeMode;
   maxExtraSets: number;
   note: string;
+  /** 沒有或 "straight" = 直排（每組一樣）。"topset" = 第 1 組 Top set，其餘為回拉組（只主項）。 */
+  scheme?: PrescriptionScheme;
+  /** topset 才有：Top set 的次數 */
+  topSetReps?: number;
+  /** topset 才有：回拉組重量 = Top set 實際重量 × 這個百分比 */
+  backoffPct?: number;
 }
+export type PrescriptionScheme = "straight" | "topset";
 
 export interface SetLog {
   id: string;

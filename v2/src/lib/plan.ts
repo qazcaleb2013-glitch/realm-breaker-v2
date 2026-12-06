@@ -8,6 +8,8 @@ export interface PlanItemInput {
   effort: Effort; targetRir?: number;
   loadMinKg: number; loadMaxKg: number; plannedKg: number;
   volumeMode: "anchored" | "capacity"; maxExtraSets: number; note: string;
+  /** 只有主項可以是 topset；sets 含 Top set 本身，所以至少 2 組 */
+  scheme?: "straight" | "topset"; topSetReps?: number; backoffPct?: number;
 }
 export interface PlanDayInput { date: string; title: string; isD2: boolean; items: PlanItemInput[] }
 
@@ -54,10 +56,21 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
       if (planned < min || planned > max) return void errors.push(`${where}：建議重量 ${planned} kg 不在區間 ${min}～${max} kg 之間，請一併調整區間`);
       const mode = x.volumeMode === "capacity" ? "capacity" : "anchored";
       const extra = mode === "capacity" && isNum(x.maxExtraSets) ? Math.max(0, Math.min(10, Math.floor(x.maxExtraSets))) : 0;
+      // Top set：只有主項；第 1 組是 Top set（次數 topSetReps，重量在區間內），其餘組為回拉組（次數 reps，重量 = Top × backoffPct）
+      let topset: { scheme: "topset"; topSetReps: number; backoffPct: number } | null = null;
+      if (isMain && x.scheme === "topset") {
+        if (x.sets < 2) return void errors.push(`${where}：Top set 至少要 2 組（1 組 Top set ＋ 回拉）`);
+        const topSetReps = isNum(x.topSetReps) ? x.topSetReps : NaN;
+        const backoffPct = isNum(x.backoffPct) ? x.backoffPct : NaN;
+        if (!Number.isInteger(topSetReps) || topSetReps < 1 || topSetReps > 10) return void errors.push(`${where}：Top set 次數需是 1–10 的整數`);
+        if (!(backoffPct >= 50 && backoffPct <= 100)) return void errors.push(`${where}：回拉百分比需在 50–100`);
+        topset = { scheme: "topset", topSetReps, backoffPct: Math.round(backoffPct) };
+      }
       items.push({
         exercise, isMain, sets: x.sets, reps: x.reps, targetRpe, effort, ...(targetRir !== undefined ? { targetRir } : {}),
         loadMinKg: min, loadMaxKg: max, plannedKg: planned, volumeMode: mode, maxExtraSets: extra,
         note: typeof x.note === "string" ? x.note.trim().slice(0, 300) : "",
+        ...(topset ?? { scheme: "straight" as const }),
       });
     });
     days.push({ date: o.date, title: typeof o.title === "string" ? o.title.trim().slice(0, 40) : "", isD2: o.isD2 === true, items });

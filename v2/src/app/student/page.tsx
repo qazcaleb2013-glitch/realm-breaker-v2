@@ -6,6 +6,7 @@ import { VideoToggle, VideoUploader } from "@/components/video";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, kg, useRemote } from "@/lib/client";
 import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
+import { backoffKg } from "@/lib/progression";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
@@ -67,7 +68,7 @@ export default function StudentToday() {
             </p>
           </div>
           {(data.prescriptions ?? []).map((rx) => (
-            <ExerciseCard key={rx.id} rx={rx}
+            <ExerciseCard key={`${rx.id}-${(data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length}`} rx={rx}
               sets={(data.sets ?? []).filter((s) => s.prescriptionId === rx.id)}
               adjustments={(data.adjustments ?? []).filter((a) => a.prescriptionId === rx.id)}
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
@@ -147,9 +148,17 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
   const last = sets[sets.length - 1];
   const lastPast = lastTime?.sets[lastTime.sets.length - 1];
   // 重量預設值：這堂最後一組 → 上次最後一組 → 主項的區間中點（輔助項沒有建議重量，留空由學員填）
-  const startKg = last?.loadKg ?? lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null);
+  const isTop = rx.scheme === "topset" && rx.isMain;
+  const workingSoFar = sets.filter((s) => s.isWorking);
+  // Top set：第 1 組是 Top set；之後的回拉組重量 = Top set 實際重量 × 百分比（沒有 Top 紀錄就用區間中點估）
+  const topKgLogged = workingSoFar[0]?.loadKg;
+  const backoffSuggest = isTop && rx.backoffPct ? backoffKg(topKgLogged ?? rx.plannedKg, rx.backoffPct) : null;
+  const isTopNext = isTop && workingSoFar.length === 0;
+  const startKg = isTop
+    ? (isTopNext ? (lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null)) : backoffSuggest)
+    : last?.loadKg ?? lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null);
   const [load, setLoad] = useState(startKg === null ? "" : String(startKg));
-  const [reps, setReps] = useState(String(last?.reps ?? rx.reps));
+  const [reps, setReps] = useState(String(isTop && isTopNext ? rx.topSetReps ?? rx.reps : isTop ? rx.reps : last?.reps ?? rx.reps));
   const [rpe, setRpe] = useState(String(last?.rpe ?? rx.targetRpe));
   const [rir, setRir] = useState(String(last?.rir ?? rx.targetRir ?? 2));
   const [mrs, setMrs] = useState<boolean>(last?.mrs ?? true);
@@ -182,7 +191,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
         <span className={`text-sm font-medium ${done >= need ? "text-ok" : "text-muted"}`}>{done}/{need} 組</span>
       </div>
       <p className="text-sm text-muted">
-        {rx.sets}×{rx.reps}　{targetLabel(effort, rx.targetRpe, rx.targetRir)}
+        {isTop
+          ? `Top set ${rx.topSetReps ?? rx.reps} 下 ＋ 回拉 ${rx.sets - 1}×${rx.reps}（Top 的 ${rx.backoffPct ?? 85}%）　${targetLabel(effort, rx.targetRpe, rx.targetRir)}`
+          : `${rx.sets}×${rx.reps}　${targetLabel(effort, rx.targetRpe, rx.targetRir)}`}
         {hasRange ? `　重量區間 ${kg(rx.loadMinKg)}–${kg(rx.loadMaxKg)} kg` : ""}
         {rx.volumeMode === "capacity" && rx.maxExtraSets > 0 ? `　可加 ${rx.maxExtraSets} 組` : ""}
       </p>

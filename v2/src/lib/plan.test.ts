@@ -86,3 +86,32 @@ describe("applyPlan", () => {
     expect(db.days.map((d) => d.studentId)).toEqual(["s2"]);
   });
 });
+
+describe("Top set ＋ 回拉", () => {
+  const raw = (over: Record<string, unknown>) => [{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "背蹲", isMain: true, sets: 4, reps: 6, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110, scheme: "topset", topSetReps: 3, backoffPct: 85, ...over }] }];
+  it("合法的 topset 會存 scheme、topSetReps、backoffPct", () => {
+    const { days, errors } = parsePlan(raw({}), WEEK);
+    expect(errors).toEqual([]);
+    expect(days[0].items[0]).toMatchObject({ scheme: "topset", topSetReps: 3, backoffPct: 85, sets: 4, reps: 6 });
+  });
+  it("直排不會帶 topset 欄位", () => {
+    const { days } = parsePlan(raw({ scheme: "straight" }), WEEK);
+    expect(days[0].items[0].scheme).toBe("straight");
+    expect(days[0].items[0].topSetReps).toBeUndefined();
+  });
+  it("至少 2 組、回拉百分比 50–100、Top 次數 1–10", () => {
+    expect(parsePlan(raw({ sets: 1 }), WEEK).errors[0]).toMatch(/至少要 2 組/);
+    expect(parsePlan(raw({ backoffPct: 40 }), WEEK).errors[0]).toMatch(/50–100/);
+    expect(parsePlan(raw({ topSetReps: 0 }), WEEK).errors[0]).toMatch(/1–10/);
+  });
+  it("輔助項不能 topset（會被當成直排）", () => {
+    const { days } = parsePlan([{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "划船", isMain: false, sets: 3, reps: 10, targetRpe: 8, scheme: "topset" }] }], WEEK);
+    expect(days[0].items[0].scheme).toBe("straight");
+  });
+  it("存進資料庫後欄位保留", () => {
+    const db = emptyDb();
+    const { days } = parsePlan(raw({}), WEEK);
+    applyPlan(db, "s", WEEK, days, 1);
+    expect(db.prescriptions[0]).toMatchObject({ scheme: "topset", topSetReps: 3, backoffPct: 85 });
+  });
+});

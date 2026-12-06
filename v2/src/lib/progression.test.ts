@@ -52,3 +52,12 @@ describe("suggestRange（以上週平均為基準）", () => {
     expect(suggestRange(100, [-10, -5])).toEqual({ min: 90, max: 95 });
   });
 });
+
+describe("backoffKg（Top set 回拉重量）", () => {
+  it("Top × 百分比，四捨五入到 1.25 kg", async () => {
+    const { backoffKg } = await import("./progression");
+    expect(backoffKg(120, 85)).toBe(102.5); // 102 → 102.5（最近的 1.25 倍數）
+    expect(backoffKg(100, 80)).toBe(80);
+    expect(backoffKg(150, 90)).toBe(135);
+  });
+});

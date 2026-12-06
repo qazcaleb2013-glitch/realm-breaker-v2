@@ -55,6 +55,11 @@ export function suggestRange(baseKg: number, pct: [number, number]): { min: numb
   return { min: roundPlate(baseKg * (1 + pct[0] / 100)), max: roundPlate(baseKg * (1 + pct[1] / 100)) };
 }
 
+/** Top set 回拉組的建議重量：Top set 實際重量 × 百分比，四捨五入到 1.25 kg。 */
+export function backoffKg(topKg: number, pct: number): number {
+  return roundPlate(topKg * (pct / 100));
+}
+
 /** 區間的中點（四捨五入到 1.25 kg），系統內部當作預設起始重量。 */
 export function midpoint(min: number, max: number): number {
   return roundPlate((min + max) / 2);

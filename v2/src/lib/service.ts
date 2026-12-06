@@ -54,7 +54,8 @@ export function toEvaluateInput(db: Database, rx: Prescription): EvaluateInput {
  */
 export function syncAdjustments(db: Database, rx: Prescription, now = new Date()): Adjustment[] {
   // RIR／MRS 的輔助項只要紀錄，不套用依 RPE 設計的規則
-  if ((rx.effort ?? "rpe") !== "rpe") {
+  // Top set 的第 1 組和回拉組不能用同一套 RPE 規則判斷；先不自動建議，由教練決定
+  if ((rx.effort ?? "rpe") !== "rpe" || rx.scheme === "topset") {
     db.adjustments = db.adjustments.filter((a) => a.prescriptionId !== rx.id);
     return [];
   }

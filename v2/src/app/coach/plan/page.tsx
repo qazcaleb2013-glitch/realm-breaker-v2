@@ -145,7 +145,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
   const toggleMain = (main: boolean) =>
     onChange(main
       ? { ...item, isMain: true, effort: "rpe", targetRir: undefined, targetRpe: item.targetRpe >= 1 && item.targetRpe <= 10 ? item.targetRpe : 7.5 }
-      : { ...item, isMain: false, loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, hint: null });
+      : { ...item, isMain: false, loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, hint: null, scheme: "straight" });
   const setEffort = (effort: "rpe" | "rir" | "mrs") =>
     onChange({
       ...item, effort,
@@ -153,6 +153,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
       targetRpe: effort === "rpe" ? (item.targetRpe >= 1 && item.targetRpe <= 10 && item.effort === "rpe" ? item.targetRpe : 7.5) : effort === "rir" ? 10 - (item.targetRir ?? 2) : 10,
     });
   const setRir = (v: number) => onChange({ ...item, targetRir: v, targetRpe: 10 - v });
+  const isTop = item.scheme === "topset";
 
   return (
     <div className="rounded-lg bg-bg p-3">
@@ -176,12 +177,23 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
             {cell("重量區間 上限 kg", (
               <input className={inputCls} inputMode="decimal" value={String(item.loadMaxKg)} onChange={(e) => setRange(item.loadMinKg, Number(e.target.value) || 0)} />))}
           </div>
-          <div className="mt-2">
-            {cell("模式", (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            {cell("做法", (
+              <select className={inputCls} value={item.scheme ?? "straight"} onChange={(e) => onChange({ ...item, scheme: e.target.value as "straight" | "topset", topSetReps: item.topSetReps ?? 3, backoffPct: item.backoffPct ?? 85, sets: e.target.value === "topset" && item.sets < 2 ? 4 : item.sets })}>
+                <option value="straight">直排（每組一樣）</option><option value="topset">Top set ＋ 回拉</option>
+              </select>))}
+            {!isTop && cell("模式", (
               <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity")}>
                 <option value="anchored">組數固定</option><option value="capacity">容量（可加組）</option>
               </select>))}
           </div>
+          {isTop && (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {cell("Top set 次數", <input className={inputCls} inputMode="numeric" value={String(item.topSetReps ?? 3)} onChange={(e) => set("topSetReps", Number(e.target.value) || 0)} />)}
+              {cell("回拉 % of Top", <input className={inputCls} inputMode="numeric" value={String(item.backoffPct ?? 85)} onChange={(e) => set("backoffPct", Number(e.target.value) || 0)} />)}
+            </div>
+          )}
+          {isTop && <p className="mt-1 text-[11px] text-muted">組數含 Top set：第 1 組 Top set（{item.topSetReps ?? 3} 下，區間內自己選），其餘 {Math.max(0, item.sets - 1)} 組為回拉（次數 {item.reps}，約 Top 的 {item.backoffPct ?? 85}%）。</p>}
           <p className="mt-1 text-[11px] text-muted">學員在這個區間內自己選重量。</p>
         </>
       ) : (
