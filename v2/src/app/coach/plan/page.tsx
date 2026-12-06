@@ -153,19 +153,48 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
       targetRpe: effort === "rpe" ? (item.targetRpe >= 1 && item.targetRpe <= 10 && item.effort === "rpe" ? item.targetRpe : 7.5) : effort === "rir" ? 10 - (item.targetRir ?? 2) : 10,
     });
   const setRir = (v: number) => onChange({ ...item, targetRir: v, targetRpe: 10 - v });
-  const isTop = item.scheme === "topset";
+  const isTop = item.isMain && item.scheme === "topset";
+  /** 勾 Top set：自動帶預設值（組數至少 2、Top 3 下、回拉 85%），取消就回直排 */
+  const setTop = (on: boolean) =>
+    onChange(on
+      ? { ...item, scheme: "topset", sets: Math.max(2, item.sets), topSetReps: item.topSetReps ?? 3, backoffPct: item.backoffPct ?? 85 }
+      : { ...item, scheme: "straight" });
 
   return (
     <div className="rounded-lg bg-bg p-3">
       <div className="flex items-center gap-2">
         <input className={inputCls} list="exercise-library" placeholder="動作名稱（可從動作庫選）" value={item.exercise} disabled={item.logged} onChange={(e) => set("exercise", e.target.value)} />
         <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={item.isMain} onChange={(e) => toggleMain(e.target.checked)} />主項</label>
+        {item.isMain && <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={isTop} onChange={(e) => setTop(e.target.checked)} />Top set</label>}
         {item.logged ? <span className="shrink-0 text-xs text-muted">已有紀錄</span> : <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>移除</button>}
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets"))}{cell("次數", n("reps"))}</div>
+      {!isTop && <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets"))}{cell("次數", n("reps"))}</div>}
 
-      {item.isMain ? (
+      {isTop ? (
+        <div className="mt-2 space-y-2 rounded-lg border-l-4 border-brand bg-white p-3">
+          <p className="text-xs font-semibold text-brand">Top set ＋ 回拉</p>
+          <div className="grid grid-cols-2 gap-2">
+            {cell("總組數（含 Top）", n("sets"))}
+            {cell("回拉次數", n("reps"))}
+          </div>
+          <p className="text-[11px] font-semibold text-muted">Top set（第 1 組）</p>
+          <div className="grid grid-cols-2 gap-2">
+            {cell("Top 次數", <input className={inputCls} inputMode="numeric" value={String(item.topSetReps ?? 3)} onChange={(e) => set("topSetReps", Number(e.target.value) || 0)} />)}
+            {cell("Top 目標 RPE", <input className={inputCls} inputMode="decimal" value={String(item.targetRpe)} onChange={(e) => set("targetRpe", Number(e.target.value) || 0)} />)}
+            {cell("Top 區間 下限 kg", <input className={inputCls} inputMode="decimal" value={String(item.loadMinKg)} onChange={(e) => setRange(Number(e.target.value) || 0, item.loadMaxKg)} />)}
+            {cell("Top 區間 上限 kg", <input className={inputCls} inputMode="decimal" value={String(item.loadMaxKg)} onChange={(e) => setRange(item.loadMinKg, Number(e.target.value) || 0)} />)}
+          </div>
+          <p className="text-[11px] font-semibold text-muted">回拉（第 2 組起）</p>
+          <div className="grid grid-cols-2 gap-2">
+            {cell("重量 % of Top", <input className={inputCls} inputMode="numeric" value={String(item.backoffPct ?? 85)} onChange={(e) => set("backoffPct", Number(e.target.value) || 0)} />)}
+            {cell("回拉目標 RPE", <input className={inputCls} inputMode="decimal" placeholder={String(item.targetRpe)} value={item.backoffRpe === undefined ? "" : String(item.backoffRpe)} onChange={(e) => set("backoffRpe", e.target.value === "" ? undefined : Number(e.target.value) || 0)} />)}
+          </div>
+          <p className="text-[11px] text-muted">
+            第 1 組 {item.topSetReps ?? 3} 下（區間內自己選），第 2–{item.sets} 組 {item.reps} 下，重量約 Top 的 {item.backoffPct ?? 85}%。回拉 RPE 留空就沿用 Top 的目標 RPE。
+          </p>
+        </div>
+      ) : item.isMain ? (
         <>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {cell("目標 RPE", <input className={inputCls} inputMode="decimal" value={String(item.targetRpe)} onChange={(e) => set("targetRpe", Number(e.target.value) || 0)} />)}
@@ -177,25 +206,13 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
             {cell("重量區間 上限 kg", (
               <input className={inputCls} inputMode="decimal" value={String(item.loadMaxKg)} onChange={(e) => setRange(item.loadMinKg, Number(e.target.value) || 0)} />))}
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            {cell("做法", (
-              <select className={inputCls} value={item.scheme ?? "straight"} onChange={(e) => onChange({ ...item, scheme: e.target.value as "straight" | "topset", topSetReps: item.topSetReps ?? 3, backoffPct: item.backoffPct ?? 85, sets: e.target.value === "topset" && item.sets < 2 ? 4 : item.sets })}>
-                <option value="straight">直排（每組一樣）</option><option value="topset">Top set ＋ 回拉</option>
-              </select>))}
-            {!isTop && cell("模式", (
+          <div className="mt-2">
+            {cell("模式", (
               <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity")}>
                 <option value="anchored">組數固定</option><option value="capacity">容量（可加組）</option>
               </select>))}
           </div>
-          {isTop && (
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {cell("Top set 次數", <input className={inputCls} inputMode="numeric" value={String(item.topSetReps ?? 3)} onChange={(e) => set("topSetReps", Number(e.target.value) || 0)} />)}
-              {cell("回拉 % of Top", <input className={inputCls} inputMode="numeric" value={String(item.backoffPct ?? 85)} onChange={(e) => set("backoffPct", Number(e.target.value) || 0)} />)}
-              {cell("回拉目標 RPE（空白＝同目標）", <input className={inputCls} inputMode="decimal" value={item.backoffRpe === undefined ? "" : String(item.backoffRpe)} onChange={(e) => set("backoffRpe", e.target.value === "" ? undefined : Number(e.target.value) || 0)} />)}
-            </div>
-          )}
-          {isTop && <p className="mt-1 text-[11px] text-muted">組數含 Top set：第 1 組 Top set（{item.topSetReps ?? 3} 下，區間內自己選），其餘 {Math.max(0, item.sets - 1)} 組為回拉（次數 {item.reps}，約 Top 的 {item.backoffPct ?? 85}%）。</p>}
-          <p className="mt-1 text-[11px] text-muted">學員在這個區間內自己選重量。</p>
+          <p className="mt-1 text-[11px] text-muted">學員在這個區間內自己選重量。要改成 Top set 請勾上方的「Top set」。</p>
         </>
       ) : (
         <>
