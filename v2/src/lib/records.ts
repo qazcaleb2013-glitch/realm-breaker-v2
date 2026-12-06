@@ -20,7 +20,7 @@ export interface ExerciseRecords { exercise: string; rms: Record<RmReps, RmCell 
 
 /**
  * 各動作的 PR 與 1～10RM。
- * 自動：正式組裡「次數 ≥ n」且最重的一組（做 6 下的重量也算 5RM）。熱身組不算。
+ * 自動：勾了「測試組」的正式組裡，「次數 ≥ n」且最重的一組（做 6 下的重量也算 5RM）。熱身與訓練組不算。
  * 手動：學員或教練填的，同一動作同一次數會覆蓋自動值。
  * 納入：動作庫裡有的動作（包含不計入主項穩態的 RDL、直腿，各自獨立）、課表標主項的動作、以及有手動紀錄的動作。
  */
@@ -28,7 +28,8 @@ export function studentRecords(db: Database, studentId: string): ExerciseRecords
   const lib = libraryFor(db, studentId);
   const auto = new Map<string, Map<number, { kg: number; date: string }>>();
   for (const s of db.sets) {
-    if (s.studentId !== studentId || !s.isWorking || !(s.loadKg > 0) || !(s.reps >= 1)) continue;
+    // 只有勾了「測試組」的正式組才計入最佳紀錄；訓練中的組不算
+    if (s.studentId !== studentId || !s.isWorking || s.isTest !== true || !(s.loadKg > 0) || !(s.reps >= 1)) continue;
     const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
     if (!rx || !(rx.isMain || findDef(lib, rx.exercise))) continue;
     const per = auto.get(rx.exercise) ?? new Map<number, { kg: number; date: string }>();

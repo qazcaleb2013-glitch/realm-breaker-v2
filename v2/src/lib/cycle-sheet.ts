@@ -13,9 +13,10 @@ export interface SheetItem {
   /** 強度指標：RPE、RIR、MRS（技術力竭）；輔助項沒有重量區間 */
   effort: "rpe" | "rir" | "mrs"; targetRir: number | null;
   plannedKg: number; loadMinKg: number; loadMaxKg: number;
+  scheme?: "straight" | "topset"; topSetReps?: number; backoffPct?: number;
 }
 export interface SheetDay { title: string; items: SheetItem[] }
-export interface LiftSummary { topKg: number | null; sets: number; tonnage: number }
+export interface LiftSummary { topKg: number | null; sets: number; tonnage: number; /** 這週實際記錄的噸位（重量 × 次數，正式組）；只算有紀錄的週 */ actualTonnage: number }
 export interface WeekSummary {
   lifts: Record<Lift, LiftSummary>;
   /** 輔助項不設重量，所以容量看「排定組數／次數」與「學員實際記錄的噸位」 */
@@ -33,7 +34,17 @@ export interface CycleSheet {
 
 const LIFTS: Lift[] = ["squat", "bench", "deadlift"];
 const round = (n: number) => Math.round(n * 10) / 10;
-const tonnageOf = (i: SheetItem) => i.plannedKg * i.reps * i.sets;
+/**
+ * 計畫總量（kg）。直排 = 計畫重量 × 次數 × 組數；
+ * Top set = Top（計畫重量 × Top 次數）＋ 回拉（計畫重量 × 回拉% × 次數 × 回拉組數）。
+ * 這只是計畫值；實際總量看學員的紀錄（進度頁）。
+ */
+export const tonnageOf = (i: SheetItem) => {
+  if (i.scheme === "topset" && i.topSetReps && i.backoffPct) {
+    return i.plannedKg * i.topSetReps + i.plannedKg * (i.backoffPct / 100) * i.reps * Math.max(0, i.sets - 1);
+  }
+  return i.plannedKg * i.reps * i.sets;
+};
 
 /** 是不是蹲／臥／硬本體的主項（變化式與輔助都算輔助）。 */
 export function mainLiftOf(i: SheetItem): Lift | null {
@@ -41,7 +52,7 @@ export function mainLiftOf(i: SheetItem): Lift | null {
 }
 
 export function summarize(days: SheetDay[]): WeekSummary {
-  const lifts = Object.fromEntries(LIFTS.map((l) => [l, { topKg: null, sets: 0, tonnage: 0 } as LiftSummary])) as Record<Lift, LiftSummary>;
+  const lifts = Object.fromEntries(LIFTS.map((l) => [l, { topKg: null, sets: 0, tonnage: 0, actualTonnage: 0 } as LiftSummary])) as Record<Lift, LiftSummary>;
   const accessory = { sets: 0, reps: 0, tonnage: 0, actualTonnage: 0 };
   for (const d of days) {
     for (const i of d.items) {
@@ -59,6 +70,22 @@ export function summarize(days: SheetDay[]): WeekSummary {
   accessory.tonnage = Math.round(accessory.tonnage);
   const totalTonnage = Math.round(LIFTS.reduce((a, l) => a + lifts[l].tonnage, 0) + accessory.tonnage);
   return { lifts, accessory, totalTonnage };
+}
+
+/** 這週學員實際記錄的大項噸位（正式組，重量 × 次數），依蹲／推／拉分開。 */
+function actualLiftTonnage(db: Database, studentId: string, ws: string): Record<Lift, number> {
+  const out = { squat: 0, bench: 0, deadlift: 0 } as Record<Lift, number>;
+  const end = addDays(ws, 6);
+  for (const s of db.sets) {
+    if (s.studentId !== studentId || !s.isWorking) continue;
+    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
+    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    if (!rx || !day || day.date < ws || day.date > end || !rx.isMain) continue;
+    const lift = liftOf(rx.exercise);
+    if (lift) out[lift] += s.loadKg * s.reps;
+  }
+  for (const l of LIFTS) out[l] = Math.round(out[l]);
+  return out;
 }
 
 /** 這週學員實際記錄的輔助項噸位（正式組，重量 × 次數）。 */
@@ -86,6 +113,7 @@ function weekDays(db: Database, studentId: string, ws: string): SheetDay[] {
         exercise: p.exercise, isMain: p.isMain, sets: p.sets, reps: p.reps, targetRpe: p.targetRpe,
         effort: p.effort ?? "rpe", targetRir: p.targetRir ?? null,
         plannedKg: p.plannedKg, loadMinKg: p.loadMinKg, loadMaxKg: p.loadMaxKg,
+        scheme: p.scheme ?? "straight", topSetReps: p.topSetReps, backoffPct: p.backoffPct,
       })),
     }));
 }
@@ -103,6 +131,8 @@ export function buildCycleSheet(db: Database, studentId: string, today: string):
     const days = weekDays(db, studentId, ws);
     const summary = summarize(days);
     summary.accessory.actualTonnage = actualAccessoryTonnage(db, studentId, ws);
+    const actual = actualLiftTonnage(db, studentId, ws);
+    for (const l of LIFTS) summary.lifts[l].actualTonnage = actual[l];
     return { weekNo: i + 1, weekStart: ws, days, summary };
   });
 

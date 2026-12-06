@@ -106,6 +106,10 @@ export interface Prescription {
   topSetReps?: number;
   /** topset 才有：回拉組重量 = Top set 實際重量 × 這個百分比 */
   backoffPct?: number;
+  /** topset 才有：回拉組的目標 RPE（沒設就用 targetRpe） */
+  backoffRpe?: number;
+  /** 熱身說明（教練寫給學員看，例如「槓鈴 ×10、40kg ×5、60kg ×3」） */
+  warmup?: string;
 }
 export type PrescriptionScheme = "straight" | "topset";
 
@@ -121,6 +125,8 @@ export interface SetLog {
   rpe: number;
   /** 輔助項用 RIR 記錄時才有 */
   rir?: number | null;
+  /** 測試組：只有勾了才會計入最佳紀錄（PR／RM）。 */
+  isTest?: boolean;
   /** 輔助項用 MRS 記錄時才有：有沒有做到技術力竭 */
   mrs?: boolean | null;
   note: string;

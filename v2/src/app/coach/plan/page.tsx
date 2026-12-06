@@ -191,6 +191,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
             <div className="mt-2 grid grid-cols-2 gap-2">
               {cell("Top set 次數", <input className={inputCls} inputMode="numeric" value={String(item.topSetReps ?? 3)} onChange={(e) => set("topSetReps", Number(e.target.value) || 0)} />)}
               {cell("回拉 % of Top", <input className={inputCls} inputMode="numeric" value={String(item.backoffPct ?? 85)} onChange={(e) => set("backoffPct", Number(e.target.value) || 0)} />)}
+              {cell("回拉目標 RPE（空白＝同目標）", <input className={inputCls} inputMode="decimal" value={item.backoffRpe === undefined ? "" : String(item.backoffRpe)} onChange={(e) => set("backoffRpe", e.target.value === "" ? undefined : Number(e.target.value) || 0)} />)}
             </div>
           )}
           {isTop && <p className="mt-1 text-[11px] text-muted">組數含 Top set：第 1 組 Top set（{item.topSetReps ?? 3} 下，區間內自己選），其餘 {Math.max(0, item.sets - 1)} 組為回拉（次數 {item.reps}，約 Top 的 {item.backoffPct ?? 85}%）。</p>}
@@ -212,6 +213,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
       )}
 
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
+      <input className={`${inputCls} mt-2`} placeholder="熱身說明（選填，學員看得到，例：槓鈴 ×10、40kg ×5、60kg ×3）" value={item.warmup ?? ""} onChange={(e) => set("warmup", e.target.value)} />
       {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
           <p>

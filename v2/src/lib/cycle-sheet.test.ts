@@ -44,9 +44,9 @@ describe("buildCycleSheet", () => {
 describe("summarize", () => {
   it("蹲臥硬主項與輔助項分開計算頂組、組數、噸位", () => {
     const w = buildCycleSheet(seed(), "s", "2026-12-02").weeks[1].summary;
-    expect(w.lifts.squat).toEqual({ topKg: 105, sets: 4, tonnage: 105 * 5 * 4 });
-    expect(w.lifts.bench).toEqual({ topKg: 82.5, sets: 5, tonnage: Math.round(82.5 * 3 * 5) });
-    expect(w.lifts.deadlift).toEqual({ topKg: null, sets: 0, tonnage: 0 });
+    expect(w.lifts.squat).toEqual({ topKg: 105, sets: 4, tonnage: 105 * 5 * 4, actualTonnage: 0 });
+    expect(w.lifts.bench).toEqual({ topKg: 82.5, sets: 5, tonnage: Math.round(82.5 * 3 * 5), actualTonnage: 0 });
+    expect(w.lifts.deadlift).toEqual({ topKg: null, sets: 0, tonnage: 0, actualTonnage: 0 });
     expect(w.accessory).toEqual({ sets: 7, reps: 4 * 10 + 3 * 8, tonnage: 150 * 10 * 4 + 20 * 8 * 3, actualTonnage: 0 });
     expect(w.totalTonnage).toBe(w.lifts.squat.tonnage + w.lifts.bench.tonnage + w.accessory.tonnage);
   });
@@ -72,5 +72,15 @@ describe("輔助項實際噸位", () => {
     const w = buildCycleSheet(db, "s", "2026-12-02").weeks[1].summary;
     expect(w.accessory.actualTonnage).toBe(150 * 10 * 2);
     expect(buildCycleSheet(db, "s", "2026-12-02").weeks[0].summary.accessory.actualTonnage).toBe(0);
+  });
+});
+
+describe("Top set 的計畫總量", () => {
+  it("Top ＋ 回拉分開算", async () => {
+    const { tonnageOf } = await import("./cycle-sheet");
+    // 計畫 100kg：Top 3 下 = 300；回拉 3 組 × 6 下 × 85kg = 1530 → 合計 1830
+    const item = { exercise: "背蹲", isMain: true, sets: 4, reps: 6, targetRpe: 8, effort: "rpe" as const, targetRir: null, plannedKg: 100, loadMinKg: 95, loadMaxKg: 105, scheme: "topset" as const, topSetReps: 3, backoffPct: 85 };
+    expect(tonnageOf(item)).toBeCloseTo(1830, 6);
+    expect(tonnageOf({ ...item, scheme: "straight" })).toBe(2400);
   });
 });

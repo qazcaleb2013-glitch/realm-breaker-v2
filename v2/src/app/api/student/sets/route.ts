@@ -40,7 +40,7 @@ export async function POST(req: Request) {
     const set: SetLog = {
       id: newId("set"), prescriptionId: rx.id, studentId: sid,
       setNo: mine.length ? Math.max(...mine.map((s) => s.setNo)) + 1 : 1,
-      isWorking: body?.isWorking !== false, loadKg, reps, rpe, rir, mrs, note: str(body?.note, 500),
+      isWorking: body?.isWorking !== false, isTest: body?.isTest === true, loadKg, reps, rpe, rir, mrs, note: str(body?.note, 500),
       at: new Date().toISOString(),
     };
     db.sets.push(set);

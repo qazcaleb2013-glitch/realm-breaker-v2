@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { studentRecords } from "./records";
 import type { Database } from "./types";
 
-function mk(rows: { ex: string; kg: number; reps: number; at?: string; working?: boolean; main?: boolean }[]): Database {
+function mk(rows: { ex: string; kg: number; reps: number; at?: string; working?: boolean; main?: boolean; test?: boolean }[]): Database {
   const db = { users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] } as unknown as Database;
   rows.forEach((r, i) => {
     db.prescriptions.push({ id: `p${i}`, dayId: "d", exercise: r.ex, isMain: r.main ?? false } as never);
-    db.sets.push({ id: `s${i}`, studentId: "s", prescriptionId: `p${i}`, isWorking: r.working ?? true, loadKg: r.kg, reps: r.reps, at: r.at ?? "2026-11-30T10:00:00Z" } as never);
+    db.sets.push({ id: `s${i}`, studentId: "s", prescriptionId: `p${i}`, isWorking: r.working ?? true, isTest: r.test ?? true, loadKg: r.kg, reps: r.reps, at: r.at ?? "2026-11-30T10:00:00Z" } as never);
   });
   return db;
 }
@@ -45,5 +45,15 @@ describe("PR 與 RM 紀錄", () => {
     const db = mk([]);
     db.repRecords = [{ id: "r1", studentId: "s", exercise: "比賽臥推", reps: 3, kg: 100, date: "2026-11-01", note: "", updatedBy: "coach", updatedAt: "" }];
     expect(studentRecords(db, "s")[0]).toMatchObject({ exercise: "比賽臥推" });
+  });
+});
+
+describe("只計測試組", () => {
+  it("沒勾測試組的訓練組不計入最佳紀錄", () => {
+    const db = mk([{ ex: "低槓深蹲", kg: 200, reps: 1, test: false }, { ex: "低槓深蹲", kg: 150, reps: 1, test: true }]);
+    expect(studentRecords(db, "s")[0].rms[1]).toMatchObject({ kg: 150 });
+  });
+  it("只有訓練組（沒有測試組）時，該動作沒有自動紀錄", () => {
+    expect(studentRecords(mk([{ ex: "低槓深蹲", kg: 200, reps: 3, test: false }]), "s")).toEqual([]);
   });
 });

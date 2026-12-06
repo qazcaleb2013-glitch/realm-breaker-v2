@@ -38,7 +38,7 @@ export function RecordsPanel({ studentId }: { studentId?: string }) {
     <Card>
       <h2 className="font-bold">最佳紀錄（PR・RM）</h2>
       <p className="text-xs text-muted">
-        自動統計：正式組裡「次數 ≥ n」最重的一組（做 6 下的重量也算 5RM），熱身不算。有誤或想補登舊紀錄，可以直接修改；刪除手動值就回到自動統計。
+        自動統計：勾了「測試組」的正式組裡，「次數 ≥ n」最重的一組（做 6 下的重量也算 5RM）。沒勾測試組的訓練組不計入。有誤或想補登舊紀錄，可以直接修改；刪除手動值就回到自動統計。
       </p>
       {list.length === 0 && <p className="mt-3 text-sm text-muted">還沒有紀錄。記錄幾組之後會自動出現，也可以先手動新增。</p>}
       {list.length > 0 && (

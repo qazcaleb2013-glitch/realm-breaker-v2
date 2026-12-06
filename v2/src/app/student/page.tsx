@@ -154,15 +154,18 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
   const topKgLogged = workingSoFar[0]?.loadKg;
   const backoffSuggest = isTop && rx.backoffPct ? backoffKg(topKgLogged ?? rx.plannedKg, rx.backoffPct) : null;
   const isTopNext = isTop && workingSoFar.length === 0;
+  // 回拉組的目標 RPE：有另設就用回拉 RPE，否則沿用目標 RPE
+  const rpeDefault = isTop && !isTopNext ? String(rx.backoffRpe ?? rx.targetRpe) : String(last?.rpe ?? rx.targetRpe);
   const startKg = isTop
     ? (isTopNext ? (lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null)) : backoffSuggest)
     : last?.loadKg ?? lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null);
   const [load, setLoad] = useState(startKg === null ? "" : String(startKg));
   const [reps, setReps] = useState(String(isTop && isTopNext ? rx.topSetReps ?? rx.reps : isTop ? rx.reps : last?.reps ?? rx.reps));
-  const [rpe, setRpe] = useState(String(last?.rpe ?? rx.targetRpe));
+  const [rpe, setRpe] = useState(rpeDefault);
   const [rir, setRir] = useState(String(last?.rir ?? rx.targetRir ?? 2));
   const [mrs, setMrs] = useState<boolean>(last?.mrs ?? true);
   const [working, setWorking] = useState(true);
+  const [test, setTest] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -171,7 +174,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
 
   async function add() {
     setBusy(true); setError("");
-    const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working };
+    const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, isTest: working && test };
     const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
     try {
       await api("/api/student/sets", { body });
@@ -192,12 +195,13 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
       </div>
       <p className="text-sm text-muted">
         {isTop
-          ? `Top set ${rx.topSetReps ?? rx.reps} 下 ＋ 回拉 ${rx.sets - 1}×${rx.reps}（Top 的 ${rx.backoffPct ?? 85}%）　${targetLabel(effort, rx.targetRpe, rx.targetRir)}`
+          ? `Top set ${rx.topSetReps ?? rx.reps} 下 ＋ 回拉 ${rx.sets - 1}×${rx.reps}（Top 的 ${rx.backoffPct ?? 85}%）　Top ${targetLabel(effort, rx.targetRpe, rx.targetRir)}${rx.backoffRpe !== undefined && rx.backoffRpe !== rx.targetRpe ? `／回拉 RPE ${rx.backoffRpe}` : ""}`
           : `${rx.sets}×${rx.reps}　${targetLabel(effort, rx.targetRpe, rx.targetRir)}`}
         {hasRange ? `　重量區間 ${kg(rx.loadMinKg)}–${kg(rx.loadMaxKg)} kg` : ""}
         {rx.volumeMode === "capacity" && rx.maxExtraSets > 0 ? `　可加 ${rx.maxExtraSets} 組` : ""}
       </p>
       {rx.note && <p className="mt-1 text-sm">{rx.note}</p>}
+      {rx.warmup && <p className="mt-1 text-sm"><span className="text-muted">熱身：</span>{rx.warmup}</p>}
 
       {lastTime && (
         <div className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs">
@@ -211,7 +215,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
           {sets.map((s) => (
             <li key={s.id} className="flex items-center justify-between py-1.5">
               <span>
-                {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}
+                {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}{s.isTest && <em className="ml-1 text-brand">測試</em>}
                 {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
               </span>
               <button onClick={() => remove(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
@@ -248,8 +252,13 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
       {hasRange && <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />}
       <div className="mt-2 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" checked={working} onChange={(e) => setWorking(e.target.checked)} />正式組
+          <input type="checkbox" checked={working} onChange={(e) => { setWorking(e.target.checked); if (!e.target.checked) setTest(false); }} />正式組
         </label>
+        {working && (
+          <label className="flex items-center gap-2 text-sm text-muted" title="只有測試組會計入最佳紀錄（PR／RM）">
+            <input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} />測試組
+          </label>
+        )}
         <Btn onClick={add} disabled={busy}>{busy ? "儲存中…" : "記錄這一組"}</Btn>
       </div>
       {error && <div className="mt-2"><ErrorList message={error} /></div>}

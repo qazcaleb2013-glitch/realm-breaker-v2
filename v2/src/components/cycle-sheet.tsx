@@ -97,23 +97,23 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
 
       <Card>
         <h2 className="font-bold">蹲／臥／硬 對比</h2>
-        <p className="text-xs text-muted">W{sel} 排定的數字（點上面的週次切換）。噸位 = 區間中點 × 次數 × 組數（估計值）。</p>
+        <p className="text-xs text-muted">W{sel} 排定的數字（點上面的週次切換）。計畫噸位 = 區間中點 ×（Top set 按 Top 次數＋回拉% 計）（估計值）；實際噸位 = 學員記錄的重量 × 次數。</p>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="text-left text-muted"><tr><th className="py-1">項目</th><th>區間中點 kg</th><th>組數</th><th>噸位</th></tr></thead>
+            <thead className="text-left text-muted"><tr><th className="py-1">項目</th><th>區間中點 kg</th><th>組數</th><th>計畫噸位</th><th>實際噸位</th></tr></thead>
             <tbody>
               {LIFTS.map((l) => {
                 const s = selWeek.summary.lifts[l];
                 return (
                   <tr key={l} className="border-t border-line">
                     <td className="py-1.5 font-semibold" style={{ color: COLORS[l] }}>{data.liftLabels[l]}</td>
-                    <td>{s.topKg === null ? "－" : kg(s.topKg)}</td><td>{s.sets || "－"}</td><td>{s.tonnage ? s.tonnage.toLocaleString() : "－"}</td>
+                    <td>{s.topKg === null ? "－" : kg(s.topKg)}</td><td>{s.sets || "－"}</td><td>{s.tonnage ? s.tonnage.toLocaleString() : "－"}</td><td>{s.actualTonnage ? s.actualTonnage.toLocaleString() : "－"}</td>
                   </tr>
                 );
               })}
               <tr className="border-t border-line text-muted">
-                <td className="py-1.5">輔助（實際）</td><td>—</td><td>{selWeek.summary.accessory.sets || "－"}</td>
-                <td>{selWeek.summary.accessory.actualTonnage ? selWeek.summary.accessory.actualTonnage.toLocaleString() : "－"}</td>
+                <td className="py-1.5">輔助</td><td>—</td><td>{selWeek.summary.accessory.sets || "－"}</td>
+                <td>—</td><td>{selWeek.summary.accessory.actualTonnage ? selWeek.summary.accessory.actualTonnage.toLocaleString() : "－"}</td>
               </tr>
               <tr className="border-t border-line font-semibold">
                 <td className="py-1.5">主項噸位</td><td>—</td><td>—</td><td>{(selWeek.summary.lifts.squat.tonnage + selWeek.summary.lifts.bench.tonnage + selWeek.summary.lifts.deadlift.tonnage).toLocaleString()}</td>

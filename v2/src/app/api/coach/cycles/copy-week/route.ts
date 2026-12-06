@@ -42,7 +42,8 @@ export async function POST(req: Request) {
         loadMinKg: rx.loadMinKg, loadMaxKg: rx.loadMaxKg, plannedKg: rx.plannedKg,
         volumeMode: rx.volumeMode, maxExtraSets: rx.maxExtraSets, note: rx.note,
         scheme: rx.scheme ?? "straight",
-        ...(rx.scheme === "topset" ? { topSetReps: rx.topSetReps, backoffPct: rx.backoffPct } : {}),
+        warmup: rx.warmup ?? "",
+        ...(rx.scheme === "topset" ? { topSetReps: rx.topSetReps, backoffPct: rx.backoffPct, backoffRpe: rx.backoffRpe ?? rx.targetRpe } : {}),
       })),
     }));
 

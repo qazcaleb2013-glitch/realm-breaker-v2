@@ -115,3 +115,16 @@ describe("Top set ＋ 回拉", () => {
     expect(db.prescriptions[0]).toMatchObject({ scheme: "topset", topSetReps: 3, backoffPct: 85 });
   });
 });
+
+describe("熱身說明與回拉 RPE", () => {
+  it("熱身說明會保留，回拉 RPE 沒填就沿用目標 RPE", () => {
+    const { days, errors } = parsePlan([{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "背蹲", isMain: true, sets: 4, reps: 6, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110, scheme: "topset", topSetReps: 3, backoffPct: 85, warmup: " 槓鈴 ×10 ", }] }], WEEK);
+    expect(errors).toEqual([]);
+    expect(days[0].items[0]).toMatchObject({ warmup: "槓鈴 ×10", backoffRpe: 8 });
+  });
+  it("回拉 RPE 可以另設，且要在 1–10", () => {
+    const base = (backoffRpe: unknown) => [{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "背蹲", isMain: true, sets: 4, reps: 6, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110, scheme: "topset", topSetReps: 3, backoffPct: 85, backoffRpe }] }];
+    expect(parsePlan(base(6.5), WEEK).days[0].items[0].backoffRpe).toBe(6.5);
+    expect(parsePlan(base(12), WEEK).errors[0]).toMatch(/回拉目標 RPE/);
+  });
+});
