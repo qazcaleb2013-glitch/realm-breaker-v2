@@ -222,10 +222,11 @@ function evaluateUndershoot(
 
 function evaluateStop(input: EvaluateInput): AdjustmentDraft | null {
   const rx = input.prescription;
-  const ordered = [...input.sets].sort((a, b) => a.setNo - b.setNo);
-  const firstWorking = ordered.find((set) => set.isWorkingSet);
-  const hit = ordered.find((set) => {
-    if (set.setNo >= rx.defaultSets) return false;
+  // 只看正式組：熱身組 RPE 再高也不觸發停止（第幾組也只數正式組）
+  const ordered = [...input.sets].filter((set) => set.isWorkingSet).sort((a, b) => a.setNo - b.setNo);
+  const firstWorking = ordered[0];
+  const hitIdx = ordered.findIndex((set, i) => {
+    if (i + 1 >= rx.defaultSets) return false;
     if (set.rpe < rx.targetRpe) return false;
     const overshootOwnsThisSet =
       rx.isMainLift &&
@@ -235,7 +236,8 @@ function evaluateStop(input: EvaluateInput): AdjustmentDraft | null {
       set.rpe > rx.targetRpe;
     return !overshootOwnsThisSet;
   });
-  if (!hit) return null;
+  if (hitIdx < 0) return null;
+  const hit = { ...ordered[hitIdx], setNo: hitIdx + 1 };
   return {
     ruleId: "R-SD-STOP",
     relatedRuleIds: [],

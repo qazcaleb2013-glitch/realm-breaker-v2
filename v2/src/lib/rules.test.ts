@@ -455,6 +455,11 @@ describe("當日停組、加組與 3mrs", () => {
     expect(event?.explanation).toContain("停止");
   });
 
+  it("熱身組 RPE 高也不觸發停組", () => {
+    const sets = [logged({ setNo: 1, loadKg: 100, reps: 3, rpe: 8, isWorkingSet: false }), logged({ setNo: 2, loadKg: 110, reps: 2, rpe: 9, isWorkingSet: false })];
+    expect(byId(run({ sets }), "R-SD-STOP")).toBeUndefined();
+  });
+
   it("只有預設最後一組達到目標時不停組", () => {
     const sets = [7, 7.5, 7.5, 8].map((rpe, index) =>
       logged({ setNo: index + 1, loadKg: 105, reps: 5, rpe }),
