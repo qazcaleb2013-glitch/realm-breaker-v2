@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card } from "@/components/shell";
 import { CoachInbox } from "@/components/coach-inbox";
 import { api, useRemote } from "@/lib/client";
+import { RiskRadar } from "@/components/risk-radar";
 import { LightDot } from "@/components/readiness-light";
 import { phaseOf } from "@/lib/competitions";
 import type { StudentOverview } from "@/lib/overview";
@@ -17,11 +18,12 @@ export default function CoachOverview() {
       <div>
         <div className="flex items-baseline justify-between">
           <h1 className="text-xl font-bold">學員總覽</h1>
-          <span className="flex gap-3 text-sm"><Link className="text-brand" href="/coach/report">每週報告</Link><Link className="text-brand" href="/coach/leaderboard">排行榜</Link></span>
+          <span className="flex gap-3 text-sm"><Link className="text-brand" href="/coach/brief">AI 助理</Link><Link className="text-brand" href="/coach/report">每週報告</Link><Link className="text-brand" href="/coach/leaderboard">排行榜</Link></span>
         </div>
         <p className="text-sm text-muted">{data.students.length === 0 ? "還沒有學員。" : attention > 0 ? `${attention} 位需要你注意` : "目前一切正常"}</p>
       </div>
       <CoachInbox />
+      <RiskRadar />
       {data.students.map((s) => (
         <Card key={s.id} className={s.flags.length ? "border-brand/40" : ""}>
           <div className="flex items-baseline justify-between gap-2">

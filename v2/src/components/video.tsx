@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { VbtAnalyzer } from "@/components/vbt-analyzer";
 import { Btn, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError } from "@/lib/client";
 
@@ -66,8 +67,13 @@ export function VideoUploader(props: { studentId?: string; prescriptionId?: stri
 }
 
 export function VideoPlayer({ id }: { id: string }) {
+  const [vbt, setVbt] = useState(false);
   return (
-    <video className="mt-2 w-full rounded-lg bg-black" src={`/api/videos/${id}`} controls playsInline preload="metadata" />
+    <div>
+      <video className="mt-2 w-full rounded-lg bg-black" src={`/api/videos/${id}`} controls playsInline preload="metadata" />
+      <button className="mt-1 text-xs text-brand" onClick={() => setVbt(!vbt)}>{vbt ? "收起測槓速" : "📈 用這支影片測槓速"}</button>
+      {vbt && <VbtAnalyzer videoId={id} />}
+    </div>
   );
 }
 

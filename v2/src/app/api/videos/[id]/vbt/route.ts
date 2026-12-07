@@ -1,0 +1,28 @@
+import { NextResponse } from "next/server";
+import { currentUser } from "@/lib/auth";
+import { mutateDb } from "@/lib/db";
+import { fail, jsonBody } from "@/lib/http";
+import { canAccessStudent } from "@/lib/videos";
+
+const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
+
+/** 存影片測槓速結果（只存數字，影片本身不動）。 */
+export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const user = await currentUser();
+  if (!user) return fail("請先登入", 401);
+  const { id } = await ctx.params;
+  const body = (await jsonBody(req)) ?? {};
+  const reps = Array.isArray(body.reps) ? body.reps.slice(0, 30) : [];
+  if (!reps.length || !reps.every((r: Record<string, unknown>) => num(r?.mcv, 0, 5) && num(r?.peak, 0, 8) && num(r?.romM, 0, 2))) return fail("槓速資料格式錯誤");
+  const plateCm = num(body.plateCm, 10, 60) ? (body.plateCm as number) : 45;
+  const ok = await mutateDb((db) => {
+    const v = db.videos.find((x) => x.id === id);
+    if (!v || !canAccessStudent(db, user, v.studentId)) return false;
+    const clean = reps.map((r: Record<string, number>) => ({ mcv: r.mcv, peak: r.peak, romM: r.romM }));
+    const best = Math.max(...clean.map((r: { mcv: number }) => r.mcv));
+    const last = clean[clean.length - 1].mcv;
+    v.vbt = { reps: clean, best, lossPct: clean.length >= 2 ? Math.round(((best - last) / best) * 100) : null, plateCm, analyzedAt: new Date().toISOString() };
+    return true;
+  });
+  return ok ? NextResponse.json({ ok: true }) : fail("找不到影片", 404);
+}
