@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card } from "@/components/shell";
 import { CoachInbox } from "@/components/coach-inbox";
 import { api, useRemote } from "@/lib/client";
+import { LightDot } from "@/components/readiness-light";
 import { phaseOf } from "@/lib/competitions";
 import type { StudentOverview } from "@/lib/overview";
 
@@ -14,14 +15,17 @@ export default function CoachOverview() {
   return (
     <div className="space-y-4 pb-6">
       <div>
-        <h1 className="text-xl font-bold">學員總覽</h1>
+        <div className="flex items-baseline justify-between">
+          <h1 className="text-xl font-bold">學員總覽</h1>
+          <span className="flex gap-3 text-sm"><Link className="text-brand" href="/coach/report">每週報告</Link><Link className="text-brand" href="/coach/leaderboard">排行榜</Link></span>
+        </div>
         <p className="text-sm text-muted">{data.students.length === 0 ? "還沒有學員。" : attention > 0 ? `${attention} 位需要你注意` : "目前一切正常"}</p>
       </div>
       <CoachInbox />
       {data.students.map((s) => (
         <Card key={s.id} className={s.flags.length ? "border-brand/40" : ""}>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-lg font-bold">{s.name}</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold">{s.name}{s.light && <LightDot color={s.light} />}</h2>
             <span className="text-xs text-muted">{s.cycle ? `${s.cycle.name} 第 ${s.cycle.weekNo} / ${s.cycle.weeks} 週` : "沒有進行中的週期"}</span>
           </div>
           {s.flags.length > 0 && (

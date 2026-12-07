@@ -1,6 +1,7 @@
 import { daysBetween, nextCompetition } from "@/lib/competitions";
 import { cycleWeekOf } from "@/lib/cycles";
 import { currentDay, dayStatus, sameWeekDays } from "@/lib/program";
+import { readinessLight, type LightColor } from "@/lib/readiness-light";
 import type { Database } from "@/lib/types";
 
 export interface StudentOverview {
@@ -19,6 +20,8 @@ export interface StudentOverview {
   /** 這週用替代動作做的組數 */
   substituteSets: number;
   nextCompetition: { name: string; date: string; days: number } | null;
+  /** 今天的準備度燈號（今天沒填是 null） */
+  light: LightColor | null;
   /** 需要教練注意的原因（空 = 一切正常） */
   flags: string[];
 }
@@ -60,7 +63,7 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
     if (rpeOver !== null && rpeOver >= RPE_OVER) flags.push(`RPE 平均比目標高 ${rpeOver}`);
 
     return {
-      id: s.id, name: s.name, week, sets: setsPlanned ? { planned: setsPlanned, done: setsDone } : null,
+      id: s.id, name: s.name, light: readinessLight(db.readiness.filter((r) => r.studentId === s.id), today)?.color ?? null, week, sets: setsPlanned ? { planned: setsPlanned, done: setsDone } : null,
       cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
       daysSinceLast, openAdjustments, rpeOver,
       substituteSets: weekSets.filter((x) => x.substitute).length,

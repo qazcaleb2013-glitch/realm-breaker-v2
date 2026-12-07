@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { todayTaipei } from "@/lib/dates";
+import { ReadinessLightCard } from "@/components/readiness-light";
 import { BODY_CONTROL_KEYS, READINESS_FIELDS, SUBJECTIVE_FIELDS } from "@/lib/readiness";
 import type { Readiness as ReadinessRow } from "@/lib/types";
 
@@ -70,6 +71,7 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
     <Card>
       <h2 className="font-bold">今天的狀態</h2>
       <p className="text-xs text-muted">客觀數據為主，全部選填。只做紀錄，不會自動改重量。</p>
+      {existing && <div className="mt-3"><ReadinessLightCard version={existing.id + JSON.stringify(existing).length} /></div>}
       {last && (
         <button type="button" className="mt-2 text-xs text-brand underline" onClick={copyLast}>空白的數字沿用上次（{last.date.slice(5).replace("-", "/")}）</button>
       )}

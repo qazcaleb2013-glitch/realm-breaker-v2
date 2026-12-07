@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { InsightsPanel } from "@/components/insights-panel";
 import { RecordsPanel } from "@/components/records-panel";
+import { Leaderboard } from "@/components/leaderboard";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { WeightTrend } from "@/components/weight-trend";
@@ -19,6 +20,7 @@ export default function Progress() {
     <div className="space-y-4 pb-6">
       <CompetitionsPanel />
       <BodyweightCard />
+      <Leaderboard />
       <WeightTrend />
       <RecordsPanel />
       <InsightsPanel />
@@ -31,6 +33,7 @@ export default function Progress() {
       <E1rmCard weeks={weeks} />
       <CompetitionsPanel />
       <BodyweightCard />
+      <Leaderboard />
       <WeightTrend />
       <RecordsPanel />
       <InsightsPanel />

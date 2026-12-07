@@ -30,6 +30,8 @@ export interface Student {
   targetWeightKg?: number | null;
   /** 這位學員自己的換算比例（動作庫 id → 比例），只由教練設定；沒設的動作用動作庫預設。 */
   ratioOverrides?: Record<string, number>;
+  /** DOTS 用的性別（教練設定）；沒設當男生算 */
+  sex?: "M" | "F";
 }
 
 /** 訓練週期：從某個週一開始，持續 weeks 週。 */
@@ -212,6 +214,8 @@ export interface Database {
   /** 教練在待辦清單按「處理完」的項目（key） */
   /** 訓練中新紀錄（慶祝＋教練收件匣） */
   prs?: import("@/lib/pr").PrEvent[];
+  /** 排行榜是否開放給學員看 */
+  leaderboardPublic?: boolean;
   inboxDone?: { coachId: string; key: string; at: string }[];
 }
 

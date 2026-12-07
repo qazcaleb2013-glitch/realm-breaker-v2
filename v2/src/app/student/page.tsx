@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadinessLightCard } from "@/components/readiness-light";
 import { PrCelebrate } from "@/components/pr-celebrate";
 import type { PrEvent } from "@/lib/pr";
 
@@ -78,6 +79,7 @@ export default function StudentToday() {
     <div className="space-y-4 pb-6">
       <CompetitionBanner />
       {day && <WeekPicker data={data} onPick={setDayId} />}
+      <ReadinessLightCard />
       {day && data.date && <ReviewLastWeek date={data.date} />}
       {data.coachNote && (
         <Card className="border-brand/30 bg-brand-soft text-sm">
