@@ -33,7 +33,7 @@ export function templateDays(id: string, week: string): PlanDayInput[] | null {
     ]),
     day(1, "DAY 2", [
       main("窄距臥推", 3, 10, 5, 80, 90), acc("站姿肩推", 3, 8, 6), acc("DIP", 3, 12, 6, "自重"),
-      mrs("Cable臂屈伸", 3, 20, "建議 35-30-25"), mrs("啞鈴側平舉", 3, 20, "建議 10"),
+      mrs("Cable臂屈伸", 3, 20), mrs("啞鈴側平舉", 3, 20),
     ]),
     day(2, "DAY 3", [
       top("高槓深蹲", 10, 6, 180, 190, 3, 10, 70, 5), acc("Ssb槓單腿蹲", 3, 10, 6),

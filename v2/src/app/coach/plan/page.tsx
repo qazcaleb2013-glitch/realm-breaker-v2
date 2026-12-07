@@ -85,7 +85,10 @@ export default function PlanPage() {
       <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
       {data && <CycleCard key={`${studentId}|${cycle?.id ?? "none"}|${cycle?.weeks ?? 0}`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
       {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : !cycle ? (
-        <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。</Card>
+        <>
+          <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能用下面的編輯器排每一週的課。</Card>
+          <TemplateCard studentId={studentId} week={cur} hasDays={data.days.length > 0} onApplied={reload} />
+        </>
       ) : data.days.length === 0 ? (
         <>
           <TemplateCard studentId={studentId} week={cur} hasDays={false} onApplied={reload} />
