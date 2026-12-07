@@ -29,6 +29,15 @@ export default function CoachOverview() {
               {s.flags.map((f) => <li key={f} className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand">{f}</li>)}
             </ul>
           )}
+          {s.sets && (() => {
+            const pct = Math.round((s.sets.done / s.sets.planned) * 100);
+            return (
+              <div className="mt-3">
+                <div className="flex justify-between text-xs"><span className="text-muted">本週組數</span><b className={pct >= 100 ? "text-ok" : ""}>{s.sets.done} / {s.sets.planned} 組{pct >= 100 ? " ✓" : ""}</b></div>
+                <div className="mt-1 h-2 overflow-hidden rounded-full bg-line"><div className={`h-full rounded-full ${pct >= 100 ? "bg-ok" : "bg-brand"}`} style={{ width: `${Math.min(100, pct)}%` }} /></div>
+              </div>
+            );
+          })()}
           <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
             <Stat label="本週完成" value={s.week ? `${s.week.done} / ${s.week.total} 天` : "－"} sub={s.week && s.week.skipped ? `${s.week.skipped} 天沒練` : undefined} />
             <Stat label="上次記錄" value={s.daysSinceLast === null ? "沒有" : s.daysSinceLast === 0 ? "今天" : `${s.daysSinceLast} 天前`} />

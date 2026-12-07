@@ -6,7 +6,7 @@ import type { Database } from "@/lib/types";
 
 export interface InboxItem {
   key: string;
-  kind: "video" | "rpe" | "question" | "adjustment" | "stall" | "competition" | "feeling" | "plan";
+  kind: "video" | "rpe" | "question" | "adjustment" | "stall" | "competition" | "feeling" | "plan" | "pr";
   studentId: string;
   text: string;
   /** 事件時間（ISO），用來排序與顯示「多久前」 */
@@ -27,6 +27,10 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
   for (const s of db.students.filter((x) => x.coachId === coachId && x.active)) {
     const data = `/coach?studentId=${s.id}`;
     const plan = `/coach/plan?studentId=${s.id}`;
+    for (const p of db.prs ?? []) {
+      if (p.studentId !== s.id || p.at.slice(0, 10) < since) continue;
+      items.push({ key: `pr:${p.id}`, kind: "pr", studentId: s.id, at: p.at, href: data, text: `🏆 ${s.name} 新紀錄：${p.exercise} ${p.kg} kg × ${p.reps}（之前 ${p.prevKg}）` });
+    }
     for (const v of db.videos) {
       if (v.studentId !== s.id || v.uploadedBy !== "student" || v.status !== "ready" || v.createdAt.slice(0, 10) < since) continue;
       items.push({ key: `video:${v.id}`, kind: "video", studentId: s.id, at: v.createdAt, href: data, text: `🎥 ${s.name} 上傳 ${v.exercise}（${programLabel(db, s.id, v.date)}）` });

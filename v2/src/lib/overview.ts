@@ -8,6 +8,8 @@ export interface StudentOverview {
   name: string;
   /** 目前這週（該做的那天所在週）：排了幾天、完成幾天、標沒練幾天 */
   week: { total: number; done: number; skipped: number } | null;
+  /** 這週排的組數與已做的正式組數（每個動作最多算到排的組數） */
+  sets: { planned: number; done: number } | null;
   cycle: { name: string; weekNo: number; weeks: number } | null;
   /** 最近一次記錄是幾天前；從來沒記過是 null */
   daysSinceLast: number | null;
@@ -40,6 +42,8 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
     const weekRx = db.prescriptions.filter((p) => weekDayIds.has(p.dayId));
     const rxById = new Map(weekRx.map((p) => [p.id, p]));
     const weekSets = db.sets.filter((x) => rxById.has(x.prescriptionId));
+    const setsPlanned = weekRx.reduce((a, p) => a + p.sets, 0);
+    const setsDone = weekRx.reduce((a, p) => a + Math.min(p.sets, weekSets.filter((x) => x.prescriptionId === p.id && x.isWorking).length), 0);
     const rpeDiffs = weekSets.filter((x) => x.isWorking && (rxById.get(x.prescriptionId)?.effort ?? "rpe") === "rpe")
       .map((x) => x.rpe - (rxById.get(x.prescriptionId)?.targetRpe ?? x.rpe));
     const rpeOver = rpeDiffs.length >= 3 ? Math.round((rpeDiffs.reduce((a, b) => a + b, 0) / rpeDiffs.length) * 10) / 10 : null;
@@ -56,7 +60,7 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
     if (rpeOver !== null && rpeOver >= RPE_OVER) flags.push(`RPE 平均比目標高 ${rpeOver}`);
 
     return {
-      id: s.id, name: s.name, week,
+      id: s.id, name: s.name, week, sets: setsPlanned ? { planned: setsPlanned, done: setsDone } : null,
       cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
       daysSinceLast, openAdjustments, rpeOver,
       substituteSets: weekSets.filter((x) => x.substitute).length,

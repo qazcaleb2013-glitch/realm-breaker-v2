@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { mutateDb, newId } from "@/lib/db";
 import { fail, jsonBody, num, str } from "@/lib/http";
 import { syncAdjustments } from "@/lib/service";
+import { trainingPr, type PrEvent } from "@/lib/pr";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
 
 /** 依這個動作的強度指標（RPE／RIR／MRS）檢查並取出要記的值。 */
@@ -32,6 +33,16 @@ function readLoadReps(body: Record<string, unknown> | null): { error: string } |
   return { loadKg, reps };
 }
 
+/** 有新紀錄就存起來（同一組只存一次；改小了就撤掉）。 */
+function recordPr(db: Parameters<typeof trainingPr>[0], set: SetLog, rx: Prescription): PrEvent | null {
+  const hit = trainingPr(db, set, rx);
+  db.prs = (db.prs ?? []).filter((p) => p.setId !== set.id);
+  if (!hit) return null;
+  const ev: PrEvent = { id: newId("pr"), at: new Date().toISOString(), ...hit };
+  db.prs.push(ev);
+  return ev;
+}
+
 export async function POST(req: Request) {
   const gate = await requireRole("student");
   if (gate.error) return gate.error;
@@ -44,7 +55,7 @@ export async function POST(req: Request) {
   // 手機端離線補送時，同一組可能送兩次：用 clientId 去重
   const clientId = str(body?.clientId, 64);
 
-  const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[] } | null => {
+  const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null } | null => {
     const rx = db.prescriptions.find((p) => p.id === prescriptionId && p.studentId === sid);
     if (!rx) return null;
     if (clientId) {
@@ -65,7 +76,7 @@ export async function POST(req: Request) {
       ...(clientId ? { clientId } : {}),
     };
     db.sets.push(set);
-    return { set, adjustments: syncAdjustments(db, rx) };
+    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
   });
   if (!result) return fail("找不到這個動作", 404);
   if ("error" in result) return fail(result.error);
@@ -82,7 +93,7 @@ export async function PATCH(req: Request) {
   const lr = readLoadReps(body);
   if ("error" in lr) return fail(lr.error);
 
-  const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[] } | null => {
+  const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null } | null => {
     const set = db.sets.find((s) => s.id === id && s.studentId === sid);
     const rx = set && db.prescriptions.find((p) => p.id === set.prescriptionId);
     if (!set || !rx) return null;
@@ -91,7 +102,7 @@ export async function PATCH(req: Request) {
     set.loadKg = lr.loadKg; set.reps = lr.reps;
     set.rpe = eff.rpe; set.rir = eff.rir; set.mrs = eff.mrs;
     if (set.isWorking && typeof body?.isTest === "boolean") set.isTest = body.isTest;
-    return { set, adjustments: syncAdjustments(db, rx) };
+    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
   });
   if (!result) return fail("找不到這一組", 404);
   if ("error" in result) return fail(result.error);
@@ -107,6 +118,7 @@ export async function DELETE(req: Request) {
     const set = db.sets.find((s) => s.id === id && s.studentId === sid);
     if (!set) return null;
     db.sets = db.sets.filter((s) => s.id !== id);
+    db.prs = (db.prs ?? []).filter((p) => p.setId !== id);
     const rx = db.prescriptions.find((p) => p.id === set.prescriptionId);
     return { adjustments: rx ? syncAdjustments(db, rx) : [] };
   });

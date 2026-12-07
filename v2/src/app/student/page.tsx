@@ -1,5 +1,8 @@
 "use client";
 
+import { PrCelebrate } from "@/components/pr-celebrate";
+import type { PrEvent } from "@/lib/pr";
+
 import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
@@ -381,6 +384,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
     setBusy(false);
   };
 
+  const [pr, setPr] = useState<PrEvent | null>(null);
   async function add() {
     setBusy(true); setError("");
     const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, ...(subName ? { substitute: subName } : {}) };
@@ -392,7 +396,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   async function send(raw: Record<string, unknown> & { prescriptionId: string; loadKg: number; reps: number }) {
     const body = { ...raw, clientId: newClientId() };
     try {
-      await api("/api/student/sets", { body });
+      const r = await api<{ pr?: PrEvent | null }>("/api/student/sets", { body });
+      if (r.pr) setPr(r.pr);
       if (raw.isWorking !== false) onLogged(rx.isMain);
       await reload();
     } catch (e) {
@@ -410,6 +415,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
 
   return (
     <Card className={`border-l-4 ${rx.isMain ? "border-l-brand" : "border-l-line"}`}>
+      {pr && <PrCelebrate pr={pr} onClose={() => setPr(null)} />}
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{subName || rx.exercise}</h2>
         {unlimited

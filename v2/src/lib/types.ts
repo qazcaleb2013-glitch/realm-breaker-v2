@@ -210,6 +210,8 @@ export interface Database {
   /** 比賽日期（學員自己輸入，教練也能改）。 */
   competitions?: Competition[];
   /** 教練在待辦清單按「處理完」的項目（key） */
+  /** 訓練中新紀錄（慶祝＋教練收件匣） */
+  prs?: import("@/lib/pr").PrEvent[];
   inboxDone?: { coachId: string; key: string; at: string }[];
 }
 
