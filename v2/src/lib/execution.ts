@@ -1,0 +1,50 @@
+import { dayStatus, sortedDays } from "@/lib/program";
+import type { Database } from "@/lib/types";
+
+export interface ExecSet { setNo: number; kg: number; reps: number; rpe: number; rir: number | null; mrs: boolean | null; working: boolean; test: boolean; substitute: string | null; note: string; at: string }
+export interface ExecItem {
+  id: string; exercise: string; isMain: boolean;
+  /** 課表上排的（白話） */
+  planned: { sets: number; reps: number; effort: string; targetRpe: number; targetRir: number | null; loadMin: number; loadMax: number; note: string };
+  done: number;
+  sets: ExecSet[];
+  videos: { id: string; label: string }[];
+  /** 學員對這個動作提出的調整（待回覆數） */
+  openAdjustments: number;
+}
+export interface ExecDay {
+  id: string; date: string; title: string; weekNo: number;
+  status: "todo" | "done" | "skipped"; doneOn: string | null;
+  feeling: number | null; sessionRpe: number | null; sessionMinutes: number | null;
+  studentNote: string;
+  setsPlanned: number; setsDone: number;
+  items: ExecItem[];
+}
+
+/** 教練看某位學員每一天的課表執行情況：排了什麼、實際做了什麼。最新的在前面。 */
+export function studentExecution(db: Database, studentId: string): ExecDay[] {
+  return sortedDays(db, studentId).map((day): ExecDay => {
+    const { status, doneOn } = dayStatus(db, day);
+    const rxs = db.prescriptions.filter((p) => p.dayId === day.id).sort((a, b) => a.order - b.order);
+    const items = rxs.map((p): ExecItem => {
+      const sets = db.sets.filter((s) => s.prescriptionId === p.id).sort((a, b) => a.at.localeCompare(b.at))
+        .map((s): ExecSet => ({ setNo: s.setNo, kg: s.loadKg, reps: s.reps, rpe: s.rpe, rir: s.rir ?? null, mrs: s.mrs ?? null, working: s.isWorking, test: s.isTest === true, substitute: s.substitute ?? null, note: s.note, at: s.at }));
+      return {
+        id: p.id, exercise: p.exercise, isMain: p.isMain,
+        planned: { sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe, targetRir: p.targetRir ?? null, loadMin: p.loadMinKg, loadMax: p.loadMaxKg, note: p.note },
+        done: sets.filter((s) => s.working).length,
+        sets,
+        videos: db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, label: v.note || v.exercise })),
+        openAdjustments: db.adjustments.filter((a) => a.prescriptionId === p.id && a.status !== "accepted" && !a.coachReply).length,
+      };
+    });
+    return {
+      id: day.id, date: day.date, title: day.title, weekNo: day.weekNo, status, doneOn,
+      feeling: day.feeling ?? null, sessionRpe: day.sessionRpe ?? null, sessionMinutes: day.sessionMinutes ?? null,
+      studentNote: day.studentNote ?? "",
+      setsPlanned: items.reduce((a, i) => a + i.planned.sets, 0),
+      setsDone: items.reduce((a, i) => a + Math.min(i.planned.sets, i.done), 0),
+      items,
+    };
+  }).reverse();
+}
