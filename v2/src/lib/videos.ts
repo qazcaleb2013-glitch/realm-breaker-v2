@@ -1,6 +1,12 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { Database, Video } from "@/lib/types";
+import { findDef, libraryFor } from "@/lib/exercise-library";
+import type { Database, Prescription, Video } from "@/lib/types";
+
+/** 學員只需要錄深蹲／臥推／硬舉類主項的影片；輔助項不收（學員傳到教練的社群）。 */
+export function videoAllowedFor(db: Database, studentId: string, rx: Pick<Prescription, "isMain" | "exercise">): boolean {
+  return rx.isMain && !!findDef(libraryFor(db, studentId), rx.exercise);
+}
 
 export const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
 const MEDIA_DIR = path.join(process.cwd(), "data", "media");

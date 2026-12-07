@@ -5,7 +5,7 @@ import { mutateDb, newId, readDb, storageMode } from "@/lib/db";
 import { isDateKey, todayTaipei } from "@/lib/dates";
 import { startResumableUpload } from "@/lib/google-drive";
 import { fail, jsonBody, str } from "@/lib/http";
-import { canAccessStudent, videoRejectReason } from "@/lib/videos";
+import { canAccessStudent, videoAllowedFor, videoRejectReason } from "@/lib/videos";
 import type { Video } from "@/lib/types";
 
 /**
@@ -26,11 +26,14 @@ export async function POST(req: Request) {
   const prescriptionId = str(body.prescriptionId, 100) || null;
   const info = await readDb((db) => {
     if (!canAccessStudent(db, user, studentId)) return null;
+    if (user.role === "student" && !prescriptionId) return null;
     if (!prescriptionId) return { exercise: str(body.exercise, 60), date: isDateKey(body.date) ? body.date : todayTaipei() };
     const rx = db.prescriptions.find((p) => p.id === prescriptionId && p.studentId === studentId);
     const day = rx && db.days.find((d) => d.id === rx.dayId);
+    if (rx && user.role === "student" && !videoAllowedFor(db, studentId, rx)) return "輔助項不用上傳影片，請傳到教練的社群" as const;
     return rx && day ? { exercise: rx.exercise, date: day.date } : null;
   });
+  if (typeof info === "string") return fail(info);
   if (!info) return fail("找不到這位學員或這個動作", 404);
   if (!info.exercise) return fail("請填動作名稱");
 

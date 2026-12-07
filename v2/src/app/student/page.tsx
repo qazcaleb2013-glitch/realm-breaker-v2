@@ -35,7 +35,7 @@ interface DayData {
 }
 
 interface VideoRef { id: string; label: string; note: string }
-interface RxVideos { here: VideoRef[]; last: VideoRef | null }
+interface RxVideos { here: VideoRef[]; last: VideoRef | null; canUpload?: boolean }
 
 const STATUS_MARK: Record<DayStatus, string> = { done: "✓", skipped: "－", todo: "" };
 
@@ -477,7 +477,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       <div className="mt-3 border-t border-line pt-3">
         {videos.last && <VideoToggle id={videos.last.id} label={`▶ 上一次訓練影片（${videos.last.label}）`} />}
         {videos.here.map((v, i) => <VideoToggle key={v.id} id={v.id} label={`▶ 這堂的影片 ${i + 1}${v.note ? `：${v.note}` : ""}`} />)}
-        <VideoUploader prescriptionId={rx.id} onDone={reload} label="上傳這個動作的影片" />
+        {videos.canUpload && <VideoUploader prescriptionId={rx.id} onDone={reload} label="上傳這個動作的影片" />}
       </div>
     </Card>
   );

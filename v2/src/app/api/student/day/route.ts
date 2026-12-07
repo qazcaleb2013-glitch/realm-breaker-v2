@@ -5,7 +5,7 @@ import { readDb } from "@/lib/db";
 import { fail } from "@/lib/http";
 import { lastTimeFor } from "@/lib/last-time";
 import { adjacentWeekDay, currentDay, dayNoOf, dayStatus, programLabel, sameWeekDays } from "@/lib/program";
-import { lastVideoFor } from "@/lib/videos";
+import { lastVideoFor, videoAllowedFor } from "@/lib/videos";
 
 /**
  * 學員的課：以「天（D1、D2…）」為單位，不給日期。
@@ -50,7 +50,7 @@ export async function GET(req: Request) {
       videos: Object.fromEntries(prescriptions.map((p) => {
         const here = db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, label: programLabel(db, sid, v.date), note: v.note }));
         const last = lastVideoFor(db, sid, p.exercise, day.date);
-        return [p.id, { here, last: last ? { id: last.id, label: programLabel(db, sid, last.date), note: last.note } : null }];
+        return [p.id, { here, last: last ? { id: last.id, label: programLabel(db, sid, last.date), note: last.note } : null, canUpload: videoAllowedFor(db, sid, p) }];
       })),
     };
   });
