@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
-import { requireRole } from "@/lib/auth";
+import { requireRole, secret } from "@/lib/auth";
+import { sealText } from "@/lib/secret-box";
 import { mutateDb, readDb } from "@/lib/db";
 import { fail, jsonBody, str } from "@/lib/http";
 import { sampleDays, stableId } from "@/lib/seed";
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     if (db.users.some((u) => u.email === email)) return null;
     const id = stableId("stu", email);
     db.students.push({ id, coachId: gate.user.profileId, name, active: true, coachNote: "", targetWeightKg: null });
-    db.users.push({ id: stableId("user", email), email, passwordHash: hash, name, role: "student", profileId: id });
+    db.users.push({ id: stableId("user", email), email, passwordHash: hash, passwordEnc: sealText(password, secret()), name, role: "student", profileId: id });
     // 預設課表：本週的示範課（週一、三、五），學員登入就能看到怎麼記錄；教練可再修改
     applyPlan(db, id, weekStart(todayTaipei()), sampleDays(weekStart(todayTaipei())), 1);
     return { id, name, email };

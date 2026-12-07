@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { api } from "@/lib/client";
+import { ChangePassword } from "@/components/password-panels";
 
 const NAV = [
   { href: "/student", label: "課表" },
@@ -36,6 +37,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
           {hero && <p className="text-[11px] tracking-[0.25em] text-muted">REALM BREAKER</p>}
         </div>
       </header>
+      <div className="mb-2 px-4 text-center"><ChangePassword /></div>
       <main className="px-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-20 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ul className="mx-auto flex max-w-md gap-1 rounded-full border border-line bg-white/95 p-1.5 shadow-[0_8px_24px_rgba(20,20,20,.14)] backdrop-blur">

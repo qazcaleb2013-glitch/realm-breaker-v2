@@ -10,6 +10,8 @@ export interface User {
   role: Role;
   /** student 帳號指向 students.id；coach 帳號指向 coaches.id */
   profileId: string;
+  /** 學員密碼的加密備份（AES-GCM），只有教練端能看；沒有就是還沒記錄過。 */
+  passwordEnc?: string;
 }
 
 export interface Coach {

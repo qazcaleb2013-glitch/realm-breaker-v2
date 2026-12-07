@@ -71,6 +71,7 @@ export function ensureAccounts(db: Database, opts: { syncPasswords?: boolean } =
   const sync = (email: string, password: string) => {
     const user = db.users.find((u) => u.email === email);
     if (!user || !opts.syncPasswords || !password) return;
+    if (user.role === "student" && user.passwordEnc) return; // 學員自己改過密碼，不要被環境變數蓋回去
     if (!bcrypt.compareSync(password, user.passwordHash)) {
       user.passwordHash = bcrypt.hashSync(password, 10);
       changed = true;

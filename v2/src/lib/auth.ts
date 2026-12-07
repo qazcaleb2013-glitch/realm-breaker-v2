@@ -7,7 +7,7 @@ import type { Role, User } from "@/lib/types";
 const COOKIE = "sl2_session";
 const MAX_AGE = 60 * 60 * 24 * 14;
 
-function secret(): string {
+export function secret(): string {
   const value = process.env.SESSION_SECRET;
   if (value) return value;
   if (process.env.NODE_ENV === "production") {
