@@ -10,6 +10,7 @@ import { CycleSheetView } from "@/components/cycle-sheet";
 import { RecordsPanel } from "@/components/records-panel";
 import { WeightTrend } from "@/components/weight-trend";
 import { InsightsPanel } from "@/components/insights-panel";
+import { SubstitutionsPanel } from "@/components/substitutions-panel";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { daysUntilPurge } from "@/lib/video-retention";
 
@@ -42,6 +43,7 @@ export default function CoachHome() {
             <>
               <Note key={`n-${id}`} studentId={id} initial={student.coachNote} initialTarget={student.targetWeightKg} onSaved={reload} />
               <InsightsPanel key={`i-${id}`} studentId={id} />
+              <SubstitutionsPanel key={`sub-${id}`} studentId={id} />
               <ReadinessView key={`r-${id}`} studentId={id} />
             </>
           )}

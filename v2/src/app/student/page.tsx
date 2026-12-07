@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, kg, useRemote } from "@/lib/client";
 import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
+import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
 import { backoffKg } from "@/lib/progression";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
@@ -44,6 +45,17 @@ export default function StudentToday() {
     dayId ?? "current",
   );
 
+  // 弱網路時先存在手機的組：進頁面、恢復連線、每 20 秒自動補送
+  useEffect(() => {
+    const run = () => { void flushPendingSets().then((n) => { if (n > 0) reload(); }); };
+    run();
+    window.addEventListener("online", run);
+    const t = setInterval(run, 20000);
+    return () => { window.removeEventListener("online", run); clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [restEnd, setRestEnd] = useState<number | null>(null);
+
   if (!data) return <p className="py-10 text-center text-muted">{error || "讀取中…"}</p>;
   const day = data.day;
 
@@ -75,12 +87,71 @@ export default function StudentToday() {
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
               lastTime={data.lastTime?.[rx.id] ?? null}
               substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
+              onLogged={() => setRestEnd(restEndIn(readRestSecs()))}
               reload={reload} />
           ))}
           <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
           <DayStatusButtons key={`st-${day.id}`} dayId={day.id} status={data.status?.status ?? "todo"} onDone={(next) => { if (next) setDayId(null); void reload(); }} />
         </>
       )}
+      <RestTimer end={restEnd} onChange={setRestEnd} />
+    </div>
+  );
+}
+
+const REST_KEY = "sl2_rest_secs";
+const REST_PRESETS = [60, 90, 120, 180, 240, 300];
+/** 上次選的休息秒數（沒有就 2 分鐘）。 */
+function readRestSecs(): number {
+  try {
+    const n = Number(window.localStorage.getItem(REST_KEY));
+    return REST_PRESETS.includes(n) ? n : 120;
+  } catch { return 120; }
+}
+const restEndIn = (secs: number) => Date.now() + secs * 1000;
+const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+
+/** 記完一組後自動開始的休息倒數。浮在底部導覽列上面；時間到會震動。 */
+function RestTimer({ end, onChange }: { end: number | null; onChange: (end: number | null) => void }) {
+  const [now, setNow] = useState(0);
+  const fired = useRef<number | null>(null);
+  useEffect(() => {
+    if (end === null) return;
+    const tick = () => {
+      const t = Date.now();
+      setNow(t);
+      if (t >= end && fired.current !== end) {
+        fired.current = end;
+        try { navigator.vibrate?.([300, 150, 300]); } catch { /* 不支援震動就算了 */ }
+      }
+    };
+    tick();
+    const id = setInterval(tick, 250);
+    return () => clearInterval(id);
+  }, [end]);
+  if (end === null) return null;
+  const left = Math.max(0, Math.ceil((end - now) / 1000));
+  const finished = now >= end;
+  const restart = (secs: number) => {
+    try { window.localStorage.setItem(REST_KEY, String(secs)); } catch { /* 略過 */ }
+    onChange(restEndIn(secs));
+  };
+  return (
+    <div className="fixed inset-x-0 bottom-[calc(3rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
+      <div className={`rounded-xl border px-3 py-2 shadow-lg ${finished ? "border-ok bg-green-50" : "border-line bg-card"}`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className={`text-lg font-bold tabular-nums ${finished ? "text-ok" : "text-brand"}`}>{finished ? "休息結束，開始下一組" : `休息 ${mmss(left)}`}</span>
+          <span className="flex gap-3 text-sm">
+            {!finished && <button type="button" onClick={() => onChange(end + 30000)} className="text-muted hover:text-brand">＋30 秒</button>}
+            <button type="button" onClick={() => onChange(null)} className="text-muted hover:text-brand">關閉</button>
+          </span>
+        </div>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {REST_PRESETS.map((p) => (
+            <button key={p} type="button" onClick={() => restart(p)} className="rounded-full border border-line bg-white px-2.5 py-0.5 text-xs text-muted hover:border-brand hover:text-brand">{mmss(p)}</button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -144,7 +215,52 @@ function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: Da
   );
 }
 
-function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; substitution: { exercise: string } | null; reload: () => void }) {
+/** 修改已記錄的一組：重量、次數、強度（依這個動作用 RPE／RIR／MRS）。 */
+function SetEditRow({ s, effort, onCancel, onSaved }: { s: SetLog; effort: "rpe" | "rir" | "mrs"; onCancel: () => void; onSaved: () => Promise<void> }) {
+  const [load, setLoad] = useState(String(s.loadKg));
+  const [reps, setReps] = useState(String(s.reps));
+  const [rpe, setRpe] = useState(String(s.rpe));
+  const [rir, setRir] = useState(String(s.rir ?? 10 - s.rpe));
+  const [mrs, setMrs] = useState<boolean>(s.mrs ?? true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true); setError("");
+    const base = { id: s.id, loadKg: Number(load), reps: Number(reps) };
+    const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
+    try { await api("/api/student/sets", { method: "PATCH", body }); await onSaved(); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    setBusy(false);
+  }
+  return (
+    <div className="rounded-lg bg-bg p-2">
+      <p className="mb-1 text-xs text-muted">修改第 {s.setNo} 組</p>
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="重量 kg"><input className={inputCls} inputMode="decimal" value={load} onChange={(e) => setLoad(e.target.value)} /></Field>
+        <Field label="次數"><input className={inputCls} inputMode="numeric" value={reps} onChange={(e) => setReps(e.target.value)} /></Field>
+        {effort === "rpe" && <Field label="RPE"><input className={inputCls} inputMode="decimal" value={rpe} onChange={(e) => setRpe(e.target.value)} /></Field>}
+        {effort === "rir" && <Field label="RIR"><input className={inputCls} inputMode="numeric" value={rir} onChange={(e) => setRir(e.target.value)} /></Field>}
+        {effort === "mrs" && (
+          <Field label="技術力竭？">
+            <div className="flex gap-1">
+              {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
+                <button key={l} type="button" onClick={() => setMrs(v)}
+                  className={`flex-1 rounded-lg border px-2 py-2 text-sm ${mrs === v ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>{l}</button>
+              ))}
+            </div>
+          </Field>
+        )}
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <button type="button" onClick={save} disabled={busy} className="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "儲存中…" : "儲存"}</button>
+        <button type="button" onClick={onCancel} className="rounded-lg border border-line px-3 py-1.5 text-sm">取消</button>
+        {error && <span className="text-xs text-brand">{error}</span>}
+      </div>
+    </div>
+  );
+}
+
+function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; substitution: { exercise: string } | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
   const last = sets[sets.length - 1];
@@ -170,6 +286,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, r
   const [test, setTest] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  // 還沒送出的組（弱網路時先存在手機，連線後自動補送）
+  const pending = usePendingSets().filter((p) => p.body.prescriptionId === rx.id);
   // 替代動作：沒器材時改做別的動作；設了之後記下的組都標註替代動作名稱
   const subName = substitution?.exercise ?? "";
   const [subEditing, setSubEditing] = useState(false);
@@ -212,8 +331,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, r
       ...(subName ? { substitute: subName } : {}),
     };
     const body = effort === "rir" ? { ...base, rir: prev?.rir ?? Number(rir) } : effort === "mrs" ? { ...base, mrs: prev?.mrs ?? true } : { ...base, rpe: backoff ? Number(rx.backoffRpe ?? rx.targetRpe) : prev?.rpe ?? Number(rpe) };
-    try { await api("/api/student/sets", { body }); await reload(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    await send(body);
     setBusy(false);
   };
 
@@ -221,11 +339,23 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, r
     setBusy(true); setError("");
     const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, isTest: working && test, ...(subName ? { substitute: subName } : {}) };
     const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
+    await send(body);
+    setBusy(false);
+  }
+  /** 送出一組。網路不通就先存在手機，連線後自動補送（伺服器用 clientId 去重）。 */
+  async function send(raw: Record<string, unknown> & { prescriptionId: string; loadKg: number; reps: number }) {
+    const body = { ...raw, clientId: newClientId() };
     try {
       await api("/api/student/sets", { body });
+      if (raw.isWorking !== false) onLogged(rx.isMain);
       await reload();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
-    setBusy(false);
+    } catch (e) {
+      if (isNetworkError(e)) {
+        enqueueSet(body);
+        setError("目前連不上網路，這一組先存在手機，連線後會自動補送。");
+        if (raw.isWorking !== false) onLogged(rx.isMain);
+      } else setError(e instanceof ApiError ? e.message : "儲存失敗");
+    }
   }
   async function remove(id: string) {
     await api(`/api/student/sets?id=${id}`, { method: "DELETE" });
@@ -273,15 +403,31 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, r
         </div>
       )}
 
-      {sets.length > 0 && (
+      {(sets.length > 0 || pending.length > 0) && (
         <ol className="mt-3 divide-y divide-line text-sm">
           {sets.map((s) => (
-            <li key={s.id} className="flex items-center justify-between py-1.5">
+            editingId === s.id ? (
+              <li key={s.id} className="py-2">
+                <SetEditRow s={s} effort={effort} onCancel={() => setEditingId(null)} onSaved={async () => { setEditingId(null); await reload(); }} />
+              </li>
+            ) : (
+              <li key={s.id} className="flex items-center justify-between py-1.5">
+                <span>
+                  {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}{s.isTest && <em className="ml-1 text-brand">測試</em>}{s.substitute && <em className="ml-1 text-brand">替代：{s.substitute}</em>}
+                  {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+                </span>
+                <span className="flex shrink-0 gap-3">
+                  <button onClick={() => setEditingId(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`修改第 ${s.setNo} 組`}>修改</button>
+                  <button onClick={() => remove(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
+                </span>
+              </li>
+            )
+          ))}
+          {pending.map((p) => (
+            <li key={p.clientId} className="flex items-center justify-between py-1.5 text-muted">
               <span>
-                {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}{s.isTest && <em className="ml-1 text-brand">測試</em>}{s.substitute && <em className="ml-1 text-brand">替代：{s.substitute}</em>}
-                {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+                {kg(p.body.loadKg)} kg × {p.body.reps}<em className="ml-1 text-brand">待上傳（存在手機）</em>
               </span>
-              <button onClick={() => remove(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
             </li>
           ))}
         </ol>

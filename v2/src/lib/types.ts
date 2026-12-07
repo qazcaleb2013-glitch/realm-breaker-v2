@@ -129,6 +129,8 @@ export interface SetLog {
   isTest?: boolean;
   /** 學員沒有器材時改做的替代動作名稱；有值就不計入原動作的走勢與 PR。 */
   substitute?: string;
+  /** 手機端產生的唯一碼；離線補送時用來避免同一組重複記錄。 */
+  clientId?: string;
   /** 輔助項用 MRS 記錄時才有：有沒有做到技術力竭 */
   mrs?: boolean | null;
   note: string;

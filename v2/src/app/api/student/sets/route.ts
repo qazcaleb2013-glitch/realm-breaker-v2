@@ -3,7 +3,34 @@ import { requireRole } from "@/lib/auth";
 import { mutateDb, newId } from "@/lib/db";
 import { fail, jsonBody, num, str } from "@/lib/http";
 import { syncAdjustments } from "@/lib/service";
-import type { Adjustment, SetLog } from "@/lib/types";
+import type { Adjustment, Prescription, SetLog } from "@/lib/types";
+
+/** 依這個動作的強度指標（RPE／RIR／MRS）檢查並取出要記的值。 */
+function readEffort(rx: Prescription, body: Record<string, unknown> | null): { error: string } | { rpe: number; rir: number | null; mrs: boolean | null } {
+  const effort = rx.effort ?? "rpe";
+  if (effort === "rir") {
+    const v = num(body?.rir);
+    if (v === null || !Number.isInteger(v) || v < 0 || v > 10) return { error: "RIR 需是 0–10 的整數" };
+    return { rpe: 10 - v, rir: v, mrs: null };
+  }
+  if (effort === "mrs") {
+    if (typeof body?.mrs !== "boolean") return { error: "請選有沒有做到技術力竭" };
+    return { rpe: body.mrs ? 10 : 0, rir: null, mrs: body.mrs };
+  }
+  const v = num(body?.rpe);
+  if (v === null) return { error: "請填 RPE" };
+  if (v < 1 || v > 10 || (v * 2) % 1 !== 0) return { error: "RPE 需在 1–10，以 0.5 為單位" };
+  return { rpe: v, rir: null, mrs: null };
+}
+
+function readLoadReps(body: Record<string, unknown> | null): { error: string } | { loadKg: number; reps: number } {
+  const loadKg = num(body?.loadKg);
+  const reps = num(body?.reps);
+  if (loadKg === null || reps === null) return { error: "請填重量與次數" };
+  if (loadKg < 0 || loadKg > 700) return { error: "重量需在 0–700 kg" };
+  if (!Number.isInteger(reps) || reps < 1 || reps > 100) return { error: "次數需是 1–100 的整數" };
+  return { loadKg, reps };
+}
 
 export async function POST(req: Request) {
   const gate = await requireRole("student");
@@ -11,44 +38,62 @@ export async function POST(req: Request) {
   const sid = gate.user.profileId;
   const body = await jsonBody(req);
   const prescriptionId = str(body?.prescriptionId, 100);
-  const loadKg = num(body?.loadKg);
-  const reps = num(body?.reps);
-  if (!prescriptionId || loadKg === null || reps === null) return fail("請填重量與次數");
-  if (loadKg < 0 || loadKg > 700) return fail("重量需在 0–700 kg");
-  if (!Number.isInteger(reps) || reps < 1 || reps > 100) return fail("次數需是 1–100 的整數");
+  if (!prescriptionId) return fail("請填重量與次數");
+  const lr = readLoadReps(body);
+  if ("error" in lr) return fail(lr.error);
+  // 手機端離線補送時，同一組可能送兩次：用 clientId 去重
+  const clientId = str(body?.clientId, 64);
 
   const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[] } | null => {
     const rx = db.prescriptions.find((p) => p.id === prescriptionId && p.studentId === sid);
     if (!rx) return null;
-    // 依這個動作的強度指標決定要記什麼：RPE／RIR／MRS
-    const effort = rx.effort ?? "rpe";
-    let rpe: number, rir: number | null = null, mrs: boolean | null = null;
-    if (effort === "rir") {
-      const v = num(body?.rir);
-      if (v === null || !Number.isInteger(v) || v < 0 || v > 10) return { error: "RIR 需是 0–10 的整數" };
-      rir = v; rpe = 10 - v;
-    } else if (effort === "mrs") {
-      if (typeof body?.mrs !== "boolean") return { error: "請選有沒有做到技術力竭" };
-      mrs = body.mrs; rpe = mrs ? 10 : 0;
-    } else {
-      const v = num(body?.rpe);
-      if (v === null) return { error: "請填 RPE" };
-      if (v < 1 || v > 10 || (v * 2) % 1 !== 0) return { error: "RPE 需在 1–10，以 0.5 為單位" };
-      rpe = v;
+    if (clientId) {
+      const dup = db.sets.find((s) => s.studentId === sid && s.clientId === clientId);
+      if (dup) return { set: dup, adjustments: [] };
     }
+    const eff = readEffort(rx, body);
+    if ("error" in eff) return eff;
     const mine = db.sets.filter((s) => s.prescriptionId === rx.id);
     const set: SetLog = {
       id: newId("set"), prescriptionId: rx.id, studentId: sid,
       setNo: mine.length ? Math.max(...mine.map((s) => s.setNo)) + 1 : 1,
-      isWorking: body?.isWorking !== false, isTest: body?.isTest === true, loadKg, reps, rpe, rir, mrs, note: str(body?.note, 500),
+      isWorking: body?.isWorking !== false, isTest: body?.isTest === true, loadKg: lr.loadKg, reps: lr.reps,
+      rpe: eff.rpe, rir: eff.rir, mrs: eff.mrs, note: str(body?.note, 500),
       at: new Date().toISOString(),
       // 替代動作：記下實際做的動作名稱（之後就算替代設定被取消，這組紀錄仍保留）
       ...(str(body?.substitute, 40) ? { substitute: str(body?.substitute, 40) } : {}),
+      ...(clientId ? { clientId } : {}),
     };
     db.sets.push(set);
     return { set, adjustments: syncAdjustments(db, rx) };
   });
   if (!result) return fail("找不到這個動作", 404);
+  if ("error" in result) return fail(result.error);
+  return NextResponse.json(result);
+}
+
+/** 修改已記錄的一組（重量、次數、強度、是否測試組）。熱身／正式、替代動作名稱不變。 */
+export async function PATCH(req: Request) {
+  const gate = await requireRole("student");
+  if (gate.error) return gate.error;
+  const sid = gate.user.profileId;
+  const body = await jsonBody(req);
+  const id = str(body?.id, 100);
+  const lr = readLoadReps(body);
+  if ("error" in lr) return fail(lr.error);
+
+  const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[] } | null => {
+    const set = db.sets.find((s) => s.id === id && s.studentId === sid);
+    const rx = set && db.prescriptions.find((p) => p.id === set.prescriptionId);
+    if (!set || !rx) return null;
+    const eff = readEffort(rx, body);
+    if ("error" in eff) return eff;
+    set.loadKg = lr.loadKg; set.reps = lr.reps;
+    set.rpe = eff.rpe; set.rir = eff.rir; set.mrs = eff.mrs;
+    if (set.isWorking && typeof body?.isTest === "boolean") set.isTest = body.isTest;
+    return { set, adjustments: syncAdjustments(db, rx) };
+  });
+  if (!result) return fail("找不到這一組", 404);
   if ("error" in result) return fail(result.error);
   return NextResponse.json(result);
 }
