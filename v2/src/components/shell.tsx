@@ -9,7 +9,6 @@ const NAV = {
   student: [
     { href: "/student", label: "課表" },
     { href: "/student/progress", label: "進度" },
-    { href: "/student/news", label: "新聞" },
   ],
   coach: [
     { href: "/coach", label: "學員" },
