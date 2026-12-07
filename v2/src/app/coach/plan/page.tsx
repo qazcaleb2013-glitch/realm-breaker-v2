@@ -21,7 +21,7 @@ const DEFAULT_PROG: Progression = { stepRangePct: { squat: [0, 2.5], bench: [0, 
 interface Hint { basis: "actual" | "plan"; baseKg: number; topKg: number | null; step: [number, number]; suggested: { min: number; max: number } }
 
 const blank = (): PlanItemInput => ({
-  exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, effort: "rir", targetRir: 2, loadMinKg: 0, loadMaxKg: 0,
+  exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, effort: "rpe", loadMinKg: 0, loadMaxKg: 0,
   plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "",
 });
 
