@@ -29,7 +29,7 @@ export function studentRecords(db: Database, studentId: string): ExerciseRecords
   const auto = new Map<string, Map<number, { kg: number; date: string }>>();
   for (const s of db.sets) {
     // 只有勾了「測試組」的正式組才計入最佳紀錄；訓練中的組不算
-    if (s.studentId !== studentId || !s.isWorking || s.isTest !== true || !(s.loadKg > 0) || !(s.reps >= 1)) continue;
+    if (s.studentId !== studentId || !s.isWorking || s.isTest !== true || !(s.loadKg > 0) || !(s.reps >= 1) || s.substitute) continue;
     const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
     if (!rx || !(rx.isMain || findDef(lib, rx.exercise))) continue;
     const per = auto.get(rx.exercise) ?? new Map<number, { kg: number; date: string }>();

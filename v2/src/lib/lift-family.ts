@@ -27,7 +27,8 @@ export function liftFamilyTrend(db: Database, studentId: string): FamilyTrend[] 
   const lib = libraryFor(db, studentId);
   const acc = new Map<Lift, Map<string, { kgs: number[]; conv: number; src: Set<string> }>>();
   for (const s of db.sets) {
-    if (s.studentId !== studentId || !s.isWorking || !(s.loadKg > 0)) continue;
+    // 替代動作的組不計入原動作的大項走勢
+    if (s.studentId !== studentId || !s.isWorking || !(s.loadKg > 0) || s.substitute) continue;
     const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
     const day = rx && db.days.find((d) => d.id === rx.dayId);
     if (!rx || !day) continue;

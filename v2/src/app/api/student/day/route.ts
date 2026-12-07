@@ -42,6 +42,8 @@ export async function GET(req: Request) {
       nextWeekDayId: adjacentWeekDay(db, sid, day.date, 1)?.id ?? null,
       sets: db.sets.filter((s) => ids.has(s.prescriptionId)).sort((a, b) => a.setNo - b.setNo),
       adjustments: db.adjustments.filter((a) => ids.has(a.prescriptionId)),
+      /** 學員自己設的替代動作（沒器材時用） */
+      substitutions: (db.substitutions ?? []).filter((x) => ids.has(x.prescriptionId) && x.studentId === sid),
       /** 每個動作「上一次」做的重量與次數（同動作、課表順序更前、有記錄的最近一天） */
       lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, lastTimeFor(db, sid, p.exercise, day.date)])),
       /** 每個動作：這堂已上傳的影片、上一次訓練的影片 */

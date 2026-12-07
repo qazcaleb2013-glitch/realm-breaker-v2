@@ -42,6 +42,8 @@ export async function POST(req: Request) {
       setNo: mine.length ? Math.max(...mine.map((s) => s.setNo)) + 1 : 1,
       isWorking: body?.isWorking !== false, isTest: body?.isTest === true, loadKg, reps, rpe, rir, mrs, note: str(body?.note, 500),
       at: new Date().toISOString(),
+      // 替代動作：記下實際做的動作名稱（之後就算替代設定被取消，這組紀錄仍保留）
+      ...(str(body?.substitute, 40) ? { substitute: str(body?.substitute, 40) } : {}),
     };
     db.sets.push(set);
     return { set, adjustments: syncAdjustments(db, rx) };

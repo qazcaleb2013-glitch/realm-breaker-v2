@@ -29,6 +29,7 @@ interface DayData {
   nextWeekDayId?: string | null;
   videos?: Record<string, RxVideos>;
   lastTime?: Record<string, { date: string; label: string; sets: PastSet[] } | null>;
+  substitutions?: { id: string; prescriptionId: string; exercise: string }[];
 }
 
 interface VideoRef { id: string; label: string; note: string }
@@ -73,6 +74,7 @@ export default function StudentToday() {
               adjustments={(data.adjustments ?? []).filter((a) => a.prescriptionId === rx.id)}
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
               lastTime={data.lastTime?.[rx.id] ?? null}
+              substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
               reload={reload} />
           ))}
           <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
@@ -142,7 +144,7 @@ function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: Da
   );
 }
 
-function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; reload: () => void }) {
+function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; substitution: { exercise: string } | null; reload: () => void }) {
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
   const last = sets[sets.length - 1];
@@ -168,6 +170,30 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
   const [test, setTest] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // 替代動作：沒器材時改做別的動作；設了之後記下的組都標註替代動作名稱
+  const subName = substitution?.exercise ?? "";
+  const [subEditing, setSubEditing] = useState(false);
+  const [subDraft, setSubDraft] = useState(subName);
+  const saveSubstitute = async () => {
+    const name = subDraft.trim();
+    if (!name) return void setError("請輸入替代動作名稱");
+    setBusy(true); setError("");
+    try {
+      await api("/api/student/substitute", { method: "PUT", body: { prescriptionId: rx.id, exercise: name } });
+      setSubEditing(false);
+      await reload();
+    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    setBusy(false);
+  };
+  const clearSubstitute = async () => {
+    setBusy(true); setError("");
+    try {
+      await api(`/api/student/substitute?prescriptionId=${rx.id}`, { method: "DELETE" });
+      setSubEditing(false);
+      await reload();
+    } catch (e) { setError(e instanceof ApiError ? e.message : "取消失敗"); }
+    setBusy(false);
+  };
 
   const done = sets.filter((s) => s.isWorking).length;
   const need = rx.sets;
@@ -179,9 +205,12 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
     const backoff = isTop && workingSoFar.length >= 1;
     if (!prev && !(load && reps)) return void setError("先填重量與次數");
     setBusy(true); setError("");
-    const base = backoff
-      ? { prescriptionId: rx.id, loadKg: backoffSuggest ?? Number(load), reps: rx.reps, isWorking: true, isTest: false }
-      : { prescriptionId: rx.id, loadKg: prev?.loadKg ?? Number(load), reps: prev?.reps ?? Number(reps), isWorking: true, isTest: false };
+    const base = {
+      ...(backoff
+        ? { prescriptionId: rx.id, loadKg: backoffSuggest ?? Number(load), reps: rx.reps, isWorking: true, isTest: false }
+        : { prescriptionId: rx.id, loadKg: prev?.loadKg ?? Number(load), reps: prev?.reps ?? Number(reps), isWorking: true, isTest: false }),
+      ...(subName ? { substitute: subName } : {}),
+    };
     const body = effort === "rir" ? { ...base, rir: prev?.rir ?? Number(rir) } : effort === "mrs" ? { ...base, mrs: prev?.mrs ?? true } : { ...base, rpe: backoff ? Number(rx.backoffRpe ?? rx.targetRpe) : prev?.rpe ?? Number(rpe) };
     try { await api("/api/student/sets", { body }); await reload(); }
     catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
@@ -190,7 +219,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
 
   async function add() {
     setBusy(true); setError("");
-    const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, isTest: working && test };
+    const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, isTest: working && test, ...(subName ? { substitute: subName } : {}) };
     const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
     try {
       await api("/api/student/sets", { body });
@@ -206,7 +235,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
   return (
     <Card className={`border-l-4 ${rx.isMain ? "border-l-brand" : "border-l-line"}`}>
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold">{rx.exercise}</h2>
+        <h2 className="text-lg font-bold">{subName || rx.exercise}</h2>
         {unlimited
           ? <span className="text-sm font-medium text-muted">已做 {done} 組（至少 {need}）</span>
           : <span className={`text-sm font-medium ${done >= need ? "text-ok" : "text-muted"}`}>{done}/{need} 組</span>}
@@ -219,6 +248,21 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
         {rx.volumeMode === "capacity" && rx.maxExtraSets > 0 ? `　可加 ${rx.maxExtraSets} 組` : ""}
         {unlimited ? "　無限加組（GTG）" : ""}
       </p>
+      {subName && <p className="mt-0.5 text-xs text-brand">替代動作（課表原本是：{rx.exercise}）</p>}
+      <div className="mt-2">
+        {subEditing ? (
+          <div className="flex gap-2">
+            <input className={inputCls + " flex-1"} placeholder="例如：啞鈴深蹲" value={subDraft} onChange={(e) => setSubDraft(e.target.value)} />
+            <button type="button" onClick={saveSubstitute} disabled={busy} className="rounded-lg bg-brand px-3 text-sm font-semibold text-white disabled:opacity-50">儲存</button>
+            <button type="button" onClick={() => setSubEditing(false)} className="rounded-lg border border-line px-3 text-sm">取消</button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-3 text-sm">
+            <button type="button" onClick={() => { setSubDraft(subName); setSubEditing(true); }} className="text-brand hover:underline">{subName ? "改替代動作" : "沒器材？換成替代動作"}</button>
+            {subName && <button type="button" onClick={clearSubstitute} disabled={busy} className="text-muted hover:text-brand disabled:opacity-50">改回原動作</button>}
+          </div>
+        )}
+      </div>
       {rx.note && <p className="mt-1 text-sm">{rx.note}</p>}
       {rx.warmup && <p className="mt-1 text-sm"><span className="text-muted">熱身：</span>{rx.warmup}</p>}
 
@@ -234,7 +278,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
           {sets.map((s) => (
             <li key={s.id} className="flex items-center justify-between py-1.5">
               <span>
-                {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}{s.isTest && <em className="ml-1 text-brand">測試</em>}
+                {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}{s.isTest && <em className="ml-1 text-brand">測試</em>}{s.substitute && <em className="ml-1 text-brand">替代：{s.substitute}</em>}
                 {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
               </span>
               <button onClick={() => remove(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>

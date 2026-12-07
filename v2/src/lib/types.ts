@@ -127,6 +127,8 @@ export interface SetLog {
   rir?: number | null;
   /** 測試組：只有勾了才會計入最佳紀錄（PR／RM）。 */
   isTest?: boolean;
+  /** 學員沒有器材時改做的替代動作名稱；有值就不計入原動作的走勢與 PR。 */
+  substitute?: string;
   /** 輔助項用 MRS 記錄時才有：有沒有做到技術力竭 */
   mrs?: boolean | null;
   note: string;
@@ -193,6 +195,17 @@ export interface Database {
   repRecords?: RepRecord[];
   /** 動作庫（沒設定就用預設）。 */
   exerciseLibrary?: import("@/lib/exercise-library").ExerciseDef[];
+  /** 學員自己設的替代動作（每個課表動作最多一筆）。 */
+  substitutions?: Substitution[];
+}
+
+/** 學員在某個課表動作上設的替代動作（沒器材時用）。 */
+export interface Substitution {
+  id: string;
+  studentId: string;
+  prescriptionId: string;
+  exercise: string;
+  updatedAt: string;
 }
 
 /** 手動輸入的最佳紀錄（覆蓋該動作該次數的自動統計值）。 */

@@ -14,7 +14,8 @@ export function lastTimeFor(db: Database, studentId: string, exercise: string, b
   const days = db.days.filter((d) => d.studentId === studentId && d.date < beforeDate).sort((a, b) => b.date.localeCompare(a.date));
   for (const d of days) {
     const rxIds = db.prescriptions.filter((p) => p.dayId === d.id && p.exercise === exercise).map((p) => p.id);
-    const sets = db.sets.filter((s) => rxIds.includes(s.prescriptionId)).sort((a, b) => a.setNo - b.setNo || a.at.localeCompare(b.at));
+    // 「上次做的」只看原動作的組，替代動作的組不算
+    const sets = db.sets.filter((s) => rxIds.includes(s.prescriptionId) && !s.substitute).sort((a, b) => a.setNo - b.setNo || a.at.localeCompare(b.at));
     if (sets.length) return { date: d.date, label: programLabel(db, studentId, d.date), sets: sets.map(toPast) };
   }
   return null;

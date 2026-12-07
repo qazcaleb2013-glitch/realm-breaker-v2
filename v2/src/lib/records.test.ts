@@ -12,6 +12,11 @@ function mk(rows: { ex: string; kg: number; reps: number; at?: string; working?:
 }
 
 describe("PR 與 RM 紀錄", () => {
+  it("替代動作的組不計入原動作的 PR", () => {
+    const db = mk([{ ex: "低槓深蹲", kg: 200, reps: 1 }, { ex: "低槓深蹲", kg: 100, reps: 1 }]);
+    (db.sets[0] as { substitute?: string }).substitute = "啞鈴深蹲";
+    expect(studentRecords(db, "s")[0].rms[1]).toMatchObject({ kg: 100 });
+  });
   it("次數 ≥ n 的最重一組算 n RM；熱身不算", () => {
     const r = studentRecords(mk([
       { ex: "低槓深蹲", kg: 140, reps: 1 }, { ex: "低槓深蹲", kg: 120, reps: 5 }, { ex: "低槓深蹲", kg: 125, reps: 3, at: "2026-12-02T10:00:00Z" },
