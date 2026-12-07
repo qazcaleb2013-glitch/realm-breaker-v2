@@ -20,8 +20,8 @@ interface CycleInfo { id: string; name: string; startWeek: string; weeks: number
 const DEFAULT_PROG: Progression = { stepRangePct: { squat: [0, 2.5], bench: [0, 2.5], deadlift: [0, 2.5] } };
 interface Hint { basis: "actual" | "plan"; baseKg: number; topKg: number | null; step: [number, number]; suggested: { min: number; max: number } }
 
-/** RPE 輸入：保留打字中的草稿（例如「6.」「5.5」），否則小數點會被立刻吃掉。 */
-function RpeInput({ value, onCommit, placeholder }: { value: number | undefined; onCommit: (v: number | undefined) => void; placeholder?: string }) {
+/** 小數輸入（RPE、重量）：保留打字中的草稿（例如「6.」「80.5」），否則小數點會被立刻吃掉。 */
+function DecimalInput({ value, onCommit, placeholder }: { value: number | undefined; onCommit: (v: number | undefined) => void; placeholder?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
@@ -272,14 +272,14 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
           <p className="text-[11px] font-semibold text-muted">Top set（第 1 組）</p>
           <div className="grid grid-cols-2 gap-2">
             {cell("Top 次數", <input className={inputCls} inputMode="numeric" value={String(item.topSetReps ?? 3)} onChange={(e) => set("topSetReps", Number(e.target.value) || 0)} />)}
-            {cell("Top 目標 RPE", <RpeInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
-            {cell("Top 區間 下限 kg", <input className={inputCls} inputMode="decimal" value={String(item.loadMinKg)} onChange={(e) => setRange(Number(e.target.value) || 0, item.loadMaxKg)} />)}
-            {cell("Top 區間 上限 kg", <input className={inputCls} inputMode="decimal" value={String(item.loadMaxKg)} onChange={(e) => setRange(item.loadMinKg, Number(e.target.value) || 0)} />)}
+            {cell("Top 目標 RPE", <DecimalInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
+            {cell("Top 區間 下限 kg", <DecimalInput value={item.loadMinKg} onCommit={(v) => setRange(v ?? 0, item.loadMaxKg)} />)}
+            {cell("Top 區間 上限 kg", <DecimalInput value={item.loadMaxKg} onCommit={(v) => setRange(item.loadMinKg, v ?? 0)} />)}
           </div>
           <p className="text-[11px] font-semibold text-muted">回拉（第 2 組起）</p>
           <div className="grid grid-cols-2 gap-2">
             {cell("重量 % of Top", <input className={inputCls} inputMode="numeric" value={String(item.backoffPct ?? 85)} onChange={(e) => set("backoffPct", Number(e.target.value) || 0)} />)}
-            {cell("回拉目標 RPE", <RpeInput value={item.backoffRpe} placeholder={String(item.targetRpe)} onCommit={(v) => set("backoffRpe", v)} />)}
+            {cell("回拉目標 RPE", <DecimalInput value={item.backoffRpe} placeholder={String(item.targetRpe)} onCommit={(v) => set("backoffRpe", v)} />)}
             {cell("模式", (
               <select className={inputCls} value={item.volumeMode === "unlimited" ? "unlimited" : "anchored"} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "unlimited")}>
                 <option value="anchored">組數固定</option><option value="unlimited">無限加回拉（GTG）</option>
@@ -292,14 +292,14 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
       ) : item.isMain ? (
         <>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            {cell("目標 RPE", <RpeInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
+            {cell("目標 RPE", <DecimalInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
             {cell("最多加組", n("maxExtraSets"))}
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {cell("重量區間 下限 kg", (
-              <input className={inputCls} inputMode="decimal" value={String(item.loadMinKg)} onChange={(e) => setRange(Number(e.target.value) || 0, item.loadMaxKg)} />))}
+              <DecimalInput value={item.loadMinKg} onCommit={(v) => setRange(v ?? 0, item.loadMaxKg)} />))}
             {cell("重量區間 上限 kg", (
-              <input className={inputCls} inputMode="decimal" value={String(item.loadMaxKg)} onChange={(e) => setRange(item.loadMinKg, Number(e.target.value) || 0)} />))}
+              <DecimalInput value={item.loadMaxKg} onCommit={(v) => setRange(item.loadMinKg, v ?? 0)} />))}
           </div>
           <div className="mt-2">
             {cell("模式", (
@@ -316,7 +316,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
               <select className={inputCls} value={item.effort} onChange={(e) => setEffort(e.target.value as "rpe" | "rir" | "mrs")}>
                 <option value="rpe">RPE</option><option value="rir">RIR（還能做幾下）</option><option value="mrs">MRS（做到技術力竭）</option>
               </select>))}
-            {item.effort === "rpe" && cell("目標 RPE", <RpeInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
+            {item.effort === "rpe" && cell("目標 RPE", <DecimalInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
             {item.effort === "rir" && cell("目標 RIR", <input className={inputCls} inputMode="numeric" value={String(item.targetRir ?? 2)} onChange={(e) => setRir(Math.max(0, Math.min(10, Math.floor(Number(e.target.value) || 0))))} />)}
             {item.effort === "mrs" && <div className="flex items-end pb-2 text-xs text-muted">每組做到技術力竭</div>}
           </div>
