@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Card } from "@/components/shell";
-import { VideoToggle } from "@/components/video";
-import { api, useRemote } from "@/lib/client";
+import { VideoToggle, VideoUploader } from "@/components/video";
+import { api, ApiError, useRemote } from "@/lib/client";
+import { daysUntilPurge } from "@/lib/video-retention";
 import { effortLabel, targetLabel } from "@/lib/effort";
-import type { ExecDay, ExecItem } from "@/lib/execution";
+import type { ExecDay, ExecItem, ExecVideo } from "@/lib/execution";
 import type { Effort } from "@/lib/types";
 
 const FACES = ["", "😫", "😕", "😐", "🙂", "🔥"];
@@ -13,7 +14,28 @@ const STATUS = { done: ["已完成", "text-ok"], todo: ["還沒做完", "text-wa
 const kg = (n: number) => Math.round(n * 100) / 100;
 const clock = (iso: string) => new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(11, 16);
 
-function ItemRow({ it }: { it: ExecItem }) {
+/** 一支影片：播放（含測槓速）、下載、刪除。 */
+function VideoRow({ v, prefix, onChanged }: { v: ExecVideo; prefix?: string; onChanged: () => void }) {
+  const [error, setError] = useState("");
+  async function remove() {
+    if (!confirm("確定刪除這支影片？雲端硬碟上的檔案也會刪除。")) return;
+    try { await api(`/api/videos/${v.id}`, { method: "DELETE" }); onChanged(); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "刪除失敗"); }
+  }
+  return (
+    <div className="mt-1">
+      <div className="flex flex-wrap items-baseline gap-x-4">
+        <VideoToggle id={v.id} label={`▶ ${prefix ?? "影片"}${v.note ? `：${v.note}` : ""}`} />
+        <a href={`/api/videos/${v.id}?download=1`} className="text-xs text-muted underline-offset-2 hover:text-brand hover:underline">下載</a>
+        <button type="button" onClick={remove} className="text-xs text-muted hover:text-brand">刪除</button>
+        <span className="text-[11px] text-muted">{v.by === "coach" ? "教練上傳" : "學員上傳"}・{daysUntilPurge(v.createdAt)} 天後自動刪除</span>
+      </div>
+      {error && <p className="text-xs text-brand">{error}</p>}
+    </div>
+  );
+}
+
+function ItemRow({ it, onChanged }: { it: ExecItem; onChanged: () => void }) {
   const eff = it.planned.effort as Effort;
   const need = it.planned.sets;
   const short = it.done < need;
@@ -45,12 +67,12 @@ function ItemRow({ it }: { it: ExecItem }) {
         )}
       {it.planned.note && <p className="mt-1 text-xs text-muted">教練備註：{it.planned.note}</p>}
       {it.openAdjustments > 0 && <p className="mt-1 text-xs text-brand">{it.openAdjustments} 筆調整待你回覆</p>}
-      {it.videos.map((v) => <div key={v.id} className="mt-1"><VideoToggle id={v.id} label={`▶ 影片：${v.label}`} /></div>)}
+      {it.videos.map((v) => <VideoRow key={v.id} v={v} onChanged={onChanged} />)}
     </li>
   );
 }
 
-function DayCard({ d, open, onToggle }: { d: ExecDay; open: boolean; onToggle: () => void }) {
+function DayCard({ d, open, onToggle, onChanged }: { d: ExecDay; open: boolean; onToggle: () => void; onChanged: () => void }) {
   const [label, tone] = STATUS[d.status];
   const pct = d.setsPlanned ? Math.round((d.setsDone / d.setsPlanned) * 100) : 0;
   return (
@@ -74,7 +96,7 @@ function DayCard({ d, open, onToggle }: { d: ExecDay; open: boolean; onToggle: (
       {open && (
         <div className="border-t border-line px-4 pb-3">
           {d.studentNote && <p className="mt-2 rounded-md bg-bg p-2 text-sm">學員筆記：{d.studentNote}</p>}
-          <ul className="divide-y divide-line">{d.items.map((it) => <ItemRow key={it.id} it={it} />)}</ul>
+          <ul className="divide-y divide-line">{d.items.map((it) => <ItemRow key={it.id} it={it} onChanged={onChanged} />)}</ul>
         </div>
       )}
     </Card>
@@ -83,7 +105,7 @@ function DayCard({ d, open, onToggle }: { d: ExecDay; open: boolean; onToggle: (
 
 /** 教練：這位學員每一天的課表執行情況。點一天展開看每組實際做了什麼。最新在前。 */
 export function ExecutionView({ studentId }: { studentId: string }) {
-  const { data, error } = useRemote(() => api<{ days: ExecDay[] }>(`/api/coach/execution?studentId=${studentId}`), `exec|${studentId}`);
+  const { data, error, reload } = useRemote(() => api<{ days: ExecDay[]; otherVideos: (ExecVideo & { date: string })[] }>(`/api/coach/execution?studentId=${studentId}`), `exec|${studentId}`);
   const [openId, setOpenId] = useState<string | null | undefined>(undefined);
   if (!data) return <p className="py-6 text-center text-muted">{error || "讀取中…"}</p>;
   if (!data.days.length) return <Card className="text-center text-muted">這位學員還沒有排課。</Card>;
@@ -96,7 +118,18 @@ export function ExecutionView({ studentId }: { studentId: string }) {
   return (
     <div className="space-y-2">
       <p className="px-1 text-xs text-muted">共 {data.days.length} 天課，{done} 天已完成・點一天看每組實際做了什麼（紅字＝RPE 比目標高）</p>
-      {days.map((d) => <DayCard key={d.id} d={d} open={open === d.id} onToggle={() => setOpenId(open === d.id ? null : d.id)} />)}
+      {days.map((d) => <DayCard key={d.id} d={d} open={open === d.id} onToggle={() => setOpenId(open === d.id ? null : d.id)} onChanged={reload} />)}
+      <Card>
+        <h2 className="font-bold">教練上傳影片</h2>
+        <p className="text-xs text-muted">傳給學員看的示範或回饋影片。</p>
+        <VideoUploader studentId={studentId} askExercise onDone={reload} />
+        {data.otherVideos.length > 0 && (
+          <div className="mt-3 border-t border-line pt-2">
+            <p className="text-xs text-muted">沒有綁在特定動作的影片</p>
+            {data.otherVideos.map((v) => <VideoRow key={v.id} v={v} prefix={`${v.label}（${v.date.slice(5)}）`} onChanged={reload} />)}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

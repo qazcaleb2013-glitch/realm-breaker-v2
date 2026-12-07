@@ -2,13 +2,14 @@ import { dayStatus, sortedDays } from "@/lib/program";
 import type { Database } from "@/lib/types";
 
 export interface ExecSet { setNo: number; kg: number; reps: number; rpe: number; rir: number | null; mrs: boolean | null; working: boolean; test: boolean; substitute: string | null; note: string; at: string }
+export interface ExecVideo { id: string; label: string; note: string; by: "coach" | "student"; createdAt: string }
 export interface ExecItem {
   id: string; exercise: string; isMain: boolean;
   /** 課表上排的（白話） */
   planned: { sets: number; reps: number; effort: string; targetRpe: number; targetRir: number | null; loadMin: number; loadMax: number; note: string };
   done: number;
   sets: ExecSet[];
-  videos: { id: string; label: string }[];
+  videos: ExecVideo[];
   /** 學員對這個動作提出的調整（待回覆數） */
   openAdjustments: number;
 }
@@ -19,6 +20,15 @@ export interface ExecDay {
   studentNote: string;
   setsPlanned: number; setsDone: number;
   items: ExecItem[];
+}
+
+const toExecVideo = (v: Database["videos"][number]): ExecVideo => ({ id: v.id, label: v.exercise, note: v.note, by: v.uploadedBy === "coach" ? "coach" : "student", createdAt: v.createdAt });
+
+/** 沒有綁在某個動作上的影片（教練自己上傳的、或課表已刪除的動作）。 */
+export function looseVideos(db: Database, studentId: string): (ExecVideo & { date: string })[] {
+  const rxIds = new Set(db.prescriptions.filter((p) => p.studentId === studentId).map((p) => p.id));
+  return db.videos.filter((v) => v.studentId === studentId && v.status === "ready" && !(v.prescriptionId && rxIds.has(v.prescriptionId)))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).map((v) => ({ ...toExecVideo(v), date: v.date }));
 }
 
 /** 教練看某位學員每一天的課表執行情況：排了什麼、實際做了什麼。最新的在前面。 */
@@ -34,7 +44,7 @@ export function studentExecution(db: Database, studentId: string): ExecDay[] {
         planned: { sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe, targetRir: p.targetRir ?? null, loadMin: p.loadMinKg, loadMax: p.loadMaxKg, note: p.note },
         done: sets.filter((s) => s.working).length,
         sets,
-        videos: db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, label: v.note || v.exercise })),
+        videos: db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map(toExecVideo),
         openAdjustments: db.adjustments.filter((a) => a.prescriptionId === p.id && a.status !== "accepted" && !a.coachReply).length,
       };
     });

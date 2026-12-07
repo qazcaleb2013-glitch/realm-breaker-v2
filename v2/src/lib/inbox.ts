@@ -1,7 +1,7 @@
 import { daysBetween, nextCompetition } from "@/lib/competitions";
 import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
-import { programLabel } from "@/lib/program";
+import { currentDay, dayStatus, programLabel, sameWeekDays } from "@/lib/program";
 import { deloadAdvice } from "@/lib/deload";
 import type { Database } from "@/lib/types";
 
@@ -34,10 +34,6 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
       if (p.studentId !== s.id || p.at.slice(0, 10) < since) continue;
       items.push({ key: `pr:${p.id}`, kind: "pr", studentId: s.id, at: p.at, href: data, text: `🏆 ${s.name} 新紀錄：${p.exercise} ${p.kg} kg × ${p.reps}（之前 ${p.prevKg}）` });
     }
-    for (const v of db.videos) {
-      if (v.studentId !== s.id || v.uploadedBy !== "student" || v.status !== "ready" || v.createdAt.slice(0, 10) < since) continue;
-      items.push({ key: `video:${v.id}`, kind: "video", studentId: s.id, at: v.createdAt, href: data, text: `🎥 ${s.name} 上傳 ${v.exercise}（${programLabel(db, s.id, v.date)}）` });
-    }
     // 主項：一個動作的正式組平均 RPE 比目標高 1 以上
     for (const rx of db.prescriptions.filter((p) => p.studentId === s.id && p.isMain && (p.effort ?? "rpe") === "rpe")) {
       const sets = db.sets.filter((x) => x.prescriptionId === rx.id && x.isWorking && !x.substitute);
@@ -53,11 +49,6 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
     const lastMsg = db.threads.filter((t) => t.studentId === s.id).slice(-1)[0];
     if (lastMsg && lastMsg.authorRole === "student") {
       items.push({ key: `question:${lastMsg.id}`, kind: "question", studentId: s.id, at: lastMsg.at, href: data, text: `💬 ${s.name}：${lastMsg.text.slice(0, 40)}` });
-    }
-    const adj = db.adjustments.filter((x) => x.studentId === s.id && x.status !== "accepted" && !x.coachReply).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    if (adj.length) {
-      const last = adj[adj.length - 1];
-      items.push({ key: `adjustment:${last.id}`, kind: "adjustment", studentId: s.id, at: last.createdAt, href: data, text: `📝 ${s.name} 有 ${adj.length} 筆重量調整待回覆` });
     }
     for (const d of db.days.filter((x) => x.studentId === s.id && x.completedAt && x.feeling && x.completedAt.slice(0, 10) >= since)) {
       items.push({ key: `feeling:${d.id}`, kind: "feeling", studentId: s.id, at: d.completedAt!, href: data,
@@ -77,11 +68,17 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
         items.push({ key: `competition:${comp.id}:${stage}`, kind: "competition", studentId: s.id, at: now, href: plan, tag: stage, text: `🏆 ${s.name} ${comp.name} 倒數 ${days} 天` });
       }
     }
-    // 下週還在週期內但沒有課
-    const nextWeek = addDays(weekStart(today), 7);
-    const hit = cycleWeekOf(db.cycles, s.id, nextWeek);
-    if (hit && !db.days.some((d) => d.studentId === s.id && weekStart(d.date) === nextWeek)) {
-      items.push({ key: `plan:${s.id}:${nextWeek}`, kind: "plan", studentId: s.id, at: now, href: plan, tag: "排課", text: `📅 ${s.name} 第 ${hit.weekNo} 週還沒排課` });
+    // 學員把這週的課跑完（每天都完成或標沒練）之後，才提醒準備下一週；還沒跑完不提醒
+    const cur = currentDay(db, s.id);
+    if (cur) {
+      const ws = weekStart(cur.date);
+      const week = sameWeekDays(db, s.id, cur.date);
+      const finished = week.length > 0 && week.every((d) => dayStatus(db, d).status !== "todo");
+      const nextWeek = addDays(ws, 7);
+      const hit = cycleWeekOf(db.cycles, s.id, nextWeek);
+      if (finished && hit && !db.days.some((d) => d.studentId === s.id && weekStart(d.date) === nextWeek)) {
+        items.push({ key: `plan:${s.id}:${nextWeek}`, kind: "plan", studentId: s.id, at: now, href: plan, tag: "排課", text: `📅 ${s.name} 這週課表已跑完，準備排第 ${hit.weekNo} 週` });
+      }
     }
   }
   return items.filter((i) => !done.has(i.key)).sort((a, b) => b.at.localeCompare(a.at));

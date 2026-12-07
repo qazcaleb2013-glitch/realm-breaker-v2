@@ -47,3 +47,24 @@ describe("coachInbox", () => {
     expect(coachInbox(d, "c", "2026-12-07").map((i) => i.key)).not.toContain("rpe:p1");
   });
 });
+
+describe("coachInbox：排下週的提醒", () => {
+  const cycle = { id: "cy", studentId: "s", name: "週期", startWeek: "2026-11-30", weeks: 6 };
+  const planKeys = (d: Database) => coachInbox(d, "c", "2026-12-09").map((i) => i.key).filter((k) => k.startsWith("plan:"));
+  it("這週還有沒跑完的課，不提醒排下週", () => {
+    const d = db(); d.cycles = [cycle];
+    expect(planKeys(d)).toEqual([]);
+  });
+  it("這週課表全部完成（或標沒練）後，才提醒排下週", () => {
+    const d = db(); d.cycles = [cycle];
+    d.days[2].skipped = true;
+    expect(planKeys(d)).toEqual(["plan:s:2026-12-14"]);
+  });
+  it("學員上傳影片、有重量調整都不再出現在待辦", () => {
+    const d = db();
+    d.videos = [{ id: "v", studentId: "s", prescriptionId: null, exercise: "深蹲", date: "2026-12-07", mime: "video/mp4", size: 1, note: "", uploadedBy: "student", createdAt: "2026-12-08T00:00:00Z", status: "ready", driveFileId: null }];
+    d.adjustments = [{ id: "a", studentId: "s", dayId: "d1", prescriptionId: "p1", draft: {} as never, status: "open", createdAt: "2026-12-08T00:00:00Z", coachReply: "" }];
+    const keys = coachInbox(d, "c", "2026-12-09").map((i) => i.key);
+    expect(keys.some((k) => k.startsWith("video:") || k.startsWith("adjustment:"))).toBe(false);
+  });
+});

@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
-import type { Readiness, Video } from "@/lib/types";
+import type { Readiness } from "@/lib/types";
 import { ExecutionView } from "@/components/execution-view";
 import { CycleOverviewView } from "@/components/cycle-overview";
 import { CycleSheetView } from "@/components/cycle-sheet";
@@ -19,9 +19,7 @@ import { PersonalModelCard } from "@/components/personal-model-card";
 import { GoalCard } from "@/components/goal-card";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
-import { VideoToggle, VideoUploader } from "@/components/video";
 import { StudentPassword } from "@/components/password-panels";
-import { daysUntilPurge } from "@/lib/video-retention";
 
 
 /** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
@@ -32,10 +30,10 @@ export default function CoachHomeRoute() {
 function CoachHome() {
   const params = useSearchParams();
   const fromUrl = params.get("studentId") ?? "";
-  const urlTab = (["exec", "cycle", "sheet", "data", "video"] as const).find((t) => t === params.get("tab")) ?? "exec";
+  const urlTab = (["exec", "cycle", "sheet", "data"] as const).find((t) => t === params.get("tab")) ?? "exec";
   const { students, reload } = useStudents();
   const [picked, setPicked] = useState(fromUrl);
-  const [tab, setTab] = useState<"exec" | "cycle" | "sheet" | "data" | "video">(urlTab);
+  const [tab, setTab] = useState<"exec" | "cycle" | "sheet" | "data">(urlTab);
   if (!students) return <p className="py-10 text-center text-muted">讀取中…</p>;
   const id = picked || students[0]?.id || "";
   const student = students.find((s) => s.id === id);
@@ -54,7 +52,7 @@ function CoachHome() {
           <a href={`/api/coach/export?studentId=${id}`} className="-mt-2 inline-block text-sm text-muted underline-offset-2 hover:text-brand hover:underline">匯出訓練紀錄（CSV）</a>
           <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
-            {([["exec", "執行"], ["cycle", "週期"], ["sheet", "總表"], ["data", "數據"], ["video", "影片"]] as const).map(([k, l]) => (
+            {([["exec", "執行"], ["cycle", "週期"], ["sheet", "總表"], ["data", "數據"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>
             ))}
           </div>
@@ -81,7 +79,6 @@ function CoachHome() {
             </>
           )}
           {tab === "sheet" && <CycleSheetView key={`t-${id}`} studentId={id} />}
-          {tab === "video" && <Videos key={`v-${id}`} studentId={id} />}
         </>
       )}
     </div>
@@ -158,61 +155,6 @@ function Note({ studentId, initial, initialTarget, onSaved }: { studentId: strin
       </label>
       <div className="mt-2 flex items-center gap-3"><Btn onClick={save}>儲存</Btn><span className="text-sm text-muted">{msg}</span></div>
     </Card>
-  );
-}
-
-function Videos({ studentId }: { studentId: string }) {
-  const { data, reload } = useRemote(() => api<{ videos: Video[] }>(`/api/videos?studentId=${studentId}`), studentId);
-  const [error, setError] = useState("");
-  async function remove(id: string) {
-    if (!confirm("確定刪除這支影片？雲端硬碟上的檔案也會刪除。")) return;
-    try { await api(`/api/videos/${id}`, { method: "DELETE" }); reload(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "刪除失敗"); }
-  }
-  const videos = data?.videos ?? [];
-  const latestByExercise = new Map<string, Video>();
-  for (const v of videos) if (!latestByExercise.has(v.exercise)) latestByExercise.set(v.exercise, v);
-  return (
-    <div className="space-y-4">
-      <Card>
-        <h2 className="font-bold">上一次訓練影片</h2>
-        <p className="text-xs text-muted">每個動作最新的一支。</p>
-        {latestByExercise.size === 0 && <p className="mt-2 text-sm text-muted">還沒有影片。</p>}
-        <ul className="mt-2 space-y-3">
-          {[...latestByExercise.values()].map((v) => (
-            <li key={v.id}>
-              <p className="text-sm"><b>{v.exercise}</b>　<span className="text-muted">{(v as Video & { label?: string }).label ?? ""}{v.note ? `　${v.note}` : ""}</span></p>
-              <VideoToggle id={v.id} label="▶ 播放" />
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card>
-        <h2 className="font-bold">新增影片</h2>
-        <VideoUploader studentId={studentId} askExercise onDone={reload} />
-      </Card>
-      <Card>
-        <h2 className="font-bold">全部影片</h2>
-        <ErrorList message={error} />
-        {videos.length === 0 && <p className="mt-2 text-sm text-muted">還沒有影片。</p>}
-        <ul className="mt-2 divide-y divide-line">
-          {videos.map((v) => (
-            <li key={v.id} className="py-2">
-              <div className="flex items-baseline justify-between gap-2 text-sm">
-                <span><b>{v.exercise}</b>　<span className="text-muted">{(v as Video & { label?: string }).label ?? ""}　{v.uploadedBy === "coach" ? "教練上傳" : "學員上傳"}</span></span>
-                <button className="text-xs text-muted hover:text-brand" onClick={() => remove(v.id)}>刪除</button>
-              </div>
-              {v.note && <p className="text-xs text-muted">{v.note}</p>}
-              <p className="text-[11px] text-muted">將於 {daysUntilPurge(v.createdAt)} 天後自動刪除</p>
-              <div className="flex items-center gap-4">
-                <VideoToggle id={v.id} label="▶ 播放" />
-                <a href={`/api/videos/${v.id}?download=1`} className="text-sm font-medium text-brand underline-offset-2 hover:underline">⬇ 下載</a>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Card>
-    </div>
   );
 }
 
