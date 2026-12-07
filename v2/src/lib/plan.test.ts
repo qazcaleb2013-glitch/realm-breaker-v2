@@ -144,3 +144,30 @@ describe("無限加組（GTG）", () => {
     expect(days[0].items[0]).toMatchObject({ scheme: "topset", volumeMode: "unlimited" });
   });
 });
+
+describe("每天儲存（部分儲存）", () => {
+  const day = (date: string, exercise: string) => ({ date, title: exercise, isD2: false, items: [item({ exercise })] });
+  it("部分儲存只動指定的那天，其他天保留", () => {
+    const db = emptyDb();
+    applyPlan(db, "s", WEEK, [day("2026-11-02", "A"), day("2026-11-03", "B")], 1);
+    applyPlan(db, "s", WEEK, [day("2026-11-02", "A2")], 1, { partial: true });
+    expect(db.days.map((d) => d.date).sort()).toEqual(["2026-11-02", "2026-11-03"]);
+    expect(db.prescriptions.find((p) => p.dayId === db.days.find((d) => d.date === "2026-11-02")!.id)!.exercise).toBe("A2");
+    expect(db.prescriptions.some((p) => p.exercise === "B")).toBe(true);
+  });
+  it("整週儲存仍會移除沒列出的天", () => {
+    const db = emptyDb();
+    applyPlan(db, "s", WEEK, [day("2026-11-02", "A"), day("2026-11-03", "B")], 1);
+    applyPlan(db, "s", WEEK, [day("2026-11-02", "A")], 1);
+    expect(db.days.map((d) => d.date)).toEqual(["2026-11-02"]);
+  });
+  it("刪除指定的天；有紀錄的天不能刪", () => {
+    const db = emptyDb();
+    applyPlan(db, "s", WEEK, [day("2026-11-02", "A"), day("2026-11-03", "B")], 1);
+    expect(applyPlan(db, "s", WEEK, [], 1, { partial: true, deleteDates: ["2026-11-03"] })).toEqual([]);
+    expect(db.days.map((d) => d.date)).toEqual(["2026-11-02"]);
+    const rx = db.prescriptions.find((p) => p.dayId === db.days[0].id)!;
+    db.sets.push({ id: "x", prescriptionId: rx.id, studentId: "s", setNo: 1, isWorking: true, loadKg: 100, reps: 5, rpe: 8, note: "", at: "" } as never);
+    expect(applyPlan(db, "s", WEEK, [], 1, { partial: true, deleteDates: ["2026-11-02"] })[0]).toMatch(/不能刪除/);
+  });
+});

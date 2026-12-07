@@ -88,7 +88,9 @@ export async function PUT(req: Request) {
   const fromCycle = await readDb((db) => cycleWeekOf(db.cycles, studentId, week)?.weekNo ?? null);
   const weekNo = fromCycle ?? (Number.isInteger(body?.weekNo) && (body?.weekNo as number) > 0 ? (body?.weekNo as number) : 1);
 
-  const blockers = await mutateDb((db) => applyPlan(db, studentId, week, days, weekNo));
+  const partial = body?.partial === true;
+  const deleteDates = Array.isArray(body?.deleteDates) ? (body.deleteDates as unknown[]).filter(isDateKey).map(String) : [];
+  const blockers = await mutateDb((db) => applyPlan(db, studentId, week, days, weekNo, { partial, deleteDates }));
   if (blockers.length) return NextResponse.json({ error: "有已記錄的動作不能改，沒有儲存", errors: blockers }, { status: 409 });
   return NextResponse.json({ ok: true, saved: days.length });
 }

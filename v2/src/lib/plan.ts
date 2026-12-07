@@ -87,9 +87,14 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
  * 以整週覆寫該學員的課表。已有紀錄的動作不能被換掉或刪掉（會讓紀錄對不上），
  * 有違反就整批不寫，回傳原因。
  */
-export function applyPlan(db: Database, studentId: string, week: string, days: PlanDayInput[], weekNo: number): string[] {
+export function applyPlan(
+  db: Database, studentId: string, week: string, days: PlanDayInput[], weekNo: number,
+  opts: { partial?: boolean; deleteDates?: string[] } = {},
+): string[] {
   const inWeek = (date: string) => date >= week && date <= addDays(week, 6);
-  const oldDays = db.days.filter((d) => d.studentId === studentId && inWeek(d.date));
+  // 整週儲存：本週沒列出的天會被移除。部分儲存：只動列出的那幾天（以及要刪的天），其他天不動。
+  const touched = new Set([...days.map((d) => d.date), ...(opts.deleteDates ?? [])]);
+  const oldDays = db.days.filter((d) => d.studentId === studentId && inWeek(d.date) && (!opts.partial || touched.has(d.date)));
   const logged = (rxId: string) => db.sets.some((s) => s.prescriptionId === rxId);
 
   const errors: string[] = [];

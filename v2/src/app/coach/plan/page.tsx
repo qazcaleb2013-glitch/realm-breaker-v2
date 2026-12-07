@@ -11,6 +11,7 @@ import { addDays } from "@/lib/dates";
 import { dayNoOf } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import type { ExerciseDef } from "@/lib/exercise-library";
+import { targetLabel } from "@/lib/effort";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -74,8 +75,12 @@ function PlanEditor({ studentId, week, initial, onSaved }: { studentId: string; 
   const [days, setDays] = useState<DayDraft[]>(initial);
   const [error, setError] = useState<{ message: string; details: string[] }>({ message: "", details: [] });
   const [saved, setSaved] = useState("");
+  /** 已存在伺服器上的日期（每天儲存、刪除會用到） */
+  const [persisted, setPersisted] = useState<Set<string>>(() => new Set(initial.map((d) => d.date)));
+  const [dayMsg, setDayMsg] = useState<{ date: string; ok: boolean; text: string; details: string[] } | null>(null);
   const update = (i: number, fn: (d: DayDraft) => DayDraft) => setDays((ds) => ds.map((d, n) => (n === i ? fn(d) : d)));
 
+  /** 整週儲存（會移除本週沒列出的天） */
   async function save() {
     setSaved(""); setError({ message: "", details: [] });
     try {
@@ -84,6 +89,33 @@ function PlanEditor({ studentId, week, initial, onSaved }: { studentId: string; 
     } catch (e) {
       if (e instanceof ApiError) setError({ message: e.message, details: e.details });
     }
+  }
+  /** 只儲存這一天，其他天不動、不用整週一起存。 */
+  async function saveDay(d: DayDraft) {
+    setDayMsg(null);
+    try {
+      await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [d], partial: true } });
+      setPersisted((p) => new Set(p).add(d.date));
+      setDayMsg({ date: d.date, ok: true, text: `D${dayNoOf(d.date)} 已儲存`, details: [] });
+    } catch (e) {
+      const err = e instanceof ApiError ? e : null;
+      setDayMsg({ date: d.date, ok: false, text: err?.message ?? "儲存失敗", details: err?.details ?? [] });
+    }
+  }
+  /** 刪除這一天：已存在的會從伺服器刪掉（有紀錄的不能刪）；還沒存的只是從畫面拿掉。 */
+  async function deleteDay(i: number, d: DayDraft) {
+    setDayMsg(null);
+    if (persisted.has(d.date)) {
+      try {
+        await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [], partial: true, deleteDates: [d.date] } });
+      } catch (e) {
+        const err = e instanceof ApiError ? e : null;
+        setDayMsg({ date: d.date, ok: false, text: err?.message ?? "刪除失敗", details: err?.details ?? [] });
+        return;
+      }
+      setPersisted((p) => { const n = new Set(p); n.delete(d.date); return n; });
+    }
+    setDays(days.filter((_, n) => n !== i));
   }
   async function copyLast() {
     const prev = await api<{ days: DayDraft[] }>(`/api/coach/plan?studentId=${studentId}&week=${addDays(week, -7)}`);
@@ -98,7 +130,7 @@ function PlanEditor({ studentId, week, initial, onSaved }: { studentId: string; 
             <b className="shrink-0">D{dayNoOf(d.date)}</b>
             <input className={inputCls} placeholder="標題" value={d.title} onChange={(e) => update(i, (x) => ({ ...x, title: e.target.value }))} />
             <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={d.isD2} onChange={(e) => update(i, (x) => ({ ...x, isD2: e.target.checked }))} />D2</label>
-            <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={() => setDays(days.filter((_, n) => n !== i))}>刪除這天</button>
+            <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={() => deleteDay(i, d)}>刪除這天</button>
           </div>
           <div className="mt-3 space-y-3">
             {d.items.map((it, j) => (
@@ -107,13 +139,22 @@ function PlanEditor({ studentId, week, initial, onSaved }: { studentId: string; 
                 onRemove={() => update(i, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) }))} />
             ))}
           </div>
-          <Btn variant="ghost" className="mt-3" onClick={() => update(i, (x) => ({ ...x, items: [...x.items, blank()] }))}>＋ 動作</Btn>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Btn variant="ghost" onClick={() => update(i, (x) => ({ ...x, items: [...x.items, blank()] }))}>＋ 動作</Btn>
+            <Btn onClick={() => saveDay(d)}>儲存這天</Btn>
+            {dayMsg?.date === d.date && (
+              <span className={`text-sm ${dayMsg.ok ? "text-ok" : "text-brand"}`}>{dayMsg.text}</span>
+            )}
+          </div>
+          {dayMsg?.date === d.date && !dayMsg.ok && dayMsg.details.length > 0 && (
+            <ul className="mt-2 list-disc pl-5 text-xs text-brand">{dayMsg.details.map((x) => <li key={x}>{x}</li>)}</ul>
+          )}
         </Card>
       ))}
       <AddDay week={week} existing={days.map((d) => d.date)} onAdd={(date) => setDays([...days, { date, title: "", isD2: false, items: [blank()] }].sort((a, b) => a.date.localeCompare(b.date)))} />
       <ErrorList message={error.message} details={error.details} />
       <div className="flex items-center gap-3">
-        <Btn onClick={save}>儲存這週</Btn>
+        <Btn variant="ghost" onClick={save}>整週一起儲存</Btn>
         <Btn variant="ghost" onClick={copyLast}>複製上一週</Btn>
         <span className="text-sm text-ok">{saved}</span>
       </div>
@@ -131,7 +172,28 @@ function AddDay({ week, existing, onAdd }: { week: string; existing: string[]; o
   );
 }
 
+/** 收合時的一行摘要 */
+function itemSummary(item: ItemDraft): string {
+  const name = item.exercise || "（未命名）";
+  if (item.isMain && item.scheme === "topset") {
+    return `${name}　Top ${item.topSetReps ?? 3} 下 ＋ 回拉 ${Math.max(0, item.sets - 1)}×${item.reps}（${item.backoffPct ?? 85}%）${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
+  }
+  if (item.isMain) return `${name}　${item.sets}×${item.reps}　RPE ${item.targetRpe}　${item.loadMinKg}–${item.loadMaxKg} kg${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
+  return `${name}　${item.sets}×${item.reps}　${targetLabel(item.effort, item.targetRpe, item.targetRir)}${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
+}
+
 function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (i: ItemDraft) => void; onRemove: () => void }) {
+  // 新動作預設展開；輸入完按「收起」就只剩一行摘要
+  const [open, setOpen] = useState(!item.exercise);
+  if (!open) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg bg-bg px-3 py-2">
+        <p className="min-w-0 flex-1 truncate text-sm">{itemSummary(item)}</p>
+        {item.isMain && <span className="shrink-0 text-[11px] text-brand">主項</span>}
+        <button className="shrink-0 text-xs text-brand" onClick={() => setOpen(true)}>編輯</button>
+      </div>
+    );
+  }
   const set = <K extends keyof PlanItemInput>(k: K, v: PlanItemInput[K]) => onChange({ ...item, [k]: v });
   /** 重量區間：教練只設定下限～上限；系統內部用中點當預設起始重量。只有主項才有。 */
   const setRange = (lo: number, hi: number) =>
@@ -256,6 +318,10 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
         </div>
       )}
       {item.lastVideo && <div className="mt-2"><VideoToggle id={item.lastVideo.id} label={`▶ 上一次訓練影片（${item.lastVideo.label}）`} /></div>}
+      <div className="mt-3 flex justify-end">
+        <button className="text-xs text-brand" onClick={() => { if (item.exercise) setOpen(false); }} disabled={!item.exercise}
+          title={item.exercise ? "" : "先填動作名稱"}>收起 ▲</button>
+      </div>
     </div>
   );
 }
