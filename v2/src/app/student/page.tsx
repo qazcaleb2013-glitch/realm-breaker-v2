@@ -58,6 +58,16 @@ export default function StudentToday() {
   }, []);
   const [restEnd, setRestEnd] = useState<number | null>(null);
 
+  // 正在做的動作 = 第一個還沒做滿正式組數的；做完一個動作後自動捲到下一個
+  const currentRxId = (data?.prescriptions ?? []).find((rx) => (data?.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length < rx.sets)?.id ?? null;
+  const prevCurrent = useRef<string | null>(null);
+  useEffect(() => {
+    const before = prevCurrent.current;
+    prevCurrent.current = currentRxId;
+    if (!before || !currentRxId || before === currentRxId) return;
+    document.getElementById(`rx-${currentRxId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [currentRxId]);
+
   if (!data) return <p className="py-10 text-center text-muted">{error || "讀取中…"}</p>;
   const day = data.day;
 
@@ -83,7 +93,12 @@ export default function StudentToday() {
               {data.status?.status === "skipped" ? "　－ 這天沒練" : ""}
             </p>
           </div>
-          {(data.prescriptions ?? []).map((rx) => (
+          {(data.prescriptions ?? []).map((rx) => {
+            const working = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking);
+            const isDone = working.length >= rx.sets;
+            const isCurrent = rx.id === currentRxId;
+            return (
+            <CollapsibleExercise key={`c-${rx.id}-${isDone}`} rx={rx} done={isDone} working={working} current={isCurrent}>
             <ExerciseCard key={`${rx.id}-${(data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length}`} rx={rx}
               sets={(data.sets ?? []).filter((s) => s.prescriptionId === rx.id)}
               adjustments={(data.adjustments ?? []).filter((a) => a.prescriptionId === rx.id)}
@@ -92,7 +107,9 @@ export default function StudentToday() {
               substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
               onLogged={() => setRestEnd(restEndIn(readRestSecs()))}
               reload={reload} />
-          ))}
+            </CollapsibleExercise>
+            );
+          })}
           <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
           <DayStatusButtons key={`st-${day.id}`} dayId={day.id} status={data.status?.status ?? "todo"} onDone={(next) => { if (next) setDayId(null); void reload(); }} />
         </>
@@ -182,6 +199,27 @@ function WeekPicker({ data, onPick }: { data: DayData; onPick: (id: string) => v
         {data.cycle ? `第 ${data.cycle.weekNo} 週` : "本週"}　{days.filter((d) => d.status !== "todo").length}/{days.length} 天已處理
         {data.isCurrent ? "　· 現在這一天" : "　· 不是現在這一天"}
       </p>
+    </div>
+  );
+}
+
+/** 做完的動作縮成一行（點一下可再展開）；正在做的那個加紅框。 */
+function CollapsibleExercise({ rx, done, working, current, children }: { rx: Prescription; done: boolean; working: SetLog[]; current: boolean; children: React.ReactNode }) {
+  const [open, setOpen] = useState(!done);
+  if (!open) {
+    const top = working.reduce<SetLog | null>((a, s) => (!a || s.loadKg > a.loadKg ? s : a), null);
+    return (
+      <button id={`rx-${rx.id}`} onClick={() => setOpen(true)}
+        className="flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-card px-4 py-3 text-left text-sm opacity-70">
+        <span className="min-w-0 truncate"><span className="mr-1.5 font-bold text-ok">✓</span>{rx.exercise}　<span className="text-muted">{rx.sets}×{rx.reps}</span></span>
+        <span className="shrink-0 text-xs text-muted">{top && top.loadKg > 0 ? `${kg(top.loadKg)} kg · ` : ""}{working.length} 組</span>
+      </button>
+    );
+  }
+  return (
+    <div id={`rx-${rx.id}`} className={current ? "rounded-2xl ring-2 ring-brand/60" : ""}>
+      {done && <button className="mb-1 w-full text-right text-xs text-muted" onClick={() => setOpen(false)}>收起 ▲</button>}
+      {children}
     </div>
   );
 }

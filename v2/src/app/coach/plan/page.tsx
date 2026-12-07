@@ -12,6 +12,7 @@ import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
 import { addDays } from "@/lib/dates";
 import { dayNoOf } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
+import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
 import type { ExerciseDef } from "@/lib/exercise-library";
 import { targetLabel } from "@/lib/effort";
 
@@ -95,13 +96,13 @@ function PlanPage() {
       ) : data.days.length === 0 ? (
         <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
       ) : (
-        <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} onSaved={reload} />
+        <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} lib={lib} onSaved={reload} />
       )}
     </div>
   );
 }
 
-function PlanEditor({ studentId, week, initial, onSaved }: { studentId: string; week: string; initial: DayDraft[]; onSaved: () => void }) {
+function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: () => void }) {
   const [days, setDays] = useState<DayDraft[]>(initial);
   const [error, setError] = useState<{ message: string; details: string[] }>({ message: "", details: [] });
   const [saved, setSaved] = useState("");
@@ -154,8 +155,11 @@ function PlanEditor({ studentId, week, initial, onSaved }: { studentId: string; 
 
   return (
     <>
+      <WeekGlance days={days} lib={lib} />
+      <WeightAdjust days={days} original={initial} onSave={save}
+        onChange={(date, idx, r) => setDays((ds) => ds.map((d) => d.date !== date ? d : { ...d, items: d.items.map((it, n) => n !== idx ? it : { ...it, loadMinKg: r.min, loadMaxKg: r.max, plannedKg: (r.min + r.max) / 2 }) }))} />
       {days.map((d, i) => (
-        <Card key={d.date}>
+        <Card key={d.date} id={`day-${d.date}`}>
           <div className="flex items-center gap-2">
             <b className="shrink-0">D{dayNoOf(d.date)}</b>
             <input className={inputCls} placeholder="標題" value={d.title} onChange={(e) => update(i, (x) => ({ ...x, title: e.target.value }))} />

@@ -50,8 +50,8 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
   );
 }
 
-export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <section className={`surface rounded-xl border border-line p-4 ${className}`}>{children}</section>
+export const Card = ({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) => (
+  <section id={id} className={`surface rounded-xl border border-line p-4 ${className}`}>{children}</section>
 );
 
 export const Btn = ({ variant = "primary", className = "", ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" }) => (
