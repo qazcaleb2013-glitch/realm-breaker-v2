@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { api } from "@/lib/client";
-import { ChangePassword } from "@/components/password-panels";
 
 const NAV = [
   { href: "/student", label: "課表" },
@@ -23,21 +21,16 @@ export function Logo({ className = "" }: { className?: string }) {
 export function StudentShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const hero = path === "/student/checkin";
-  async function logout() {
-    await api("/api/auth/logout", { method: "POST", body: {} });
-    window.location.href = "/";
-  }
   return (
     <div className="mx-auto min-h-dvh max-w-2xl pb-28">
       <header className={`relative flex flex-col items-center px-4 ${hero ? "gap-2 pb-3 pt-9" : "gap-1 pb-2 pt-4"}`}>
-        <button onClick={logout} className="absolute right-4 top-4 text-sm text-muted underline-offset-2 hover:underline">登出</button>
+        <Link href="/student/settings" aria-label="設定" className={`absolute right-4 top-4 text-xl ${path === "/student/settings" ? "text-brand" : "text-muted"}`}>⚙︎</Link>
         <Logo className={hero ? "w-32" : "w-10"} />
         <div className="text-center">
           <p className={`font-bold tracking-wide ${hero ? "text-lg" : "text-sm"}`}>力量訓練紀錄</p>
           {hero && <p className="text-[11px] tracking-[0.25em] text-muted">REALM BREAKER</p>}
         </div>
       </header>
-      <div className="mb-2 px-4 text-center"><ChangePassword /></div>
       <main className="px-4">{children}</main>
       <nav className="fixed inset-x-0 bottom-0 z-20 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ul className="mx-auto flex max-w-md gap-1 rounded-full border border-line bg-white/95 p-1.5 shadow-[0_8px_24px_rgba(20,20,20,.14)] backdrop-blur">

@@ -6,7 +6,6 @@ import { api, ApiError } from "@/lib/client";
 
 /** 學員：修改自己的登入密碼。 */
 export function ChangePassword() {
-  const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [msg, setMsg] = useState("");
@@ -20,7 +19,6 @@ export function ChangePassword() {
     } catch (e) { setError(e instanceof ApiError ? e.message : "更新失敗"); }
     setBusy(false);
   }
-  if (!open) return <button className="text-sm text-muted underline-offset-2 hover:underline" onClick={() => setOpen(true)}>修改密碼</button>;
   return (
     <Card>
       <h2 className="font-bold">修改密碼</h2>
@@ -33,7 +31,6 @@ export function ChangePassword() {
       </label>
       <div className="mt-3 flex items-center gap-3">
         <Btn onClick={save} disabled={busy || !current || next.length < 6}>{busy ? "更新中…" : "更新密碼"}</Btn>
-        <button className="text-sm text-muted" onClick={() => setOpen(false)}>收起</button>
         <span className="text-sm text-muted">{msg}</span>
       </div>
       <ErrorList message={error} />

@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme inline {
+@theme {
   --color-bg: #fafaf8;
   --color-card: #ffffff;
   --color-ink: #1a1a1a;
@@ -32,7 +32,31 @@ input, select, textarea, button { font: inherit; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(20, 20, 20, .05);
 }
 .btn-primary {
-  background: linear-gradient(#d3173a, #bb0e2a);
+  background: linear-gradient(color-mix(in srgb, var(--color-brand) 92%, white), color-mix(in srgb, var(--color-brand) 92%, black));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 1px 2px rgba(120, 0, 20, .25);
   letter-spacing: .02em;
 }
+
+/* ===== 使用者設定（外觀）：由 <html data-theme / data-size / data-accent> 切換 ===== */
+html[data-size="s"] { font-size: 14px; }
+html[data-size="l"] { font-size: 18px; }
+html[data-size="xl"] { font-size: 20px; }
+
+html[data-accent="blue"] { --color-brand: #1f6feb; --color-brand-soft: #e7f0fe; --logo-color: #1f6feb; }
+html[data-accent="green"] { --color-brand: #1f8a4c; --color-brand-soft: #e5f4eb; --logo-color: #1f8a4c; }
+html[data-accent="gold"] { --color-brand: #b7791f; --color-brand-soft: #faf0e0; --logo-color: #b7791f; }
+html[data-accent="purple"] { --color-brand: #6e40c9; --color-brand-soft: #efe9fb; --logo-color: #6e40c9; }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #121212; --color-card: #1e1e1e; --color-ink: #ececec; --color-muted: #9a9a94; --color-line: #33332f;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, #1e1e1e);
+}
+html[data-theme="dark"] .surface { background: linear-gradient(#232323, #1c1c1c); box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 1px 2px rgba(0,0,0,.4); }
+html[data-theme="dark"] .bg-white { background-color: #1e1e1e; }
+html[data-theme="dark"] .bg-white\/95 { background-color: rgba(30,30,30,.95); }
+html[data-theme="dark"] .bg-amber-50 { background-color: #3a2e14; }
+html[data-theme="dark"] .bg-green-50 { background-color: #15301f; }
+html[data-theme="dark"] .bg-slate-100 { background-color: #2a2a2a; }
+html[data-theme="dark"] .text-green-700 { color: #5fd08f; }
+html[data-theme="dark"] .text-slate-600, html[data-theme="dark"] .text-slate-700 { color: #b8b8b2; }
