@@ -10,6 +10,7 @@ import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { WeightTrend } from "@/components/weight-trend";
 import { E1rmCard } from "@/components/e1rm-card";
+import { PersonalModelCard } from "@/components/personal-model-card";
 import { Card } from "@/components/shell";
 import { api } from "@/lib/client";
 import type { WeekPoint } from "@/lib/analytics";
@@ -35,6 +36,7 @@ export default function Progress() {
   return (
     <div className="space-y-4 pb-6">
       <E1rmCard weeks={weeks} />
+      <PersonalModelCard />
       <CompetitionsPanel />
       <BodyweightCard />
       <TrainingLoadCard />

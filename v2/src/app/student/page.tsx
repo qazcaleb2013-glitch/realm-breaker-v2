@@ -7,6 +7,7 @@ import type { PrEvent } from "@/lib/pr";
 import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
+import { DailyMax } from "@/components/daily-max";
 import { DaySummaryOverlay } from "@/components/day-summary";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, kg, useRemote } from "@/lib/client";
@@ -433,6 +434,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         {unlimited ? "　無限加組（GTG）" : ""}
       </p>
       {subName && <p className="mt-0.5 text-xs text-brand">替代動作（課表原本是：{rx.exercise}）</p>}
+      {rx.isMain && !subName && (rx.effort ?? "rpe") === "rpe" && <DailyMax prescriptionId={rx.id} version={sets.length} />}
       <div className="mt-2">
         {subEditing ? (
           <div className="flex gap-2">

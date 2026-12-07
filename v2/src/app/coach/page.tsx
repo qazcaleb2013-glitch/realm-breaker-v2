@@ -14,6 +14,7 @@ import { InsightsPanel } from "@/components/insights-panel";
 import { SubstitutionsPanel } from "@/components/substitutions-panel";
 import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
 import { TrainingLoadCard } from "@/components/training-load-card";
+import { PersonalModelCard } from "@/components/personal-model-card";
 import { GoalCard } from "@/components/goal-card";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
@@ -69,6 +70,7 @@ function CoachHome() {
               <BodyweightCard key={`bw-${id}`} studentId={id} />
               <RpeAccuracyCard key={`ra-${id}`} studentId={id} />
               <TrainingLoadCard key={`tl-${id}`} studentId={id} />
+              <PersonalModelCard key={`pm-${id}`} studentId={id} />
               <WeightTrend key={`w-${id}`} studentId={id} />
               <RecordsPanel key={`rec-${id}`} studentId={id} />
               <CycleOverviewView key={`c-${id}`} studentId={id} />
