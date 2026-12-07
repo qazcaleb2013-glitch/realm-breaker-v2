@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
@@ -48,11 +49,17 @@ const blank = (): PlanItemInput => ({
   plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "",
 });
 
-export default function PlanPage() {
+/** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
+export default function PlanPageRoute() {
+  return <Suspense fallback={<p className="py-10 text-center text-muted">讀取中…</p>}><PlanPage /></Suspense>;
+}
+
+function PlanPage() {
+  const fromUrl = useSearchParams().get("studentId") ?? "";
   const { students } = useStudents();
   const [lib, setLib] = useState<ExerciseDef[]>([]);
   useEffect(() => { api<{ library: ExerciseDef[] }>("/api/coach/library").then((r) => setLib(r.library)).catch(() => undefined); }, []);
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = useState(fromUrl);
   // null = 讓伺服器挑「學員目前做到的那一週」
   const [week, setWeek] = useState<string | null>(null);
   const studentId = picked || students?.[0]?.id || "";

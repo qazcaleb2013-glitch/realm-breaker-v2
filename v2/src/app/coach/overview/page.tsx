@@ -40,8 +40,8 @@ export default function CoachOverview() {
             </p>
           )}
           <div className="mt-3 flex gap-4 text-sm">
-            <Link className="text-brand hover:underline" href="/coach">看數據</Link>
-            <Link className="text-brand hover:underline" href="/coach/plan">排課</Link>
+            <Link className="text-brand hover:underline" href={`/coach?studentId=${s.id}`}>看數據</Link>
+            <Link className="text-brand hover:underline" href={`/coach/plan?studentId=${s.id}`}>排課</Link>
             <a className="text-muted hover:text-brand" href={`/api/coach/export?studentId=${s.id}`}>匯出 CSV</a>
           </div>
         </Card>

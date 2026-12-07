@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
@@ -17,9 +18,15 @@ import { StudentPassword } from "@/components/password-panels";
 import { daysUntilPurge } from "@/lib/video-retention";
 
 
-export default function CoachHome() {
+/** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
+export default function CoachHomeRoute() {
+  return <Suspense fallback={<p className="py-10 text-center text-muted">讀取中…</p>}><CoachHome /></Suspense>;
+}
+
+function CoachHome() {
+  const fromUrl = useSearchParams().get("studentId") ?? "";
   const { students, reload } = useStudents();
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = useState(fromUrl);
   const [tab, setTab] = useState<"cycle" | "sheet" | "data" | "video">("cycle");
   if (!students) return <p className="py-10 text-center text-muted">讀取中…</p>;
   const id = picked || students[0]?.id || "";
