@@ -51,13 +51,16 @@ describe("coachInbox", () => {
 describe("coachInbox：排下週的提醒", () => {
   const cycle = { id: "cy", studentId: "s", name: "週期", startWeek: "2026-11-30", weeks: 6 };
   const planKeys = (d: Database) => coachInbox(d, "c", "2026-12-09").map((i) => i.key).filter((k) => k.startsWith("plan:"));
-  it("這週還有沒跑完的課，不提醒排下週", () => {
-    const d = db(); d.cycles = [cycle];
+  const noneDone = (d: Database) => { d.cycles = [cycle]; d.days[1].completedAt = undefined; d.sets = d.sets.filter((x) => x.prescriptionId !== "p1"); return d; };
+  it("這週一天都還沒練完，不提醒排下週", () => {
+    expect(planKeys(noneDone(db()))).toEqual([]);
+  });
+  it("只標沒練不算，要練完至少一天才提醒", () => {
+    const d = noneDone(db()); d.days[2].skipped = true;
     expect(planKeys(d)).toEqual([]);
   });
-  it("這週課表全部完成（或標沒練）後，才提醒排下週", () => {
+  it("這週只要練完一天，就提醒排下週（其他天還沒練也一樣）", () => {
     const d = db(); d.cycles = [cycle];
-    d.days[2].skipped = true;
     expect(planKeys(d)).toEqual(["plan:s:2026-12-14"]);
   });
   it("學員上傳影片、有重量調整都不再出現在待辦", () => {

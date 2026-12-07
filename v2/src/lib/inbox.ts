@@ -68,16 +68,16 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
         items.push({ key: `competition:${comp.id}:${stage}`, kind: "competition", studentId: s.id, at: now, href: plan, tag: stage, text: `🏆 ${s.name} ${comp.name} 倒數 ${days} 天` });
       }
     }
-    // 學員把這週的課跑完（每天都完成或標沒練）之後，才提醒準備下一週；還沒跑完不提醒
+    // 學員這週只要練完任何一天，就提醒準備下一週（下週還沒排才提醒）
     const cur = currentDay(db, s.id);
     if (cur) {
       const ws = weekStart(cur.date);
       const week = sameWeekDays(db, s.id, cur.date);
-      const finished = week.length > 0 && week.every((d) => dayStatus(db, d).status !== "todo");
+      const finished = week.some((d) => dayStatus(db, d).status === "done");
       const nextWeek = addDays(ws, 7);
       const hit = cycleWeekOf(db.cycles, s.id, nextWeek);
       if (finished && hit && !db.days.some((d) => d.studentId === s.id && weekStart(d.date) === nextWeek)) {
-        items.push({ key: `plan:${s.id}:${nextWeek}`, kind: "plan", studentId: s.id, at: now, href: plan, tag: "排課", text: `📅 ${s.name} 這週課表已跑完，準備排第 ${hit.weekNo} 週` });
+        items.push({ key: `plan:${s.id}:${nextWeek}`, kind: "plan", studentId: s.id, at: now, href: plan, tag: "排課", text: `📅 ${s.name} 這週已練完一天，準備排第 ${hit.weekNo} 週` });
       }
     }
   }
