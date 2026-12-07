@@ -171,6 +171,18 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
 
   const done = sets.filter((s) => s.isWorking).length;
   const need = rx.sets;
+  const unlimited = rx.volumeMode === "unlimited";
+  /** 無限加組：沿用最後一組的重量、次數、RPE，一按就記一組 */
+  const quickAdd = async () => {
+    const prev = [...sets].reverse().find((s) => s.isWorking);
+    if (!prev && !(load && reps)) return void setError("先填重量與次數");
+    setBusy(true); setError("");
+    const base = { prescriptionId: rx.id, loadKg: prev?.loadKg ?? Number(load), reps: prev?.reps ?? Number(reps), isWorking: true, isTest: false };
+    const body = effort === "rir" ? { ...base, rir: prev?.rir ?? Number(rir) } : effort === "mrs" ? { ...base, mrs: prev?.mrs ?? true } : { ...base, rpe: prev?.rpe ?? Number(rpe) };
+    try { await api("/api/student/sets", { body }); await reload(); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    setBusy(false);
+  };
 
   async function add() {
     setBusy(true); setError("");
@@ -191,7 +203,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
     <Card className={`border-l-4 ${rx.isMain ? "border-l-brand" : "border-l-line"}`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-lg font-bold">{rx.exercise}</h2>
-        <span className={`text-sm font-medium ${done >= need ? "text-ok" : "text-muted"}`}>{done}/{need} 組</span>
+        {unlimited
+          ? <span className="text-sm font-medium text-muted">已做 {done} 組（至少 {need}）</span>
+          : <span className={`text-sm font-medium ${done >= need ? "text-ok" : "text-muted"}`}>{done}/{need} 組</span>}
       </div>
       <p className="text-sm text-muted">
         {isTop
@@ -199,6 +213,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
           : `${rx.sets}×${rx.reps}　${targetLabel(effort, rx.targetRpe, rx.targetRir)}`}
         {hasRange ? `　重量區間 ${kg(rx.loadMinKg)}–${kg(rx.loadMaxKg)} kg` : ""}
         {rx.volumeMode === "capacity" && rx.maxExtraSets > 0 ? `　可加 ${rx.maxExtraSets} 組` : ""}
+        {unlimited ? "　無限加組（GTG）" : ""}
       </p>
       {rx.note && <p className="mt-1 text-sm">{rx.note}</p>}
       {rx.warmup && <p className="mt-1 text-sm"><span className="text-muted">熱身：</span>{rx.warmup}</p>}
@@ -250,6 +265,12 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
         )}
       </div>
       {hasRange && <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+      {unlimited && (
+        <button type="button" onClick={quickAdd} disabled={busy}
+          className="mt-3 w-full rounded-lg border-2 border-brand bg-white py-2 text-base font-bold text-brand disabled:opacity-50">
+          ➕ 加一組（沿用上一組）
+        </button>
+      )}
       <div className="mt-2 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={working} onChange={(e) => { setWorking(e.target.checked); if (!e.target.checked) setTest(false); }} />正式組

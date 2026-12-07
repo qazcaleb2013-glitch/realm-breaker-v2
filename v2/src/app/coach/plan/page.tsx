@@ -170,6 +170,14 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
       </div>
 
       {!isTop && <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets"))}{cell("次數", n("reps"))}</div>}
+      {!isTop && !item.isMain && (
+        <div className="mt-2">
+          {cell("模式", (
+            <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity" | "unlimited")}>
+              <option value="anchored">組數固定</option><option value="capacity">容量（可加組）</option><option value="unlimited">無限加組（GTG）</option>
+            </select>))}
+        </div>
+      )}
 
       {isTop ? (
         <div className="mt-2 space-y-2 rounded-lg border-l-4 border-brand bg-white p-3">
@@ -208,11 +216,11 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
           </div>
           <div className="mt-2">
             {cell("模式", (
-              <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity")}>
-                <option value="anchored">組數固定</option><option value="capacity">容量（可加組）</option>
+              <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity" | "unlimited")}>
+                <option value="anchored">組數固定</option><option value="capacity">容量（可加組）</option><option value="unlimited">無限加組（GTG）</option>
               </select>))}
           </div>
-          <p className="mt-1 text-[11px] text-muted">學員在這個區間內自己選重量。要改成 Top set 請勾上方的「Top set」。</p>
+          <p className="mt-1 text-[11px] text-muted">學員在這個區間內自己選重量。要改成 Top set 請勾上方的「Top set」。{item.volumeMode === "unlimited" ? " 無限加組：學員可以一直按「➕ 加一組」，系統不會建議加減。" : ""}</p>
         </>
       ) : (
         <>

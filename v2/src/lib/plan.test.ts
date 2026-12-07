@@ -128,3 +128,18 @@ describe("熱身說明與回拉 RPE", () => {
     expect(parsePlan(base(12), WEEK).errors[0]).toMatch(/回拉目標 RPE/);
   });
 });
+
+describe("無限加組（GTG）", () => {
+  it("主項與輔助項都可以選無限加組，並存下來", () => {
+    const { days, errors } = parsePlan([{ date: WEEK, title: "t", isD2: false, items: [
+      { exercise: "低槓深蹲", isMain: true, sets: 3, reps: 5, targetRpe: 7, loadMinKg: 100, loadMaxKg: 110, volumeMode: "unlimited" },
+      { exercise: "划船", isMain: false, sets: 2, reps: 10, targetRpe: 8, effort: "rir", targetRir: 2, volumeMode: "unlimited" },
+    ] }], WEEK);
+    expect(errors).toEqual([]);
+    expect(days[0].items.map((i) => i.volumeMode)).toEqual(["unlimited", "unlimited"]);
+  });
+  it("Top set 不能無限加組", () => {
+    const { errors } = parsePlan([{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "背蹲", isMain: true, sets: 4, reps: 6, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110, scheme: "topset", topSetReps: 3, backoffPct: 85, volumeMode: "unlimited" }] }], WEEK);
+    expect(errors[0]).toMatch(/不能無限加組/);
+  });
+});

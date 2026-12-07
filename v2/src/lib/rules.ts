@@ -35,7 +35,8 @@ export type RuleId =
   | "R-D2CAP";
 
 export type Scheme = "standard" | "3mrs";
-export type VolumeMode = "anchored" | "capacity";
+/** anchored：組數固定。capacity：可加到上限。unlimited：無限加組（GTG），不自動建議加組。 */
+export type VolumeMode = "anchored" | "capacity" | "unlimited";
 export type AdjustmentScope = "same_day" | "next_session";
 export type Scalar = number | string | boolean | null;
 
