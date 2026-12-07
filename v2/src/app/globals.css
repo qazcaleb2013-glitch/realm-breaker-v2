@@ -60,3 +60,26 @@ html[data-theme="dark"] .bg-green-50 { background-color: #15301f; }
 html[data-theme="dark"] .bg-slate-100 { background-color: #2a2a2a; }
 html[data-theme="dark"] .text-green-700 { color: #5fd08f; }
 html[data-theme="dark"] .text-slate-600, html[data-theme="dark"] .text-slate-700 { color: #b8b8b2; }
+
+/* ===== 科學風格（預設，data-style="lab"）：實驗室儀表 + 期刊圖表 =====
+   紙白底、平面卡片與細線、數字等寬對齊、頁標題用襯線字；顏色只拿來標示重點。 */
+html[data-style="lab"] { --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; }
+html[data-style="lab"] body { font-variant-numeric: tabular-nums; }
+html[data-style="lab"]:not([data-theme="dark"]) {
+  --color-bg: #f6f6f2; --color-ink: #15171a; --color-muted: #6f7176; --color-line: #dcdcd4;
+}
+html[data-style="lab"] .surface {
+  background: var(--color-card); box-shadow: none; border-radius: 8px;
+  border-top: 2px solid var(--color-ink);
+}
+html[data-style="lab"] .btn-primary {
+  background: var(--color-brand); box-shadow: none; border-radius: 6px; letter-spacing: .04em;
+}
+html[data-style="lab"] h1 { font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif; font-weight: 700; letter-spacing: .01em; }
+html[data-style="lab"] section h2 { letter-spacing: .02em; }
+/* 大數字（e1RM、體重、訓練量…）用等寬字，像儀器讀數 */
+html[data-style="lab"] .text-3xl, html[data-style="lab"] .text-5xl {
+  font-family: var(--font-mono), var(--font-sans); font-weight: 600; letter-spacing: -.01em;
+}
+html[data-style="lab"] input { border-radius: 6px; font-variant-numeric: tabular-nums; }
+html[data-style="lab"] table { font-variant-numeric: tabular-nums; }

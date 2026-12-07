@@ -8,6 +8,10 @@ describe("parsePrefs", () => {
     expect(parsePrefs('{"theme":"neon","size":"xxl"}')).toEqual(DEFAULT_PREFS);
   });
   it("讀得到合法值", () => {
-    expect(parsePrefs('{"theme":"dark","size":"l","accent":"blue"}')).toEqual({ theme: "dark", size: "l", accent: "blue" });
+    expect(parsePrefs('{"theme":"dark","size":"l","accent":"blue"}')).toEqual({ theme: "dark", size: "l", accent: "blue", style: "lab" });
+  });
+  it("風格預設科學，可切回經典", () => {
+    expect(parsePrefs(null).style).toBe("lab");
+    expect(parsePrefs('{"style":"classic"}').style).toBe("classic");
   });
 });
