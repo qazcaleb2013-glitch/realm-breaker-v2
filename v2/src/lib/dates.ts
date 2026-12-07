@@ -10,6 +10,7 @@ export function isDateKey(value: unknown): value is string {
 /** 該日期所在週的週一。 */
 export function weekStart(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return date;
   const shift = (d.getUTCDay() + 6) % 7;
   d.setUTCDate(d.getUTCDate() - shift);
   return d.toISOString().slice(0, 10);
@@ -17,6 +18,7 @@ export function weekStart(date: string): string {
 
 export function addDays(date: string, n: number): string {
   const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return date;
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }

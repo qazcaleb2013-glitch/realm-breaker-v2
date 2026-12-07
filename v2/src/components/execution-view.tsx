@@ -12,7 +12,10 @@ import type { Effort } from "@/lib/types";
 const FACES = ["", "😫", "😕", "😐", "🙂", "🔥"];
 const STATUS = { done: ["已完成", "text-ok"], todo: ["還沒做完", "text-warn"], skipped: ["這天沒練", "text-muted"] } as const;
 const kg = (n: number) => Math.round(n * 100) / 100;
-const clock = (iso: string) => new Date(Date.parse(iso) + 8 * 3600e3).toISOString().slice(11, 16);
+const clock = (iso: string) => {
+  const t = Date.parse(iso);
+  return Number.isNaN(t) ? "" : new Date(t + 8 * 3600e3).toISOString().slice(11, 16);
+};
 
 /** 一支影片：播放（含測槓速）、下載、刪除。 */
 function VideoRow({ v, prefix, onChanged }: { v: ExecVideo; prefix?: string; onChanged: () => void }) {
