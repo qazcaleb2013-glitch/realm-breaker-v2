@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Card } from "@/components/shell";
+import { CoachInbox } from "@/components/coach-inbox";
 import { api, useRemote } from "@/lib/client";
 import { phaseOf } from "@/lib/competitions";
 import type { StudentOverview } from "@/lib/overview";
@@ -16,6 +17,7 @@ export default function CoachOverview() {
         <h1 className="text-xl font-bold">學員總覽</h1>
         <p className="text-sm text-muted">{data.students.length === 0 ? "還沒有學員。" : attention > 0 ? `${attention} 位需要你注意` : "目前一切正常"}</p>
       </div>
+      <CoachInbox />
       {data.students.map((s) => (
         <Card key={s.id} className={s.flags.length ? "border-brand/40" : ""}>
           <div className="flex items-baseline justify-between gap-2">

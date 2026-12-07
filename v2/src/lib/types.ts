@@ -77,6 +77,8 @@ export interface Day {
   completedAt?: string | null;
   /** 學員按「這天沒練」 */
   skipped?: boolean;
+  /** 練完後學員點的感覺 1–5（😫…🔥），給教練看 */
+  feeling?: number | null;
 }
 
 /** 強度指標：RPE、RIR（還能做幾下）、MRS（做到技術力竭）。主項一律用 RPE。 */
@@ -207,6 +209,8 @@ export interface Database {
   substitutions?: Substitution[];
   /** 比賽日期（學員自己輸入，教練也能改）。 */
   competitions?: Competition[];
+  /** 教練在待辦清單按「處理完」的項目（key） */
+  inboxDone?: { coachId: string; key: string; at: string }[];
 }
 
 /** 一場比賽。 */

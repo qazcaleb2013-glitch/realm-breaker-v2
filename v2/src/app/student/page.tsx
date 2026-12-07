@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
+import { DaySummaryOverlay } from "@/components/day-summary";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, kg, useRemote } from "@/lib/client";
 import { CompetitionBanner } from "@/components/competitions-panel";
@@ -189,14 +190,20 @@ function WeekPicker({ data, onPick }: { data: DayData; onPick: (id: string) => v
 function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: DayStatus; onDone: (advanced: boolean) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [summary, setSummary] = useState(false);
   async function act(action: "complete" | "skip" | "reopen") {
     setBusy(true); setError("");
-    try { await api("/api/student/day-status", { body: { dayId, action } }); onDone(action !== "reopen"); }
+    try {
+      await api("/api/student/day-status", { body: { dayId, action } });
+      // 完成這天：先跳出當天總結，關掉才換到下一天
+      if (action === "complete") setSummary(true); else onDone(action !== "reopen");
+    }
     catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
     setBusy(false);
   }
   return (
     <Card>
+      {summary && <DaySummaryOverlay dayId={dayId} onClose={() => { setSummary(false); onDone(true); }} />}
       <h2 className="font-bold">這一天</h2>
       {status === "todo" ? (
         <>

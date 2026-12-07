@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { coachInbox } from "@/lib/inbox";
+import { daySummary } from "@/lib/day-summary";
+import type { Database } from "@/lib/types";
+
+function db(): Database {
+  return {
+    users: [], coaches: [{ id: "c", name: "教練" }], students: [{ id: "s", coachId: "c", name: "仲哲", active: true, coachNote: "" }],
+    days: [
+      { id: "d0", studentId: "s", date: "2026-11-30", title: "", weekNo: 1, isD2: false, completedAt: "2026-11-30T10:00:00Z" },
+      { id: "d1", studentId: "s", date: "2026-12-07", title: "", weekNo: 2, isD2: false, completedAt: "2026-12-07T11:00:00Z", feeling: 1 },
+      { id: "d2", studentId: "s", date: "2026-12-08", title: "上肢", weekNo: 2, isD2: false },
+    ],
+    prescriptions: [
+      { id: "p0", dayId: "d0", studentId: "s", order: 0, exercise: "深蹲", isMain: true, sets: 2, reps: 5, targetRpe: 7, loadMinKg: 100, loadMaxKg: 110, plannedKg: 105, volumeMode: "anchored", maxExtraSets: 0, note: "" },
+      { id: "p1", dayId: "d1", studentId: "s", order: 0, exercise: "深蹲", isMain: true, sets: 2, reps: 5, targetRpe: 6, loadMinKg: 100, loadMaxKg: 110, plannedKg: 105, volumeMode: "anchored", maxExtraSets: 0, note: "" },
+    ],
+    sets: [
+      { id: "a", prescriptionId: "p0", studentId: "s", setNo: 1, isWorking: true, loadKg: 100, reps: 5, rpe: 7, note: "", at: "2026-11-30T10:00:00Z" },
+      { id: "b", prescriptionId: "p1", studentId: "s", setNo: 1, isWorking: true, loadKg: 110, reps: 5, rpe: 8, note: "", at: "2026-12-07T10:00:00Z" },
+      { id: "c2", prescriptionId: "p1", studentId: "s", setNo: 2, isWorking: true, loadKg: 105, reps: 5, rpe: 7, note: "", at: "2026-12-07T10:30:00Z" },
+    ],
+    adjustments: [], readiness: [], threads: [{ id: "t", studentId: "s", authorRole: "student", authorName: "仲哲", text: "明天可以換天嗎", at: "2026-12-07T12:00:00Z" }],
+    cycles: [], videos: [],
+  };
+}
+
+describe("daySummary", () => {
+  it("算總量、比上週、紀錄、本週進度", () => {
+    const s = daySummary(db(), "s", "d1")!;
+    expect(s.volumeKg).toBe(1075);
+    expect(s.prevVolumeKg).toBe(500);
+    expect(s.workingSets).toBe(2);
+    expect(s.avgRpe).toBe(7.5);
+    expect(s.minutes).toBe(30);
+    expect(s.records).toEqual([{ exercise: "深蹲", loadKg: 110, reps: 5 }]);
+    expect(s.week).toEqual({ done: 1, total: 2, next: "D2 上肢" });
+  });
+});
+
+describe("coachInbox", () => {
+  it("列出 RPE 偏高、問題、狀況差，處理完就不見", () => {
+    const d = db();
+    const keys = coachInbox(d, "c", "2026-12-07").map((i) => i.key);
+    expect(keys).toEqual(expect.arrayContaining(["rpe:p1", "question:t", "feeling:d1"]));
+    d.inboxDone = [{ coachId: "c", key: "rpe:p1", at: "" }];
+    expect(coachInbox(d, "c", "2026-12-07").map((i) => i.key)).not.toContain("rpe:p1");
+  });
+});
