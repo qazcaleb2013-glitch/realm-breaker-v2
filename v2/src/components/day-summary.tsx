@@ -11,6 +11,9 @@ const FEELINGS = ["😫", "😐", "🙂", "💪", "🔥"];
 export function DaySummaryOverlay({ dayId, onClose }: { dayId: string; onClose: () => void }) {
   const { data } = useRemote(() => api<{ summary: DaySummary }>(`/api/student/day-summary?dayId=${dayId}`), dayId);
   const [feeling, setFeeling] = useState<number | null>(null);
+  const [srpe, setSrpe] = useState<number | null>(null);
+  const [mins, setMins] = useState<string | null>(null);
+  const saveLoad = (body: Record<string, number>) => void api("/api/student/day-summary", { method: "PUT", body: { dayId, ...body } }).catch(() => undefined);
   const s = data?.summary;
   const pick = (f: number) => { setFeeling(f); void api("/api/student/day-summary", { method: "PUT", body: { dayId, feeling: f } }).catch(() => undefined); };
   const diff = s && s.prevVolumeKg ? Math.round(((s.volumeKg - s.prevVolumeKg) / s.prevVolumeKg) * 100) : null;
@@ -45,6 +48,22 @@ export function DaySummaryOverlay({ dayId, onClose }: { dayId: string; onClose: 
                     className={`rounded-full p-1.5 text-3xl transition ${chosen === i + 1 ? "scale-110 bg-brand-soft" : chosen ? "opacity-40" : ""}`}>{f}</button>
                 ))}
               </div>
+            </div>
+            <div className="mt-3 rounded-xl border border-line bg-card p-3">
+              <p className="text-xs text-muted">整堂課有多累？（1 很輕鬆・10 極限）</p>
+              <div className="mt-2 grid grid-cols-10 gap-1">
+                {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
+                  const on = (srpe ?? s.sessionRpe ?? null) === n;
+                  return <button key={n} type="button" aria-label={`整堂課 ${n}`} onClick={() => { setSrpe(n); const m = Number(mins ?? s.sessionMinutes ?? s.minutes ?? 0); saveLoad({ sessionRpe: n, ...(m > 0 ? { sessionMinutes: m } : {}) }); }}
+                    className={`rounded-md border py-1.5 text-sm font-bold ${on ? "border-brand bg-brand text-white" : "border-line bg-bg"}`}>{n}</button>;
+                })}
+              </div>
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                時長
+                <input className="w-20 rounded-md border border-line bg-bg px-2 py-1 text-center" inputMode="numeric" value={mins ?? String(s.sessionMinutes ?? s.minutes ?? "")}
+                  onChange={(e) => setMins(e.target.value)} onBlur={() => { const m = Number(mins); if (m > 0) saveLoad({ sessionMinutes: m }); }} />
+                分鐘
+              </label>
             </div>
           </>
         )}

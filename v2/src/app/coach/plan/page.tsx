@@ -10,6 +10,8 @@ import { RecoveryCard } from "@/components/insights-panel";
 import { CompetitionBanner } from "@/components/competitions-panel";
 import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
 import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
+import { DeloadCard } from "@/components/deload-card";
+import { SheetImport } from "@/components/sheet-import";
 import { CycleChart } from "@/components/cycle-chart";
 import { addDays } from "@/lib/dates";
 import { dayNoOf } from "@/lib/program";
@@ -95,6 +97,8 @@ function PlanPage() {
       {data && <CycleCard key={`${studentId}|${cycle?.id ?? "none"}|${cycle?.weeks ?? 0}`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
       <RpeAccuracyCard key={`ra-${studentId}`} studentId={studentId} />
       {cycle && <CycleChart cycleId={cycle.id} weekNo={cycle.weekNo} version={String(JSON.stringify(data?.days ?? []).length)} />}
+      {cycle && cur && cycle.weekNo < cycle.weeks && <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />}
+      {cycle && cur && <SheetImport key={`si-${studentId}-${cur}`} studentId={studentId} week={cur} weekLabel={`W${cycle.weekNo}`} onDone={reload} />}
       {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : !cycle ? (
         <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。</Card>
       ) : data.days.length === 0 ? (

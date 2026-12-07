@@ -13,6 +13,8 @@ import { WeightTrend } from "@/components/weight-trend";
 import { InsightsPanel } from "@/components/insights-panel";
 import { SubstitutionsPanel } from "@/components/substitutions-panel";
 import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
+import { TrainingLoadCard } from "@/components/training-load-card";
+import { GoalCard } from "@/components/goal-card";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { VideoToggle, VideoUploader } from "@/components/video";
@@ -63,8 +65,10 @@ function CoachHome() {
           {tab === "cycle" && (
             <>
               <CompetitionsPanel key={`comp-${id}`} studentId={id} />
+              <GoalCard key={`goal-${id}`} studentId={id} />
               <BodyweightCard key={`bw-${id}`} studentId={id} />
               <RpeAccuracyCard key={`ra-${id}`} studentId={id} />
+              <TrainingLoadCard key={`tl-${id}`} studentId={id} />
               <WeightTrend key={`w-${id}`} studentId={id} />
               <RecordsPanel key={`rec-${id}`} studentId={id} />
               <CycleOverviewView key={`c-${id}`} studentId={id} />

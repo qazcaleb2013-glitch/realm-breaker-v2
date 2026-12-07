@@ -17,6 +17,8 @@ export interface DaySummary {
   records: { exercise: string; loadKg: number; reps: number }[];
   week: { done: number; total: number; next: string | null };
   feeling: number | null;
+  sessionRpe: number | null;
+  sessionMinutes: number | null;
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -69,5 +71,7 @@ export function daySummary(db: Database, studentId: string, dayId: string): DayS
     records: [...best].map(([exercise, v]) => ({ exercise, ...v })),
     week: { done, total: week.length, next: next ? `D${dayNoOf(next.date)}${next.title ? ` ${next.title}` : ""}` : null },
     feeling: day.feeling ?? null,
+    sessionRpe: day.sessionRpe ?? null,
+    sessionMinutes: day.sessionMinutes ?? null,
   };
 }

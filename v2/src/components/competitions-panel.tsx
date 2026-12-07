@@ -105,12 +105,13 @@ function CompetitionForm({ studentId, initial, onDone, onCancel }: { studentId?:
   const [date, setDate] = useState(initial?.date ?? "");
   const [weightClass, setWeightClass] = useState(initial?.weightClass ?? "");
   const [note, setNote] = useState(initial?.note ?? "");
+  const [goal, setGoal] = useState<Record<string, string>>(() => Object.fromEntries((["squat", "bench", "deadlift"] as const).map((k) => [k, initial?.goal?.[k] ? String(initial.goal[k]) : ""])));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true); setError("");
     try {
-      await api(url(), { method: "PUT", body: { id: initial?.id, studentId, name, date, weightClass, note } });
+      await api(url(), { method: "PUT", body: { id: initial?.id, studentId, name, date, weightClass, note, goal } });
       onDone();
     } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
     setBusy(false);
@@ -130,6 +131,12 @@ function CompetitionForm({ studentId, initial, onDone, onCancel }: { studentId?:
       <div className="grid grid-cols-2 gap-2">
         <Field label="日期"><input className={inputCls} type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="體重級（kg，選填）"><input className={inputCls} inputMode="decimal" value={weightClass} placeholder="83" onChange={(e) => setWeightClass(e.target.value)} /></Field>
+      </div>
+      <p className="text-xs text-muted">比賽目標（kg，選填）</p>
+      <div className="grid grid-cols-3 gap-2">
+        {([["squat", "深蹲"], ["bench", "臥推"], ["deadlift", "硬舉"]] as const).map(([k, label]) => (
+          <Field key={k} label={label}><input className={inputCls} inputMode="decimal" value={goal[k]} placeholder="kg" onChange={(e) => setGoal((g) => ({ ...g, [k]: e.target.value }))} /></Field>
+        ))}
       </div>
       <Field label="備註（選填）"><input className={inputCls} value={note} placeholder="例如：報名截止 2/20" onChange={(e) => setNote(e.target.value)} /></Field>
       <div className="flex items-center gap-2">

@@ -81,6 +81,9 @@ export interface Day {
   skipped?: boolean;
   /** 練完後學員點的感覺 1–5（😫…🔥），給教練看 */
   feeling?: number | null;
+  /** 整堂課的感覺（session RPE 1–10）與時長（分鐘）；相乘 = 當天訓練負荷 */
+  sessionRpe?: number | null;
+  sessionMinutes?: number | null;
 }
 
 /** 強度指標：RPE、RIR（還能做幾下）、MRS（做到技術力竭）。主項一律用 RPE。 */
@@ -236,6 +239,8 @@ export interface Competition {
   /** 教練排的試舉（三把，kg）。attemptsPublished 前學員看不到。 */
   attempts?: Partial<Record<"squat" | "bench" | "deadlift", number[]>>;
   attemptsPublished?: boolean;
+  /** 比賽目標（各項 kg，選填） */
+  goal?: Partial<Record<"squat" | "bench" | "deadlift", number>>;
   /** 學員回報每把成功與否 */
   results?: Partial<Record<"squat" | "bench" | "deadlift", (boolean | null)[]>>;
 }

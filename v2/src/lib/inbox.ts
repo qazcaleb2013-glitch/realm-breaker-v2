@@ -2,11 +2,12 @@ import { daysBetween, nextCompetition } from "@/lib/competitions";
 import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
 import { programLabel } from "@/lib/program";
+import { deloadAdvice } from "@/lib/deload";
 import type { Database } from "@/lib/types";
 
 export interface InboxItem {
   key: string;
-  kind: "video" | "rpe" | "question" | "adjustment" | "stall" | "competition" | "feeling" | "plan" | "pr";
+  kind: "video" | "rpe" | "question" | "adjustment" | "stall" | "competition" | "feeling" | "plan" | "pr" | "deload";
   studentId: string;
   text: string;
   /** 事件時間（ISO），用來排序與顯示「多久前」 */
@@ -27,6 +28,8 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
   for (const s of db.students.filter((x) => x.coachId === coachId && x.active)) {
     const data = `/coach?studentId=${s.id}`;
     const plan = `/coach/plan?studentId=${s.id}`;
+    const dl = deloadAdvice(db, s.id, today);
+    if (dl.suggest) items.push({ key: `deload:${s.id}:${weekStart(today)}`, kind: "deload", studentId: s.id, at: now, href: plan, text: `🔋 ${s.name} 可以考慮下週減量（${dl.reasons.join("、")}）` });
     for (const p of db.prs ?? []) {
       if (p.studentId !== s.id || p.at.slice(0, 10) < since) continue;
       items.push({ key: `pr:${p.id}`, kind: "pr", studentId: s.id, at: p.at, href: data, text: `🏆 ${s.name} 新紀錄：${p.exercise} ${p.kg} kg × ${p.reps}（之前 ${p.prevKg}）` });

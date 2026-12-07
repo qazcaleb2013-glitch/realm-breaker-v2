@@ -40,7 +40,10 @@ export async function PUT(req: Request) {
   if (!name) return fail("請填比賽名稱");
   if (!isDateKey(date)) return fail("日期格式錯誤");
   const id = str(body.id, 100);
-  const fields = { name, date, weightClass: str(body.weightClass, 10), note: str(body.note, 200) };
+  const g = (body.goal ?? {}) as Record<string, unknown>;
+  const goal: Competition["goal"] = {};
+  for (const k of ["squat", "bench", "deadlift"] as const) { const v = Number(g[k]); if (g[k] !== "" && g[k] != null && Number.isFinite(v) && v > 0 && v <= 500) goal[k] = v; }
+  const fields = { name, date, weightClass: str(body.weightClass, 10), note: str(body.note, 200), goal };
   const ok = await mutateDb((db) => {
     db.competitions ??= [];
     const now = new Date().toISOString();
