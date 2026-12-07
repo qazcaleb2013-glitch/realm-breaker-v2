@@ -13,6 +13,7 @@ import { dayNoOf } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import type { ExerciseDef } from "@/lib/exercise-library";
 import { targetLabel } from "@/lib/effort";
+import { TEMPLATES } from "@/lib/templates";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -86,9 +87,15 @@ export default function PlanPage() {
       {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : !cycle ? (
         <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。</Card>
       ) : data.days.length === 0 ? (
-        <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
+        <>
+          <TemplateCard studentId={studentId} week={cur} hasDays={false} onApplied={reload} />
+          <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
+        </>
       ) : (
+        <>
+        <TemplateCard studentId={studentId} week={cur} hasDays onApplied={reload} />
         <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} onSaved={reload} />
+        </>
       )}
     </div>
   );
@@ -346,6 +353,27 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
           title={item.exercise ? "" : "先填動作名稱"}>收起 ▲</button>
       </div>
     </div>
+  );
+}
+
+/** 把課表範本套到這一週（會取代這週的課；已有紀錄的動作不會被動到，會整批擋下）。 */
+function TemplateCard({ studentId, week, hasDays, onApplied }: { studentId: string; week: string; hasDays: boolean; onApplied: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<{ message: string; details: string[] }>({ message: "", details: [] });
+  async function apply(template: string, name: string) {
+    if (hasDays && !confirm(`用「${name}」取代這一週目前的課表？`)) return;
+    setBusy(true); setError({ message: "", details: [] });
+    try { await api("/api/coach/plan", { method: "PUT", body: { studentId, week, template } }); onApplied(); }
+    catch (e) { setError({ message: e instanceof ApiError ? e.message : "套用失敗", details: e instanceof ApiError ? e.details : [] }); }
+    setBusy(false);
+  }
+  return (
+    <Card>
+      <h2 className="font-bold">課表範本</h2>
+      <p className="mt-1 text-sm text-muted">套到這一週（週一～週五 = DAY 1～5），只帶建議重量。套完每個欄位都能再改。</p>
+      {TEMPLATES.map((t) => <Btn key={t.id} className="mt-2" disabled={busy} onClick={() => apply(t.id, t.name)}>{busy ? "套用中…" : `套用：${t.name}`}</Btn>)}
+      <ErrorList message={error.message} details={error.details} />
+    </Card>
   );
 }
 

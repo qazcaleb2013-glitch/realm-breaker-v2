@@ -5,6 +5,7 @@ import { addDays, isDateKey, todayTaipei, weekStart } from "@/lib/dates";
 import { fail, jsonBody, str } from "@/lib/http";
 import { applyPlan, parsePlan } from "@/lib/plan";
 import { sampleDays } from "@/lib/seed";
+import { templateDays } from "@/lib/templates";
 import { cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
 import { defaultPlanWeek, programLabel } from "@/lib/program";
@@ -82,7 +83,9 @@ export async function PUT(req: Request) {
   const week = weekStart(body.week);
   if (!(await ownStudent(gate.user.profileId, studentId))) return fail("找不到學員", 404);
 
-  const parsed = body?.sample === true ? { days: sampleDays(week), errors: [] as string[] } : parsePlan(body?.days, week);
+  const tpl = typeof body?.template === "string" ? templateDays(body.template, week) : null;
+  if (typeof body?.template === "string" && !tpl) return fail("找不到這個範本");
+  const parsed = tpl ? parsePlan(tpl, week) : body?.sample === true ? { days: sampleDays(week), errors: [] as string[] } : parsePlan(body?.days, week);
   const { days, errors } = parsed;
   if (errors.length) return NextResponse.json({ error: "課表有問題，沒有儲存", errors }, { status: 400 });
   const fromCycle = await readDb((db) => cycleWeekOf(db.cycles, studentId, week)?.weekNo ?? null);
