@@ -138,8 +138,9 @@ describe("無限加組（GTG）", () => {
     expect(errors).toEqual([]);
     expect(days[0].items.map((i) => i.volumeMode)).toEqual(["unlimited", "unlimited"]);
   });
-  it("Top set 不能無限加組", () => {
-    const { errors } = parsePlan([{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "背蹲", isMain: true, sets: 4, reps: 6, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110, scheme: "topset", topSetReps: 3, backoffPct: 85, volumeMode: "unlimited" }] }], WEEK);
-    expect(errors[0]).toMatch(/不能無限加組/);
+  it("Top set 也可以無限加組（疲勞點：Top 之後一直加回拉）", () => {
+    const { days, errors } = parsePlan([{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "低槓深蹲", isMain: true, sets: 2, reps: 5, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110, scheme: "topset", topSetReps: 3, backoffPct: 80, volumeMode: "unlimited" }] }], WEEK);
+    expect(errors).toEqual([]);
+    expect(days[0].items[0]).toMatchObject({ scheme: "topset", volumeMode: "unlimited" });
   });
 });

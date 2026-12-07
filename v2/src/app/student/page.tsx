@@ -175,10 +175,14 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
   /** 無限加組：沿用最後一組的重量、次數、RPE，一按就記一組 */
   const quickAdd = async () => {
     const prev = [...sets].reverse().find((s) => s.isWorking);
+    // Top set 之後的加組一律是回拉：重量 = Top 實際重量 × 百分比，次數與回拉 RPE 照課表
+    const backoff = isTop && workingSoFar.length >= 1;
     if (!prev && !(load && reps)) return void setError("先填重量與次數");
     setBusy(true); setError("");
-    const base = { prescriptionId: rx.id, loadKg: prev?.loadKg ?? Number(load), reps: prev?.reps ?? Number(reps), isWorking: true, isTest: false };
-    const body = effort === "rir" ? { ...base, rir: prev?.rir ?? Number(rir) } : effort === "mrs" ? { ...base, mrs: prev?.mrs ?? true } : { ...base, rpe: prev?.rpe ?? Number(rpe) };
+    const base = backoff
+      ? { prescriptionId: rx.id, loadKg: backoffSuggest ?? Number(load), reps: rx.reps, isWorking: true, isTest: false }
+      : { prescriptionId: rx.id, loadKg: prev?.loadKg ?? Number(load), reps: prev?.reps ?? Number(reps), isWorking: true, isTest: false };
+    const body = effort === "rir" ? { ...base, rir: prev?.rir ?? Number(rir) } : effort === "mrs" ? { ...base, mrs: prev?.mrs ?? true } : { ...base, rpe: backoff ? Number(rx.backoffRpe ?? rx.targetRpe) : prev?.rpe ?? Number(rpe) };
     try { await api("/api/student/sets", { body }); await reload(); }
     catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
     setBusy(false);
@@ -268,7 +272,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, reload }: { rx:
       {unlimited && (
         <button type="button" onClick={quickAdd} disabled={busy}
           className="mt-3 w-full rounded-lg border-2 border-brand bg-white py-2 text-base font-bold text-brand disabled:opacity-50">
-          ➕ 加一組（沿用上一組）
+          ➕ {isTop && done >= 1 ? "加一組回拉" : "加一組（沿用上一組）"}
         </button>
       )}
       <div className="mt-2 flex items-center justify-between">

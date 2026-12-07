@@ -157,7 +157,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
   /** 勾 Top set：自動帶預設值（組數至少 2、Top 3 下、回拉 85%），取消就回直排 */
   const setTop = (on: boolean) =>
     onChange(on
-      ? { ...item, scheme: "topset", sets: Math.max(2, item.sets), topSetReps: item.topSetReps ?? 3, backoffPct: item.backoffPct ?? 85 }
+      ? { ...item, scheme: "topset", sets: Math.max(2, item.sets), topSetReps: item.topSetReps ?? 3, backoffPct: item.backoffPct ?? 85, volumeMode: item.volumeMode === "unlimited" ? "unlimited" : "anchored" }
       : { ...item, scheme: "straight" });
 
   return (
@@ -197,9 +197,13 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
           <div className="grid grid-cols-2 gap-2">
             {cell("重量 % of Top", <input className={inputCls} inputMode="numeric" value={String(item.backoffPct ?? 85)} onChange={(e) => set("backoffPct", Number(e.target.value) || 0)} />)}
             {cell("回拉目標 RPE", <input className={inputCls} inputMode="decimal" placeholder={String(item.targetRpe)} value={item.backoffRpe === undefined ? "" : String(item.backoffRpe)} onChange={(e) => set("backoffRpe", e.target.value === "" ? undefined : Number(e.target.value) || 0)} />)}
+            {cell("模式", (
+              <select className={inputCls} value={item.volumeMode === "unlimited" ? "unlimited" : "anchored"} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "unlimited")}>
+                <option value="anchored">組數固定</option><option value="unlimited">無限加回拉（GTG）</option>
+              </select>))}
           </div>
           <p className="text-[11px] text-muted">
-            第 1 組 {item.topSetReps ?? 3} 下（區間內自己選），第 2–{item.sets} 組 {item.reps} 下，重量約 Top 的 {item.backoffPct ?? 85}%。回拉 RPE 留空就沿用 Top 的目標 RPE。
+            第 1 組 {item.topSetReps ?? 3} 下（區間內自己選），第 2–{item.sets} 組 {item.reps} 下，重量約 Top 的 {item.backoffPct ?? 85}%。回拉 RPE 留空就沿用 Top 的目標 RPE。{item.volumeMode === "unlimited" ? " 無限加回拉：Top 做完後學員可以一直按「➕」加回拉組（疲勞點）。" : ""}
           </p>
         </div>
       ) : item.isMain ? (

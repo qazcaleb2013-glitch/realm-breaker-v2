@@ -56,7 +56,6 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
       const planned = isNum(x.plannedKg) ? x.plannedKg : (min + max) / 2;
       if (planned < min || planned > max) return void errors.push(`${where}：建議重量 ${planned} kg 不在區間 ${min}～${max} kg 之間，請一併調整區間`);
       const mode: "anchored" | "capacity" | "unlimited" = x.volumeMode === "capacity" ? "capacity" : x.volumeMode === "unlimited" ? "unlimited" : "anchored";
-      if (mode === "unlimited" && isMain && x.scheme === "topset") return void errors.push(`${where}：Top set 不能無限加組`);
       const extra = mode === "capacity" && isNum(x.maxExtraSets) ? Math.max(0, Math.min(10, Math.floor(x.maxExtraSets))) : 0;
       // Top set：只有主項；第 1 組是 Top set（次數 topSetReps，重量在區間內），其餘組為回拉組（次數 reps，重量 = Top × backoffPct）
       let topset: { scheme: "topset"; topSetReps: number; backoffPct: number; backoffRpe: number } | null = null;
