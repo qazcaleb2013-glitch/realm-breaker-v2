@@ -7,7 +7,13 @@ export const READINESS_FIELDS = {
   gripKg: { label: "握力（kg）", min: 0, max: 150, step: 0.5, hint: "慣用手，每次同一台儀器" },
   steps: { label: "步數", min: 0, max: 100000, step: 1, hint: "今天累積步數（手機或手環）" },
   bodyweightKg: { label: "體重（kg）", min: 20, max: 400, step: 0.1, hint: "晨起空腹" },
+  waistCm: { label: "腰圍（cm）", min: 40, max: 200, step: 0.1, hint: "晨起空腹，每次量同一個位置" },
+  proteinG: { label: "蛋白質（g）", min: 0, max: 600, step: 1, hint: "今天攝取總量" },
+  carbsG: { label: "碳水（g）", min: 0, max: 1500, step: 1, hint: "今天攝取總量" },
 } as const;
+
+/** 「體重控制」這一組欄位（表單與表格分開顯示） */
+export const BODY_CONTROL_KEYS = ["bodyweightKg", "waistCm", "proteinG", "carbsG"] as const;
 
 export const SUBJECTIVE_FIELDS = {
   soreness: { label: "痠痛", hint: "1 幾乎沒有 · 5 很痠" },
@@ -29,6 +35,7 @@ function parseNumber(raw: unknown, min: number, max: number, label: string): { v
 
 export interface ReadinessInput {
   sleepHours: number | null; hrv: number | null; restingHr: number | null; gripKg: number | null; steps: number | null; bodyweightKg: number | null;
+  waistCm: number | null; proteinG: number | null; carbsG: number | null;
   soreness: number | null; stress: number | null; mood: number | null;
 }
 
@@ -49,6 +56,8 @@ export function parseReadiness(body: Record<string, unknown>): { value?: Readine
     value[k] = r.value;
   });
   if (value.steps !== null) value.steps = Math.round(value.steps); // 步數一定是整數
+  if (value.proteinG !== null) value.proteinG = Math.round(value.proteinG); // 克數取整數
+  if (value.carbsG !== null) value.carbsG = Math.round(value.carbsG);
   if (errors.length) return { errors };
   const filled = Object.values(value).some((v) => v !== null);
   if (!filled) return { errors: ["至少填一項"] };
@@ -58,7 +67,7 @@ export function parseReadiness(body: Record<string, unknown>): { value?: Readine
 /** 趨勢用：某欄位的最近 N 筆（依日期排序，缺值跳過）。 */
 export function recent(rows: Readiness[], key: keyof ReadinessInput, n = 14): { date: string; value: number }[] {
   return rows
-    .filter((r) => r[key] !== null)
+    .filter((r) => r[key] != null)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(-n)
     .map((r) => ({ date: r.date, value: r[key] as number }));

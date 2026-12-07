@@ -35,6 +35,19 @@ describe("recent", () => {
   });
 });
 
+describe("腰圍、蛋白質、碳水", () => {
+  it("腰圍 40–200 cm；蛋白質和碳水存成整數克", () => {
+    const r = parseReadiness({ waistCm: "82.5", proteinG: "151.6", carbsG: 240.2 });
+    expect(r.errors).toEqual([]);
+    expect(r.value).toMatchObject({ waistCm: 82.5, proteinG: 152, carbsG: 240 });
+  });
+  it("超出範圍會擋下", () => {
+    expect(parseReadiness({ waistCm: 20 }).errors[0]).toContain("腰圍");
+    expect(parseReadiness({ proteinG: 900 }).errors[0]).toContain("蛋白質");
+    expect(parseReadiness({ carbsG: -5 }).errors[0]).toContain("碳水");
+  });
+});
+
 describe("步數", () => {
   it("存成整數，範圍 0–100000", () => {
     expect(parseReadiness({ steps: "8234.6" }).value?.steps).toBe(8235);

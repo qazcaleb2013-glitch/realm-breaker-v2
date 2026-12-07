@@ -166,6 +166,10 @@ export interface Readiness {
   /** 當天步數（之後可由手機健康／手環自動帶入） */
   steps: number | null;
   bodyweightKg: number | null;
+  /** 腰圍（cm）、當天蛋白質／碳水攝取（g）；體重控制用，舊資料沒有這幾欄 */
+  waistCm?: number | null;
+  proteinG?: number | null;
+  carbsG?: number | null;
   /** 主觀 1–5，越高越累／越痠／越有壓力（痠痛、壓力）或越好（心情） */
   soreness: number | null;
   stress: number | null;

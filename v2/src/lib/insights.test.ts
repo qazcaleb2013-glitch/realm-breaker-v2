@@ -72,4 +72,21 @@ describe("weight", () => {
     expect(w.toTarget).toBe(2);
     expect(w.latest).toBe(78);
   });
+  it("腰圍變化與近 7 天蛋白質／碳水平均", () => {
+    const rows = [
+      row("2026-11-01", { bodyweightKg: 80, waistCm: 90 }),
+      row("2026-11-30", { bodyweightKg: 78, waistCm: 88, proteinG: 150, carbsG: 250 }),
+      row("2026-12-01", { bodyweightKg: 78, waistCm: 88.4, proteinG: 170, carbsG: 300 }),
+    ];
+    const w = weight(rows, TODAY, null);
+    expect(w.waist.latest).toBe(88.4);
+    expect(w.waist.change4w).toBe(-1.8);
+    expect(w.intake).toMatchObject({ protein7: 160, carbs7: 275, days: 2 });
+    expect(w.intake.proteinPerKg).toBe(2.1);
+  });
+  it("沒有填腰圍和飲食就是空值", () => {
+    const w = weight([row("2026-12-01", { bodyweightKg: 78 })], TODAY, null);
+    expect(w.waist).toMatchObject({ latest: null, change4w: null });
+    expect(w.intake).toMatchObject({ protein7: null, carbs7: null, proteinPerKg: null, days: 0 });
+  });
 });

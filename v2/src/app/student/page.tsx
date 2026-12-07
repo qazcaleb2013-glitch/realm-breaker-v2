@@ -285,7 +285,6 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const [rir, setRir] = useState(String(last?.rir ?? rx.targetRir ?? 2));
   const [mrs, setMrs] = useState<boolean>(last?.mrs ?? true);
   const [working, setWorking] = useState(true);
-  const [test, setTest] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -339,7 +338,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
 
   async function add() {
     setBusy(true); setError("");
-    const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, isTest: working && test, ...(subName ? { substitute: subName } : {}) };
+    const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, ...(subName ? { substitute: subName } : {}) };
     const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
     await send(body);
     setBusy(false);
@@ -469,13 +468,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       )}
       <div className="mt-2 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" checked={working} onChange={(e) => { setWorking(e.target.checked); if (!e.target.checked) setTest(false); }} />正式組
+          <input type="checkbox" checked={!working} onChange={(e) => setWorking(!e.target.checked)} />熱身組
         </label>
-        {working && (
-          <label className="flex items-center gap-2 text-sm text-muted" title="只有測試組會計入最佳紀錄（PR／RM）">
-            <input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} />測試組
-          </label>
-        )}
         <Btn onClick={add} disabled={busy}>{busy ? "儲存中…" : "記錄這一組"}</Btn>
       </div>
       {error && <div className="mt-2"><ErrorList message={error} /></div>}

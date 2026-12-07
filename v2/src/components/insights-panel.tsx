@@ -100,6 +100,14 @@ function Weight({ data }: { data: Insights }) {
         <div className="rounded-lg bg-bg p-2"><p className="text-xs text-muted">距目標</p><p className="text-lg font-bold">{w.toTarget === null ? "－" : `${w.toTarget > 0 ? "+" : ""}${w.toTarget}`}</p>
           <p className="text-[11px] text-muted">{w.target === null ? "教練未設目標" : `目標 ${w.target} kg`}</p></div>
       </div>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg bg-bg p-2"><p className="text-xs text-muted">腰圍</p><p className="text-lg font-bold">{fmt(w.waist.latest)}</p>
+          <p className="text-[11px] text-muted">{w.waist.change4w === null ? "cm" : `4 週 ${w.waist.change4w > 0 ? "+" : ""}${w.waist.change4w} cm`}</p></div>
+        <div className="rounded-lg bg-bg p-2"><p className="text-xs text-muted">蛋白質（7 天均）</p><p className="text-lg font-bold">{w.intake.protein7 === null ? "－" : `${w.intake.protein7} g`}</p>
+          <p className="text-[11px] text-muted">{w.intake.proteinPerKg === null ? `${w.intake.days} 天有填` : `${w.intake.proteinPerKg} g/kg`}</p></div>
+        <div className="rounded-lg bg-bg p-2"><p className="text-xs text-muted">碳水（7 天均）</p><p className="text-lg font-bold">{w.intake.carbs7 === null ? "－" : `${w.intake.carbs7} g`}</p>
+          <p className="text-[11px] text-muted">{w.intake.days} 天有填</p></div>
+      </div>
       {rows.length > 1 ? (
         <div className="mt-3 h-44">
           <ResponsiveContainer width="100%" height="100%">

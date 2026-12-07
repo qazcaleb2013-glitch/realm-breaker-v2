@@ -132,6 +132,7 @@ export function loadDemoData(db: Database, studentId: string, today: string): { 
       id: newId("rd"), studentId, date,
       sleepHours: r(6, 8), hrv: Math.round(70 - t * 10 + (rand() - 0.5) * 8), restingHr: Math.round(52 + t * 4 + (rand() - 0.5) * 3),
       gripKg: r(44, 47), steps: Math.round(6000 + rand() * 5500), bodyweightKg: Math.round((80.8 - t * 1.2 + (rand() - 0.5) * 0.5) * 10) / 10,
+      waistCm: Math.round((86 - t * 1.5 + (rand() - 0.5) * 0.6) * 10) / 10, proteinG: Math.round(150 + rand() * 30), carbsG: Math.round(260 + rand() * 60),
       soreness: 1 + Math.floor(rand() * 3), stress: 1 + Math.floor(rand() * 4), mood: 3 + Math.floor(rand() * 3),
     });
     readinessRows++;

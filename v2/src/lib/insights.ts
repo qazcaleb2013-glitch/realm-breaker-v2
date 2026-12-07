@@ -128,6 +128,10 @@ export interface WeightSummary {
   target: number | null;
   toTarget: number | null;
   series: { date: string; kg: number }[];
+  /** 腰圍（cm）：最新一筆、4 週變化（近 7 天平均 − 4 週前那週平均）、走勢 */
+  waist: { latest: number | null; avg7: number | null; change4w: number | null; series: { date: string; cm: number }[] };
+  /** 近 7 天的蛋白質／碳水攝取（g，平均每天，只算有填的日子）；蛋白質 g／kg 用 7 天平均體重算 */
+  intake: { protein7: number | null; carbs7: number | null; proteinPerKg: number | null; days: number };
 }
 
 export function weight(rows: Readiness[], today: string, target: number | null | undefined): WeightSummary {
@@ -138,7 +142,30 @@ export function weight(rows: Readiness[], today: string, target: number | null |
   const change = a7 !== null && old !== null ? round1(a7 - old) : null;
   const latest = all.length ? (all[all.length - 1].bodyweightKg as number) : null;
   const t = typeof target === "number" ? target : null;
+
+  const waistAll = rows.filter((r) => typeof r.waistCm === "number" && r.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+  const wIn = (from: string, to: string) => waistAll.filter((r) => r.date >= from && r.date <= to);
+  const w7 = avg(wIn(addDays(today, -6), today), "waistCm");
+  const wOld = avg(wIn(addDays(today, -34), addDays(today, -28)), "waistCm");
+  const last7 = rows.filter((r) => r.date >= addDays(today, -6) && r.date <= today);
+  const gramsAvg = (key: "proteinG" | "carbsG") => {
+    const v = avg(last7, key);
+    return v === null ? null : Math.round(v);
+  };
+  const protein7 = gramsAvg("proteinG");
+
   return {
+    waist: {
+      latest: waistAll.length ? (waistAll[waistAll.length - 1].waistCm as number) : null,
+      avg7: w7,
+      change4w: w7 !== null && wOld !== null ? round1(w7 - wOld) : null,
+      series: waistAll.filter((r) => r.date >= addDays(today, -55)).map((r) => ({ date: r.date, cm: r.waistCm as number })),
+    },
+    intake: {
+      protein7, carbs7: gramsAvg("carbsG"),
+      proteinPerKg: protein7 !== null && a7 ? round1(protein7 / a7) : null,
+      days: last7.filter((r) => typeof r.proteinG === "number" || typeof r.carbsG === "number").length,
+    },
     latest, avg7: a7, avg7FourWeeksAgo: old, change4w: change,
     weeklyRatePct: change !== null && old ? round1((change / 4 / old) * 100) : null,
     target: t, toTarget: t !== null && a7 !== null ? round1(a7 - t) : null,
