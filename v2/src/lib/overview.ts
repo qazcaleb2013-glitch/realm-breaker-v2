@@ -1,0 +1,69 @@
+import { daysBetween, nextCompetition } from "@/lib/competitions";
+import { cycleWeekOf } from "@/lib/cycles";
+import { currentDay, dayStatus, sameWeekDays } from "@/lib/program";
+import type { Database } from "@/lib/types";
+
+export interface StudentOverview {
+  id: string;
+  name: string;
+  /** 目前這週（該做的那天所在週）：排了幾天、完成幾天、標沒練幾天 */
+  week: { total: number; done: number; skipped: number } | null;
+  cycle: { name: string; weekNo: number; weeks: number } | null;
+  /** 最近一次記錄是幾天前；從來沒記過是 null */
+  daysSinceLast: number | null;
+  openAdjustments: number;
+  /** 目前這週正式組的平均 RPE 比課表目標高多少（只算 RPE 制、至少 3 組）；沒有資料是 null */
+  rpeOver: number | null;
+  /** 這週用替代動作做的組數 */
+  substituteSets: number;
+  nextCompetition: { name: string; date: string; days: number } | null;
+  /** 需要教練注意的原因（空 = 一切正常） */
+  flags: string[];
+}
+
+const STALL_DAYS = 5;
+const RPE_OVER = 1;
+
+/** 教練的學員總覽：每位學員這週進度、多久沒練、待處理事項。 */
+export function coachOverview(db: Database, coachId: string, today: string): StudentOverview[] {
+  const rows = db.students.filter((s) => s.coachId === coachId && s.active).map((s): StudentOverview => {
+    const cur = currentDay(db, s.id);
+    const days = cur ? sameWeekDays(db, s.id, cur.date) : [];
+    const statuses = days.map((d) => dayStatus(db, d).status);
+    const week = days.length ? { total: days.length, done: statuses.filter((x) => x === "done").length, skipped: statuses.filter((x) => x === "skipped").length } : null;
+    const hit = cycleWeekOf(db.cycles, s.id, today);
+
+    const lastAt = db.sets.filter((x) => x.studentId === s.id).map((x) => x.at).sort().pop();
+    const daysSinceLast = lastAt ? daysBetween(lastAt.slice(0, 10), today) : null;
+
+    const weekDayIds = new Set(days.map((d) => d.id));
+    const weekRx = db.prescriptions.filter((p) => weekDayIds.has(p.dayId));
+    const rxById = new Map(weekRx.map((p) => [p.id, p]));
+    const weekSets = db.sets.filter((x) => rxById.has(x.prescriptionId));
+    const rpeDiffs = weekSets.filter((x) => x.isWorking && (rxById.get(x.prescriptionId)?.effort ?? "rpe") === "rpe")
+      .map((x) => x.rpe - (rxById.get(x.prescriptionId)?.targetRpe ?? x.rpe));
+    const rpeOver = rpeDiffs.length >= 3 ? Math.round((rpeDiffs.reduce((a, b) => a + b, 0) / rpeDiffs.length) * 10) / 10 : null;
+
+    const comp = nextCompetition((db.competitions ?? []).filter((c) => c.studentId === s.id), today);
+    const openAdjustments = db.adjustments.filter((a) => a.studentId === s.id && a.status !== "accepted" && !a.coachReply).length;
+    const hasTodo = statuses.includes("todo");
+
+    const flags: string[] = [];
+    if (!week) flags.push("還沒有排課");
+    else if (hasTodo && daysSinceLast !== null && daysSinceLast >= STALL_DAYS) flags.push(`${daysSinceLast} 天沒練`);
+    else if (hasTodo && daysSinceLast === null) flags.push("還沒開始記錄");
+    if (openAdjustments > 0) flags.push(`${openAdjustments} 筆調整待回覆`);
+    if (rpeOver !== null && rpeOver >= RPE_OVER) flags.push(`RPE 平均比目標高 ${rpeOver}`);
+
+    return {
+      id: s.id, name: s.name, week,
+      cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
+      daysSinceLast, openAdjustments, rpeOver,
+      substituteSets: weekSets.filter((x) => x.substitute).length,
+      nextCompetition: comp ? { name: comp.name, date: comp.date, days: daysBetween(today, comp.date) } : null,
+      flags,
+    };
+  });
+  // 有狀況的排前面，其次比賽近的，最後依姓名
+  return rows.sort((a, b) => b.flags.length - a.flags.length || (a.nextCompetition?.days ?? 1e9) - (b.nextCompetition?.days ?? 1e9) || a.name.localeCompare(b.name));
+}

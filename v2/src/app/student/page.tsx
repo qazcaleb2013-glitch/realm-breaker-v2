@@ -102,7 +102,7 @@ export default function StudentToday() {
 }
 
 const REST_KEY = "sl2_rest_secs";
-const REST_PRESETS = [60, 90, 120, 180, 240, 300];
+const REST_PRESETS = [60, 90, 120, 180, 300];
 /** 上次選的休息秒數（沒有就 2 分鐘）。 */
 function readRestSecs(): number {
   try {

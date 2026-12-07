@@ -34,6 +34,7 @@ export default function CoachHome() {
             <span className="ml-2 text-sm font-normal text-muted">{student.lastActivity ? `最近紀錄 ${student.lastActivity.slice(0, 10)}` : "尚無紀錄"}</span>
           </h1>
           {student.email && <p className="-mt-3 text-xs text-muted">登入帳號：{student.email}</p>}
+          <a href={`/api/coach/export?studentId=${id}`} className="-mt-2 inline-block text-sm text-muted underline-offset-2 hover:text-brand hover:underline">匯出訓練紀錄（CSV）</a>
           <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
             {([["cycle", "週期"], ["sheet", "總表"], ["data", "數據"], ["video", "影片"]] as const).map(([k, l]) => (
