@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Btn, ErrorList, Field, inputCls } from "@/components/shell";
 import { Logo } from "@/components/student-shell";
 import { api, ApiError } from "@/lib/client";
@@ -10,6 +10,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // 已經登入就直接進去（從主畫面圖示開啟 App 時不用每次重新登入）
+  useEffect(() => {
+    api<{ role: "student" | "coach" }>("/api/me")
+      .then((me) => window.location.replace(me.role === "coach" ? "/coach" : "/student/checkin"))
+      .catch(() => undefined);
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();

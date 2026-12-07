@@ -6,6 +6,10 @@ export const metadata: Metadata = {
   title: { default: "力量訓練紀錄", template: "%s · 力量訓練紀錄" },
   description: "今日課表、每組紀錄、進度與教練回饋。",
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  // iPhone「加入主畫面」後全螢幕開啟，名稱固定為 Realm Breaker
+  appleWebApp: { capable: true, title: "Realm Breaker", statusBarStyle: "default" },
+  applicationName: "Realm Breaker",
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#ffffff" };
