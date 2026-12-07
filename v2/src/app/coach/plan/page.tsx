@@ -470,7 +470,11 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
     } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
   }
   async function remove() {
-    if (!cycle || !confirm(`刪除週期「${cycle.name}」？已排好的課不會被刪除。`)) return;
+    if (!cycle) return;
+    // 要輸入週期名稱才會刪，避免誤觸
+    const typed = prompt(`要刪除週期「${cycle.name}」嗎？已排好的課不會被刪除。\n\n請輸入週期名稱「${cycle.name}」確認刪除：`);
+    if (typed === null) return;
+    if (typed.trim() !== cycle.name.trim()) { setError("名稱不一樣，沒有刪除"); return; }
     try { await api(`/api/coach/cycles?id=${cycle.id}`, { method: "DELETE" }); onChanged(); }
     catch (e) { setError(e instanceof ApiError ? e.message : "刪除失敗"); }
   }
@@ -485,10 +489,9 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
             <p className="text-xs text-muted">共 {cycle.weeks} 週，目前看的是第 {cycle.weekNo} 週</p>
           </div>
         ) : <p className="text-sm text-muted">這位學員還沒有訓練週期。</p>}
-        <div className="flex shrink-0 gap-2">
-          <Btn variant="ghost" onClick={() => setEditing(true)}>{cycle ? "修改" : "＋ 新增週期"}</Btn>
-          {cycle && <Btn variant="ghost" onClick={remove}>刪除</Btn>}
-        </div>
+        {cycle
+          ? <button className="shrink-0 text-xs text-muted underline-offset-2 hover:underline" onClick={() => setEditing(true)}>週期設定</button>
+          : <Btn variant="ghost" onClick={() => setEditing(true)}>＋ 新增週期</Btn>}
       </Card>
     );
   }
@@ -522,6 +525,11 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
       </div>
       <div className="mt-3 flex gap-2"><Btn onClick={save}>儲存</Btn><Btn variant="ghost" onClick={() => setEditing(false)}>取消</Btn></div>
       <ErrorList message={error} />
+      {cycle && (
+        <div className="mt-6 border-t border-line pt-3">
+          <button className="text-xs text-muted underline-offset-2 hover:text-brand hover:underline" onClick={remove}>刪除這個週期…</button>
+        </div>
+      )}
     </Card>
   );
 }
