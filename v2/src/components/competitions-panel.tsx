@@ -6,6 +6,7 @@ import { api, ApiError, useRemote } from "@/lib/client";
 import { daysBetween, nextCompetition, phaseOf, weeksToCompetition } from "@/lib/competitions";
 import { todayTaipei } from "@/lib/dates";
 import type { Competition } from "@/lib/types";
+import { CoachAttempts, StudentAttempts } from "@/components/attempt-plan";
 
 const url = (studentId?: string) => `/api/competitions${studentId ? `?studentId=${studentId}` : ""}`;
 
@@ -53,6 +54,7 @@ export function CompetitionBanner({ studentId, week }: { studentId?: string; wee
 export function CompetitionsPanel({ studentId }: { studentId?: string }) {
   const { list, reload } = useCompetitions(studentId);
   const [editing, setEditing] = useState<Competition | "new" | null>(null);
+  const [planning, setPlanning] = useState<string | null>(null);
   return (
     <Card>
       <div className="flex items-center justify-between">
@@ -75,15 +77,20 @@ export function CompetitionsPanel({ studentId }: { studentId?: string }) {
           {[...list].reverse().map((c) => {
             const days = daysBetween(todayTaipei(), c.date);
             return (
-              <li key={c.id} className="flex items-center justify-between gap-2 py-2">
+              <li key={c.id} className="py-2">
+              <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-medium">{c.name}</p>
                   <p className="text-xs text-muted">{c.date}{c.weightClass ? `　${c.weightClass}kg 級` : ""}{c.note ? `　${c.note}` : ""}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <span className={`rounded-full px-2 py-0.5 text-xs ${days < 0 ? "bg-bg text-muted" : "bg-brand-soft text-brand"}`}>{days < 0 ? "已結束" : days === 0 ? "今天" : `${days} 天後`}</span>
+                  {studentId && days >= 0 && <button className="text-xs text-brand" onClick={() => setPlanning(planning === c.id ? null : c.id)}>試舉</button>}
                   <button className="text-xs text-muted hover:text-brand" onClick={() => setEditing(c)}>修改</button>
                 </div>
+              </div>
+              {studentId && planning === c.id && <CoachAttempts key={c.updatedAt} comp={c} studentId={studentId} onSaved={reload} />}
+              {!studentId && c.attemptsPublished && days >= -14 && days <= 14 && <StudentAttempts comp={c} onSaved={reload} />}
               </li>
             );
           })}

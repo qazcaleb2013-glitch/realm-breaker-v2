@@ -9,6 +9,7 @@ import { VideoToggle } from "@/components/video";
 import { RecoveryCard } from "@/components/insights-panel";
 import { CompetitionBanner } from "@/components/competitions-panel";
 import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
+import { CycleChart } from "@/components/cycle-chart";
 import { addDays } from "@/lib/dates";
 import { dayNoOf } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
@@ -91,6 +92,7 @@ function PlanPage() {
       )}
       <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
       {data && <CycleCard key={`${studentId}|${cycle?.id ?? "none"}|${cycle?.weeks ?? 0}`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
+      {cycle && <CycleChart cycleId={cycle.id} weekNo={cycle.weekNo} version={String(JSON.stringify(data?.days ?? []).length)} />}
       {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : !cycle ? (
         <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。</Card>
       ) : data.days.length === 0 ? (

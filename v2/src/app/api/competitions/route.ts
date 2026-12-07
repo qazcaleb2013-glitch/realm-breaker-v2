@@ -18,10 +18,16 @@ async function target(req: Request, bodyId?: string) {
 const list = (competitions: Competition[] | undefined, sid: string) =>
   (competitions ?? []).filter((c) => c.studentId === sid).sort((a, b) => a.date.localeCompare(b.date));
 
+/** 學員在教練公布前看不到試舉 */
+async function view(sid: string, role: string) {
+  const rows = await readDb((db) => list(db.competitions, sid));
+  return role === "student" ? rows.map((c) => (c.attemptsPublished ? c : { ...c, attempts: undefined })) : rows;
+}
+
 export async function GET(req: Request) {
   const t = await target(req);
   if (t.error) return t.error;
-  return NextResponse.json({ competitions: await readDb((db) => list(db.competitions, t.sid)) });
+  return NextResponse.json({ competitions: await view(t.sid, t.user.role) });
 }
 
 /** 新增；帶 id 就是修改。 */
@@ -48,7 +54,7 @@ export async function PUT(req: Request) {
     return true;
   });
   if (!ok) return fail("找不到這場比賽", 404);
-  return NextResponse.json({ competitions: await readDb((db) => list(db.competitions, t.sid)) });
+  return NextResponse.json({ competitions: await view(t.sid, t.user.role) });
 }
 
 export async function DELETE(req: Request) {
@@ -56,5 +62,5 @@ export async function DELETE(req: Request) {
   if (t.error) return t.error;
   const id = new URL(req.url).searchParams.get("id") ?? "";
   await mutateDb((db) => { db.competitions = (db.competitions ?? []).filter((c) => !(c.id === id && c.studentId === t.sid)); });
-  return NextResponse.json({ competitions: await readDb((db) => list(db.competitions, t.sid)) });
+  return NextResponse.json({ competitions: await view(t.sid, t.user.role) });
 }

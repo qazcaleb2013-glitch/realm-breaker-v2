@@ -225,6 +225,11 @@ export interface Competition {
   note: string;
   createdBy: Role;
   updatedAt: string;
+  /** 教練排的試舉（三把，kg）。attemptsPublished 前學員看不到。 */
+  attempts?: Partial<Record<"squat" | "bench" | "deadlift", number[]>>;
+  attemptsPublished?: boolean;
+  /** 學員回報每把成功與否 */
+  results?: Partial<Record<"squat" | "bench" | "deadlift", (boolean | null)[]>>;
 }
 
 /** 學員在某個課表動作上設的替代動作（沒器材時用）。 */

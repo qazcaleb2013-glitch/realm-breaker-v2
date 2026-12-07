@@ -1,5 +1,6 @@
 import { weekStart } from "@/lib/dates";
 import { weekLabelOf } from "@/lib/program";
+import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import type { Database } from "@/lib/types";
 
 export type Lift = "squat" | "bench" | "deadlift";
@@ -42,6 +43,7 @@ export interface WeekPoint {
 
 export function weeklyProgress(db: Database, studentId: string): WeekPoint[] {
   const weeks = new Map<string, WeekPoint>();
+  const lib = libraryFor(db, studentId);
   for (const set of db.sets) {
     if (set.studentId !== studentId || !set.isWorking) continue;
     const rx = db.prescriptions.find((p) => p.id === set.prescriptionId);
@@ -51,8 +53,10 @@ export function weeklyProgress(db: Database, studentId: string): WeekPoint[] {
     const point = weeks.get(key) ?? { week: key, label: weekLabelOf(db, studentId, key) ?? "", squat: null, bench: null, deadlift: null, tonnageKg: 0, workingSets: 0 };
     point.tonnageKg += set.loadKg * set.reps;
     point.workingSets += 1;
-    const lift = liftOf(rx.exercise);
-    const est = lift ? e1rm(set.loadKg, set.reps, set.rpe) : null;
+    // 變化式（高槓、SSB、窄推…）依動作庫比例折回比賽動作；不在庫裡的本體動作直接算；替代動作不算
+    const conv = set.substitute ? null : toCompetitionKg(lib, rx.exercise, set.loadKg);
+    const lift = set.substitute ? null : conv?.lift ?? liftOf(rx.exercise);
+    const est = lift ? e1rm(conv ? conv.kg : set.loadKg, set.reps, set.rpe) : null;
     if (lift && est !== null && (point[lift] === null || est > (point[lift] as number))) point[lift] = est;
     weeks.set(key, point);
   }
