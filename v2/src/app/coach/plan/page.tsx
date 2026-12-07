@@ -6,6 +6,7 @@ import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { VideoToggle } from "@/components/video";
 import { RecoveryCard } from "@/components/insights-panel";
+import { CompetitionBanner } from "@/components/competitions-panel";
 import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
 import { addDays } from "@/lib/dates";
 import { dayNoOf } from "@/lib/program";
@@ -68,6 +69,7 @@ export default function PlanPage() {
   return (
     <div className="space-y-4 pb-6">
       <StudentPicker students={students} value={studentId} onChange={pick} />
+      <CompetitionBanner key={`cb-${studentId}`} studentId={studentId} week={cur || undefined} />
       <datalist id="exercise-library">{lib.map((e) => <option key={e.id} value={e.name} />)}</datalist>
       {cycle && (
         <div className="flex items-center justify-between">

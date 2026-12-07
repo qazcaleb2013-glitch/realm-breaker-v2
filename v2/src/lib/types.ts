@@ -199,6 +199,22 @@ export interface Database {
   exerciseLibrary?: import("@/lib/exercise-library").ExerciseDef[];
   /** 學員自己設的替代動作（每個課表動作最多一筆）。 */
   substitutions?: Substitution[];
+  /** 比賽日期（學員自己輸入，教練也能改）。 */
+  competitions?: Competition[];
+}
+
+/** 一場比賽。 */
+export interface Competition {
+  id: string;
+  studentId: string;
+  name: string;
+  /** 比賽日期 YYYY-MM-DD（台北時間日曆日） */
+  date: string;
+  /** 體重級，例如 "83"；選填 */
+  weightClass: string;
+  note: string;
+  createdBy: Role;
+  updatedAt: string;
 }
 
 /** 學員在某個課表動作上設的替代動作（沒器材時用）。 */

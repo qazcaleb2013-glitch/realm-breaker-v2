@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { InsightsPanel } from "@/components/insights-panel";
 import { RecordsPanel } from "@/components/records-panel";
+import { CompetitionsPanel } from "@/components/competitions-panel";
 import { WeightTrend } from "@/components/weight-trend";
 import { Card } from "@/components/shell";
 import { api } from "@/lib/client";
@@ -21,6 +22,7 @@ export default function Progress() {
   if (!weeks) return <p className="py-10 text-center text-muted">讀取中…</p>;
   if (weeks.length === 0) return (
     <div className="space-y-4 pb-6">
+      <CompetitionsPanel />
       <WeightTrend />
       <RecordsPanel />
       <InsightsPanel />
@@ -31,6 +33,7 @@ export default function Progress() {
   const rows = weeks.map((w, i) => ({ ...w, label: w.label || `第${i + 1}週` }));
   return (
     <div className="space-y-4 pb-6">
+      <CompetitionsPanel />
       <WeightTrend />
       <RecordsPanel />
       <InsightsPanel />

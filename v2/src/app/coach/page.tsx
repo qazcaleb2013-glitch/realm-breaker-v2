@@ -11,6 +11,7 @@ import { RecordsPanel } from "@/components/records-panel";
 import { WeightTrend } from "@/components/weight-trend";
 import { InsightsPanel } from "@/components/insights-panel";
 import { SubstitutionsPanel } from "@/components/substitutions-panel";
+import { CompetitionsPanel } from "@/components/competitions-panel";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { daysUntilPurge } from "@/lib/video-retention";
 
@@ -49,6 +50,7 @@ export default function CoachHome() {
           )}
           {tab === "cycle" && (
             <>
+              <CompetitionsPanel key={`comp-${id}`} studentId={id} />
               <WeightTrend key={`w-${id}`} studentId={id} />
               <RecordsPanel key={`rec-${id}`} studentId={id} />
               <CycleOverviewView key={`c-${id}`} studentId={id} />

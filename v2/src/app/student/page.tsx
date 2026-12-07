@@ -5,6 +5,7 @@ import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, kg, useRemote } from "@/lib/client";
+import { CompetitionBanner } from "@/components/competitions-panel";
 import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
 import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
 import { backoffKg } from "@/lib/progression";
@@ -61,6 +62,7 @@ export default function StudentToday() {
 
   return (
     <div className="space-y-4 pb-6">
+      <CompetitionBanner />
       {day && <WeekPicker data={data} onPick={setDayId} />}
       {day && data.date && <ReviewLastWeek date={data.date} />}
       {data.coachNote && (
