@@ -9,10 +9,11 @@ export async function GET() {
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const out = await readDb((db) => {
-    if (user.role === "coach") return { rows: leaderboard(db, user.profileId), public: !!db.leaderboardPublic };
+    const formula = db.leaderboardFormula ?? "dots";
+    if (user.role === "coach") return { rows: leaderboard(db, user.profileId, formula), public: !!db.leaderboardPublic, formula };
     const me = db.students.find((s) => s.id === user.profileId);
-    if (!me || !db.leaderboardPublic) return { rows: [], public: false };
-    return { rows: leaderboard(db, me.coachId).map((r) => ({ id: r.id, name: r.name, dots: r.dots })), public: true };
+    if (!me || !db.leaderboardPublic) return { rows: [], public: false, formula };
+    return { rows: leaderboard(db, me.coachId, formula).map((r) => ({ id: r.id, name: r.name, score: r.score })), public: true, formula };
   });
   return NextResponse.json(out);
 }
@@ -24,6 +25,7 @@ export async function PUT(req: Request) {
   const body = (await jsonBody(req)) ?? {};
   await mutateDb((db) => {
     if (typeof body.public === "boolean") db.leaderboardPublic = body.public;
+    if (body.formula === "dots" || body.formula === "gl") db.leaderboardFormula = body.formula;
     const sid = str(body.studentId, 100);
     const s = db.students.find((x) => x.id === sid && x.coachId === user.profileId);
     if (s && (body.sex === "M" || body.sex === "F")) s.sex = body.sex;

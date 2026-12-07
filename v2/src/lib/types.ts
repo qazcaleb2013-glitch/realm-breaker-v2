@@ -216,6 +216,8 @@ export interface Database {
   prs?: import("@/lib/pr").PrEvent[];
   /** 排行榜是否開放給學員看 */
   leaderboardPublic?: boolean;
+  /** 排行榜計分：dots（預設）或 IPF GL */
+  leaderboardFormula?: "dots" | "gl";
   inboxDone?: { coachId: string; key: string; at: string }[];
 }
 
