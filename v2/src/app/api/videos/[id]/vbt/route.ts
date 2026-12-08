@@ -3,9 +3,11 @@ import { currentUser } from "@/lib/auth";
 import { mutateDb, readDb } from "@/lib/db";
 import { fail, jsonBody } from "@/lib/http";
 import { canAccessStudent } from "@/lib/videos";
+import { VBT_ENABLED } from "@/lib/features";
 
 /** 讀這支影片已存的槓速結果（每一下的速度）。學員看自己的，教練看自己學員的。 */
 export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!VBT_ENABLED) return fail("槓速功能暫時關閉", 403);
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const { id } = await ctx.params;
@@ -20,6 +22,7 @@ const num = (v: unknown, lo: number, hi: number) => typeof v === "number" && Num
 
 /** 存影片測槓速結果（只存數字，影片本身不動）。 */
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  if (!VBT_ENABLED) return fail("槓速功能暫時關閉", 403);
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const { id } = await ctx.params;

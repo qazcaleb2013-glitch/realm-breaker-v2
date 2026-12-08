@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { VbtAnalyzer } from "@/components/vbt-analyzer";
 import { Btn, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError } from "@/lib/client";
+import { VBT_ENABLED } from "@/lib/features";
 import { compressSupported, compressVideo, SKIP_UNDER_BYTES } from "@/lib/video-compress";
 
 function guessMime(file: File): string {
@@ -74,7 +75,7 @@ export function VideoUploader(props: { studentId?: string; prescriptionId?: stri
       <input className={inputCls} placeholder="影片備註（選填，例：頂組 110kg）" value={note} onChange={(e) => setNote(e.target.value)} />
       <input ref={input} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
       <label className="flex items-center gap-2 text-sm text-muted">
-        <input type="checkbox" checked={top} onChange={(e) => setTop(e.target.checked)} />這是 Top set（會用來測槓速）
+        <input type="checkbox" checked={top} onChange={(e) => setTop(e.target.checked)} />這是 Top set（長期保存）
       </label>
       <Btn variant="ghost" disabled={pct !== null || packing !== null || (props.askExercise && !exercise.trim())} onClick={() => input.current?.click()}>
         {packing !== null ? `壓縮中 ${packing}%（請先別離開畫面）` : pct !== null ? `上傳中 ${pct}%` : props.label ?? "上傳影片"}
@@ -106,7 +107,7 @@ export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: bo
   const ref = useRef<HTMLVideoElement>(null);
 
   const loadSaved = () => api<{ vbt: SavedVbt | null }>(`/api/videos/${id}/vbt`).then((r) => setSaved(r.vbt)).catch(() => setSaved(null));
-  useEffect(() => { void loadSaved(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (VBT_ENABLED) void loadSaved(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
   const reps = saved?.reps ?? [];
@@ -118,13 +119,14 @@ export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: bo
         <video ref={ref} className="mt-2 w-full rounded-lg bg-black" src={`/api/videos/${id}`} controls playsInline preload="auto"
           onLoadedData={() => setReady(true)} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} />
         {!ready && <p className="pointer-events-none absolute inset-x-0 top-1/2 mt-1 -translate-y-1/2 text-center text-xs text-white/80">影片載入中…</p>}
-        {showReps && now >= 0 && (
+        {VBT_ENABLED && showReps && now >= 0 && (
           <div className="pointer-events-none absolute left-2 top-4 rounded-md bg-black/70 px-2 py-1 text-white">
             <p className="text-[10px] opacity-80">第 {now + 1} 下</p>
             <p className="text-lg font-bold leading-tight">{reps[now].mcv.toFixed(2)} <span className="text-[10px] font-normal">m/s</span></p>
           </div>
         )}
       </div>
+      {VBT_ENABLED && (<>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
         {saved && reps.length > 0 && (
           <button type="button" className="rounded-md border border-brand px-2 py-1 text-xs font-semibold text-brand" onClick={() => setShowReps(!showReps)}>
@@ -135,11 +137,12 @@ export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: bo
           {vbt ? "收起測槓速" : saved && reps.length ? "重新測槓速" : wanted ? "📈 用這支影片測槓速" : "也想測槓速（非 Top set，選用）"}
         </button>
       </div>
+      </>)}
       <button type="button" onClick={toggleTop} className="mt-1 text-[11px] text-muted underline">
         {top ? "Top set・長期保存（點一下取消）" : "非 Top set・2 個月後自動刪除（點一下改成 Top set）"}
       </button>
-      {wanted && (saved === null || (saved && reps.length === 0)) ? <p className="mt-1 text-[11px] text-muted">這支影片還沒測過槓速。按「測槓速」分析一次，之後每一下的速度就會直接顯示。</p> : null}
-      {showReps && reps.length > 0 && (
+      {VBT_ENABLED && wanted && (saved === null || (saved && reps.length === 0)) ? <p className="mt-1 text-[11px] text-muted">這支影片還沒測過槓速。按「測槓速」分析一次，之後每一下的速度就會直接顯示。</p> : null}
+      {VBT_ENABLED && showReps && reps.length > 0 && (
         <div className="mt-2 rounded-lg bg-bg p-2 text-sm">
           <ul className="divide-y divide-line">
             {reps.map((r, i) => {
@@ -161,7 +164,7 @@ export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: bo
           </p>
         </div>
       )}
-      {vbt && <VbtAnalyzer videoId={id} onSaved={() => { void loadSaved(); setShowReps(true); }} />}
+      {VBT_ENABLED && vbt && <VbtAnalyzer videoId={id} onSaved={() => { void loadSaved(); setShowReps(true); }} />}
     </div>
   );
 }
