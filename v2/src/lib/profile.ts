@@ -1,5 +1,4 @@
-import { addDays } from "@/lib/dates";
-import type { Database, StudentProfile } from "@/lib/types";
+import type { StudentProfile } from "@/lib/types";
 
 export type ProfileInput = Omit<StudentProfile, "updatedAt">;
 
@@ -32,33 +31,4 @@ export function ageOn(birthDate: string, today: string): number | null {
   const [ty, tm, td] = today.split("-").map(Number);
   if (!y || !m || !d) return null;
   return ty - y - (tm < m || (tm === m && td < d) ? 1 : 0);
-}
-
-export interface ProfileSummary {
-  age: number | null;
-  heightCm: number | null;
-  /** 近 30 天每日體重的平均；沒有就用基本資料填的體重 */
-  bodyweightKg: number | null;
-  bodyweightSource: "log" | "profile" | null;
-  bmi: number | null;
-  trainingYears: number | null;
-  missing: string[];
-}
-
-export function profileSummary(db: Database, studentId: string, today: string): ProfileSummary {
-  const p = db.students.find((s) => s.id === studentId)?.profile;
-  const from = addDays(today, -29);
-  const logs = db.readiness.filter((r) => r.studentId === studentId && r.date >= from && r.date <= today && r.bodyweightKg).map((r) => r.bodyweightKg as number);
-  const bw = logs.length ? Math.round((logs.reduce((a, x) => a + x, 0) / logs.length) * 10) / 10 : p?.bodyweightKg ?? null;
-  const h = p?.heightCm ?? null;
-  const missing = [!p?.birthDate && "生日", !h && "身高", bw === null && "體重"].filter(Boolean) as string[];
-  return {
-    age: p?.birthDate ? ageOn(p.birthDate, today) : null,
-    heightCm: h,
-    bodyweightKg: bw,
-    bodyweightSource: logs.length ? "log" : p?.bodyweightKg ? "profile" : null,
-    bmi: bw && h ? Math.round((bw / (h / 100) ** 2) * 10) / 10 : null,
-    trainingYears: p?.trainingSinceYear ? Number(today.slice(0, 4)) - p.trainingSinceYear : null,
-    missing,
-  };
 }

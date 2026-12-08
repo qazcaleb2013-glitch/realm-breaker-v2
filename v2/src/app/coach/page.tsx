@@ -17,7 +17,7 @@ import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
 import { TrainingLoadCard } from "@/components/training-load-card";
 import { PersonalModelCard } from "@/components/personal-model-card";
 import { PainView } from "@/components/pain-panel";
-import { RecoveryCapacityCard } from "@/components/recovery-capacity-card";
+import { ProfileForm } from "@/components/profile-form";
 import { ScienceCards } from "@/components/science-cards";
 import { RpeTableCard } from "@/components/rpe-table-card";
 import { GoalCard } from "@/components/goal-card";
@@ -81,7 +81,7 @@ function CoachHome() {
               <RpeAccuracyCard key={`ra-${id}`} studentId={id} />
               <TrainingLoadCard key={`tl-${id}`} studentId={id} />
               <ScienceCards key={`sci-${id}`} studentId={id} />
-              <RecoveryCapacityCard key={`rc-${id}`} studentId={id} />
+              <Card key={`pf-${id}`}><h2 className="font-bold">基本資料</h2><p className="mb-2 text-xs text-muted">生日、身高、體重（用來算年齡與 BMI）。</p><ProfileForm studentId={id} /></Card>
               <RpeTableCard key={`rpe-${id}`} studentId={id} />
               <PersonalModelCard key={`pm-${id}`} studentId={id} />
               <WeightTrend key={`w-${id}`} studentId={id} />

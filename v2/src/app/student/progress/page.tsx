@@ -13,7 +13,6 @@ import { E1rmCard } from "@/components/e1rm-card";
 import { PersonalModelCard } from "@/components/personal-model-card";
 import { RpeTableCard } from "@/components/rpe-table-card";
 import { FitnessFatigueCard, RecoveryPerformanceCard, SelfCompareCard, useScience } from "@/components/science-cards";
-import { RecoveryCapacityCard } from "@/components/recovery-capacity-card";
 import { Card, Section, Skeleton } from "@/components/shell";
 import { LEADERBOARD_ENABLED } from "@/lib/features";
 import { api } from "@/lib/client";
@@ -54,8 +53,7 @@ export default function Progress() {
         )}
       </Section>
 
-      <Section title="身體與恢復" hint="恢復力四要素、睡眠壓力 vs 表現、體重">
-        <RecoveryCapacityCard />
+      <Section title="身體與恢復" hint="睡眠壓力 vs 表現、體重">
         {sci && <RecoveryPerformanceCard data={sci.recovery} />}
         <InsightsPanel />
         <BodyweightCard />

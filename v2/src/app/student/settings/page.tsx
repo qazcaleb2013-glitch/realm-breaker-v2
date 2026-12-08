@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/components/shell";
 import { ChangePassword } from "@/components/password-panels";
-import { ProfileForm } from "@/components/recovery-capacity-card";
+import { ProfileForm } from "@/components/profile-form";
 import { api } from "@/lib/client";
 import { parsePrefs, type Accent, type Size, type Style, type Theme } from "@/lib/ui-prefs";
 import { usePrefs } from "@/lib/use-prefs";
