@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/components/shell";
 import { ChangePassword } from "@/components/password-panels";
+import { ProfileForm } from "@/components/recovery-capacity-card";
 import { api } from "@/lib/client";
 import { parsePrefs, type Accent, type Size, type Style, type Theme } from "@/lib/ui-prefs";
 import { usePrefs } from "@/lib/use-prefs";
@@ -45,6 +46,10 @@ export default function SettingsPage() {
           <div className="flex justify-between"><span>登入 Email</span><span className="text-muted">{me?.email ?? "…"}</span></div>
           <p className="text-xs text-muted">Email 由教練建立，要更改請找教練。</p>
         </Card>
+      </section>
+      <section>
+        <h2 className="mb-1 px-1 text-xs tracking-wide text-muted">基本資料（用來評估恢復力）</h2>
+        <Card><ProfileForm /></Card>
       </section>
       <ChangePassword />
 

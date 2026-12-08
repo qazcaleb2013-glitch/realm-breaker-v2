@@ -32,6 +32,19 @@ export interface Student {
   ratioOverrides?: Record<string, number>;
   /** DOTS 用的性別（教練設定）；沒設當男生算 */
   sex?: "M" | "F";
+  /** 基本資料（恢復力評估用）：學員自己填，教練也能改 */
+  profile?: StudentProfile;
+}
+
+export interface StudentProfile {
+  /** 生日 YYYY-MM-DD */
+  birthDate: string | null;
+  heightCm: number | null;
+  /** 基準體重；有近 30 天的每日體重紀錄時以紀錄為準 */
+  bodyweightKg: number | null;
+  /** 開始規律重量訓練的年份（選填） */
+  trainingSinceYear: number | null;
+  updatedAt: string;
 }
 
 /** 訓練週期：從某個週一開始，持續 weeks 週。 */

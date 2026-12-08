@@ -17,6 +17,7 @@ import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
 import { TrainingLoadCard } from "@/components/training-load-card";
 import { PersonalModelCard } from "@/components/personal-model-card";
 import { PainView } from "@/components/pain-panel";
+import { RecoveryCapacityCard } from "@/components/recovery-capacity-card";
 import { ScienceCards } from "@/components/science-cards";
 import { RpeTableCard } from "@/components/rpe-table-card";
 import { GoalCard } from "@/components/goal-card";
@@ -80,6 +81,7 @@ function CoachHome() {
               <RpeAccuracyCard key={`ra-${id}`} studentId={id} />
               <TrainingLoadCard key={`tl-${id}`} studentId={id} />
               <ScienceCards key={`sci-${id}`} studentId={id} />
+              <RecoveryCapacityCard key={`rc-${id}`} studentId={id} />
               <RpeTableCard key={`rpe-${id}`} studentId={id} />
               <PersonalModelCard key={`pm-${id}`} studentId={id} />
               <WeightTrend key={`w-${id}`} studentId={id} />
