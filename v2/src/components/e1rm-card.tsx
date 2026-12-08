@@ -34,7 +34,7 @@ export function E1rmCard({ weeks }: { weeks: WeekPoint[] }) {
           <div className="mt-2 h-48">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={recent} margin={{ left: -14, right: 8, top: 8 }}>
-                <CartesianGrid stroke="#e4e3df" strokeDasharray="3 3" />
+                <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" />
                 <XAxis dataKey="label" fontSize={11} />
                 <YAxis fontSize={11} domain={["auto", "auto"]} />
                 <Tooltip formatter={(v) => [`${v} kg`, "估計 1RM"]} />

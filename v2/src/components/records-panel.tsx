@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import { RM_REPS, SHOWN_REPS, type ExerciseRecords, type RmReps } from "@/lib/records";
 import { inputCls } from "@/components/shell";
@@ -17,7 +17,7 @@ export function RecordsPanel({ studentId }: { studentId?: string }) {
   const [adding, setAdding] = useState(false);
   const [showAll, setShowAll] = useState(false);
   const [msg, setMsg] = useState("");
-  if (!data) return <Card className="text-sm text-muted">{error || "讀取中…"}</Card>;
+  if (!data) return (error ? <Card className="text-sm text-muted">{error}</Card> : <Skeleton rows={1} />);
   const list = data.records;
   const cur = list.find((r) => r.exercise === picked) ?? list[0];
 

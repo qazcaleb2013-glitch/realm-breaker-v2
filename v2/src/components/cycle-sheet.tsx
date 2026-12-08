@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import type { CycleSheet, SheetItem } from "@/lib/cycle-sheet";
 import type { Lift } from "@/lib/analytics";
 
 const LIFTS: Lift[] = ["squat", "bench", "deadlift"];
-const COLORS: Record<Lift, string> = { squat: "#c8102e", bench: "#1f5fbf", deadlift: "#1f8a4c" };
+const COLORS: Record<Lift, string> = { squat: "#c8102e", bench: "var(--color-chart-blue)", deadlift: "#1f8a4c" };
 const kg = (n: number) => String(Math.round(n * 100) / 100);
 
 /** 週期總表：週為欄、動作為列。這一頁只讀，要修改請到「排課」。 */
@@ -17,7 +17,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
   const [day, setDay] = useState(0);
   const [week, setWeek] = useState<number | null>(null);
   const [mode, setMode] = useState<"kg" | "pct">("kg");
-  if (!data) return <Card className="text-sm text-muted">{error || "讀取中…"}</Card>;
+  if (!data) return (error ? <Card className="text-sm text-muted">{error}</Card> : <Skeleton rows={1} />);
 
   const { cycle, weeks, rows } = data;
   const current = cycle?.currentWeek ?? weeks.find((w) => w.days.length > 0)?.weekNo ?? 1;
@@ -67,10 +67,10 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
           <table className="border-collapse text-xs">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 bg-[#f1f0ec] px-2 py-2 text-left font-semibold text-muted">動作</th>
+                <th className="sticky left-0 z-10 bg-sub px-2 py-2 text-left font-semibold text-muted">動作</th>
                 {weeks.map((w) => (
                   <th key={w.weekNo} onClick={() => setWeek(w.weekNo)}
-                    className={`cursor-pointer whitespace-nowrap border-l border-line px-2 py-2 font-semibold ${w.weekNo === cycle?.currentWeek ? "bg-brand-soft text-brand" : "bg-[#f1f0ec] text-muted"}`}>
+                    className={`cursor-pointer whitespace-nowrap border-l border-line px-2 py-2 font-semibold ${w.weekNo === cycle?.currentWeek ? "bg-brand-soft text-brand" : "bg-sub text-muted"}`}>
                     W{w.weekNo}
                   </th>
                 ))}
@@ -133,7 +133,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
         <div className="mt-2 h-52">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={lineData} margin={{ left: -14, right: 8, top: 6 }}>
-              <CartesianGrid stroke="#e4e3df" strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" />
               <XAxis dataKey="label" fontSize={11} />
               <YAxis fontSize={11} domain={["auto", "auto"]} />
               <Tooltip />
@@ -150,7 +150,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
         <div className="mt-2 h-48">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={trend} margin={{ left: -10, right: 8, top: 6 }}>
-              <CartesianGrid stroke="#e4e3df" strokeDasharray="3 3" vertical={false} />
+              <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" vertical={false} />
               <XAxis dataKey="label" fontSize={11} />
               <YAxis fontSize={11} />
               <Tooltip />
@@ -165,7 +165,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
 }
 
 function Cell({ item, prev, current, main }: { item?: SheetItem; prev?: SheetItem; current: boolean; main: boolean }) {
-  const base = `whitespace-nowrap border-l border-t border-line px-2 py-1.5 text-center ${current ? "bg-[#fff6f7]" : ""}`;
+  const base = `whitespace-nowrap border-l border-t border-line px-2 py-1.5 text-center ${current ? "bg-brand-soft/50" : ""}`;
   if (!item) return <td className={`${base} text-muted`}>—</td>;
   let mark = "";
   if (prev) {

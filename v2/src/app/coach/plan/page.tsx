@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { createContext, useContext, useEffect, useState, Suspense } from "react";
+import { usePersonalModel } from "@/components/rpe-table-card";
+import { prescribeKg, type PersonalModel } from "@/lib/personal-model";
+import { liftOf } from "@/lib/analytics";
 import { useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
-import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
+import { Btn, Card, ErrorList, inputCls, Skeleton } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { VideoToggle } from "@/components/video";
 import { RecoveryCard } from "@/components/insights-panel";
@@ -55,7 +58,7 @@ const blank = (): PlanItemInput => ({
 
 /** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
 export default function PlanPageRoute() {
-  return <Suspense fallback={<p className="py-10 text-center text-muted">讀取中…</p>}><PlanPage /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><PlanPage /></Suspense>;
 }
 
 function PlanPage() {
@@ -72,7 +75,7 @@ function PlanPage() {
     `${studentId}|${week ?? "auto"}`,
   );
 
-  if (!students) return <p className="py-10 text-center text-muted">讀取中…</p>;
+  if (!students) return <Skeleton />;
   if (!studentId) return <Card className="text-center text-muted">目前沒有學員。</Card>;
   const cur = week ?? data?.week ?? "";
   const cycle = data?.cycle ?? null;
@@ -99,7 +102,7 @@ function PlanPage() {
       {cycle && <CycleChart cycleId={cycle.id} weekNo={cycle.weekNo} version={String(JSON.stringify(data?.days ?? []).length)} />}
       {cycle && cur && cycle.weekNo < cycle.weeks && <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />}
       {cycle && cur && <SheetImport key={`si-${studentId}-${cur}`} studentId={studentId} week={cur} weekLabel={`W${cycle.weekNo}`} onDone={reload} />}
-      {!data ? <p className="text-center text-muted">{error || "讀取中…"}</p> : !cycle ? (
+      {!data ? (error ? <p className="text-center text-muted">{error}</p> : <Skeleton />) : !cycle ? (
         <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。</Card>
       ) : data.days.length === 0 ? (
         <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
@@ -109,6 +112,8 @@ function PlanPage() {
     </div>
   );
 }
+
+const ModelCtx = createContext<PersonalModel | null>(null);
 
 function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: () => void }) {
   const [days, setDays] = useState<DayDraft[]>(initial);
@@ -161,7 +166,9 @@ function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: str
     setDays(prev.days.map((d) => ({ ...d, date: addDays(d.date, 7), items: d.items.map((x) => ({ ...x, logged: false })) })));
   }
 
+  const { data: pmodel } = usePersonalModel(studentId);
   return (
+    <ModelCtx.Provider value={pmodel ?? null}>
     <>
       <WeekGlance days={days} lib={lib} />
       <WeightAdjust days={days} original={initial} onSave={save}
@@ -201,6 +208,7 @@ function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: str
         <span className="text-sm text-ok">{saved}</span>
       </div>
     </>
+    </ModelCtx.Provider>
   );
 }
 
@@ -347,6 +355,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
 
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       <input className={`${inputCls} mt-2`} placeholder="熱身說明（選填，學員看得到，例：槓鈴 ×10、40kg ×5、60kg ×3）" value={item.warmup ?? ""} onChange={(e) => set("warmup", e.target.value)} />
+      {item.isMain && <RpeSuggest item={item} onApply={(kg) => setRange(Math.max(0, kg - 2.5), kg + 2.5)} />}
       {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
           <p>
@@ -512,5 +521,24 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
         </div>
       )}
     </Card>
+  );
+}
+
+/** 個人 RPE 表建議：用這位學員自己的表，算目標次數 × RPE 的重量。只是建議，按了才套用。 */
+function RpeSuggest({ item, onApply }: { item: ItemDraft; onApply: (kg: number) => void }) {
+  const model = useContext(ModelCtx);
+  const lift = liftOf(item.exercise);
+  const m = lift ? model?.lifts.find((l) => l.lift === lift) : null;
+  const reps = item.scheme === "topset" ? item.topSetReps ?? 3 : item.reps;
+  const s = m ? prescribeKg(m, reps, item.targetRpe) : null;
+  if (!s) return null;
+  const diff = Math.round((s.pct - s.genericPct) * 10) / 10;
+  return (
+    <div className="mt-2 rounded-lg border border-line p-2 text-xs">
+      <p>
+        個人 RPE 表：{reps} 下 @RPE {item.targetRpe} ≈ <b>{s.pct}%</b>（通用表 {s.genericPct}%{Math.abs(diff) >= 0.5 ? `，${diff > 0 ? "高" : "低"} ${Math.abs(diff)}%` : ""}）× 今日 1RM {s.oneRm} ≈ <b>{s.kg} kg</b>
+      </p>
+      <button type="button" className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(s.kg)}>套用區間 {Math.max(0, s.kg - 2.5)}～{s.kg + 2.5} kg</button>
+    </div>
   );
 }

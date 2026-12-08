@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import { useState } from "react";
 import type { BoardRow } from "@/lib/leaderboard";
@@ -12,7 +12,7 @@ type Row = Pick<BoardRow, "id" | "name" | "score"> & Partial<BoardRow>;
 export function Leaderboard({ coach }: { coach?: boolean }) {
   const { data, reload } = useRemote(() => api<{ rows: Row[]; boards?: Record<BoardKey, BoardEntry[]>; public: boolean; formula: "dots" | "gl"; meId?: string }>("/api/coach/leaderboard"), "leaderboard");
   const [tab, setTab] = useState<BoardKey>("score");
-  if (!data) return coach ? <p className="py-10 text-center text-muted">讀取中…</p> : null;
+  if (!data) return coach ? <Skeleton /> : null;
   if (!coach && !data.public) return null;
   const put = async (body: Record<string, unknown>) => { await api("/api/coach/leaderboard", { method: "PUT", body }); reload(); };
   return (

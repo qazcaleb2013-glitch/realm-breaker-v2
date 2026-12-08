@@ -5,10 +5,12 @@ import { PrCelebrate } from "@/components/pr-celebrate";
 import type { PrEvent } from "@/lib/pr";
 
 import { useEffect, useRef, useState } from "react";
-import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
+import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { DailyMax } from "@/components/daily-max";
 import { DaySummaryOverlay } from "@/components/day-summary";
+import { ReviewWeek } from "@/components/review-week";
+import { PainReportCard } from "@/components/pain-panel";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, kg, useRemote } from "@/lib/client";
 import { CompetitionBanner } from "@/components/competitions-panel";
@@ -73,13 +75,14 @@ export default function StudentToday() {
     document.getElementById(`rx-${currentRxId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [currentRxId]);
 
-  if (!data) return <p className="py-10 text-center text-muted">{error || "讀取中…"}</p>;
+  if (!data) return (error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />);
   const day = data.day;
 
   return (
     <div className="space-y-4 pb-6">
-      <CompetitionBanner />
+      {day && <TodayHero data={data} currentRxId={currentRxId} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
+      <CompetitionBanner />
       <ReadinessLightCard />
       {day && data.date && <ReviewLastWeek date={data.date} />}
       {data.coachNote && (
@@ -91,14 +94,6 @@ export default function StudentToday() {
         <Card className="text-center text-muted">教練還沒有排課。</Card>
       ) : (
         <>
-          <div>
-            <h1 className="text-xl font-bold">{day.title || `D${data.dayNo}`}</h1>
-            <p className="text-sm text-muted">
-              {data.label}{data.cycle ? `　${data.cycle.name} 第 ${data.cycle.weekNo} / ${data.cycle.weeks} 週` : ""}
-              {data.status?.status === "done" && data.status.doneOn ? `　✓ ${data.status.doneOn.slice(5).replace("-", "/")} 完成` : ""}
-              {data.status?.status === "skipped" ? "　－ 這天沒練" : ""}
-            </p>
-          </div>
           {(data.prescriptions ?? []).map((rx) => {
             const working = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking);
             const isDone = working.length >= rx.sets;
@@ -117,6 +112,7 @@ export default function StudentToday() {
             );
           })}
           <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
+          <PainReportCard />
           <DayStatusButtons key={`st-${day.id}`} dayId={day.id} status={data.status?.status ?? "todo"} onDone={(next) => { if (next) setDayId(null); void reload(); }} />
         </>
       )}
@@ -163,7 +159,7 @@ function RestTimer({ end, onChange }: { end: number | null; onChange: (end: numb
     onChange(restEndIn(secs));
   };
   return (
-    <div className="fixed inset-x-0 bottom-[calc(3rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
+    <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
       <div className={`rounded-xl border px-3 py-2 shadow-lg ${finished ? "border-ok bg-green-50" : "border-line bg-card"}`}>
         <div className="flex items-center justify-between gap-2">
           <span className={`text-lg font-bold tabular-nums ${finished ? "text-ok" : "text-brand"}`}>{finished ? "休息結束，開始下一組" : `休息 ${mmss(left)}`}</span>
@@ -246,7 +242,7 @@ function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: Da
     setBusy(false);
   }
   return (
-    <Card>
+    <Card id="day-status">
       {summary && <DaySummaryOverlay dayId={dayId} onClose={() => { setSummary(false); onDone(true); }} />}
       <h2 className="font-bold">這一天</h2>
       {status === "todo" ? (
@@ -277,7 +273,7 @@ function SetSlots({ need, done, pending }: { need: number; done: number; pending
         const n = i + 1;
         const state = n <= done ? "done" : n <= done + pending ? "pending" : n === done + 1 ? "next" : "todo";
         const extra = n > need;
-        const cls = state === "done" ? "border-ok bg-ok text-white" : state === "pending" ? "border-brand bg-brand-soft text-brand" : state === "next" ? "border-brand bg-white text-brand ring-2 ring-brand/30" : "border-line bg-white text-muted";
+        const cls = state === "done" ? "border-ok bg-ok text-white" : state === "pending" ? "border-warn bg-amber-50 text-warn" : state === "next" ? "border-brand bg-white text-brand ring-2 ring-brand/30" : "border-line bg-white text-muted";
         return (
           <span key={n} className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-bold ${cls}`}>
             {state === "done" ? "✓" : n}{extra && <em className="ml-0.5 text-[10px] font-normal not-italic">加</em>}
@@ -421,12 +417,14 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
     const body = { ...raw, clientId: newClientId() };
     try {
       const r = await api<{ pr?: PrEvent | null }>("/api/student/sets", { body });
+      buzz(r.pr ? [60, 60, 120] : 40);
       if (r.pr) setPr(r.pr);
       if (raw.isWorking !== false) onLogged(rx.isMain);
       await reload();
     } catch (e) {
       if (isNetworkError(e)) {
         enqueueSet(body);
+        buzz(40);
         setError("目前連不上網路，這一組先存在手機，連線後會自動補送。");
         if (raw.isWorking !== false) onLogged(rx.isMain);
       } else setError(e instanceof ApiError ? e.message : "儲存失敗");
@@ -505,7 +503,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
           {pending.map((p) => (
             <li key={p.clientId} className="flex items-center justify-between py-1.5 text-muted">
               <span>
-                {kg(p.body.loadKg)} kg × {p.body.reps}<em className="ml-1 text-brand">待上傳（存在手機）</em>
+                {kg(p.body.loadKg)} kg × {p.body.reps}<em className="ml-1 text-warn">待上傳（存在手機）</em>
               </span>
             </li>
           ))}
@@ -521,22 +519,23 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         </div>
       ))}
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        <Field label="重量 kg"><input className={inputCls} inputMode="decimal" placeholder="自己選" value={load} onChange={(e) => setLoad(e.target.value)} /></Field>
-        <Field label="次數"><input className={inputCls} inputMode="numeric" value={reps} onChange={(e) => setReps(e.target.value)} /></Field>
-        {effort === "rpe" && <Field label="RPE"><input className={inputCls} inputMode="decimal" value={rpe} onChange={(e) => setRpe(e.target.value)} /></Field>}
-        {effort === "rir" && <Field label="RIR（還能做幾下）"><input className={inputCls} inputMode="numeric" value={rir} onChange={(e) => setRir(e.target.value)} /></Field>}
-        {effort === "mrs" && (
-          <Field label="技術力竭？">
-            <div className="flex gap-1">
-              {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
-                <button key={l} type="button" onClick={() => setMrs(v)}
-                  className={`flex-1 rounded-lg border px-2 py-2 text-sm ${mrs === v ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>{l}</button>
-              ))}
-            </div>
-          </Field>
-        )}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Stepper label="重量 kg" value={load} onChange={setLoad} step={2.5} decimal placeholder="自己選" />
+        <Stepper label="次數" value={reps} onChange={setReps} step={1} />
       </div>
+      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={setRpe} cols={5} />}
+      {effort === "rir" && <ChipPicker label="RIR（還能做幾下）" options={RIR_OPTIONS} value={rir} onChange={setRir} cols={6} />}
+      {effort === "mrs" && (
+        <div className="mt-3">
+          <p className="mb-1 text-xs text-muted">有做到技術力竭嗎？</p>
+          <div className="grid grid-cols-2 gap-2">
+            {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
+              <button key={l} type="button" onClick={() => setMrs(v)} aria-pressed={mrs === v}
+                className={`h-11 rounded-lg border text-sm font-medium ${mrs === v ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{l}</button>
+            ))}
+          </div>
+        </div>
+      )}
       {hasRange && <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />}
       {unlimited && (
         <button type="button" onClick={quickAdd} disabled={busy}
@@ -548,7 +547,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={!working} onChange={(e) => setWorking(!e.target.checked)} />熱身組
         </label>
-        <Btn onClick={add} disabled={busy}>{busy ? "儲存中…" : working ? `記錄第 ${done + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
+        <Btn onClick={add} disabled={busy} className="min-h-12 px-6 text-base font-bold">{busy ? "儲存中…" : working ? `記錄第 ${done + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
       </div>
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
 
@@ -569,34 +568,7 @@ function ReviewLastWeek({ date }: { date: string }) {
       <button onClick={() => setOpen(!open)} className="w-full rounded-xl border border-line bg-card px-4 py-2.5 text-left text-sm font-medium">
         {open ? "▾ 收起上週課表" : "▸ 回顧上週課表"}
       </button>
-      {open && <ReviewBody key={date} date={date} />}
-    </div>
-  );
-}
-
-function ReviewBody({ date }: { date: string }) {
-  const { data, error } = useRemote(() => api<{ weekStart: string; days: ReviewDay[] }>(`/api/student/review?date=${date}`), `review|${date}`);
-  if (!data) return <p className="py-4 text-center text-sm text-muted">{error || "讀取中…"}</p>;
-  if (data.days.length === 0) return <Card className="mt-2 text-sm text-muted">上一週沒有課表。</Card>;
-  return (
-    <div className="mt-2 space-y-3">
-      {data.days.map((d) => (
-        <Card key={d.date}>
-          <p className="text-sm font-bold">{d.label}　<span className="font-normal text-muted">{d.title}</span></p>
-          <ul className="mt-2 space-y-2.5">
-            {d.items.map((it) => (
-              <li key={it.exercise} className="text-sm">
-                <p><b className={it.isMain ? "text-brand" : ""}>{it.exercise}</b>
-                  <span className="ml-2 text-xs text-muted">{it.sets}×{it.reps}　{targetLabel(it.effort, it.targetRpe, it.targetRir)}{it.loadMaxKg > it.loadMinKg ? `　區間 ${kg(it.loadMinKg)}–${kg(it.loadMaxKg)} kg` : ""}</span></p>
-                <p className="mt-0.5 text-xs leading-relaxed">
-                  {it.logged.length ? it.logged.map((x, i) => <span key={i} className="mr-3 whitespace-nowrap">{x.isWorking ? "" : "熱身 "}{pastSetLabel(it.effort, x)}</span>) : <span className="text-muted">沒有記錄</span>}
-                </p>
-              </li>
-            ))}
-          </ul>
-          {d.note && <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs"><b>訓練筆記　</b>{d.note}</p>}
-        </Card>
-      ))}
+      {open && <ReviewWeek key={date} date={date} />}
     </div>
   );
 }
@@ -662,5 +634,106 @@ function RangeMeter({ kg: weight, min, max }: { kg: number; min: number; max: nu
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-muted"><span>低</span><span>中</span><span>高</span></div>
     </div>
+  );
+}
+
+/** 手機輕震動（Android 支援；iPhone Safari 不支援震動，會直接略過）。 */
+function buzz(pattern: number | number[]) {
+  try { navigator.vibrate?.(pattern); } catch { /* 不支援就略過 */ }
+}
+
+const RPE_OPTIONS = ["6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
+const RIR_OPTIONS = ["0", "1", "2", "3", "4", "5"];
+
+/** 大按鈕步進輸入：中間可以直接打字，下面 −／＋ 一次加減 step。 */
+function Stepper({ label, value, onChange, step, decimal = false, placeholder }: { label: string; value: string; onChange: (v: string) => void; step: number; decimal?: boolean; placeholder?: string }) {
+  const bump = (d: number) => {
+    const n = Number(value) || 0;
+    const next = Math.max(0, Math.round((n + d) * 100) / 100);
+    onChange(String(next));
+  };
+  return (
+    <div className="rounded-xl border border-line bg-bg p-2">
+      <label className="block text-center text-xs text-muted">
+        {label}
+        <input className="mt-0.5 w-full bg-transparent text-center text-3xl font-bold tabular-nums text-ink outline-none placeholder:text-base placeholder:font-normal placeholder:text-muted"
+          inputMode={decimal ? "decimal" : "numeric"} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
+      </label>
+      <div className="mt-1 grid grid-cols-2 gap-1.5">
+        <button type="button" onClick={() => bump(-step)} aria-label={`${label} 減 ${step}`} className="h-11 rounded-lg border border-line bg-card text-xl font-bold">−</button>
+        <button type="button" onClick={() => bump(step)} aria-label={`${label} 加 ${step}`} className="h-11 rounded-lg border border-line bg-card text-xl font-bold">＋</button>
+      </div>
+    </div>
+  );
+}
+
+/** 一排按鈕選 RPE／RIR，不用叫出鍵盤。 */
+function ChipPicker({ label, options, value, onChange, cols }: { label: string; options: string[]; value: string; onChange: (v: string) => void; cols: number }) {
+  return (
+    <div className="mt-3">
+      <p className="mb-1 text-xs text-muted">{label}</p>
+      <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
+        {options.map((o) => {
+          const on = Number(value) === Number(o);
+          return (
+            <button key={o} type="button" role="radio" aria-checked={on} onClick={() => onChange(o)}
+              className={`h-11 rounded-lg border text-sm font-semibold tabular-nums ${on ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{o}</button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** 今天優先：今天的課、整堂組數進度條、一顆大按鈕直接帶到正在做的動作。 */
+function TodayHero({ data, currentRxId }: { data: DayData; currentRxId: string | null }) {
+  const day = data.day as Day;
+  const rxs = data.prescriptions ?? [];
+  const sets = data.sets ?? [];
+  const segs: ("done" | "next" | "todo")[] = [];
+  let nextMarked = false;
+  for (const rx of rxs) {
+    const d = sets.filter((s) => s.prescriptionId === rx.id && s.isWorking).length;
+    for (let i = 0; i < rx.sets; i++) {
+      if (i < d) segs.push("done");
+      else if (!nextMarked) { segs.push("next"); nextMarked = true; }
+      else segs.push("todo");
+    }
+  }
+  const doneN = segs.filter((x) => x === "done").length;
+  const current = rxs.find((r) => r.id === currentRxId) ?? null;
+  const status = data.status?.status ?? "todo";
+  const go = () => {
+    const el = document.getElementById(current ? `rx-${current.id}` : "day-status");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  return (
+    <Card className="space-y-3">
+      <div>
+        <p className="text-xs text-muted">
+          {data.cycle ? `${data.cycle.name}・第 ${data.cycle.weekNo} / ${data.cycle.weeks} 週・` : ""}D{data.dayNo}{data.isCurrent ? "" : "（不是現在這一天）"}
+        </p>
+        <h1 className="text-2xl font-bold">{day.title || `D${data.dayNo}`}</h1>
+        <p className="mt-0.5 text-sm text-muted">{rxs.length} 個動作・{segs.length} 組正式組
+          {status === "done" && data.status?.doneOn ? `・✓ ${data.status.doneOn.slice(5).replace("-", "/")} 完成` : ""}
+          {status === "skipped" ? "・這天沒練" : ""}
+        </p>
+      </div>
+      {segs.length > 0 && (
+        <div>
+          <div className="flex gap-[3px]" aria-label={`已完成 ${doneN} / ${segs.length} 組`}>
+            {segs.map((x, i) => (
+              <span key={i} className={`h-2.5 flex-1 rounded-full ${x === "done" ? "bg-ok" : x === "next" ? "bg-brand" : "bg-line"}`} />
+            ))}
+          </div>
+          <p className="mt-1 text-right text-xs tabular-nums text-muted">{doneN} / {segs.length} 組</p>
+        </div>
+      )}
+      {status === "todo" && rxs.length > 0 && (
+        <button type="button" onClick={go} className="btn-primary min-h-14 w-full rounded-xl text-lg font-bold text-white">
+          {current ? (doneN === 0 ? "開始訓練" : `繼續：${current.exercise}`) : "練完了，完成這天"}
+        </button>
+      )}
+    </Card>
   );
 }

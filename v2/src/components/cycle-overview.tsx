@@ -1,19 +1,19 @@
 "use client";
 
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import type { CycleOverview, LiftWeek } from "@/lib/cycle-overview";
 import type { Lift } from "@/lib/analytics";
 
 const LIFTS: Lift[] = ["squat", "bench", "deadlift"];
-const COLORS: Record<Lift, string> = { squat: "#c8102e", bench: "#1f5fbf", deadlift: "#1f8a4c" };
+const COLORS: Record<Lift, string> = { squat: "#c8102e", bench: "var(--color-chart-blue)", deadlift: "#1f8a4c" };
 const v = (n: number | null, unit = "") => (n === null ? "－" : `${n}${unit}`);
 
 /** 中週期逐週數據：計畫與實際並列。只呈現，判讀交給教練。 */
 export function CycleOverviewView({ studentId }: { studentId: string }) {
   const { data, error } = useRemote(() => api<CycleOverview>(`/api/coach/cycle-overview?studentId=${studentId}`), `co|${studentId}`);
-  if (!data) return <Card className="text-sm text-muted">{error || "讀取中…"}</Card>;
+  if (!data) return (error ? <Card className="text-sm text-muted">{error}</Card> : <Skeleton rows={1} />);
   const { cycle, weeks } = data;
   const chart = weeks.map((w) => ({
     label: `W${w.weekNo}`,
@@ -44,7 +44,7 @@ export function CycleOverviewView({ studentId }: { studentId: string }) {
         <div className="mt-3 h-52">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chart} margin={{ left: -14, right: 8, top: 6 }}>
-              <CartesianGrid stroke="#e4e3df" strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" />
               <XAxis dataKey="label" fontSize={11} />
               <YAxis fontSize={11} domain={["auto", "auto"]} />
               <Tooltip />

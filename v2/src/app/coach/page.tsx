@@ -3,7 +3,7 @@
 import { useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
-import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
+import { Btn, Card, ErrorList, inputCls, Skeleton } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
 import type { Readiness } from "@/lib/types";
 import { ExecutionView } from "@/components/execution-view";
@@ -16,6 +16,9 @@ import { SubstitutionsPanel } from "@/components/substitutions-panel";
 import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
 import { TrainingLoadCard } from "@/components/training-load-card";
 import { PersonalModelCard } from "@/components/personal-model-card";
+import { PainView } from "@/components/pain-panel";
+import { ScienceCards } from "@/components/science-cards";
+import { RpeTableCard } from "@/components/rpe-table-card";
 import { GoalCard } from "@/components/goal-card";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
@@ -24,7 +27,7 @@ import { StudentPassword } from "@/components/password-panels";
 
 /** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
 export default function CoachHomeRoute() {
-  return <Suspense fallback={<p className="py-10 text-center text-muted">讀取中…</p>}><CoachHome /></Suspense>;
+  return <Suspense fallback={<Skeleton />}><CoachHome /></Suspense>;
 }
 
 function CoachHome() {
@@ -35,7 +38,7 @@ function CoachHome() {
   const [picked, setPicked] = useState(fromUrl);
   const [tab, setTab] = useState<"exec" | "cycle" | "sheet" | "data">(urlTab);
   const [adding, setAdding] = useState(false);
-  if (!students) return <p className="py-10 text-center text-muted">讀取中…</p>;
+  if (!students) return <Skeleton />;
   const id = picked || students[0]?.id || "";
   const student = adding ? undefined : students.find((s) => s.id === id);
   return (
@@ -63,6 +66,7 @@ function CoachHome() {
           {tab === "data" && (
             <>
               <Note key={`n-${id}`} studentId={id} initial={student.coachNote} initialTarget={student.targetWeightKg} onSaved={reload} />
+              <PainView key={`pain-${id}`} studentId={id} />
               <InsightsPanel key={`i-${id}`} studentId={id} />
               <SubstitutionsPanel key={`sub-${id}`} studentId={id} />
               <ReadinessView key={`r-${id}`} studentId={id} />
@@ -75,6 +79,8 @@ function CoachHome() {
               <BodyweightCard key={`bw-${id}`} studentId={id} />
               <RpeAccuracyCard key={`ra-${id}`} studentId={id} />
               <TrainingLoadCard key={`tl-${id}`} studentId={id} />
+              <ScienceCards key={`sci-${id}`} studentId={id} />
+              <RpeTableCard key={`rpe-${id}`} studentId={id} />
               <PersonalModelCard key={`pm-${id}`} studentId={id} />
               <WeightTrend key={`w-${id}`} studentId={id} />
               <RecordsPanel key={`rec-${id}`} studentId={id} />

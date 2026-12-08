@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
+import { Btn, Card, ErrorList, inputCls, Skeleton } from "@/components/shell";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { api } from "@/lib/client";
 import { LIFT_LABEL, type Lift } from "@/lib/analytics";
@@ -23,7 +23,7 @@ export default function LibraryPage() {
       .catch((e) => { if (live) setErr(String(e.message ?? e)); });
     return () => { live = false; };
   }, [studentId]);
-  if (!lib) return <Card className="text-sm text-muted">{err || "讀取中…"}</Card>;
+  if (!lib) return (err ? <Card className="text-sm text-muted">{err}</Card> : <Skeleton rows={1} />);
   const perStudent = studentId !== "";
   const baseRatio = (id: string) => base.find((b) => b.id === id)?.ratio;
 

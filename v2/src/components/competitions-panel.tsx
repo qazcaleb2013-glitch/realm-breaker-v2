@@ -71,7 +71,7 @@ export function CompetitionsPanel({ studentId }: { studentId?: string }) {
           onCancel={() => setEditing(null)}
         />
       )}
-      {!list ? <p className="mt-2 text-sm text-muted">讀取中…</p> : list.length === 0 ? (
+      {!list ? <div className="skeleton mt-2 h-10" /> : list.length === 0 ? (
         <p className="mt-2 text-sm text-muted">還沒有比賽。新增之後，教練排課時會看到倒數提醒。</p>
       ) : (
         <ul className="mt-2 divide-y divide-line text-sm">

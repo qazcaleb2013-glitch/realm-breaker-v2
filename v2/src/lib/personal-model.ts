@@ -177,3 +177,12 @@ export function personalModel(db: Database, studentId: string, today: string): P
   }
   return { lifts };
 }
+
+/** 用個人 RPE 表算處方重量：次數 × 目標 RPE → %1RM × 今日 1RM，取到 2.5 kg。資料不夠回傳 null。 */
+export function prescribeKg(m: LiftModel, reps: number, rpe: number): { pct: number; genericPct: number; kg: number; oneRm: number } | null {
+  if (!m.today || !(reps >= 1) || !(rpe >= 6 && rpe <= 10)) return null;
+  const n = reps + 10 - rpe;
+  const p = pctAt(m.pct, n), g = pctAt(GENERIC_PCT, n);
+  if (p === null || g === null) return null;
+  return { pct: Math.round(p * 1000) / 10, genericPct: Math.round(g * 1000) / 10, kg: Math.round((p * m.today.mean) / 2.5) * 2.5, oneRm: m.today.mean };
+}

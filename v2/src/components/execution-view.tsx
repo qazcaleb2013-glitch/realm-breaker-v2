@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { daysUntilPurge } from "@/lib/video-retention";
@@ -117,7 +117,7 @@ function DayCard({ d, open, onToggle, onChanged }: { d: ExecDay; open: boolean; 
 export function ExecutionView({ studentId }: { studentId: string }) {
   const { data, error, reload } = useRemote(() => api<{ days: ExecDay[]; otherVideos: (ExecVideo & { date: string })[] }>(`/api/coach/execution?studentId=${studentId}`), `exec|${studentId}`);
   const [openId, setOpenId] = useState<string | null | undefined>(undefined);
-  if (!data) return <p className="py-6 text-center text-muted">{error || "讀取中…"}</p>;
+  if (!data) return (error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />);
   if (!data.days.length) return <Card className="text-center text-muted">這位學員還沒有排課。</Card>;
   // 有做過的天（最新在前）排上面；還沒開始的天排在後面（照課表順序）
   const active = (d: ExecDay) => d.status !== "todo" || d.items.some((i) => i.sets.length > 0);

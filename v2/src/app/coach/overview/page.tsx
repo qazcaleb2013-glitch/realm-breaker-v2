@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { LEADERBOARD_ENABLED } from "@/lib/features";
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { CoachInbox } from "@/components/coach-inbox";
 import { api, useRemote } from "@/lib/client";
 import { RiskRadar } from "@/components/risk-radar";
@@ -12,7 +12,7 @@ import type { StudentOverview } from "@/lib/overview";
 
 export default function CoachOverview() {
   const { data, error } = useRemote(() => api<{ students: StudentOverview[] }>("/api/coach/overview"), "overview");
-  if (!data) return <p className="py-10 text-center text-muted">{error || "讀取中…"}</p>;
+  if (!data) return (error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />);
   const attention = data.students.filter((s) => s.flags.length > 0).length;
   return (
     <div className="space-y-4 pb-6">

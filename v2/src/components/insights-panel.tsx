@@ -1,7 +1,7 @@
 "use client";
 
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import { RECOVERY_RULE, STEADY_RULE, TREND_LABEL, type Insights, type Trend } from "@/lib/insights";
 
@@ -19,7 +19,7 @@ export function InsightsPanel({ studentId }: { studentId?: string }) {
     () => api<Insights>(`/api/insights${studentId ? `?studentId=${studentId}` : ""}`),
     `insights|${studentId ?? "me"}`,
   );
-  if (!data) return <Card className="text-sm text-muted">{error || "數據讀取中…"}</Card>;
+  if (!data) return (error ? <Card className="text-sm text-muted">{error}</Card> : <Skeleton rows={1} />);
   return (
     <div className="space-y-4">
       <Steady data={data} />
@@ -71,16 +71,16 @@ function Recovery({ data }: { data: Insights }) {
         <div className="mt-3 h-48">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={series} margin={{ left: -18, right: -10, top: 6 }}>
-              <CartesianGrid stroke="#e4e3df" strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" />
               <XAxis dataKey="date" fontSize={11} />
               <YAxis yAxisId="hrv" fontSize={11} domain={["auto", "auto"]} />
               <YAxis yAxisId="rhr" orientation="right" fontSize={11} domain={["auto", "auto"]} />
               <Tooltip />
-              <Line yAxisId="hrv" dataKey="hrv" name="HRV (ms)" stroke="#1f5fbf" strokeWidth={2} connectNulls dot={{ r: 2 }} />
+              <Line yAxisId="hrv" dataKey="hrv" name="HRV (ms)" stroke="var(--color-chart-blue)" strokeWidth={2} connectNulls dot={{ r: 2 }} />
               <Line yAxisId="rhr" dataKey="rhr" name="靜態心跳 (bpm)" stroke="#c8102e" strokeWidth={2} connectNulls dot={{ r: 2 }} />
             </LineChart>
           </ResponsiveContainer>
-          <p className="text-center text-[11px] text-muted"><span className="text-[#1f5fbf]">━ HRV（左軸）</span>　<span className="text-brand">━ 靜態心跳（右軸）</span></p>
+          <p className="text-center text-[11px] text-muted"><span className="text-[var(--color-chart-blue)]">━ HRV（左軸）</span>　<span className="text-brand">━ 靜態心跳（右軸）</span></p>
         </div>
       ) : <p className="mt-3 text-sm text-muted">還沒有 HRV 或靜態心跳紀錄。在「課表」頁的「今天的狀態」填寫後，這裡會出現趨勢。</p>}
     </Card>
@@ -112,12 +112,12 @@ function Weight({ data }: { data: Insights }) {
         <div className="mt-3 h-44">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={rows} margin={{ left: -18, right: 8, top: 6 }}>
-              <CartesianGrid stroke="#e4e3df" strokeDasharray="3 3" />
+              <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" />
               <XAxis dataKey="date" fontSize={11} />
               <YAxis fontSize={11} domain={["auto", "auto"]} />
               <Tooltip />
               {w.target !== null && <ReferenceLine y={w.target} stroke="#c8102e" strokeDasharray="4 4" label={{ value: "目標", fontSize: 11, fill: "#c8102e" }} />}
-              <Line dataKey="kg" name="體重 (kg)" stroke="#1a1a1a" strokeWidth={2} dot={{ r: 2 }} />
+              <Line dataKey="kg" name="體重 (kg)" stroke="var(--color-ink)" strokeWidth={2} dot={{ r: 2 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>

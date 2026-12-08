@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Btn, Card } from "@/components/shell";
+import { Btn, Card, Skeleton } from "@/components/shell";
 import { ReadinessForm } from "@/components/readiness-form";
+import { PainReportCard } from "@/components/pain-panel";
 import { api, useRemote } from "@/lib/client";
 import { todayTaipei } from "@/lib/dates";
 import type { Readiness } from "@/lib/types";
@@ -21,7 +22,7 @@ export default function CheckIn() {
     if (filledToday) router.replace("/student");
   }, [filledToday, router]);
 
-  if (!data) return <p className="py-10 text-center text-muted">{error || "讀取中…"}</p>;
+  if (!data) return (error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />);
   if (filledToday) return null;
 
   return (
@@ -29,6 +30,7 @@ export default function CheckIn() {
       <h1 className="pt-2 text-xl font-bold">今天的狀態</h1>
       <p className="text-sm text-muted">先記錄一下，再開始今天的訓練。之後可以到課表頁修改。</p>
       <ReadinessForm onSaved={() => setDone(true)} />
+      <PainReportCard />
       {done ? (
         <Btn onClick={() => router.push("/student")} className="w-full py-3">開始今天的課表</Btn>
       ) : (

@@ -226,6 +226,24 @@ export interface Database {
   /** 排行榜計分：dots（預設）或 IPF GL */
   leaderboardFormula?: "dots" | "gl";
   inboxDone?: { coachId: string; key: string; at: string }[];
+  /** 學員回報的身體不適（疼痛部位與程度） */
+  pains?: PainReport[];
+}
+
+export type PainArea = "neck" | "shoulder" | "elbow" | "wrist" | "upperBack" | "lowerBack" | "hip" | "knee" | "ankle" | "other";
+export type PainSide = "L" | "R" | "both";
+
+/** 一筆不適回報：某天、某部位、程度 1–10。同一天同部位同側只留一筆（再送出就覆蓋）。 */
+export interface PainReport {
+  id: string;
+  studentId: string;
+  date: string;
+  area: PainArea;
+  side: PainSide | null;
+  /** 1 = 有一點感覺，10 = 非常痛 */
+  level: number;
+  note: string;
+  createdAt: string;
 }
 
 export interface CompetitionResult {

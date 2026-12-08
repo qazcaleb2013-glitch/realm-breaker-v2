@@ -3,11 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
-const NAV = [
-  { href: "/student", label: "課表" },
-  { href: "/student/progress", label: "進度" },
-] as const;
+type IconName = "today" | "history" | "progress" | "me";
+const NAV: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
+  { href: "/student", label: "今天", icon: "today", match: (p) => p === "/student" || p === "/student/checkin" },
+  { href: "/student/history", label: "紀錄", icon: "history", match: (p) => p.startsWith("/student/history") },
+  { href: "/student/progress", label: "進度", icon: "progress", match: (p) => p.startsWith("/student/progress") },
+  { href: "/student/settings", label: "我", icon: "me", match: (p) => p.startsWith("/student/settings") || p.startsWith("/student/body") },
+];
+
+export function NavIcon({ name }: { name: IconName }) {
+  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (name === "today") return <svg {...common}><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" /></svg>;
+  if (name === "history") return <svg {...common}><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>;
+  if (name === "progress") return <svg {...common}><path d="M4 19h16M6 15l4-4 3 3 5-6" /></svg>;
+  return <svg {...common}><circle cx="12" cy="8" r="4" /><path d="M4 20a8 8 0 0 1 16 0" /></svg>;
+}
 
 /** 團隊標誌（遮罩上色，預設品牌紅）。 */
 export function Logo({ className = "" }: { className?: string }) {
@@ -15,30 +27,34 @@ export function Logo({ className = "" }: { className?: string }) {
 }
 
 /**
- * 學員端外殼：標誌置中的標題 + 浮動膠囊導覽。
- * 登入後第一個畫面（今天的狀態）用大標誌，其他頁用小標誌，把空間留給內容。
+ * 學員端外殼：精簡標題列（左：深淺切換、中：標誌）＋ 底部固定四個分頁，單手拇指就按得到。
+ * 登入後第一個畫面（今天的狀態）用大標誌。
  */
 export function StudentShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const hero = path === "/student/checkin";
   return (
-    <div className="mx-auto min-h-dvh max-w-2xl pb-28">
-      <header className={`relative flex flex-col items-center px-4 ${hero ? "gap-2 pb-3 pt-9" : "gap-1 pb-2 pt-4"}`}>
-        <Link href="/student/settings" aria-label="設定" className={`absolute right-4 top-4 text-xl ${path === "/student/settings" ? "text-brand" : "text-muted"}`}>⚙︎</Link>
-        <Logo className={hero ? "w-32" : "w-10"} />
-        <div className="text-center">
-          <p className={`font-bold tracking-wide ${hero ? "text-lg" : "text-sm"}`}>力量訓練紀錄</p>
-          {hero && <p className="text-[11px] tracking-[0.25em] text-muted">REALM BREAKER</p>}
-        </div>
+    <div className="mx-auto min-h-dvh max-w-2xl pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <header className={`relative flex flex-col items-center px-4 ${hero ? "gap-2 pb-3 pt-9" : "gap-1 pb-2 pt-3"}`}>
+        <ThemeToggle className="absolute right-2 top-1.5" />
+        <Logo className={hero ? "w-32" : "w-8"} />
+        {hero ? (
+          <div className="text-center">
+            <p className="text-lg font-bold tracking-wide">力量訓練紀錄</p>
+            <p className="text-[11px] tracking-[0.25em] text-muted">REALM BREAKER</p>
+          </div>
+        ) : null}
       </header>
       <main className="px-4">{children}</main>
-      <nav className="fixed inset-x-0 bottom-0 z-20 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <ul className="mx-auto flex max-w-md gap-1 rounded-full border border-line bg-white/95 p-1.5 shadow-[0_8px_24px_rgba(20,20,20,.14)] backdrop-blur">
+      <nav aria-label="主選單" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+        <ul className="mx-auto flex max-w-2xl">
           {NAV.map((i) => {
-            const active = i.href === "/student" ? path === "/student" || path === "/student/checkin" : path.startsWith(i.href);
+            const active = i.match(path);
             return (
               <li key={i.href} className="flex-1">
-                <Link href={i.href} className={`block rounded-full py-2.5 text-center text-sm font-medium ${active ? "btn-primary text-white" : "text-muted"}`}>
+                <Link href={i.href} aria-current={active ? "page" : undefined}
+                  className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${active ? "text-brand" : "text-muted"}`}>
+                  <NavIcon name={i.icon} />
                   {i.label}
                 </Link>
               </li>

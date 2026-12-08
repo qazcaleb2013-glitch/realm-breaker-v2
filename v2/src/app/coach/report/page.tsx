@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Btn, Card } from "@/components/shell";
+import { Btn, Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import { addDays } from "@/lib/dates";
 import type { WeeklyReport } from "@/lib/weekly-report";
@@ -12,7 +12,7 @@ const md = (d: string) => d.slice(5).replace("-", "/");
 export default function ReportPage() {
   const [week, setWeek] = useState<string | null>(null);
   const { data } = useRemote(() => api<WeeklyReport>(`/api/coach/weekly-report${week ? `?week=${week}` : ""}`), `report|${week ?? "last"}`);
-  if (!data) return <p className="py-10 text-center text-muted">讀取中…</p>;
+  if (!data) return <Skeleton />;
   const planned = data.rows.filter((r) => r.days.total > 0);
   const full = planned.filter((r) => r.days.done >= r.days.total);
   const behind = planned.filter((r) => r.days.done < r.days.total);

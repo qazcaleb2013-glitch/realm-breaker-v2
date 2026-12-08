@@ -1,13 +1,13 @@
 "use client";
 
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { api, kg, useRemote } from "@/lib/client";
 import type { SubstitutionEntry } from "@/lib/substitutions";
 
 /** 學員沒器材時用替代動作做的課。只是紀錄，不影響原動作的 PR 與走勢。 */
 export function SubstitutionsPanel({ studentId }: { studentId: string }) {
   const { data, error } = useRemote(() => api<{ entries: SubstitutionEntry[] }>(`/api/coach/substitutions?studentId=${studentId}`), `subs|${studentId}`);
-  if (!data) return <Card className="text-sm text-muted">{error || "讀取中…"}</Card>;
+  if (!data) return (error ? <Card className="text-sm text-muted">{error}</Card> : <Skeleton rows={1} />);
   return (
     <Card>
       <h2 className="font-bold">替代動作紀錄</h2>

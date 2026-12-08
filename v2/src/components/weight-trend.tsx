@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card } from "@/components/shell";
+import { Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import { LIFT_LABEL } from "@/lib/analytics";
 import type { FamilyTrend } from "@/lib/lift-family";
@@ -20,7 +20,7 @@ export function WeightTrend({ studentId }: { studentId?: string }) {
     `weights|${studentId ?? "me"}`,
   );
   const [picked, setPicked] = useState<string | null>(null);
-  if (!data) return <Card className="text-sm text-muted">{error || "讀取中…"}</Card>;
+  if (!data) return (error ? <Card className="text-sm text-muted">{error}</Card> : <Skeleton rows={1} />);
   // 大項走勢（變化式依動作庫比例折回比賽動作）排在最前面
   const fam = new Map<string, FamilyTrend["weeks"]>();
   const familyList: (ExerciseTrend & { family: true })[] = data.families.map((f) => {
@@ -72,13 +72,13 @@ export function WeightTrend({ studentId }: { studentId?: string }) {
       <div className="mt-3 h-56">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ left: -14, right: 8, top: 6 }}>
-            <CartesianGrid stroke="#e4e3df" strokeDasharray="3 3" />
+            <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" />
             <XAxis dataKey="label" fontSize={11} />
             <YAxis fontSize={11} domain={["auto", "auto"]} />
             <Tooltip formatter={(v) => `${v} kg`} />
             <Legend wrapperStyle={{ fontSize: 12 }} />
             <Line dataKey="topKg" name="Top set" stroke="#c8102e" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
-            <Line dataKey="avgKg" name="當天平均" stroke="#1f5fbf" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
+            <Line dataKey="avgKg" name="當天平均" stroke="var(--color-chart-blue)" strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
             {hasRange && <Line dataKey="rangeMax" name="區間上限" stroke="#b8b7b2" strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />}
             {hasRange && <Line dataKey="rangeMin" name="區間下限" stroke="#b8b7b2" strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />}
           </LineChart>

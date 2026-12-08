@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { Card } from "@/components/shell";
 import { ChangePassword } from "@/components/password-panels";
 import { api } from "@/lib/client";
-import { applyPrefs, parsePrefs, PREFS_KEY, type Accent, type Size, type Style, type Theme, type UiPrefs } from "@/lib/ui-prefs";
+import { parsePrefs, type Accent, type Size, type Style, type Theme } from "@/lib/ui-prefs";
+import { usePrefs } from "@/lib/use-prefs";
 
 const STYLES: [Style, string][] = [["lab", "科學"], ["classic", "經典"]];
-const THEMES: [Theme, string][] = [["light", "淺色"], ["dark", "深色"], ["system", "跟隨手機"]];
+const THEMES: [Theme, string][] = [["system", "跟隨手機"], ["light", "淺色"], ["dark", "深色"]];
 const SIZES: [Size, string][] = [["s", "小"], ["m", "標準"], ["l", "大"], ["xl", "特大"]];
 const ACCENTS: [Accent, string, string][] = [["red", "品牌紅", "#c8102e"], ["blue", "藍", "#1f6feb"], ["green", "綠", "#1f8a4c"], ["gold", "金", "#b7791f"], ["purple", "紫", "#6e40c9"]];
 
@@ -22,27 +23,11 @@ function Seg<T extends string>({ value, options, onChange }: { value: T; options
   );
 }
 
-const EVENT = "sl2-ui-prefs";
-let cached: { raw: string | null; value: UiPrefs } | null = null;
-function snapshot(): UiPrefs {
-  let raw: string | null = null;
-  try { raw = window.localStorage.getItem(PREFS_KEY); } catch { /* 無法讀取就用預設 */ }
-  if (!cached || cached.raw !== raw) cached = { raw, value: parsePrefs(raw) };
-  return cached.value;
-}
-function subscribe(cb: () => void) { window.addEventListener(EVENT, cb); return () => window.removeEventListener(EVENT, cb); }
-
 export default function SettingsPage() {
-  const prefs = useSyncExternalStore(subscribe, snapshot, () => null);
+  const [prefs, update] = usePrefs();
   const [me, setMe] = useState<{ name: string; email: string } | null>(null);
   useEffect(() => { api<{ name: string; email: string }>("/api/me").then(setMe).catch(() => undefined); }, []);
 
-  function update(patch: Partial<UiPrefs>) {
-    const next = { ...(prefs ?? parsePrefs(null)), ...patch };
-    try { window.localStorage.setItem(PREFS_KEY, JSON.stringify(next)); } catch { /* 無法儲存就只套用這次 */ }
-    applyPrefs(next);
-    window.dispatchEvent(new Event(EVENT));
-  }
   async function logout() {
     await api("/api/auth/logout", { method: "POST", body: {} });
     window.location.href = "/";
@@ -51,7 +36,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-4 pb-6">
-      <h1 className="text-xl font-bold">設定</h1>
+      <h1 className="text-xl font-bold">我</h1>
 
       <section>
         <h2 className="mb-1 px-1 text-xs tracking-wide text-muted">帳號</h2>
