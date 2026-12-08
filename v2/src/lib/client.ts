@@ -1,22 +1,49 @@
 "use client";
 
+import { clearOfflineCache, loadCached, markLive, markServedFromCache, saveCached } from "@/lib/offline-cache";
+
 export class ApiError extends Error {
   constructor(message: string, public status: number, public details: string[] = []) { super(message); }
 }
 
-/** 呼叫 API。401 一律導回登入頁。 */
+const NO_CACHE = /^\/api\/auth\//;
+/** 手機裡有舊資料時，伺服器超過這麼久沒回應就先用舊資料。 */
+const SLOW_MS = 6000;
+
+/** 呼叫 API。401 一律導回登入頁。GET 成功會存在手機；沒網路或太慢時改用上次的內容。 */
 export async function api<T>(url: string, init?: { method?: string; body?: unknown }): Promise<T> {
-  const res = await fetch(url, {
-    method: init?.method ?? (init?.body ? "POST" : "GET"),
-    headers: init?.body ? { "content-type": "application/json" } : undefined,
-    body: init?.body ? JSON.stringify(init.body) : undefined,
-    cache: "no-store",
-  });
+  const method = init?.method ?? (init?.body ? "POST" : "GET");
+  const isGet = method === "GET" && !NO_CACHE.test(url);
+  const cached = isGet ? loadCached(url) : null;
+  if (cached && typeof navigator !== "undefined" && navigator.onLine === false) {
+    markServedFromCache(cached.t);
+    return cached.d as T;
+  }
+  const ctl = cached ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), SLOW_MS) : null;
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers: init?.body ? { "content-type": "application/json" } : undefined,
+      body: init?.body ? JSON.stringify(init.body) : undefined,
+      cache: "no-store",
+      signal: ctl?.signal,
+    });
+  } catch (e) {
+    if (cached) { markServedFromCache(cached.t); return cached.d as T; }
+    throw e;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && typeof window !== "undefined" && window.location.pathname !== "/") {
     window.location.href = "/";
   }
   if (!res.ok) throw new ApiError(data.error ?? "發生錯誤", res.status, data.errors ?? []);
+  if (isGet) { saveCached(url, data); markLive(); }
+  // 換人（登入）或登出：清掉手機裡上一個人的快取資料
+  if (url === "/api/auth/login" || url === "/api/auth/logout") clearOfflineCache();
   return data as T;
 }
 

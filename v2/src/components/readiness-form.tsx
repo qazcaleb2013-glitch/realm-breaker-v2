@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
-import { todayTaipei } from "@/lib/dates";
+import { addDays, todayTaipei } from "@/lib/dates";
 import { ReadinessLightCard } from "@/components/readiness-light";
 import { BODY_CONTROL_KEYS, READINESS_FIELDS, SUBJECTIVE_FIELDS } from "@/lib/readiness";
 import type { Readiness as ReadinessRow } from "@/lib/types";
@@ -38,7 +38,8 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
   const { data, reload } = useRemote(() => api<{ readiness: ReadinessRow[] }>("/api/student/readiness"), "readiness");
   const rows = data?.readiness ?? [];
   const today = todayTaipei();
-  const existing = rows.find((r) => r.date === today);
+  const [date, setDate] = useState(today);
+  const existing = rows.find((r) => r.date === date);
   const [form, setForm] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
@@ -50,12 +51,14 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
     const body: Record<string, string> = {};
     for (const k of [...Object.keys(READINESS_FIELDS), ...Object.keys(SUBJECTIVE_FIELDS)]) body[k] = val(k);
     try {
-      await api("/api/student/readiness", { body: { ...body, date: today } });
+      await api("/api/student/readiness", { body: { ...body, date } });
       setForm({}); setMsg("已儲存"); reload(); onSaved?.();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，連上網路後再按一次儲存"); }
   }
+  function pick(d: string) { setDate(d); setForm({}); setMsg(""); setError(""); }
+  const dayLabel = (d: string) => (d === today ? "今天" : d === addDays(today, -1) ? "昨天" : d.slice(5).replace("-", "/"));
 
-  const last = [...rows].filter((r) => r.date < today).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const last = [...rows].filter((r) => r.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const lastOf = (k: NumKey) => (last?.[k] ?? null) as number | null;
   function copyLast() {
     if (!last) return;
@@ -69,9 +72,20 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
   const recentRows = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
   return (
     <Card>
-      <h2 className="font-bold">今天的狀態</h2>
-      <p className="text-xs text-muted">客觀數據為主，全部選填。只做紀錄，不會自動改重量。</p>
-      {existing && <div className="mt-3"><ReadinessLightCard version={existing.id + JSON.stringify(existing).length} /></div>}
+      <h2 className="font-bold">{date === today ? "今天" : dayLabel(date)}的狀態</h2>
+      <p className="text-xs text-muted">客觀數據為主，全部選填。只做紀錄，不會自動改重量。填錯或漏填都可以選日期補上、修改（近 14 天）。</p>
+      <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="選擇日期">
+        {Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map((d) => {
+          const has = rows.some((r) => r.date === d);
+          return (
+            <button key={d} type="button" role="radio" aria-checked={d === date} onClick={() => pick(d)}
+              className={`shrink-0 rounded-lg border px-3 py-1.5 text-sm ${d === date ? "border-brand bg-brand-soft font-bold" : "border-line bg-card text-muted"}`}>
+              {dayLabel(d)}<span className={`ml-1 text-[10px] ${has ? "text-ok" : "text-warn"}`}>{has ? "✓" : "未填"}</span>
+            </button>
+          );
+        })}
+      </div>
+      {existing && date === today && <div className="mt-3"><ReadinessLightCard version={existing.id + JSON.stringify(existing).length} /></div>}
       {last && (
         <button type="button" className="mt-2 text-xs text-brand underline" onClick={copyLast}>空白的數字沿用上次（{last.date.slice(5).replace("-", "/")}）</button>
       )}
@@ -104,15 +118,16 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
         ))}
         <p className="text-[11px] text-muted">痠痛、壓力：左邊輕、右邊重；心情：左邊低落、右邊很好。</p>
       </div>
-      <div className="mt-3 flex items-center gap-3"><Btn onClick={save}>{existing ? "更新今天" : "儲存"}</Btn><span className="text-sm text-muted">{msg}</span></div>
+      <div className="mt-3 flex items-center gap-3"><Btn onClick={save}>{existing ? `更新${dayLabel(date)}` : "儲存"}</Btn><span className="text-sm text-muted">{msg}</span></div>
       <ErrorList message={error} />
       {recentRows.length > 0 && (
         <div className="mt-4 overflow-x-auto">
+          <p className="mb-1 text-[11px] text-muted">點一列就能修改那天</p>
           <table className="w-full text-xs">
             <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>步數</th><th>體重</th><th>腰圍</th><th>蛋白</th><th>碳水</th><th>痠痛</th><th>壓力</th><th>心情</th></tr></thead>
             <tbody>
               {recentRows.map((r) => (
-                <tr key={r.id} className="border-t border-line">
+                <tr key={r.id} onClick={() => pick(r.date)} className={`cursor-pointer border-t border-line ${r.date === date ? "bg-brand-soft/40" : ""}`}>
                   <td className="py-1">{r.date.slice(5)}</td><td>{r.sleepHours ?? "－"}</td><td>{r.hrv ?? "－"}</td><td>{r.restingHr ?? "－"}</td>
                   <td>{r.gripKg ?? "－"}</td><td>{r.steps?.toLocaleString() ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.waistCm ?? "－"}</td><td>{r.proteinG ?? "－"}</td><td>{r.carbsG ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td>
                 </tr>

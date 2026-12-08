@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Btn, ErrorList, Field, inputCls } from "@/components/shell";
 import { Logo } from "@/components/student-shell";
 import { api, ApiError } from "@/lib/client";
+import { servedFromCache } from "@/lib/offline-cache";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -13,8 +14,9 @@ export default function LoginPage() {
 
   // 已經登入就直接進去（從主畫面圖示開啟 App 時不用每次重新登入）
   useEffect(() => {
+    if (window.self !== window.top) return; // 背景預載用的隱藏頁面不要跳轉
     api<{ role: "student" | "coach" }>("/api/me")
-      .then((me) => window.location.replace(me.role === "coach" ? "/coach" : "/student/checkin"))
+      .then((me) => window.location.replace(me.role === "coach" ? "/coach" : servedFromCache() ? "/student" : "/student/checkin"))
       .catch(() => undefined);
   }, []);
 

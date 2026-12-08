@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import { RegisterSw } from "@/components/offline-support";
 import { PREFS_BOOT } from "@/lib/ui-prefs";
 
 export const metadata: Metadata = {
@@ -21,7 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {/* 在畫面出現前套用外觀設定，避免先閃一下淺色 */}
         <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT }} />
       </head>
-      <body className="min-h-dvh antialiased">{children}</body>
+      <body className="min-h-dvh antialiased">{children}<RegisterSw /></body>
     </html>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { ReadinessLightCard } from "@/components/readiness-light";
+import { ReadinessStatusCard } from "@/components/readiness-status";
 import { PrCelebrate } from "@/components/pr-celebrate";
 import type { PrEvent } from "@/lib/pr";
 
@@ -83,6 +84,7 @@ export default function StudentToday() {
       {day && <TodayHero data={data} currentRxId={currentRxId} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
       <CompetitionBanner />
+      <ReadinessStatusCard />
       <ReadinessLightCard />
       {day && data.date && <ReviewLastWeek date={data.date} />}
       {data.coachNote && (
@@ -268,7 +270,7 @@ function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: Da
       // 完成這天：先跳出當天總結，關掉才換到下一天
       if (action === "complete") setSummary(true); else onDone(action !== "reopen");
     }
-    catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，這個動作需要連線。已記錄的組不會遺失，連上網路後再按一次。"); }
     setBusy(false);
   }
   return (

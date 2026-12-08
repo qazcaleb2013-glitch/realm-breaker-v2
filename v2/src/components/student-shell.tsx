@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { OfflineBanner, WarmOffline } from "@/components/offline-support";
 import { ThemeToggle } from "@/components/theme-toggle";
 
 type IconName = "today" | "history" | "progress" | "me";
@@ -45,7 +46,8 @@ export function StudentShell({ children }: { children: ReactNode }) {
           </div>
         ) : null}
       </header>
-      <main className="px-4">{children}</main>
+      <main className="px-4"><OfflineBanner />{children}</main>
+      <WarmOffline />
       <nav aria-label="主選單" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-2xl">
           {NAV.map((i) => {

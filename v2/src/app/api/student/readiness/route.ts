@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { mutateDb, newId, readDb } from "@/lib/db";
-import { isDateKey, todayTaipei } from "@/lib/dates";
+import { addDays, isDateKey, todayTaipei } from "@/lib/dates";
 import { fail, jsonBody } from "@/lib/http";
 import { parseReadiness } from "@/lib/readiness";
 
@@ -23,7 +23,9 @@ export async function POST(req: Request) {
   const body = (await jsonBody(req)) ?? {};
   const { value, errors } = parseReadiness(body);
   if (errors.length || !value) return fail(errors.join("；"));
-  const date = isDateKey(body.date) ? body.date : todayTaipei();
+  const today = todayTaipei();
+  const date = isDateKey(body.date) ? body.date : today;
+  if (date > today || date < addDays(today, -14)) return fail("只能填寫或修改近 14 天的狀態");
 
   const row = await mutateDb((db) => {
     const found = db.readiness.find((r) => r.studentId === sid && r.date === date);
