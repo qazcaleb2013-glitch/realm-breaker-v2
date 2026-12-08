@@ -34,6 +34,8 @@ export interface Student {
   sex?: "M" | "F";
   /** 基本資料（恢復力評估用）：學員自己填，教練也能改 */
   profile?: StudentProfile;
+  /** 教練替這位學員調整的 RPE 表起點：RPE 10 做 5 下 = 1RM 的幾 %（0–1）；沒設用三項各自的預設 */
+  rpePriors?: Partial<Record<"squat" | "bench" | "deadlift", number>>;
 }
 
 export interface StudentProfile {

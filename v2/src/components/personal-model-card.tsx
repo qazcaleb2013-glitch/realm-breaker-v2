@@ -45,6 +45,20 @@ export function PersonalModelCard({ studentId }: { studentId?: string }) {
         </table>
         <p className="mt-1 text-[11px] text-muted">只計主項（RPE 制）。組間數字需要同一堂同重量做 3 組以上。</p>
       </div>
+      {data.lifts.length > 1 && (
+        <div className="mt-3 border-t border-line pt-2">
+          <p className="text-xs tracking-wide text-muted">三項疲勞速度比較</p>
+          <table className="mt-1 w-full font-mono text-[11px] tabular-nums">
+            <thead><tr className="text-muted"><th className="py-1 text-left font-normal" />{data.lifts.map((l) => <th key={l.lift} className="py-1 text-right font-normal">{NAME[l.lift]}</th>)}</tr></thead>
+            <tbody>
+              <tr className="border-t border-line"><td className="py-1">每多一組 RPE</td>{data.lifts.map((l) => <td key={l.lift} className="py-1 text-right">{f(l.rpePerSet)}</td>)}</tr>
+              <tr className="border-t border-line"><td className="py-1">每多一組表現</td>{data.lifts.map((l) => <td key={l.lift} className="py-1 text-right">{l.dropPerSetPct === null ? "—" : `${l.dropPerSetPct > 0 ? "−" : "+"}${Math.abs(l.dropPerSetPct)}%`}</td>)}</tr>
+              <tr className="border-t border-line"><td className="py-1">每週 RPE 漂移</td>{data.lifts.map((l) => <td key={l.lift} className="py-1 text-right">{f(l.rpeDriftPerWeek)}</td>)}</tr>
+            </tbody>
+          </table>
+          <p className="mt-1 text-[11px] text-muted">數字越大＝這一項疲勞累積越快，安排組數與頻率時可以分開考量。只是參考。</p>
+        </div>
+      )}
     </Card>
   );
 }

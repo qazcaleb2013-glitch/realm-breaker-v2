@@ -6,11 +6,23 @@ import type { Database } from "@/lib/types";
 export type ModelLift = "squat" | "bench" | "deadlift";
 export const MODEL_LIFTS: ModelLift[] = ["squat", "bench", "deadlift"];
 
-/** 通用表：%1RM = 1 ÷ (1 + 有效次數 / 30)，有效次數 = 次數 + (10 − RPE)。 */
+/** 通用表（Epley）：%1RM = 1 ÷ (1 + 有效次數 / 30)，有效次數 = 次數 + (10 − RPE)。 */
 export const genericPct = (n: number) => (n <= 1 ? 1 : 1 / (1 + n / 30));
 const MAX_N = 12;
 /** 通用表（有效次數 1..12），跟個人表用同樣方式內插比較。 */
 export const GENERIC_PCT = Array.from({ length: MAX_N }, (_, i) => genericPct(i + 1));
+
+/**
+ * 三項各自的起點曲線：用「RPE 10 做 5 下 = 1RM 的幾 %」描述（越高 = 同樣 % 做得越多下，疲勞上升越慢）。
+ * 預設是常見的教練經驗：臥推同 % 能做比較多下、硬舉比較少下；研究結果並不一致，所以教練可以替每位學員調整。
+ * 個人資料越多，表格越以自己的紀錄為準（起點只在資料少時有影響）。
+ */
+export const LIFT_PRIOR_P5: Record<ModelLift, number> = { squat: 0.857, bench: 0.87, deadlift: 0.84 };
+export const PRIOR_P5_MIN = 0.8;
+export const PRIOR_P5_MAX = 0.92;
+/** 由「5 下 @RPE10 的 %」換成曲線：%1RM = 1 ÷ (1 + n / k)，k = 5p ÷ (1 − p)。 */
+export const priorPct = (p5: number, n: number) => (n <= 1 ? 1 : 1 / (1 + n / ((5 * p5) / (1 - p5))));
+export const priorTable = (p5: number) => Array.from({ length: MAX_N }, (_, i) => priorPct(p5, i + 1));
 /** 個人資料要多少筆才「蓋過」通用表（貝氏收縮的先驗強度）。 */
 const PRIOR_N = 3;
 
@@ -18,6 +30,12 @@ interface Obs { lift: ModelLift; date: string; dayId: string; rxId: string; setN
 
 export interface LiftModel {
   lift: ModelLift;
+  /** 這一項的起點曲線（有效次數 1..12 → %1RM） */
+  prior: number[];
+  /** 起點：RPE 10 做 5 下 = 1RM 的幾 %（0–1） */
+  priorP5: number;
+  /** 起點是預設值還是教練替這位學員調整過 */
+  priorSource: "default" | "coach";
   /** 有效次數 1..12 對應的 %1RM（個人化後，0–1） */
   pct: number[];
   /** 每個有效次數的個人資料筆數 */
@@ -70,7 +88,7 @@ const slope = (pts: [number, number][]) => {
  * 個人化 RPE 表：每一組用「前後 3 週內最好的 e1RM」當當時的 1RM，算出這組是幾 %。
  * 每個有效次數的 % 以通用表為先驗，個人資料越多越接近自己的數字；最後保證次數越多 % 越低。
  */
-function fitTable(obs: Obs[]): { pct: number[]; count: number[]; noise: number } {
+function fitTable(obs: Obs[], prior: number[]): { pct: number[]; count: number[]; noise: number } {
   const ref = (o: Obs) => Math.max(...obs.filter((x) => x.lift === o.lift && Math.abs(Date.parse(x.date) - Date.parse(o.date)) <= 21 * 864e5).map((x) => e1rm(x.kg, x.reps, x.rpe) ?? 0));
   const sum = Array(MAX_N + 1).fill(0), count = Array(MAX_N + 1).fill(0);
   const pairs: { n: number; p: number }[] = [];
@@ -83,7 +101,7 @@ function fitTable(obs: Obs[]): { pct: number[]; count: number[]; noise: number }
     sum[n] += p; count[n] += 1; pairs.push({ n, p });
   }
   const pct: number[] = [];
-  for (let n = 1; n <= MAX_N; n++) pct.push((sum[n] + PRIOR_N * genericPct(n)) / (count[n] + PRIOR_N));
+  for (let n = 1; n <= MAX_N; n++) pct.push((sum[n] + PRIOR_N * prior[n - 1]) / (count[n] + PRIOR_N));
   pct[0] = 1;
   for (let i = 1; i < pct.length; i++) pct[i] = Math.min(pct[i], pct[i - 1] - 0.005);
   const res = pairs.map(({ n, p }) => Math.log(p / pct[n - 1]));
@@ -168,21 +186,29 @@ function weeklyDrift(obs: Obs[], today: string) {
 /** 每位學員自己的模型：個人 RPE 表、量測誤差、疲勞累積速度、今日 1RM。只看主項（RPE 制）。 */
 export function personalModel(db: Database, studentId: string, today: string): PersonalModel {
   const all = collect(db, studentId, addDays(today, -180));
+  const custom = db.students?.find((s) => s.id === studentId)?.rpePriors ?? {};
   const lifts: LiftModel[] = [];
   for (const lift of MODEL_LIFTS) {
     const obs = all.filter((o) => o.lift === lift);
     if (!obs.length) continue;
-    const { pct, count, noise } = fitTable(obs.filter((o) => o.date < today));
-    lifts.push({ lift, pct, count, noise, samples: obs.length, ...fatigue(obs, pct), ...weeklyDrift(obs, today), today: dailyMax(obs, pct, noise, today) });
+    const set = custom[lift];
+    const valid = typeof set === "number" && set >= PRIOR_P5_MIN && set <= PRIOR_P5_MAX;
+    const priorP5 = valid ? set : LIFT_PRIOR_P5[lift];
+    const prior = priorTable(priorP5);
+    const { pct, count, noise } = fitTable(obs.filter((o) => o.date < today), prior);
+    lifts.push({
+      lift, prior: prior.map(r3), priorP5, priorSource: valid ? "coach" : "default",
+      pct, count, noise, samples: obs.length, ...fatigue(obs, pct), ...weeklyDrift(obs, today), today: dailyMax(obs, pct, noise, today),
+    });
   }
   return { lifts };
 }
 
-/** 用個人 RPE 表算處方重量：次數 × 目標 RPE → %1RM × 今日 1RM，取到 2.5 kg。資料不夠回傳 null。 */
+/** 用個人 RPE 表算處方重量：次數 × 目標 RPE → %1RM × 今日 1RM，取到 2.5 kg。genericPct 是這一項的起點表。資料不夠回傳 null。 */
 export function prescribeKg(m: LiftModel, reps: number, rpe: number): { pct: number; genericPct: number; kg: number; oneRm: number } | null {
   if (!m.today || !(reps >= 1) || !(rpe >= 6 && rpe <= 10)) return null;
   const n = reps + 10 - rpe;
-  const p = pctAt(m.pct, n), g = pctAt(GENERIC_PCT, n);
+  const p = pctAt(m.pct, n), g = pctAt(m.prior, n);
   if (p === null || g === null) return null;
   return { pct: Math.round(p * 1000) / 10, genericPct: Math.round(g * 1000) / 10, kg: Math.round((p * m.today.mean) / 2.5) * 2.5, oneRm: m.today.mean };
 }

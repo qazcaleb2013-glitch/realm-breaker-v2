@@ -536,7 +536,7 @@ function RpeSuggest({ item, onApply }: { item: ItemDraft; onApply: (kg: number) 
   return (
     <div className="mt-2 rounded-lg border border-line p-2 text-xs">
       <p>
-        個人 RPE 表：{reps} 下 @RPE {item.targetRpe} ≈ <b>{s.pct}%</b>（通用表 {s.genericPct}%{Math.abs(diff) >= 0.5 ? `，${diff > 0 ? "高" : "低"} ${Math.abs(diff)}%` : ""}）× 今日 1RM {s.oneRm} ≈ <b>{s.kg} kg</b>
+        個人 RPE 表：{reps} 下 @RPE {item.targetRpe} ≈ <b>{s.pct}%</b>（起點表 {s.genericPct}%{Math.abs(diff) >= 0.5 ? `，${diff > 0 ? "高" : "低"} ${Math.abs(diff)}%` : ""}）× 今日 1RM {s.oneRm} ≈ <b>{s.kg} kg</b>
       </p>
       <button type="button" className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(s.kg)}>套用區間 {Math.max(0, s.kg - 2.5)}～{s.kg + 2.5} kg</button>
     </div>
