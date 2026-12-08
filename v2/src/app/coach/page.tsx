@@ -34,14 +34,17 @@ function CoachHome() {
   const { students, reload } = useStudents();
   const [picked, setPicked] = useState(fromUrl);
   const [tab, setTab] = useState<"exec" | "cycle" | "sheet" | "data">(urlTab);
+  const [adding, setAdding] = useState(false);
   if (!students) return <p className="py-10 text-center text-muted">讀取中…</p>;
   const id = picked || students[0]?.id || "";
-  const student = students.find((s) => s.id === id);
+  const student = adding ? undefined : students.find((s) => s.id === id);
   return (
     <div className="space-y-4 pb-6">
       <StorageBanner />
-      {students.length > 0 && <StudentPicker students={students} value={id} onChange={setPicked} />}
-      <AddStudent onAdded={(sid) => { reload(); setPicked(sid); }} empty={students.length === 0} />
+      <StudentPicker students={students} value={adding ? "" : id} onChange={(sid) => { setAdding(false); setPicked(sid); }} onAdd={() => setAdding(true)} adding={adding} />
+      {(adding || students.length === 0) && (
+        <AddStudent onAdded={(sid) => { reload(); setPicked(sid); setAdding(false); }} onCancel={students.length ? () => setAdding(false) : undefined} />
+      )}
       {student && (
         <>
           <h1 className="text-xl font-bold">{student.name}
@@ -101,8 +104,7 @@ function StorageBanner() {
   );
 }
 
-function AddStudent({ onAdded, empty }: { onAdded: (id: string) => void; empty: boolean }) {
-  const [open, setOpen] = useState(empty);
+function AddStudent({ onAdded, onCancel }: { onAdded: (id: string) => void; onCancel?: () => void }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -112,12 +114,11 @@ function AddStudent({ onAdded, empty }: { onAdded: (id: string) => void; empty: 
     setBusy(true); setError("");
     try {
       const r = await api<{ student: { id: string } }>("/api/coach/students", { body: { name, email, password } });
-      setName(""); setEmail(""); setPassword(""); setOpen(false);
+      setName(""); setEmail(""); setPassword("");
       onAdded(r.student.id);
     } catch (e) { setError(e instanceof ApiError ? e.message : "新增失敗"); }
     setBusy(false);
   }
-  if (!open) return <Btn variant="ghost" onClick={() => setOpen(true)}>＋ 新增學員</Btn>;
   return (
     <Card>
       <h2 className="font-bold">新增學員</h2>
@@ -129,7 +130,7 @@ function AddStudent({ onAdded, empty }: { onAdded: (id: string) => void; empty: 
       </div>
       <div className="mt-3 flex gap-2">
         <Btn onClick={add} disabled={busy}>{busy ? "建立中…" : "建立"}</Btn>
-        {!empty && <Btn variant="ghost" onClick={() => setOpen(false)}>取消</Btn>}
+        {onCancel && <Btn variant="ghost" onClick={onCancel}>取消</Btn>}
       </div>
       <ErrorList message={error} />
     </Card>
