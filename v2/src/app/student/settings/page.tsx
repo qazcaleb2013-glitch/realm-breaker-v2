@@ -60,6 +60,11 @@ export default function SettingsPage() {
           <div><p className="mb-1 text-sm">主題</p><Seg value={p.theme} options={THEMES} onChange={(theme) => update({ theme })} /></div>
           <div><p className="mb-1 text-sm">文字大小</p><Seg value={p.size} options={SIZES} onChange={(size) => update({ size })} /></div>
           <div>
+            <p className="mb-1 text-sm">健身房模式</p>
+            <Seg value={p.gym ? "on" : "off"} options={[["off", "關"], ["on", "開"]]} onChange={(v) => update({ gym: v === "on" })} />
+            <p className="mt-1 text-xs text-muted">字更大、對比更高、按鈕更大，流汗或戴手套也好按。頂部左上角的「大字」也能快速切換。</p>
+          </div>
+          <div>
             <p className="mb-2 text-sm">主色</p>
             <div className="flex gap-3">
               {ACCENTS.map(([v, l, c]) => (

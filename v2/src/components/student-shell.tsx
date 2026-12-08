@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { OfflineBanner, WarmOffline } from "@/components/offline-support";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { GymToggle, ThemeToggle } from "@/components/theme-toggle";
 
 type IconName = "today" | "history" | "progress" | "me";
 const NAV: { href: string; label: string; icon: IconName; match: (p: string) => boolean }[] = [
@@ -41,6 +41,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto min-h-dvh max-w-2xl pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
       <header className={`relative flex flex-col items-center px-4 ${hero ? "gap-2 pb-3 pt-9" : "gap-1 pb-2 pt-3"}`}>
+        <GymToggle className="absolute left-2 top-1.5" />
         <ThemeToggle className="absolute right-2 top-1.5" />
         <Logo className={hero ? "w-32" : "w-10"} />
         {hero ? (

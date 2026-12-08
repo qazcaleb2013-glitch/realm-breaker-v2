@@ -56,6 +56,14 @@ html[data-size="s"] { font-size: 14px; }
 html[data-size="l"] { font-size: 18px; }
 html[data-size="xl"] { font-size: 20px; }
 
+/* 健身房模式：字至少 19px、灰字變深、主畫面的按鈕與輸入框更大更好按 */
+html[data-gym="1"]:not([data-size="xl"]) { font-size: 19px; }
+html[data-gym="1"] { --color-muted: #45453f; --color-line: #cfcdc5; }
+html[data-gym="1"][data-theme="dark"] { --color-muted: #c4c4bd; --color-line: #4a4a44; }
+html[data-gym="1"] main button, html[data-gym="1"] main a[role="button"] { min-height: 3rem; }
+html[data-gym="1"] main input { min-height: 3.25rem; font-weight: 600; }
+html[data-gym="1"] main { font-weight: 500; }
+
 html[data-accent="blue"] { --color-brand: #1f6feb; --color-brand-soft: #e7f0fe; --logo-color: #1f6feb; }
 html[data-accent="green"] { --color-brand: #1f8a4c; --color-brand-soft: #e5f4eb; --logo-color: #1f8a4c; }
 html[data-accent="gold"] { --color-brand: #b7791f; --color-brand-soft: #faf0e0; --logo-color: #b7791f; }

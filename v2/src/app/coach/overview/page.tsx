@@ -36,6 +36,7 @@ export default function CoachOverview() {
               {s.flags.map((f) => <li key={f} className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand">{f}</li>)}
             </ul>
           )}
+          <LiftRpeChips data={s.liftRpe} />
           {s.sets && (() => {
             const pct = Math.round((s.sets.done / s.sets.planned) * 100);
             return (
@@ -68,6 +69,23 @@ export default function CoachOverview() {
       {data.students.length > 0 && (
         <a href="/api/coach/export?studentId=all" className="block text-center text-sm text-muted underline-offset-2 hover:underline">匯出全部學員的訓練紀錄（CSV）</a>
       )}
+    </div>
+  );
+}
+
+const LIFT_NAME = { squat: "蹲", bench: "臥", deadlift: "硬" } as const;
+/** 三項本週 RPE 比目標：橘＝偏累（高 1 以上）、藍＝偏輕（低 1 以上）、綠＝在目標附近、灰＝本週還沒資料。 */
+function LiftRpeChips({ data }: { data: StudentOverview["liftRpe"] }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs" aria-label="三項本週 RPE 比目標">
+      {(["squat", "bench", "deadlift"] as const).map((l) => {
+        const d = data[l];
+        const cls = d === null ? "bg-bg text-muted" : d.over >= 1 ? "bg-warn/15 text-warn" : d.over <= -1 ? "bg-chart-blue/15 text-chart-blue" : "bg-ok/15 text-ok";
+        const label = d === null ? "—" : `${d.over > 0 ? "+" : ""}${d.over}`;
+        const title = d === null ? "本週還沒有這一項的 RPE 紀錄" : `${d.sets} 組平均比目標 RPE ${label}`;
+        return <span key={l} title={title} className={`rounded-full px-2 py-0.5 font-mono font-semibold tabular-nums ${cls}`}>{LIFT_NAME[l]} {label}</span>;
+      })}
+      <span className="text-[11px] text-muted">本週 RPE 比目標</span>
     </div>
   );
 }

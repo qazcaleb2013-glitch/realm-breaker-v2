@@ -35,4 +35,16 @@ describe("教練學員總覽", () => {
     expect(b.flags).toContain("8 天沒練");
     expect(rows.every((r, i) => i === 0 || rows[i - 1].flags.length >= r.flags.length)).toBe(true);
   });
+  it("三項各自的本週 RPE 比目標（主項、至少 2 組）", () => {
+    const db = mk();
+    (db.prescriptions.find((p) => p.id === "pa1") as { isMain?: boolean }).isMain = true;
+    const a = coachOverview(db, "c", "2026-12-09").find((r) => r.id === "a")!;
+    expect(a.liftRpe.squat).toEqual({ over: 1.5, sets: 3 });
+    expect(a.liftRpe.bench).toBeNull();
+    expect(a.liftRpe.deadlift).toBeNull();
+  });
+  it("輔助項不算進三項", () => {
+    const a = rows.find((r) => r.id === "a")!;
+    expect(a.liftRpe.squat).toBeNull();
+  });
 });

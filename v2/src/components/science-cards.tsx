@@ -18,8 +18,8 @@ export function useScience(studentId?: string) {
 }
 
 /** 跟過去的自己比：現在 vs 1／3／12 個月前，加上個人里程碑。不和任何人比較。 */
-export function SelfCompareCard({ data, coach = false }: { data: SelfCompare; coach?: boolean }) {
-  const rows = data.rows.filter((r) => r.now !== null);
+export function SelfCompareCard({ data, coach = false, lift }: { data: SelfCompare; coach?: boolean; lift?: "squat" | "bench" | "deadlift" }) {
+  const rows = data.rows.filter((r) => r.now !== null && (!lift || r.key === lift));
   const diff = (now: number | null, then: number | null) => (now === null || then === null ? null : Math.round((now - then) * 10) / 10);
   return (
     <Card>

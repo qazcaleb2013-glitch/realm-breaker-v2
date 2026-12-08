@@ -72,12 +72,13 @@ function PriorControl({ m, studentId, onSaved }: { m: LiftModel; studentId?: str
   );
 }
 
-export function RpeTableCard({ studentId }: { studentId?: string }) {
+export function RpeTableCard({ studentId, lift }: { studentId?: string; lift?: LiftModel["lift"] }) {
   const { data, reload } = usePersonalModel(studentId);
   const [pick, setPick] = useState(0);
   const [kgMode, setKgMode] = useState(false);
   if (!data?.lifts.length) return null;
-  const m = data.lifts[Math.min(pick, data.lifts.length - 1)];
+  const m = lift ? data.lifts.find((l) => l.lift === lift) : data.lifts[Math.min(pick, data.lifts.length - 1)];
+  if (!m) return null;
   const oneRm = m.today?.mean ?? null;
   const showKg = kgMode && oneRm !== null;
   const cell = (reps: number, rpe: number) => {
@@ -93,7 +94,7 @@ export function RpeTableCard({ studentId }: { studentId?: string }) {
       </div>
       <p className="text-xs text-muted">做幾下、RPE 多少，大約是 1RM 的幾 %。深蹲、臥推、硬舉疲勞上升的速度不同，三項各有自己的表，再用{studentId ? "這位學員" : "你"}自己的紀錄修正。</p>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {data.lifts.map((l, i) => (
+        {!lift && data.lifts.map((l, i) => (
           <button key={l.lift} type="button" onClick={() => setPick(i)} aria-pressed={i === pick}
             className={`min-h-9 rounded-md border px-3 text-sm ${i === pick ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{NAME[l.lift]}</button>
         ))}

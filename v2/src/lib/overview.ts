@@ -1,4 +1,6 @@
+import { liftOf, type Lift } from "@/lib/analytics";
 import { daysBetween, nextCompetition } from "@/lib/competitions";
+import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { cycleWeekOf } from "@/lib/cycles";
 import { currentDay, dayStatus, sameWeekDays } from "@/lib/program";
 import { readinessLight, type LightColor } from "@/lib/readiness-light";
@@ -17,6 +19,8 @@ export interface StudentOverview {
   openAdjustments: number;
   /** 目前這週正式組的平均 RPE 比課表目標高多少（只算 RPE 制、至少 3 組）；沒有資料是 null */
   rpeOver: number | null;
+  /** 三項各自：本週正式組平均 RPE 比目標高多少（至少 2 組；沒資料是 null） */
+  liftRpe: Record<Lift, { over: number; sets: number } | null>;
   /** 這週用替代動作做的組數 */
   substituteSets: number;
   nextCompetition: { name: string; date: string; days: number } | null;
@@ -51,6 +55,17 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
       .map((x) => x.rpe - (rxById.get(x.prescriptionId)?.targetRpe ?? x.rpe));
     const rpeOver = rpeDiffs.length >= 3 ? Math.round((rpeDiffs.reduce((a, b) => a + b, 0) / rpeDiffs.length) * 10) / 10 : null;
 
+    const lib = libraryFor(db, s.id);
+    const liftRpe: StudentOverview["liftRpe"] = { squat: null, bench: null, deadlift: null };
+    for (const lift of ["squat", "bench", "deadlift"] as const) {
+      const ds = weekSets.filter((x) => {
+        const rx = rxById.get(x.prescriptionId);
+        if (!x.isWorking || x.substitute || !rx?.isMain || (rx.effort ?? "rpe") !== "rpe") return false;
+        return (toCompetitionKg(lib, rx.exercise, x.loadKg)?.lift ?? liftOf(rx.exercise)) === lift;
+      }).map((x) => x.rpe - (rxById.get(x.prescriptionId)?.targetRpe ?? x.rpe));
+      if (ds.length >= 2) liftRpe[lift] = { over: Math.round((ds.reduce((a, b) => a + b, 0) / ds.length) * 10) / 10, sets: ds.length };
+    }
+
     const comp = nextCompetition((db.competitions ?? []).filter((c) => c.studentId === s.id), today);
     const openAdjustments = db.adjustments.filter((a) => a.studentId === s.id && a.status !== "accepted" && !a.coachReply).length;
     const hasTodo = statuses.includes("todo");
@@ -65,7 +80,7 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
     return {
       id: s.id, name: s.name, light: readinessLight(db.readiness.filter((r) => r.studentId === s.id), today)?.color ?? null, week, sets: setsPlanned ? { planned: setsPlanned, done: setsDone } : null,
       cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
-      daysSinceLast, openAdjustments, rpeOver,
+      daysSinceLast, openAdjustments, rpeOver, liftRpe,
       substituteSets: weekSets.filter((x) => x.substitute).length,
       nextCompetition: comp ? { name: comp.name, date: comp.date, days: daysBetween(today, comp.date) } : null,
       flags,

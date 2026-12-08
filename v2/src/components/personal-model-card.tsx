@@ -3,17 +3,18 @@
 import { useState } from "react";
 import { Card } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
-import type { PersonalModel } from "@/lib/personal-model";
+import type { ModelLift, PersonalModel } from "@/lib/personal-model";
 
 const NAME = { squat: "深蹲", bench: "臥推", deadlift: "硬舉" } as const;
 
 /** 個人化模型：今日 1RM、疲勞累積速度。資料越多越準。（個人 RPE 表另外一張卡） */
-export function PersonalModelCard({ studentId }: { studentId?: string }) {
+export function PersonalModelCard({ studentId, lift }: { studentId?: string; lift?: ModelLift }) {
   const q = studentId ? `?studentId=${studentId}` : "";
   const { data } = useRemote(() => api<PersonalModel>(`/api/personal-model${q}`), `pmodel|${studentId ?? "me"}`);
   const [pick, setPick] = useState(0);
   if (!data?.lifts.length) return null;
-  const m = data.lifts[Math.min(pick, data.lifts.length - 1)];
+  const m = lift ? data.lifts.find((l) => l.lift === lift) : data.lifts[Math.min(pick, data.lifts.length - 1)];
+  if (!m) return null;
   const f = (x: number | null, unit = "", sign = true) => (x === null ? "—" : `${sign && x > 0 ? "+" : ""}${x}${unit}`);
   return (
     <Card>
@@ -22,7 +23,7 @@ export function PersonalModelCard({ studentId }: { studentId?: string }) {
         <span className="text-xs text-muted">只用{studentId ? "這位學員" : "你"}自己的資料・{m.samples} 組</span>
       </div>
       <div className="mt-2 flex gap-1.5">
-        {data.lifts.map((l, i) => (
+        {!lift && data.lifts.map((l, i) => (
           <button key={l.lift} type="button" onClick={() => setPick(i)} className={`rounded-md border px-2.5 py-1 text-xs ${i === pick ? "border-ink bg-ink text-white" : "border-line"}`}>{NAME[l.lift]}</button>
         ))}
       </div>
