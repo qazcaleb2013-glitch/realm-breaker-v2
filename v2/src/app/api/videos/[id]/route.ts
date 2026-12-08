@@ -1,20 +1,40 @@
 import { NextResponse } from "next/server";
-import { currentUser } from "@/lib/auth";
+import { cookies } from "next/headers";
+import { currentUser, readToken, SESSION_COOKIE } from "@/lib/auth";
 import { mutateDb, readDb, storageMode } from "@/lib/db";
 import { deleteFile, streamFile } from "@/lib/google-drive";
 import { fail } from "@/lib/http";
 import { canAccessStudent, downloadName, rangeResponse, readLocal } from "@/lib/videos";
+import type { Video } from "@/lib/types";
 import { contentDisposition } from "@/lib/google-drive";
+
+// 播放一支影片，瀏覽器會連續發很多 Range 請求；每次都讀一次資料庫（雲端硬碟上的 JSON）會拖慢開頭。
+// 同一個人、同一支影片的「有權限」結果在這台伺服器上記 2 分鐘，後續的片段請求直接串流。
+const ACCESS_TTL_MS = 120_000;
+const accessCache = new Map<string, { video: Video; exp: number }>();
 
 /** 播放影片：學員看自己的，教練看自己學員的。支援 Range。 */
 export async function GET(req: Request, ctx: RouteContext<"/api/videos/[id]">) {
-  const user = await currentUser();
-  if (!user) return new Response("請先登入", { status: 401 });
   const { id } = await ctx.params;
-  const video = await readDb((db) => {
-    const v = db.videos.find((x) => x.id === id && x.status === "ready");
-    return v && canAccessStudent(db, user, v.studentId) ? v : null;
-  });
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  const uid = token ? readToken(token) : null;
+  if (!uid) return new Response("請先登入", { status: 401 });
+  const key = `${uid}|${id}`;
+  let video: Video | null = null;
+  const hit = accessCache.get(key);
+  if (hit && hit.exp > Date.now()) video = hit.video;
+  else {
+    const user = await currentUser();
+    if (!user) return new Response("請先登入", { status: 401 });
+    video = await readDb((db) => {
+      const v = db.videos.find((x) => x.id === id && x.status === "ready");
+      return v && canAccessStudent(db, user, v.studentId) ? v : null;
+    });
+    if (video) {
+      if (accessCache.size > 200) accessCache.clear();
+      accessCache.set(key, { video, exp: Date.now() + ACCESS_TTL_MS });
+    }
+  }
   if (!video) return new Response("找不到影片", { status: 404 });
   const range = req.headers.get("range");
   const wantDownload = new URL(req.url).searchParams.get("download") === "1";
@@ -43,6 +63,7 @@ export async function DELETE(_req: Request, ctx: RouteContext<"/api/videos/[id]"
     return v;
   });
   if (!removed) return fail("找不到這支影片或沒有權限", 404);
+  for (const k of accessCache.keys()) if (k.endsWith(`|${id}`)) accessCache.delete(k);
   if (removed.driveFileId && storageMode() === "drive") await deleteFile(removed.driveFileId);
   return NextResponse.json({ ok: true });
 }

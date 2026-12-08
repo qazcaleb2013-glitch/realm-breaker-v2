@@ -24,6 +24,9 @@ export function VbtAnalyzer({ videoId, onSaved }: { videoId: string; onSaved?: (
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [h, setH] = useState(180);
+  // 先一次把整支影片下載到手機（連續下載最快），之後逐格定位都在本機，不用一直跟伺服器要片段
+  const [src, setSrc] = useState<string | null>(null);
+  const [dl, setDl] = useState(0);
 
   const draw = (pts: Point[], c: Point | null, r: number) => {
     const cv = canvasRef.current, v = videoRef.current;
@@ -35,14 +38,38 @@ export function VbtAnalyzer({ videoId, onSaved }: { videoId: string; onSaved?: (
   };
 
   useEffect(() => {
+    const ctrl = new AbortController();
+    let url: string | null = null;
+    (async () => {
+      try {
+        const res = await fetch(`/api/videos/${videoId}`, { signal: ctrl.signal });
+        if (!res.ok || !res.body) throw new Error("影片讀取失敗");
+        const total = Number(res.headers.get("content-length")) || 0;
+        const reader = res.body.getReader();
+        const chunks: Uint8Array<ArrayBuffer>[] = [];
+        let got = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          chunks.push(value as Uint8Array<ArrayBuffer>); got += value.length;
+          if (total) setDl(Math.round((got / total) * 100));
+        }
+        url = URL.createObjectURL(new Blob(chunks, { type: res.headers.get("content-type") ?? "video/mp4" }));
+        setSrc(url);
+      } catch (e) { if (!ctrl.signal.aborted) setError(e instanceof Error ? e.message : "影片讀取失敗"); }
+    })();
+    return () => { ctrl.abort(); if (url) URL.revokeObjectURL(url); };
+  }, [videoId]);
+
+  useEffect(() => {
     const v = videoRef.current;
-    if (!v) return;
+    if (!v || !src) return;
     const onMeta = () => { const hh = Math.round((v.videoHeight / v.videoWidth) * W); setH(hh); v.currentTime = 0.05; };
     const onSeek = () => { if (canvasRef.current) { canvasRef.current.height = Math.round((v.videoHeight / v.videoWidth) * W); draw([], null, 0); } };
     v.addEventListener("loadedmetadata", onMeta);
     v.addEventListener("seeked", onSeek, { once: true });
     return () => v.removeEventListener("loadedmetadata", onMeta);
-  }, []);
+  }, [src]);
 
   function tap(e: React.MouseEvent<HTMLCanvasElement>) {
     const cv = canvasRef.current!;
@@ -59,7 +86,8 @@ export function VbtAnalyzer({ videoId, onSaved }: { videoId: string; onSaved?: (
   const seek = (v: HTMLVideoElement, t: number) => new Promise<void>((res) => { v.addEventListener("seeked", () => res(), { once: true }); v.currentTime = t; });
 
   async function run() {
-    const v = videoRef.current!, cv = canvasRef.current!, ctx = cv.getContext("2d", { willReadFrequently: true })!;
+    if (!videoRef.current) return;
+    const v = videoRef.current, cv = canvasRef.current!, ctx = cv.getContext("2d", { willReadFrequently: true })!;
     if (!center) return;
     setStage("running"); setError("");
     const grab = () => { ctx.drawImage(v, 0, 0, cv.width, cv.height); return toGray(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); };
@@ -94,13 +122,14 @@ export function VbtAnalyzer({ videoId, onSaved }: { videoId: string; onSaved?: (
     <div className="mt-2 rounded-xl border border-line bg-bg p-3 text-sm">
       <div className="flex items-baseline justify-between"><b>影片測槓速</b><span className="text-[11px] text-muted">在你的手機上計算，不會上傳</span></div>
       <p className="mt-1 text-xs text-muted">
-        {stage === "pickCenter" && "① 在畫面上點槓片的中心（側面拍、槓片完整入鏡最準）"}
+        {src && stage === "pickCenter" && "① 在畫面上點槓片的中心（側面拍、槓片完整入鏡最準）"}
         {stage === "pickEdge" && "② 再點槓片最外圈的邊緣（用來換算實際距離）"}
         {stage === "ready" && "③ 按「開始分析」，會逐格追蹤槓的位置"}
         {stage === "running" && `分析中… ${pct}%`}
         {stage === "done" && "紅線是槓的軌跡"}
       </p>
-      <video ref={videoRef} src={`/api/videos/${videoId}`} muted playsInline preload="auto" className="hidden" />
+      {src && <video ref={videoRef} src={src} muted playsInline preload="auto" className="hidden" />}
+      {!src && !error && <p className="mt-2 text-xs text-muted">影片下載中… {dl ? `${dl}%` : ""}（只下載一次，之後分析都在手機上）</p>}
       <canvas ref={canvasRef} width={W} height={h} onClick={tap} aria-label="影片畫面" className={`mt-2 w-full rounded-lg bg-black ${stage === "pickCenter" || stage === "pickEdge" ? "cursor-crosshair" : ""}`} />
       {stage !== "running" && stage !== "done" && (
         <div className="mt-2 flex items-center gap-2">
@@ -109,7 +138,7 @@ export function VbtAnalyzer({ videoId, onSaved }: { videoId: string; onSaved?: (
               <option value={45}>45 cm（標準 20/25 kg 片）</option><option value={40}>40 cm</option><option value={35}>35 cm</option>
             </select>
           </label>
-          {stage === "ready" && <Btn className="ml-auto" onClick={run}>開始分析</Btn>}
+          {stage === "ready" && <Btn className="ml-auto" onClick={run} disabled={!src}>{src ? "開始分析" : "影片下載中…"}</Btn>}
           {stage !== "pickCenter" && <button className="text-xs text-muted" onClick={reset}>重點</button>}
         </div>
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VbtAnalyzer } from "@/components/vbt-analyzer";
 import { Btn, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError } from "@/lib/client";
@@ -66,13 +66,70 @@ export function VideoUploader(props: { studentId?: string; prescriptionId?: stri
   );
 }
 
+interface SavedRep { mcv: number; peak: number; romM: number; startT?: number; endT?: number }
+interface SavedVbt { reps: SavedRep[]; lossPct: number | null; best: number | null }
+
+/** 影片播放。下面一顆「每一下槓速」按鈕，直接列出每一下的速度，播放時畫面上會即時顯示。學員與教練都看得到。 */
 export function VideoPlayer({ id }: { id: string }) {
   const [vbt, setVbt] = useState(false);
+  const [saved, setSaved] = useState<SavedVbt | null | undefined>(undefined);
+  const [showReps, setShowReps] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [t, setT] = useState(0);
+  const ref = useRef<HTMLVideoElement>(null);
+
+  const loadSaved = () => api<{ vbt: SavedVbt | null }>(`/api/videos/${id}/vbt`).then((r) => setSaved(r.vbt)).catch(() => setSaved(null));
+  useEffect(() => { void loadSaved(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const reps = saved?.reps ?? [];
+  const now = reps.findIndex((r) => r.startT !== undefined && r.endT !== undefined && t >= r.startT - 0.15 && t <= r.endT + 0.4);
+  const best = saved?.best ?? 0;
   return (
     <div>
-      <video className="mt-2 w-full rounded-lg bg-black" src={`/api/videos/${id}`} controls playsInline preload="metadata" />
-      <button className="mt-1 text-xs text-brand" onClick={() => setVbt(!vbt)}>{vbt ? "收起測槓速" : "📈 用這支影片測槓速"}</button>
-      {vbt && <VbtAnalyzer videoId={id} />}
+      <div className="relative">
+        <video ref={ref} className="mt-2 w-full rounded-lg bg-black" src={`/api/videos/${id}`} controls playsInline preload="auto"
+          onLoadedData={() => setReady(true)} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} />
+        {!ready && <p className="pointer-events-none absolute inset-x-0 top-1/2 mt-1 -translate-y-1/2 text-center text-xs text-white/80">影片載入中…</p>}
+        {showReps && now >= 0 && (
+          <div className="pointer-events-none absolute left-2 top-4 rounded-md bg-black/70 px-2 py-1 text-white">
+            <p className="text-[10px] opacity-80">第 {now + 1} 下</p>
+            <p className="text-lg font-bold leading-tight">{reps[now].mcv.toFixed(2)} <span className="text-[10px] font-normal">m/s</span></p>
+          </div>
+        )}
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+        {saved && reps.length > 0 && (
+          <button type="button" className="rounded-md border border-brand px-2 py-1 text-xs font-semibold text-brand" onClick={() => setShowReps(!showReps)}>
+            {showReps ? "收起每一下槓速" : `⚡ 顯示每一下槓速（${reps.length} 下）`}
+          </button>
+        )}
+        <button className="text-xs text-brand" onClick={() => setVbt(!vbt)}>{vbt ? "收起測槓速" : saved && reps.length ? "重新測槓速" : "📈 用這支影片測槓速"}</button>
+      </div>
+      {saved === null || (saved && reps.length === 0) ? <p className="mt-1 text-[11px] text-muted">這支影片還沒測過槓速。按「測槓速」分析一次，之後每一下的速度就會直接顯示。</p> : null}
+      {showReps && reps.length > 0 && (
+        <div className="mt-2 rounded-lg bg-bg p-2 text-sm">
+          <ul className="divide-y divide-line">
+            {reps.map((r, i) => {
+              const slow = best > 0 && (best - r.mcv) / best >= 0.2;
+              return (
+                <li key={i} className="flex items-baseline justify-between gap-2 py-1">
+                  <button type="button" className="text-left" onClick={() => { if (r.startT !== undefined && ref.current) { ref.current.currentTime = Math.max(0, r.startT - 0.3); void ref.current.play(); } }}>
+                    第 {i + 1} 下{r.startT !== undefined ? " ▶" : ""}
+                  </button>
+                  <span className={`font-mono tabular-nums ${slow ? "font-semibold text-warn" : ""}`}>
+                    {r.mcv.toFixed(2)} m/s <span className="text-[11px] font-normal text-muted">峰值 {r.peak.toFixed(2)}・行程 {Math.round(r.romM * 100)} cm</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-1 text-[11px] text-muted">
+            平均向心速度（MCV）。最快 {saved?.best?.toFixed(2)} m/s{saved?.lossPct != null ? `・速度損失 ${saved.lossPct}%` : ""}。橘色＝比最快那下慢 20% 以上。
+          </p>
+        </div>
+      )}
+      {vbt && <VbtAnalyzer videoId={id} onSaved={() => { void loadSaved(); setShowReps(true); }} />}
     </div>
   );
 }

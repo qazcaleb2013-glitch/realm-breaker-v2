@@ -5,6 +5,7 @@ import { readDb } from "@/lib/db";
 import type { Role, User } from "@/lib/types";
 
 const COOKIE = "sl2_session";
+export const SESSION_COOKIE = COOKIE;
 const MAX_AGE = 60 * 60 * 24 * 14;
 
 export function secret(): string {

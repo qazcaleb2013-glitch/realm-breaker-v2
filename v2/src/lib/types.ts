@@ -63,7 +63,7 @@ export interface Video {
   /** 雲端硬碟檔案 ID；本機開發時為 null */
   driveFileId: string | null;
   /** 影片測槓速的結果（教練或學員在瀏覽器分析後存的） */
-  vbt?: { reps: { mcv: number; peak: number; romM: number }[]; lossPct: number | null; best: number | null; plateCm: number; analyzedAt: string } | null;
+  vbt?: { reps: { mcv: number; peak: number; romM: number; startT?: number; endT?: number }[]; lossPct: number | null; best: number | null; plateCm: number; analyzedAt: string } | null;
 }
 
 /** 一天的課。date 是 YYYY-MM-DD（台北時間日曆日）。 */
