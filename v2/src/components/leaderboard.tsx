@@ -16,7 +16,7 @@ export function Leaderboard({ coach }: { coach?: boolean }) {
     <Card>
       <div className="flex items-baseline justify-between">
         <h2 className="font-bold">Realm Breaker 排行</h2>
-        <span className="text-xs text-muted">{data.formula === "gl" ? "IPF GL" : "DOTS"}・近 4 週估計 1RM</span>
+        <span className="text-xs text-muted">{data.formula === "gl" ? "IPF GL" : "DOTS"}・比賽成績</span>
       </div>
       {coach && (
         <div className="mt-2 flex gap-2 text-sm">
@@ -39,11 +39,11 @@ export function Leaderboard({ coach }: { coach?: boolean }) {
         return rank > 0 ? (
           <p className="mt-2 rounded-lg bg-brand-soft px-3 py-2 text-sm">
             你現在第 <b>{rank}</b> 名（共 {ranked.length} 人）・{data.formula === "gl" ? "IPF GL" : "DOTS"} <b>{me.score}</b>
-            {me.total ? <span className="block text-xs text-muted">蹲 {me.squat} ＋ 推 {me.bench} ＋ 拉 {me.deadlift} ＝ {me.total} kg（估計 1RM）・體重 {me.bodyweightKg} kg</span> : null}
+            {me.total ? <span className="block text-xs text-muted">{me.meet ? `${me.meet.name}（${me.meet.date}）：` : ""}蹲 {me.squat} ＋ 推 {me.bench} ＋ 拉 {me.deadlift} ＝ {me.total} kg・過磅 {me.bodyweightKg} kg</span> : null}
           </p>
         ) : (
           <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs text-muted">
-            你還沒排名：需要深蹲、臥推、硬舉都有正式組紀錄{me.bodyweightKg ? "" : "，還要記錄體重（在上方「體重」卡片）"}。
+            你還沒排名：排行榜只看比賽成績。比賽結束後，到下面「比賽日期」卡片登錄三項成功的最好一把和過磅體重。
           </p>
         );
       })()}
@@ -56,7 +56,7 @@ export function Leaderboard({ coach }: { coach?: boolean }) {
             </div>
             {coach && (
               <div className="mt-1 flex items-center justify-between text-xs text-muted">
-                <span>{r.total ? `${r.squat} / ${r.bench} / ${r.deadlift} = ${r.total} kg` : "三項估計不足"}{r.bodyweightKg ? `・體重 ${r.bodyweightKg}` : "・沒有體重紀錄"}</span>
+                <span>{r.total ? `${r.squat} / ${r.bench} / ${r.deadlift} = ${r.total} kg・過磅 ${r.bodyweightKg}・${r.meet?.name ?? ""}` : "還沒有比賽成績"}</span>
                 <select aria-label={`${r.name} 性別`} className={`rounded border px-1 ${r.sexSet ? "border-line" : "border-brand text-brand"}`} value={r.sex} onChange={(e) => put({ studentId: r.id, sex: e.target.value })}>
                   <option value="M">男{r.sexSet ? "" : "（預設）"}</option>
                   <option value="F">女</option>
@@ -66,8 +66,8 @@ export function Leaderboard({ coach }: { coach?: boolean }) {
           </li>
         ))}
       </ul>
-      {!coach && <p className="mt-2 text-[11px] text-muted">{data.formula === "gl" ? "IPF GL" : "DOTS"} 是用體重校正過的三項總和分數，體重不同也能比。用最近 4 週的估計 1RM 計算，不是比賽成績。</p>}
-      {coach && <p className="mt-2 text-[11px] text-muted">需要深蹲、臥推、硬舉都有紀錄，加上體重，才會算分。</p>}
+      {!coach && <p className="mt-2 text-[11px] text-muted">{data.formula === "gl" ? "IPF GL" : "DOTS"} 是用體重校正過的三項總和分數，體重不同也能比。只用比賽成績（三項都成功、有過磅體重），多場比賽取分數最高的一場。</p>}
+      {coach && <p className="mt-2 text-[11px] text-muted">只算比賽成績：三項都有成功的一把、有過磅體重，才會排名。成績在「學員」頁的比賽卡片登錄。</p>}
     </Card>
   );
 }

@@ -1,5 +1,4 @@
-import { weeklyProgress } from "@/lib/analytics";
-import type { Database } from "@/lib/types";
+import type { Competition, CompetitionResult, Database } from "@/lib/types";
 
 const COEF = {
   M: [-0.000001093, 0.0007391293, -0.1918759221, 24.0900756, -307.75076],
@@ -22,19 +21,41 @@ export function ipfGl(totalKg: number, bodyweightKg: number, sex: "M" | "F"): nu
 }
 export type Formula = "dots" | "gl";
 
-export interface BoardRow { id: string; name: string; sex: "M" | "F"; sexSet: boolean; bodyweightKg: number | null; squat: number; bench: number; deadlift: number; total: number; dots: number | null; score: number | null }
+export interface BoardRow {
+  id: string; name: string; sex: "M" | "F"; sexSet: boolean;
+  bodyweightKg: number | null; squat: number; bench: number; deadlift: number; total: number;
+  dots: number | null; score: number | null;
+  /** 這個分數是哪一場比賽的成績 */
+  meet: { name: string; date: string } | null;
+}
 
-/** 最近 4 個有紀錄週的最佳估計 1RM 總和 × 最近體重 → DOTS。三項缺一就不排名。 */
+/** 一場比賽算不算有效總和：三項都至少有一把成功，且有過磅體重。 */
+export function validResult(c: Pick<Competition, "result">): c is { result: CompetitionResult } {
+  const r = c.result;
+  return !!r && r.squat > 0 && r.bench > 0 && r.deadlift > 0 && r.bodyweightKg > 0;
+}
+
+/**
+ * 只用比賽成績：每位學員所有比賽裡，分數最高的一場（三項都有成功、有過磅體重）。
+ * 沒有登錄比賽成績的學員不排名。不用訓練中的估計 1RM。
+ */
 export function leaderboard(db: Database, coachId: string, formula: Formula = "dots"): BoardRow[] {
   return db.students.filter((s) => s.coachId === coachId && s.active).map((s): BoardRow => {
-    const recent = weeklyProgress(db, s.id).slice(-4);
-    const best = (k: "squat" | "bench" | "deadlift") => Math.max(0, ...recent.map((w) => w[k] ?? 0));
-    const squat = best("squat"), bench = best("bench"), deadlift = best("deadlift");
-    const bw = db.readiness.filter((r) => r.studentId === s.id && r.bodyweightKg !== null).sort((a, b) => b.date.localeCompare(a.date))[0]?.bodyweightKg ?? null;
-    const total = Math.round((squat + bench + deadlift) * 10) / 10;
     const sex = s.sex ?? "M";
-    const ok = squat && bench && deadlift && bw;
-    const score = ok ? (formula === "gl" ? ipfGl(total, bw, sex) : dots(total, bw, sex)) : null;
-    return { id: s.id, name: s.name, sex, sexSet: !!s.sex, bodyweightKg: bw, squat, bench, deadlift, total, dots: ok ? dots(total, bw, sex) : null, score };
+    const scoreOf = (r: CompetitionResult) => (formula === "gl" ? ipfGl : dots)(r.squat + r.bench + r.deadlift, r.bodyweightKg, sex);
+    let best: { c: Competition; r: CompetitionResult; score: number } | null = null;
+    for (const c of db.competitions ?? []) {
+      if (c.studentId !== s.id || !validResult(c)) continue;
+      const score = scoreOf(c.result);
+      if (!best || score > best.score) best = { c, r: c.result, score };
+    }
+    const r = best?.r;
+    const total = r ? Math.round((r.squat + r.bench + r.deadlift) * 10) / 10 : 0;
+    return {
+      id: s.id, name: s.name, sex, sexSet: !!s.sex,
+      bodyweightKg: r?.bodyweightKg ?? null, squat: r?.squat ?? 0, bench: r?.bench ?? 0, deadlift: r?.deadlift ?? 0, total,
+      dots: r ? dots(total, r.bodyweightKg, sex) : null, score: best?.score ?? null,
+      meet: best ? { name: best.c.name, date: best.c.date } : null,
+    };
   }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1) || a.name.localeCompare(b.name, "zh-Hant"));
 }

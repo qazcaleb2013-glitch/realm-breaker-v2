@@ -7,6 +7,7 @@ import { daysBetween, nextCompetition, phaseOf, weeksToCompetition } from "@/lib
 import { todayTaipei } from "@/lib/dates";
 import type { Competition } from "@/lib/types";
 import { CoachAttempts, StudentAttempts } from "@/components/attempt-plan";
+import { ATTEMPT_LIFTS, LIFT_NAME, type AttemptLift } from "@/lib/attempts";
 
 const url = (studentId?: string) => `/api/competitions${studentId ? `?studentId=${studentId}` : ""}`;
 
@@ -89,6 +90,7 @@ export function CompetitionsPanel({ studentId }: { studentId?: string }) {
                   <button className="text-xs text-muted hover:text-brand" onClick={() => setEditing(c)}>修改</button>
                 </div>
               </div>
+              {days <= 0 && <ResultBox comp={c} studentId={studentId} onSaved={reload} />}
               {studentId && planning === c.id && <CoachAttempts key={c.updatedAt} comp={c} studentId={studentId} onSaved={reload} />}
               {!studentId && c.attemptsPublished && days >= -14 && days <= 14 && <StudentAttempts comp={c} onSaved={reload} />}
               </li>
@@ -145,6 +147,64 @@ function CompetitionForm({ studentId, initial, onDone, onCancel }: { studentId?:
         {initial && <button type="button" onClick={remove} disabled={busy} className="ml-auto text-sm text-muted hover:text-brand">刪除</button>}
       </div>
       <ErrorList message={error} />
+    </div>
+  );
+}
+
+
+/** 賽後成績：每項成功的最好一把＋過磅體重。排行榜只用這裡的成績。學員登錄自己的，教練可替學員登錄／修改。 */
+function ResultBox({ comp, studentId, onSaved }: { comp: Competition; studentId?: string; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const r = comp.result;
+  // 預填：試舉計畫裡學員回報「成功」的最重那把；沒有就留空
+  const guess = (l: AttemptLift) => {
+    const kgs = comp.attempts?.[l] ?? [];
+    const ok = kgs.filter((_, i) => comp.results?.[l]?.[i] === true);
+    return ok.length ? String(Math.max(...ok)) : "";
+  };
+  const [f, setF] = useState<Record<string, string>>(() => ({
+    bodyweightKg: r ? String(r.bodyweightKg) : comp.weightClass && /^\d+(\.\d+)?$/.test(comp.weightClass) ? comp.weightClass : "",
+    ...Object.fromEntries(ATTEMPT_LIFTS.map((l) => [l, r ? String(r[l]) : guess(l)])),
+  }));
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function save(clear = false) {
+    if (clear && !confirm("確定清除這場比賽的成績？排行榜會不再計入。")) return;
+    setBusy(true); setError("");
+    try {
+      await api("/api/competitions/result", { method: "PUT", body: { id: comp.id, studentId, clear, ...f } });
+      setOpen(false); onSaved();
+    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    setBusy(false);
+  }
+  const total = r ? r.squat + r.bench + r.deadlift : 0;
+  return (
+    <div className="mt-2 rounded-lg bg-bg p-3 text-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <b>比賽成績</b>
+        <button type="button" className="text-xs text-brand" onClick={() => setOpen(!open)}>{open ? "收起" : r ? "修改" : "登錄成績"}</button>
+      </div>
+      {r && !open && (
+        <p className="mt-1">蹲 {r.squat} ＋ 推 {r.bench} ＋ 拉 {r.deadlift} ＝ <b>{total} kg</b>　體重 {r.bodyweightKg} kg
+          {r.squat > 0 && r.bench > 0 && r.deadlift > 0 ? "" : <em className="ml-1 text-xs not-italic text-warn">三項沒有都成功，不計入排行榜</em>}</p>
+      )}
+      {!r && !open && <p className="mt-1 text-xs text-muted">還沒登錄。排行榜只看比賽成績，登錄後才會排名。</p>}
+      {open && (
+        <div className="mt-2 space-y-2">
+          <p className="text-xs text-muted">每項填「成功的最好一把」（kg），沒有成功的填 0。體重是過磅體重。</p>
+          <div className="grid grid-cols-2 gap-2">
+            {ATTEMPT_LIFTS.map((l) => (
+              <Field key={l} label={LIFT_NAME[l]}><input className={inputCls} inputMode="decimal" value={f[l]} placeholder="kg" onChange={(e) => setF((x) => ({ ...x, [l]: e.target.value }))} /></Field>
+            ))}
+            <Field label="過磅體重 kg"><input className={inputCls} inputMode="decimal" value={f.bodyweightKg} placeholder="83" onChange={(e) => setF((x) => ({ ...x, bodyweightKg: e.target.value }))} /></Field>
+          </div>
+          <div className="flex items-center gap-2">
+            <Btn onClick={() => save()} disabled={busy}>{busy ? "儲存中…" : "儲存成績"}</Btn>
+            {r && <button type="button" onClick={() => save(true)} disabled={busy} className="ml-auto text-sm text-muted hover:text-brand">清除成績</button>}
+          </div>
+          <ErrorList message={error} />
+        </div>
+      )}
     </div>
   );
 }

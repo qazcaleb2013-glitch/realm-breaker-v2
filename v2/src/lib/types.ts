@@ -228,6 +228,15 @@ export interface Database {
   inboxDone?: { coachId: string; key: string; at: string }[];
 }
 
+export interface CompetitionResult {
+  bodyweightKg: number;
+  squat: number;
+  bench: number;
+  deadlift: number;
+  reportedBy: Role;
+  at: string;
+}
+
 /** 一場比賽。 */
 export interface Competition {
   id: string;
@@ -245,6 +254,8 @@ export interface Competition {
   attemptsPublished?: boolean;
   /** 比賽目標（各項 kg，選填） */
   goal?: Partial<Record<"squat" | "bench" | "deadlift", number>>;
+  /** 賽後成績：每項「成功的最好一把」（kg，0＝沒有成功的）與過磅體重。排行榜只用這個。 */
+  result?: CompetitionResult;
   /** 學員回報每把成功與否 */
   results?: Partial<Record<"squat" | "bench" | "deadlift", (boolean | null)[]>>;
 }
