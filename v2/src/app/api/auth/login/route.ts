@@ -17,6 +17,6 @@ export async function POST(req: Request) {
   const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY);
   if (!user || !ok) return fail("Email 或密碼不正確", 401);
 
-  await setSession(user.id);
+  await setSession(user.id, body?.remember !== false);
   return NextResponse.json({ user: { name: user.name, role: user.role } });
 }

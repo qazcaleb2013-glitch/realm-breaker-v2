@@ -65,6 +65,11 @@ export default function SettingsPage() {
             <p className="mt-1 text-xs text-muted">字更大、對比更高、按鈕更大，流汗或戴手套也好按。頂部左上角的「大字」也能快速切換。</p>
           </div>
           <div>
+            <p className="mb-1 text-sm">按鈕震動回饋</p>
+            <Seg value={p.haptics ? "on" : "off"} options={[["off", "關"], ["on", "開"]]} onChange={(v) => update({ haptics: v === "on" })} />
+            <p className="mt-1 text-xs text-muted">按按鈕時輕輕震一下。Android 用震動，iPhone（iOS 18 以上）用系統觸感。</p>
+          </div>
+          <div>
             <p className="mb-2 text-sm">主色</p>
             <div className="flex gap-3">
               {ACCENTS.map(([v, l, c]) => (

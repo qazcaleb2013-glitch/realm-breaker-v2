@@ -49,7 +49,7 @@ export async function api<T>(url: string, init?: { method?: string; body?: unkno
 
 export const kg = (n: number) => `${Math.round(n * 100) / 100}`;
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 /**
  * 讀取遠端資料。key 改變（例如換學員）時，舊資料立刻視為無效，
@@ -59,24 +59,51 @@ import { useEffect, useRef, useState } from "react";
 /**
  * 讀過的資料留在記憶體：切回同一頁時先顯示上次的內容（不用等「讀取中」），背景再更新。
  * 用 fetcher 原始碼 + key 當快取鍵，避免不同頁面剛好用到同一個 key。
+ * 另外也存一份在手機（和離線快取放一起，登入登出會清掉）：重開 App 後第一次切到某個分頁，
+ * 也能立刻顯示上次的內容，背景再換成最新的。
  */
 const remoteCache = new Map<string, unknown>();
+const PERSIST_MAX_CHARS = 150_000;
+
+function hashKey(s: string): string {
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36) + s.length.toString(36);
+}
+const persistKey = (ck: string) => `rk:${hashKey(ck)}`;
+
+function readPersisted(ck: string): unknown {
+  const e = loadCached(persistKey(ck));
+  if (!e) return null;
+  remoteCache.set(ck, e.d);
+  return e.d;
+}
+function persist(ck: string, data: unknown) {
+  try {
+    if (JSON.stringify(data).length > PERSIST_MAX_CHARS) return;
+  } catch { return; }
+  saveCached(persistKey(ck), data);
+}
+
+const noopSubscribe = () => () => undefined;
 
 export function useRemote<T>(fetcher: () => Promise<T>, key: string) {
   const ck = `${fetcher.toString()}|${key}`;
   const [state, setState] = useState<{ key: string; data: T | null; error: string }>({ key: "", data: null, error: "" });
   const [version, setVersion] = useState(0);
+  // 伺服器輸出與第一次畫面（hydration）一律不讀手機快取，避免兩邊不一致
+  const isClient = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const ref = useRef(fetcher);
   useEffect(() => { ref.current = fetcher; });
   useEffect(() => {
     let alive = true;
     ref.current().then(
-      (data) => { remoteCache.set(ck, data); if (alive) setState({ key: ck, data, error: "" }); },
+      (data) => { remoteCache.set(ck, data); persist(ck, data); if (alive) setState({ key: ck, data, error: "" }); },
       (e) => { if (alive) setState({ key: ck, data: null, error: e instanceof Error ? e.message : "讀取失敗" }); },
     );
     return () => { alive = false; };
   }, [ck, version]);
   const fresh = state.key === ck;
-  const cached = (remoteCache.get(ck) as T | undefined) ?? null;
+  const cached = ((remoteCache.has(ck) ? remoteCache.get(ck) : isClient ? readPersisted(ck) : null) as T | undefined) ?? null;
   return { data: fresh ? state.data ?? cached : cached, error: fresh ? state.error : "", reload: () => setVersion((v) => v + 1) };
 }

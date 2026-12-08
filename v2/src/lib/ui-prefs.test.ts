@@ -8,7 +8,7 @@ describe("parsePrefs", () => {
     expect(parsePrefs('{"theme":"neon","size":"xxl"}')).toEqual(DEFAULT_PREFS);
   });
   it("讀得到合法值", () => {
-    expect(parsePrefs('{"theme":"dark","size":"l","accent":"blue"}')).toEqual({ theme: "dark", size: "l", accent: "blue", style: "lab", gym: false });
+    expect(parsePrefs('{"theme":"dark","size":"l","accent":"blue"}')).toEqual({ theme: "dark", size: "l", accent: "blue", style: "lab", gym: false, haptics: true });
   });
   it("風格預設科學，可切回經典", () => {
     expect(parsePrefs(null).style).toBe("lab");
@@ -17,5 +17,7 @@ describe("parsePrefs", () => {
   it("健身房模式只接受 true", () => {
     expect(parsePrefs('{"gym":true}').gym).toBe(true);
     expect(parsePrefs('{"gym":"yes"}').gym).toBe(false);
+    expect(parsePrefs('{"haptics":false}').haptics).toBe(false);
+    expect(parsePrefs('{"haptics":"no"}').haptics).toBe(true);
   });
 });

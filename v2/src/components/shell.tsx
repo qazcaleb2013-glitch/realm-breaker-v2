@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { api } from "@/lib/client";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { TapFeedback } from "@/components/tap-feedback";
 
 const NAV = {
   student: [
@@ -35,7 +36,8 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
           <button onClick={logout} className="text-sm text-muted underline-offset-2 hover:underline">登出</button>
         </span>
       </header>
-      <main className="px-4">{children}</main>
+      <main className="px-4"><div key={path} className="page-enter">{children}</div></main>
+      <TapFeedback />
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-2xl">
           {items.map((i) => {
@@ -79,7 +81,7 @@ export const inputCls = "w-full rounded-lg border border-line bg-card px-3 py-2"
 /** 讀取中的灰色骨架（取代「讀取中…」文字）。 */
 export function Skeleton({ rows = 3, className = "" }: { rows?: number; className?: string }) {
   return (
-    <div className={`space-y-3 py-2 ${className}`} role="status" aria-label="讀取中">
+    <section className={`space-y-3 py-2 ${className}`} role="status" aria-label="讀取中">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="surface space-y-2 rounded-xl border border-line p-4">
           <div className="skeleton h-4 w-1/3" />
@@ -87,7 +89,7 @@ export function Skeleton({ rows = 3, className = "" }: { rows?: number; classNam
           <div className="skeleton h-3 w-2/3" />
         </div>
       ))}
-    </div>
+    </section>
   );
 }
 

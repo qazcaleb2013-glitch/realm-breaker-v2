@@ -6,7 +6,9 @@ import type { Role, User } from "@/lib/types";
 
 const COOKIE = "sl2_session";
 export const SESSION_COOKIE = COOKIE;
-const MAX_AGE = 60 * 60 * 24 * 14;
+/** 勾「保持登入」：30 天；沒勾：12 小時，而且關掉瀏覽器就登出。 */
+export const LONG_SESSION = 60 * 60 * 24 * 30;
+export const SHORT_SESSION = 60 * 60 * 12;
 
 export function secret(): string {
   const value = process.env.SESSION_SECRET;
@@ -37,8 +39,8 @@ export function verifySigned(signed: string): string | null {
 }
 
 /** 簽章 cookie：userId.到期時間.簽章。偽造或過期都讀不出來。 */
-export function makeToken(userId: string, now = Date.now()): string {
-  const payload = `${userId}.${Math.floor(now / 1000) + MAX_AGE}`;
+export function makeToken(userId: string, now = Date.now(), maxAge = LONG_SESSION): string {
+  const payload = `${userId}.${Math.floor(now / 1000) + maxAge}`;
   return `${payload}.${sign(payload)}`;
 }
 
@@ -53,13 +55,13 @@ export function readToken(token: string, now = Date.now()): string | null {
   return userId;
 }
 
-export async function setSession(userId: string) {
-  (await cookies()).set(COOKIE, makeToken(userId), {
+export async function setSession(userId: string, remember = true) {
+  (await cookies()).set(COOKIE, makeToken(userId, Date.now(), remember ? LONG_SESSION : SHORT_SESSION), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: MAX_AGE,
+    ...(remember ? { maxAge: LONG_SESSION } : {}),
   });
 }
 

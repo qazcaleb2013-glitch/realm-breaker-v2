@@ -18,6 +18,7 @@ import { CompetitionBanner } from "@/components/competitions-panel";
 import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
 import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
 import { backoffKg } from "@/lib/progression";
+import { haptic } from "@/lib/haptics";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
@@ -76,11 +77,31 @@ export default function StudentToday() {
     document.getElementById(`rx-${currentRxId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [currentRxId]);
 
+  // 左右滑動換天（在輸入框、可橫向捲動的地方不算）
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const el = e.target as Element;
+    if (e.touches.length !== 1 || el.closest("input, textarea, select, [data-noswipe], [role=dialog]")) { swipe.current = null; return; }
+    swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s0 = swipe.current;
+    swipe.current = null;
+    if (!s0 || !data) return;
+    const dx = e.changedTouches[0].clientX - s0.x;
+    const dy = e.changedTouches[0].clientY - s0.y;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || Date.now() - s0.t > 700) return;
+    const target = neighbourDay(data, dx < 0 ? 1 : -1);
+    if (target) { haptic("tap"); setDayId(target); }
+  };
+
+  const [finishedDay, setFinishedDay] = useState<string | null>(null);
+
   if (!data) return (error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />);
   const day = data.day;
 
   return (
-    <div className="space-y-4 pb-6">
+    <div className="space-y-4 pb-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {day && <TodayHero data={data} currentRxId={currentRxId} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
       <CompetitionBanner />
@@ -108,7 +129,11 @@ export default function StudentToday() {
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
               lastTime={data.lastTime?.[rx.id] ?? null}
               substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
-              onLogged={(isMain) => setRest(startRest(isMain))}
+              onLogged={(isMain) => {
+                setRest(startRest(isMain));
+                // 這一組是今天最後一組正式組 → 跳出完成畫面
+                if (day && remainingSets(data) === 1 && working.length < rx.sets) setFinishedDay(day.id);
+              }}
               reload={reload} />
             </CollapsibleExercise>
             );
@@ -119,6 +144,58 @@ export default function StudentToday() {
         </>
       )}
       <RestTimer rest={rest} onChange={setRest} />
+      {/* 最後一組記完，這天會自動算完成、畫面換到下一天；完成提示照樣留著 */}
+      {finishedDay && (
+        <AllDoneBar dayId={finishedDay} onHide={() => setFinishedDay(null)} onDone={() => { setFinishedDay(null); setDayId(null); void reload(); }} />
+      )}
+    </div>
+  );
+}
+
+/** 今天還差幾組正式組（課表組數 − 已記錄，每個動作最少 0）。 */
+function remainingSets(data: DayData): number {
+  return (data.prescriptions ?? []).reduce((n, rx) => n + Math.max(0, rx.sets - (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length), 0);
+}
+
+/** 依目前這天往前／往後找一天：同一週內換 D 幾，週頭週尾跨到上／下一週。 */
+function neighbourDay(data: DayData, dir: 1 | -1): string | null {
+  const days = [...(data.weekDays ?? [])].sort((a, b) => a.dayNo - b.dayNo);
+  const i = days.findIndex((d) => d.id === data.day?.id);
+  if (i < 0) return null;
+  const next = days[i + dir];
+  if (next) return next.id;
+  return (dir === 1 ? data.nextWeekDayId : data.prevWeekDayId) ?? null;
+}
+
+/** 最後一組記完時從底部彈出：看今天的總結（總量、新紀錄、本週進度），關掉後換到下一天。 */
+function AllDoneBar({ dayId, onHide, onDone }: { dayId: string; onHide: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [summary, setSummary] = useState(false);
+  async function complete() {
+    setBusy(true); setError("");
+    try {
+      await api("/api/student/day-status", { body: { dayId, action: "complete" } });
+      haptic("success");
+      setSummary(true);
+    } catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，連上後再按一次。已記錄的組不會遺失。"); }
+    setBusy(false);
+  }
+  if (summary) return <DaySummaryOverlay dayId={dayId} onClose={() => { setSummary(false); onDone(); }} />;
+  return (
+    <div className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-ok/40 bg-card p-3 shadow-xl" role="status">
+      <div className="flex items-center gap-3">
+        <span className="text-3xl" aria-hidden="true">🎉</span>
+        <div className="min-w-0 flex-1">
+          <p className="font-bold">今天的組數全部完成！</p>
+          <p className="text-xs text-muted">看看今天的總量、新紀錄和本週進度。</p>
+        </div>
+      </div>
+      {error && <p className="mt-2 text-xs text-brand">{error}</p>}
+      <div className="mt-3 flex gap-2">
+        <Btn onClick={complete} disabled={busy} className="flex-1 py-2.5">{busy ? "整理中…" : "看今天總結"}</Btn>
+        <Btn variant="ghost" onClick={onHide} className="py-2.5">還要加練</Btn>
+      </div>
     </div>
   );
 }
@@ -218,7 +295,7 @@ function WeekPicker({ data, onPick }: { data: DayData; onPick: (id: string) => v
       <div className="flex items-center gap-2">
         <button onClick={() => data.prevWeekDayId && onPick(data.prevWeekDayId)} disabled={!data.prevWeekDayId} aria-label="上一週"
           className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">‹</button>
-        <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+        <div data-noswipe className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
           {days.map((d) => (
             <button key={d.id} onClick={() => onPick(d.id)}
               className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${d.id === data.day?.id ? "btn-primary border-transparent text-white" : "border-line bg-card"}`}>
@@ -232,6 +309,7 @@ function WeekPicker({ data, onPick }: { data: DayData; onPick: (id: string) => v
       <p className="px-1 text-xs text-muted">
         {data.cycle ? `第 ${data.cycle.weekNo} 週` : "本週"}　{days.filter((d) => d.status !== "todo").length}/{days.length} 天已處理
         {data.isCurrent ? "　· 現在這一天" : "　· 不是現在這一天"}
+        <span className="float-right">← 左右滑動換天 →</span>
       </p>
     </div>
   );
@@ -446,21 +524,25 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
     await send(body);
     setBusy(false);
   }
-  /** 送出一組。網路不通就先存在手機，連線後自動補送（伺服器用 clientId 去重）。 */
+  /**
+   * 送出一組。按下去畫面立刻打勾、開始休息計時（不用等伺服器），存檔在背景進行。
+   * 網路不通就先存在手機，連線後自動補送（伺服器用 clientId 去重）。
+   */
+  const [optimistic, setOptimistic] = useState(0);
   async function send(raw: Record<string, unknown> & { prescriptionId: string; loadKg: number; reps: number }) {
     const body = { ...raw, clientId: newClientId() };
+    const counts = raw.isWorking !== false;
+    if (counts) { setOptimistic((n) => n + 1); onLogged(rx.isMain); }
+    haptic("success");
     try {
       const r = await api<{ pr?: PrEvent | null }>("/api/student/sets", { body });
-      buzz(r.pr ? [60, 60, 120] : 40);
-      if (r.pr) setPr(r.pr);
-      if (raw.isWorking !== false) onLogged(rx.isMain);
+      if (r.pr) { haptic("strong"); setPr(r.pr); }
       await reload();
     } catch (e) {
+      if (counts) setOptimistic((n) => Math.max(0, n - 1));
       if (isNetworkError(e)) {
         enqueueSet(body);
-        buzz(40);
         setError("目前連不上網路，這一組先存在手機，連線後會自動補送。");
-        if (raw.isWorking !== false) onLogged(rx.isMain);
       } else setError(e instanceof ApiError ? e.message : "儲存失敗");
     }
   }
@@ -505,7 +587,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       {rx.note && <p className="mt-1 text-sm">{rx.note}</p>}
       {rx.warmup && <p className="mt-1 text-sm"><span className="text-muted">熱身：</span>{rx.warmup}</p>}
 
-      <SetSlots need={need} done={done} pending={pending.filter((x) => x.body.isWorking !== false).length} />
+      <SetSlots need={need} done={done + optimistic} pending={pending.filter((x) => x.body.isWorking !== false).length} />
 
       {lastTime && (
         <div className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs">
@@ -582,7 +664,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={!working} onChange={(e) => setWorking(!e.target.checked)} />熱身組
         </label>
-        <Btn onClick={add} disabled={busy} className="min-h-12 px-6 text-base font-bold">{busy ? "儲存中…" : working ? `記錄第 ${done + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
+        <Btn onClick={add} disabled={busy} className="min-h-12 px-6 text-base font-bold">{busy ? (optimistic > 0 ? "✓ 已記錄" : "儲存中…") : working ? `記錄第 ${done + optimistic + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
       </div>
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
 
@@ -670,11 +752,6 @@ function RangeMeter({ kg: weight, min, max }: { kg: number; min: number; max: nu
       <div className="mt-1 flex justify-between text-[10px] text-muted"><span>低</span><span>中</span><span>高</span></div>
     </div>
   );
-}
-
-/** 手機輕震動（Android 支援；iPhone Safari 不支援震動，會直接略過）。 */
-function buzz(pattern: number | number[]) {
-  try { navigator.vibrate?.(pattern); } catch { /* 不支援就略過 */ }
 }
 
 const RPE_OPTIONS = ["4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];

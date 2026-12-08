@@ -121,3 +121,19 @@ html[data-style="lab"] table { font-variant-numeric: tabular-nums; }
 .skeleton { background: var(--color-line); border-radius: 10px; animation: sk 1.2s ease-in-out infinite; }
 @keyframes sk { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
 @media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* ---- 流暢度：換頁淡入、讀取完成淡入、按下回彈 ---- */
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+/* 換頁時整頁淡入；讀取骨架（section）換成內容（div）時元素型別不同會重新掛上，所以也會淡入 */
+.page-enter > * { animation: page-in .22s cubic-bezier(.2, .7, .3, 1) backwards; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } }
+.fade-up { animation: fade-up .45s cubic-bezier(.2, .7, .3, 1) backwards; }
+@keyframes pop-in { 0% { opacity: 0; transform: translateY(24px) scale(.96); } 70% { transform: translateY(-2px) scale(1.01); } }
+.pop-in { animation: pop-in .38s cubic-bezier(.2, .8, .3, 1.2) backwards; }
+button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
+main button:not(:disabled), nav a, .press { transition: transform .12s ease, background-color .15s ease, opacity .15s ease; }
+main button:not(:disabled):active, nav a:active, .press:active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .page-enter > *, .fade-up, .pop-in { animation: none; }
+  main button:not(:disabled):active, nav a:active, .press:active { transform: none; }
+}
