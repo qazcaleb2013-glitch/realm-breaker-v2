@@ -4,11 +4,13 @@ import { mutateDb, readDb } from "@/lib/db";
 import { fail, jsonBody, str } from "@/lib/http";
 import { leaderboard } from "@/lib/leaderboard";
 import { allBoards } from "@/lib/boards";
+import { LEADERBOARD_ENABLED } from "@/lib/features";
 
 /** 教練看全部；學員預設看得到（教練可關閉），只給名字與分數，自己那一列另外給三項與體重。 */
 export async function GET() {
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
+  if (!LEADERBOARD_ENABLED) return fail("排行榜目前關閉中", 403);
   const out = await readDb((db) => {
     const formula = db.leaderboardFormula ?? "dots";
     if (user.role === "coach") return { rows: leaderboard(db, user.profileId, formula), boards: allBoards(db, user.profileId, formula), public: db.leaderboardPublic !== false, formula };

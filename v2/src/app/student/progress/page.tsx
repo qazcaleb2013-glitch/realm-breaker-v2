@@ -12,6 +12,7 @@ import { WeightTrend } from "@/components/weight-trend";
 import { E1rmCard } from "@/components/e1rm-card";
 import { PersonalModelCard } from "@/components/personal-model-card";
 import { Card } from "@/components/shell";
+import { LEADERBOARD_ENABLED } from "@/lib/features";
 import { api } from "@/lib/client";
 import type { WeekPoint } from "@/lib/analytics";
 
@@ -21,7 +22,7 @@ export default function Progress() {
   if (!weeks) return <p className="py-10 text-center text-muted">讀取中…</p>;
   if (weeks.length === 0) return (
     <div className="space-y-4 pb-6">
-      <Leaderboard />
+      {LEADERBOARD_ENABLED && <Leaderboard />}
       <CompetitionsPanel />
       <BodyweightCard />
       <TrainingLoadCard />
@@ -35,7 +36,7 @@ export default function Progress() {
 
   return (
     <div className="space-y-4 pb-6">
-      <Leaderboard />
+      {LEADERBOARD_ENABLED && <Leaderboard />}
       <E1rmCard weeks={weeks} />
       <PersonalModelCard />
       <CompetitionsPanel />
