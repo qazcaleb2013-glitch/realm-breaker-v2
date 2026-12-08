@@ -268,6 +268,27 @@ function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: Da
   );
 }
 
+/** 這個動作總共幾組就有幾個方格：做完的打勾、下一組高亮、還沒做的留空；超過課表組數的加組另外標示。 */
+function SetSlots({ need, done, pending }: { need: number; done: number; pending: number }) {
+  const total = Math.max(need, done + pending);
+  return (
+    <div className="mt-3 flex flex-wrap gap-1.5" aria-label={`共 ${need} 組，已完成 ${done} 組`}>
+      {Array.from({ length: total }, (_, i) => {
+        const n = i + 1;
+        const state = n <= done ? "done" : n <= done + pending ? "pending" : n === done + 1 ? "next" : "todo";
+        const extra = n > need;
+        const cls = state === "done" ? "border-ok bg-ok text-white" : state === "pending" ? "border-brand bg-brand-soft text-brand" : state === "next" ? "border-brand bg-white text-brand ring-2 ring-brand/30" : "border-line bg-white text-muted";
+        return (
+          <span key={n} className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-bold ${cls}`}>
+            {state === "done" ? "✓" : n}{extra && <em className="ml-0.5 text-[10px] font-normal not-italic">加</em>}
+          </span>
+        );
+      })}
+      <span className="flex items-center text-xs text-muted">共 {need} 組</span>
+    </div>
+  );
+}
+
 /** 修改已記錄的一組：重量、次數、強度（依這個動作用 RPE／RIR／MRS）。 */
 function SetEditRow({ s, effort, onCancel, onSaved }: { s: SetLog; effort: "rpe" | "rir" | "mrs"; onCancel: () => void; onSaved: () => Promise<void> }) {
   const [load, setLoad] = useState(String(s.loadKg));
@@ -452,6 +473,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       {rx.note && <p className="mt-1 text-sm">{rx.note}</p>}
       {rx.warmup && <p className="mt-1 text-sm"><span className="text-muted">熱身：</span>{rx.warmup}</p>}
 
+      <SetSlots need={need} done={done} pending={pending.filter((x) => x.body.isWorking !== false).length} />
+
       {lastTime && (
         <div className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs">
           <p className="font-medium text-muted">上次（{lastTime.label}）做的</p>
@@ -525,7 +548,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         <label className="flex items-center gap-2 text-sm text-muted">
           <input type="checkbox" checked={!working} onChange={(e) => setWorking(!e.target.checked)} />熱身組
         </label>
-        <Btn onClick={add} disabled={busy}>{busy ? "儲存中…" : "記錄這一組"}</Btn>
+        <Btn onClick={add} disabled={busy}>{busy ? "儲存中…" : working ? `記錄第 ${done + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
       </div>
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
 
