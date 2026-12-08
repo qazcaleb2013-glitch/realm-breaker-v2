@@ -24,7 +24,11 @@ export function NavIcon({ name }: { name: IconName }) {
 
 /** 團隊標誌（遮罩上色，預設品牌紅）。 */
 export function Logo({ className = "" }: { className?: string }) {
-  return <div role="img" aria-label="Realm Breaker" className={`logo-mask ${className}`} />;
+  return (
+    <div role="img" aria-label="Realm Breaker" className={`logo-badge ${className}`}>
+      <div className="logo-mask" />
+    </div>
+  );
 }
 
 /**
@@ -38,7 +42,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
     <div className="mx-auto min-h-dvh max-w-2xl pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
       <header className={`relative flex flex-col items-center px-4 ${hero ? "gap-2 pb-3 pt-9" : "gap-1 pb-2 pt-3"}`}>
         <ThemeToggle className="absolute right-2 top-1.5" />
-        <Logo className={hero ? "w-32" : "w-8"} />
+        <Logo className={hero ? "w-32" : "w-10"} />
         {hero ? (
           <div className="text-center">
             <p className="text-lg font-bold tracking-wide">力量訓練紀錄</p>

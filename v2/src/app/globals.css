@@ -22,13 +22,22 @@
   input, select, textarea, button { font: inherit; }
 }
 
-/* 團隊標誌：用遮罩上色，任何顏色都不會失真（預設品牌紅） */
+/* 團隊標誌：白色標誌放在黑色圓角底上（與主畫面圖示一致），淺色與深色主題都看得清楚 */
+.logo-badge {
+  position: relative;
+  aspect-ratio: 1;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 22%;
+  background: #000;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, .15);
+}
 .logo-mask {
+  position: absolute;
+  inset: 16%;
   -webkit-mask: url(/logo-mask.png) center / contain no-repeat;
   mask: url(/logo-mask.png) center / contain no-repeat;
-  background: var(--logo-color, var(--color-brand));
-  aspect-ratio: 540 / 674;
-  flex: none;
+  background: #fff;
 }
 
 /* 卡片與按鈕：淡淡的漸層與上緣高光，有一點立體感 */
