@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { VbtAnalyzer } from "@/components/vbt-analyzer";
 import { Btn, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError } from "@/lib/client";
+import { compressSupported, compressVideo, SKIP_UNDER_BYTES } from "@/lib/video-compress";
 
 function guessMime(file: File): string {
   if (file.type) return file.type;
@@ -27,19 +28,33 @@ function putWithProgress(url: string, file: File, mime: string, onProgress: (pct
  * 上傳影片。學員端帶 prescriptionId；教練端帶 studentId（可另外填動作名稱）。
  * 手機會直接開相機或相簿。
  */
-export function VideoUploader(props: { studentId?: string; prescriptionId?: string; askExercise?: boolean; onDone: () => void; label?: string }) {
+export function VideoUploader(props: { studentId?: string; prescriptionId?: string; askExercise?: boolean; onDone: () => void; label?: string; defaultTop?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [exercise, setExercise] = useState("");
   const [note, setNote] = useState("");
   const [pct, setPct] = useState<number | null>(null);
+  const [packing, setPacking] = useState<number | null>(null);
+  const [top, setTop] = useState(props.defaultTop ?? false);
+  const [info, setInfo] = useState("");
   const [error, setError] = useState("");
 
-  async function upload(file: File) {
-    setError(""); setPct(0);
+  async function upload(original: File) {
+    setError(""); setInfo(""); setPct(0);
     try {
+      // 先在手機上壓成 IG 等級（短邊 1080、H.264、幀率不變）。不支援或失敗就傳原檔。
+      let file = original;
+      if (original.size >= SKIP_UNDER_BYTES && compressSupported()) {
+        setPacking(0);
+        const r = await compressVideo(original, setPacking);
+        setPacking(null);
+        if (r && r.file.size < original.size) {
+          file = r.file;
+          setInfo(`已壓縮 ${Math.round(original.size / 1048576)}MB → ${Math.round(r.file.size / 1048576)}MB（${r.width}×${r.height}・${r.fps} 幀）`);
+        } else setInfo("這支影片沒辦法壓縮，直接傳原檔");
+      }
       const mime = guessMime(file);
       const start = await api<{ id: string; uploadUrl: string; mode: "drive" | "file" }>("/api/videos/start", {
-        body: { studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, note, mime, size: file.size },
+        body: { studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, note, mime, size: file.size, topSet: top },
       });
       const text = await putWithProgress(start.uploadUrl, file, mime, setPct);
       const driveFileId = start.mode === "drive" ? (JSON.parse(text) as { id?: string }).id ?? "" : "";
@@ -47,7 +62,7 @@ export function VideoUploader(props: { studentId?: string; prescriptionId?: stri
       setPct(null); setNote(""); setExercise("");
       props.onDone();
     } catch (e) {
-      setPct(null);
+      setPct(null); setPacking(null);
       setError(e instanceof ApiError || e instanceof Error ? e.message : "上傳失敗");
     }
     if (input.current) input.current.value = "";
@@ -58,9 +73,13 @@ export function VideoUploader(props: { studentId?: string; prescriptionId?: stri
       {props.askExercise && <input className={inputCls} placeholder="動作名稱（例：背蹲）" value={exercise} onChange={(e) => setExercise(e.target.value)} />}
       <input className={inputCls} placeholder="影片備註（選填，例：頂組 110kg）" value={note} onChange={(e) => setNote(e.target.value)} />
       <input ref={input} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
-      <Btn variant="ghost" disabled={pct !== null || (props.askExercise && !exercise.trim())} onClick={() => input.current?.click()}>
-        {pct !== null ? `上傳中 ${pct}%` : props.label ?? "上傳影片"}
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" checked={top} onChange={(e) => setTop(e.target.checked)} />這是 Top set（會用來測槓速）
+      </label>
+      <Btn variant="ghost" disabled={pct !== null || packing !== null || (props.askExercise && !exercise.trim())} onClick={() => input.current?.click()}>
+        {packing !== null ? `壓縮中 ${packing}%（請先別離開畫面）` : pct !== null ? `上傳中 ${pct}%` : props.label ?? "上傳影片"}
       </Btn>
+      {info && <p className="text-xs text-muted">{info}</p>}
       <ErrorList message={error} />
     </div>
   );
@@ -70,7 +89,8 @@ interface SavedRep { mcv: number; peak: number; romM: number; startT?: number; e
 interface SavedVbt { reps: SavedRep[]; lossPct: number | null; best: number | null }
 
 /** 影片播放。下面一顆「每一下槓速」按鈕，直接列出每一下的速度，播放時畫面上會即時顯示。學員與教練都看得到。 */
-export function VideoPlayer({ id }: { id: string }) {
+export function VideoPlayer({ id, topSet }: { id: string; topSet?: boolean }) {
+  const wanted = topSet !== false; // 不是 Top set 的影片不強調槓速，要測再按小字
   const [vbt, setVbt] = useState(false);
   const [saved, setSaved] = useState<SavedVbt | null | undefined>(undefined);
   const [showReps, setShowReps] = useState(false);
@@ -104,9 +124,11 @@ export function VideoPlayer({ id }: { id: string }) {
             {showReps ? "收起每一下槓速" : `⚡ 顯示每一下槓速（${reps.length} 下）`}
           </button>
         )}
-        <button className="text-xs text-brand" onClick={() => setVbt(!vbt)}>{vbt ? "收起測槓速" : saved && reps.length ? "重新測槓速" : "📈 用這支影片測槓速"}</button>
+        <button className={wanted ? "text-xs text-brand" : "text-[11px] text-muted underline"} onClick={() => setVbt(!vbt)}>
+          {vbt ? "收起測槓速" : saved && reps.length ? "重新測槓速" : wanted ? "📈 用這支影片測槓速" : "也想測槓速（非 Top set，選用）"}
+        </button>
       </div>
-      {saved === null || (saved && reps.length === 0) ? <p className="mt-1 text-[11px] text-muted">這支影片還沒測過槓速。按「測槓速」分析一次，之後每一下的速度就會直接顯示。</p> : null}
+      {wanted && (saved === null || (saved && reps.length === 0)) ? <p className="mt-1 text-[11px] text-muted">這支影片還沒測過槓速。按「測槓速」分析一次，之後每一下的速度就會直接顯示。</p> : null}
       {showReps && reps.length > 0 && (
         <div className="mt-2 rounded-lg bg-bg p-2 text-sm">
           <ul className="divide-y divide-line">
@@ -135,12 +157,12 @@ export function VideoPlayer({ id }: { id: string }) {
 }
 
 /** 點了才載入的影片（避免一頁同時載很多支）。 */
-export function VideoToggle({ id, label }: { id: string; label: string }) {
+export function VideoToggle({ id, label, topSet }: { id: string; label: string; topSet?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
       <button className="text-sm text-brand underline-offset-2 hover:underline" onClick={() => setOpen(!open)}>{open ? "收起影片" : label}</button>
-      {open && <VideoPlayer id={id} />}
+      {open && <VideoPlayer id={id} topSet={topSet} />}
     </div>
   );
 }

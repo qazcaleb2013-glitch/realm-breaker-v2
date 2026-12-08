@@ -48,9 +48,9 @@ export async function GET(req: Request) {
       lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, lastTimeFor(db, sid, p.exercise, day.date)])),
       /** 每個動作：這堂已上傳的影片、上一次訓練的影片 */
       videos: Object.fromEntries(prescriptions.map((p) => {
-        const here = db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, label: programLabel(db, sid, v.date), note: v.note }));
+        const here = db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, label: programLabel(db, sid, v.date), note: v.note, topSet: v.topSet !== false }));
         const last = lastVideoFor(db, sid, p.exercise, day.date);
-        return [p.id, { here, last: last ? { id: last.id, label: programLabel(db, sid, last.date), note: last.note } : null, canUpload: videoAllowedFor(db, sid, p) }];
+        return [p.id, { here, last: last ? { id: last.id, label: programLabel(db, sid, last.date), note: last.note, topSet: last.topSet !== false } : null, canUpload: videoAllowedFor(db, sid, p) }];
       })),
     };
   });
