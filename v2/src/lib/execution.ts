@@ -1,4 +1,5 @@
 import { dayStatus, sortedDays } from "@/lib/program";
+import { dayTiming, restStat, type RestStat, type Timing } from "@/lib/session-timing";
 import type { Database } from "@/lib/types";
 
 export interface ExecSet { setNo: number; kg: number; reps: number; rpe: number; rir: number | null; mrs: boolean | null; working: boolean; test: boolean; substitute: string | null; note: string; at: string }
@@ -12,6 +13,8 @@ export interface ExecItem {
   videos: ExecVideo[];
   /** 學員對這個動作提出的調整（待回覆數） */
   openAdjustments: number;
+  /** 組間間隔（輔助項偏長會標示） */
+  rest: RestStat | null;
 }
 export interface ExecDay {
   id: string; date: string; title: string; weekNo: number;
@@ -19,6 +22,8 @@ export interface ExecDay {
   feeling: number | null; sessionRpe: number | null; sessionMinutes: number | null;
   studentNote: string;
   setsPlanned: number; setsDone: number;
+  /** 第一組正式組 → 課表完成 */
+  timing: Timing | null;
   items: ExecItem[];
 }
 
@@ -45,6 +50,7 @@ export function studentExecution(db: Database, studentId: string): ExecDay[] {
         done: sets.filter((s) => s.working).length,
         sets,
         videos: db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map(toExecVideo),
+        rest: restStat(db, p.id, p.isMain),
         openAdjustments: db.adjustments.filter((a) => a.prescriptionId === p.id && a.status !== "accepted" && !a.coachReply).length,
       };
     });
@@ -54,6 +60,7 @@ export function studentExecution(db: Database, studentId: string): ExecDay[] {
       studentNote: day.studentNote ?? "",
       setsPlanned: items.reduce((a, i) => a + i.planned.sets, 0),
       setsDone: items.reduce((a, i) => a + Math.min(i.planned.sets, i.done), 0),
+      timing: dayTiming(db, day.id),
       items,
     };
   }).reverse();

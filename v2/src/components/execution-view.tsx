@@ -5,6 +5,7 @@ import { Card } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { daysUntilPurge } from "@/lib/video-retention";
+import { mmss } from "@/lib/session-timing";
 import { effortLabel, targetLabel } from "@/lib/effort";
 import type { ExecDay, ExecItem, ExecVideo } from "@/lib/execution";
 import type { Effort } from "@/lib/types";
@@ -68,6 +69,11 @@ function ItemRow({ it, onChanged }: { it: ExecItem; onChanged: () => void }) {
             })}
           </ul>
         )}
+      {it.rest && (
+        <p className={`mt-1 text-xs ${it.rest.long ? "font-medium text-warn" : "text-muted"}`}>
+          組間間隔 平均 {mmss(it.rest.avgSec)}・最長 {mmss(it.rest.maxSec)}{it.rest.long ? "　⚠ 輔助項間隔偏長（建議提醒學員縮短，由你決定）" : ""}
+        </p>
+      )}
       {it.planned.note && <p className="mt-1 text-xs text-muted">教練備註：{it.planned.note}</p>}
       {it.openAdjustments > 0 && <p className="mt-1 text-xs text-brand">{it.openAdjustments} 筆調整待你回覆</p>}
       {it.videos.map((v) => <VideoRow key={v.id} v={v} onChanged={onChanged} />)}
@@ -91,13 +97,14 @@ function DayCard({ d, open, onToggle, onChanged }: { d: ExecDay; open: boolean; 
           <span>
             {d.feeling ? `感覺 ${FACES[d.feeling]}` : ""}
             {d.sessionRpe ? `　整堂 RPE ${d.sessionRpe}` : ""}
-            {d.sessionMinutes ? `　${d.sessionMinutes} 分` : ""}
+            {d.timing ? `　全程 ${d.timing.minutes} 分` : d.sessionMinutes ? `　${d.sessionMinutes} 分` : ""}
             {d.doneOn && d.doneOn !== d.date ? `　${d.doneOn.slice(5)} 完成` : ""}
           </span>
         </div>
       </button>
       {open && (
         <div className="border-t border-line px-4 pb-3">
+          {d.timing && <p className="mt-2 text-xs text-muted">從第一組正式組 {clock(d.timing.startAt)} 開始 → {clock(d.timing.endAt)} 完成，全程 {d.timing.minutes} 分鐘</p>}
           {d.studentNote && <p className="mt-2 rounded-md bg-bg p-2 text-sm">學員筆記：{d.studentNote}</p>}
           <ul className="divide-y divide-line">{d.items.map((it) => <ItemRow key={it.id} it={it} onChanged={onChanged} />)}</ul>
         </div>

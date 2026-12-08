@@ -1,5 +1,6 @@
 import { dayNoOf, programLabel, sameWeekDays, dayStatus } from "@/lib/program";
 import { addDays } from "@/lib/dates";
+import { dayTiming } from "@/lib/session-timing";
 import type { Database } from "@/lib/types";
 
 export interface DaySummary {
@@ -40,7 +41,6 @@ export function daySummary(db: Database, studentId: string, dayId: string): DayS
   const prev = prevDay ? dayVolume(db, prevDay.id) : null;
 
   const rpes = sets.filter((s) => (rxById.get(s.prescriptionId)?.effort ?? "rpe") === "rpe").map((s) => s.rpe);
-  const times = db.sets.filter((s) => rxById.has(s.prescriptionId)).map((s) => Date.parse(s.at)).sort((a, b) => a - b);
 
   // 紀錄：只跟「這天之前」的正式組比（同動作名稱，替代動作不算）
   const dayIdsBefore = new Set(db.days.filter((d) => d.studentId === studentId && d.date < day.date).map((d) => d.id));
@@ -67,7 +67,7 @@ export function daySummary(db: Database, studentId: string, dayId: string): DayS
     prevVolumeKg: prev && prev.sets.length ? Math.round(prev.volume) : null,
     workingSets: sets.length,
     avgRpe: rpes.length ? r1(rpes.reduce((a, b) => a + b, 0) / rpes.length) : null,
-    minutes: times.length >= 2 ? Math.round((times[times.length - 1] - times[0]) / 60000) : null,
+    minutes: dayTiming(db, day.id)?.minutes ?? null,
     records: [...best].map(([exercise, v]) => ({ exercise, ...v })),
     week: { done, total: week.length, next: next ? `D${dayNoOf(next.date)}${next.title ? ` ${next.title}` : ""}` : null },
     feeling: day.feeling ?? null,
