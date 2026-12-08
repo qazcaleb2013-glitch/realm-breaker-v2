@@ -4,16 +4,19 @@ import { mutateDb, readDb } from "@/lib/db";
 import { fail, jsonBody, str } from "@/lib/http";
 import { leaderboard } from "@/lib/leaderboard";
 
-/** 教練看全部；學員只有在教練開放時看得到（只給名字與 DOTS）。 */
+/** 教練看全部；學員預設看得到（教練可關閉），只給名字與分數，自己那一列另外給三項與體重。 */
 export async function GET() {
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const out = await readDb((db) => {
     const formula = db.leaderboardFormula ?? "dots";
-    if (user.role === "coach") return { rows: leaderboard(db, user.profileId, formula), public: !!db.leaderboardPublic, formula };
+    if (user.role === "coach") return { rows: leaderboard(db, user.profileId, formula), public: db.leaderboardPublic !== false, formula };
     const me = db.students.find((s) => s.id === user.profileId);
-    if (!me || !db.leaderboardPublic) return { rows: [], public: false, formula };
-    return { rows: leaderboard(db, me.coachId, formula).map((r) => ({ id: r.id, name: r.name, score: r.score })), public: true, formula };
+    if (!me || db.leaderboardPublic === false) return { rows: [], public: false, formula };
+    return {
+      rows: leaderboard(db, me.coachId, formula).map((r) => (r.id === me.id ? r : { id: r.id, name: r.name, score: r.score })),
+      public: true, formula, meId: me.id,
+    };
   });
   return NextResponse.json(out);
 }

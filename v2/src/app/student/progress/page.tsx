@@ -21,11 +21,11 @@ export default function Progress() {
   if (!weeks) return <p className="py-10 text-center text-muted">讀取中…</p>;
   if (weeks.length === 0) return (
     <div className="space-y-4 pb-6">
+      <Leaderboard />
       <CompetitionsPanel />
       <BodyweightCard />
       <TrainingLoadCard />
       <GoalCard />
-      <Leaderboard />
       <WeightTrend />
       <RecordsPanel />
       <InsightsPanel />
@@ -35,13 +35,13 @@ export default function Progress() {
 
   return (
     <div className="space-y-4 pb-6">
+      <Leaderboard />
       <E1rmCard weeks={weeks} />
       <PersonalModelCard />
       <CompetitionsPanel />
       <BodyweightCard />
       <TrainingLoadCard />
       <GoalCard />
-      <Leaderboard />
       <WeightTrend />
       <RecordsPanel />
       <InsightsPanel />
