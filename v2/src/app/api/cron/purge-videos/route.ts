@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { mutateDb, storageMode } from "@/lib/db";
 import { deleteFile } from "@/lib/google-drive";
 import { expiredVideos } from "@/lib/video-retention";
+import { resolveTopSet } from "@/lib/videos";
 import { unlinkSync } from "node:fs";
 import path from "node:path";
 
@@ -15,7 +16,9 @@ export async function GET(req: Request) {
     return new Response("Unauthorized", { status: 401 });
   }
   const expired = await mutateDb((db) => {
-    const list = expiredVideos(db.videos);
+    // 舊影片沒有標記時，依它綁的動作判斷是不是 Top set；非 Top set 且超過 60 天才刪
+    const resolved = db.videos.map((v) => ({ v, topSet: resolveTopSet(db, v), createdAt: v.createdAt }));
+    const list = expiredVideos(resolved).map((r) => r.v);
     const ids = new Set(list.map((v) => v.id));
     db.videos = db.videos.filter((v) => !ids.has(v.id));
     return list;

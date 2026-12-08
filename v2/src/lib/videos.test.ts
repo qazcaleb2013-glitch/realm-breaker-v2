@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { downloadName, lastVideoFor, rangeResponse, videoRejectReason } from "./videos";
+import { downloadName, lastVideoFor, rangeResponse, resolveTopSet, videoRejectReason } from "./videos";
 import { daysUntilPurge, expiredVideos } from "./video-retention";
 import type { Database, Video } from "./types";
 
@@ -60,9 +60,19 @@ describe("影片保留期", () => {
     const list = [{ id: "old", createdAt: daysAgo(61), topSet: false }, { id: "edge", createdAt: daysAgo(59), topSet: false }, { id: "new", createdAt: daysAgo(1), topSet: false }];
     expect(expiredVideos(list, NOW).map((v) => v.id)).toEqual(["old"]);
   });
-  it("Top set 與沒有標記的舊影片永遠不會被選中", () => {
+  it("Top set 永遠不會被選中；沒標記的（未判斷）超過 60 天會被選中", () => {
     const list = [{ id: "top", createdAt: daysAgo(400), topSet: true }, { id: "legacy", createdAt: daysAgo(400) }];
-    expect(expiredVideos(list, NOW)).toEqual([]);
+    expect(expiredVideos(list, NOW).map((v) => v.id)).toEqual(["legacy"]);
+  });
+  it("舊影片沒標記時：綁在 Top set 主項的算 Top set，其他算非 Top set", () => {
+    const d = { prescriptions: [{ id: "t", isMain: true, scheme: "topset" }, { id: "s", isMain: true, scheme: "straight" }, { id: "a", isMain: false, scheme: "topset" }] } as unknown as Database;
+    expect(resolveTopSet(d, { prescriptionId: "t" })).toBe(true);
+    expect(resolveTopSet(d, { prescriptionId: "s" })).toBe(false);
+    expect(resolveTopSet(d, { prescriptionId: "a" })).toBe(false);
+    expect(resolveTopSet(d, { prescriptionId: null })).toBe(false);
+    expect(resolveTopSet(d, { prescriptionId: "gone" })).toBe(false);
+    expect(resolveTopSet(d, { prescriptionId: "s", topSet: true })).toBe(true);
+    expect(resolveTopSet(d, { prescriptionId: "t", topSet: false })).toBe(false);
   });
   it("剩餘天數：非 Top set 剛上傳是 60 天，過期後是 0；Top set 是 null", () => {
     expect(daysUntilPurge({ createdAt: daysAgo(0), topSet: false }, NOW)).toBe(60);

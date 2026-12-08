@@ -5,8 +5,8 @@ const DAY_MS = 86_400_000;
 
 interface Keepable { createdAt: string; topSet?: boolean }
 
-/** Top set 影片長期保存、不會自動刪除。沒有標記的舊影片也視為 Top set（寧可多留，不誤刪）。 */
-export const isKeptLongTerm = (v: { topSet?: boolean }) => v.topSet !== false;
+/** 只有明確是 Top set 的影片長期保存、不會自動刪除。 */
+export const isKeptLongTerm = (v: { topSet?: boolean }) => v.topSet === true;
 
 /** 還剩幾天會被自動刪除（最少 0）；長期保存的影片回傳 null。 */
 export function daysUntilPurge(v: Keepable, now = Date.now()): number | null {

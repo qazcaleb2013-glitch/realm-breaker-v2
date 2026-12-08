@@ -69,4 +69,14 @@ export function downloadName(v: { date: string; exercise: string; note: string; 
   return `${v.date}_${v.exercise.replace(/[\\/:*?"<>|]/g, "")}${note}.${ext}`;
 }
 
+/**
+ * 這支影片算不算 Top set。有標記就照標記；沒有標記的舊影片，看它綁的動作是不是 Top set 做法的主項，
+ * 不是（或動作已刪除、教練傳的示範）就算非 Top set，2 個月後會自動刪除。
+ */
+export function resolveTopSet(db: Database, v: Pick<Video, "topSet" | "prescriptionId">): boolean {
+  if (typeof v.topSet === "boolean") return v.topSet;
+  const rx = v.prescriptionId ? db.prescriptions.find((p) => p.id === v.prescriptionId) : undefined;
+  return !!rx && rx.isMain && rx.scheme === "topset";
+}
+
 export { VIDEO_RETENTION_DAYS, daysUntilPurge, expiredVideos } from "@/lib/video-retention";

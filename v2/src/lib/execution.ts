@@ -1,3 +1,4 @@
+import { resolveTopSet } from "@/lib/videos";
 import { dayStatus, sortedDays } from "@/lib/program";
 import { dayTiming, restStat, type RestStat, type Timing } from "@/lib/session-timing";
 import type { Database } from "@/lib/types";
@@ -27,13 +28,13 @@ export interface ExecDay {
   items: ExecItem[];
 }
 
-const toExecVideo = (v: Database["videos"][number]): ExecVideo => ({ id: v.id, label: v.exercise, note: v.note, by: v.uploadedBy === "coach" ? "coach" : "student", createdAt: v.createdAt, topSet: v.topSet !== false });
+const toExecVideo = (db: Database, v: Database["videos"][number]): ExecVideo => ({ id: v.id, label: v.exercise, note: v.note, by: v.uploadedBy === "coach" ? "coach" : "student", createdAt: v.createdAt, topSet: resolveTopSet(db, v) });
 
 /** 沒有綁在某個動作上的影片（教練自己上傳的、或課表已刪除的動作）。 */
 export function looseVideos(db: Database, studentId: string): (ExecVideo & { date: string })[] {
   const rxIds = new Set(db.prescriptions.filter((p) => p.studentId === studentId).map((p) => p.id));
   return db.videos.filter((v) => v.studentId === studentId && v.status === "ready" && !(v.prescriptionId && rxIds.has(v.prescriptionId)))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).map((v) => ({ ...toExecVideo(v), date: v.date }));
+    .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)).map((v) => ({ ...toExecVideo(db, v), date: v.date }));
 }
 
 /** 教練看某位學員每一天的課表執行情況：排了什麼、實際做了什麼。最新的在前面。 */
@@ -49,7 +50,7 @@ export function studentExecution(db: Database, studentId: string): ExecDay[] {
         planned: { sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe, targetRir: p.targetRir ?? null, loadMin: p.loadMinKg, loadMax: p.loadMaxKg, note: p.note },
         done: sets.filter((s) => s.working).length,
         sets,
-        videos: db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map(toExecVideo),
+        videos: db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => toExecVideo(db, v)),
         rest: restStat(db, p.id, p.isMain),
         openAdjustments: db.adjustments.filter((a) => a.prescriptionId === p.id && a.status !== "accepted" && !a.coachReply).length,
       };
