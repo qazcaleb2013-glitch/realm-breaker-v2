@@ -3,6 +3,7 @@ import { currentUser } from "@/lib/auth";
 import { mutateDb, readDb } from "@/lib/db";
 import { fail, jsonBody, str } from "@/lib/http";
 import { leaderboard } from "@/lib/leaderboard";
+import { allBoards } from "@/lib/boards";
 
 /** 教練看全部；學員預設看得到（教練可關閉），只給名字與分數，自己那一列另外給三項與體重。 */
 export async function GET() {
@@ -10,12 +11,12 @@ export async function GET() {
   if (!user) return fail("請先登入", 401);
   const out = await readDb((db) => {
     const formula = db.leaderboardFormula ?? "dots";
-    if (user.role === "coach") return { rows: leaderboard(db, user.profileId, formula), public: db.leaderboardPublic !== false, formula };
+    if (user.role === "coach") return { rows: leaderboard(db, user.profileId, formula), boards: allBoards(db, user.profileId, formula), public: db.leaderboardPublic !== false, formula };
     const me = db.students.find((s) => s.id === user.profileId);
     if (!me || db.leaderboardPublic === false) return { rows: [], public: false, formula };
     return {
       rows: leaderboard(db, me.coachId, formula).map((r) => (r.id === me.id ? r : { id: r.id, name: r.name, score: r.score })),
-      public: true, formula, meId: me.id,
+      boards: allBoards(db, me.coachId, formula), public: true, formula, meId: me.id,
     };
   });
   return NextResponse.json(out);

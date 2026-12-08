@@ -2,13 +2,16 @@
 
 import { Card } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
+import { useState } from "react";
 import type { BoardRow } from "@/lib/leaderboard";
+import { BOARDS, type BoardEntry, type BoardKey } from "@/lib/boards";
 
 const MEDAL = ["🥇", "🥈", "🥉"];
 type Row = Pick<BoardRow, "id" | "name" | "score"> & Partial<BoardRow>;
 
 export function Leaderboard({ coach }: { coach?: boolean }) {
-  const { data, reload } = useRemote(() => api<{ rows: Row[]; public: boolean; formula: "dots" | "gl"; meId?: string }>("/api/coach/leaderboard"), "leaderboard");
+  const { data, reload } = useRemote(() => api<{ rows: Row[]; boards?: Record<BoardKey, BoardEntry[]>; public: boolean; formula: "dots" | "gl"; meId?: string }>("/api/coach/leaderboard"), "leaderboard");
+  const [tab, setTab] = useState<BoardKey>("score");
   if (!data) return coach ? <p className="py-10 text-center text-muted">讀取中…</p> : null;
   if (!coach && !data.public) return null;
   const put = async (body: Record<string, unknown>) => { await api("/api/coach/leaderboard", { method: "PUT", body }); reload(); };
@@ -18,6 +21,13 @@ export function Leaderboard({ coach }: { coach?: boolean }) {
         <h2 className="font-bold">Realm Breaker 排行</h2>
         <span className="text-xs text-muted">{data.formula === "gl" ? "IPF GL" : "DOTS"}・比賽成績</span>
       </div>
+      <div className="-mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 pb-1 text-xs">
+        {BOARDS.map((b) => (
+          <button key={b.key} type="button" onClick={() => setTab(b.key)} className={`shrink-0 rounded-full border px-2.5 py-1 ${tab === b.key ? "border-brand bg-brand text-white" : "border-line bg-card"}`}>{b.label}</button>
+        ))}
+      </div>
+      {tab !== "score" && data.boards && <SimpleBoard rows={data.boards[tab]} meId={data.meId} unit={BOARDS.find((b) => b.key === tab)!.unit} note={BOARDS.find((b) => b.key === tab)!.note} signed={tab === "week" || tab === "quarter" || tab === "year"} />}
+      {tab === "score" && (<>
       {coach && (
         <div className="mt-2 flex gap-2 text-sm">
           {(["dots", "gl"] as const).map((f) => (
@@ -68,6 +78,28 @@ export function Leaderboard({ coach }: { coach?: boolean }) {
       </ul>
       {!coach && <p className="mt-2 text-[11px] text-muted">{data.formula === "gl" ? "IPF GL" : "DOTS"} 是用體重校正過的三項總和分數，體重不同也能比。只用比賽成績（三項都成功、有過磅體重），多場比賽取分數最高的一場。</p>}
       {coach && <p className="mt-2 text-[11px] text-muted">只算比賽成績：三項都有成功的一把、有過磅體重，才會排名。成績在「學員」頁的比賽卡片登錄。</p>}
+      </>)}
     </Card>
+  );
+}
+
+function SimpleBoard({ rows, meId, unit, note, signed }: { rows: BoardEntry[]; meId?: string; unit: string; note: string; signed: boolean }) {
+  const fmt = (v: number) => `${signed && v > 0 ? "+" : ""}${v}${unit ? ` ${unit}` : ""}`;
+  let rank = 0;
+  return (
+    <>
+      <ul className="mt-2 divide-y divide-line text-sm">
+        {rows.map((r) => {
+          if (r.value !== null) rank++;
+          return (
+            <li key={r.id} className={`flex items-center justify-between gap-2 py-2 ${r.id === meId ? "-mx-2 rounded-lg bg-brand-soft px-2" : ""}`}>
+              <span className="font-medium">{r.value !== null ? (rank <= 3 ? MEDAL[rank - 1] : <span className="inline-block w-6 text-center text-xs text-muted">{rank}</span>) : "　"} {r.name}{r.id === meId ? <em className="ml-1 text-xs not-italic text-brand">你</em> : null}</span>
+              <b className={signed && r.value !== null && r.value < 0 ? "text-muted" : ""}>{r.value === null ? "－" : fmt(r.value)}</b>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-[11px] text-muted">{note}。資料不足的人不排名。</p>
+    </>
   );
 }
