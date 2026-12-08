@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { api } from "@/lib/client";
+import { api, useRemote } from "@/lib/client";
+import { isUnseen, useSeenAlerts, type AlertRow } from "@/lib/coach-alerts";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TapFeedback } from "@/components/tap-feedback";
 import { SyncManager } from "@/components/sync-manager";
+import { PullToRefresh } from "@/components/pull-to-refresh";
 import { VideoQueueList } from "@/components/offline-support";
 import { confirmLogout } from "@/lib/sync";
 
@@ -26,6 +28,10 @@ const NAV = {
 export function Shell({ role, children }: { role: "student" | "coach"; children: ReactNode }) {
   const path = usePathname();
   const items = NAV[role];
+  // 教練：總覽分頁上的紅點＝有幾位學員出現新的狀況（疼痛、RPE 偏高、太久沒練…）
+  const { data: ov } = useRemote(() => (role === "coach" ? api<{ students: AlertRow[] }>("/api/coach/overview") : Promise.resolve(null)), `badge-${role}`);
+  const seen = useSeenAlerts();
+  const unseen = path === "/coach/overview" ? 0 : (ov?.students ?? []).filter((s) => isUnseen(s, seen)).length;
   async function logout() {
     if (!confirmLogout()) return;
     await api("/api/auth/logout", { method: "POST", body: {} });
@@ -43,14 +49,18 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
       <main className="px-4"><VideoQueueList /><div key={path} className="page-enter">{children}</div></main>
       <TapFeedback />
       <SyncManager />
+      <PullToRefresh />
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-2xl">
           {items.map((i) => {
             const active = i.href === path || (i.href !== `/${role}` && path.startsWith(i.href));
             return (
               <li key={i.href} className="flex-1">
-                <Link href={i.href} className={`flex min-h-12 items-center justify-center text-sm font-medium ${active ? "text-brand" : "text-muted"}`}>
+                <Link href={i.href} className={`relative flex min-h-12 items-center justify-center text-sm font-medium ${active ? "text-brand" : "text-muted"}`}>
                   {i.label}
+                  {i.href === "/coach/overview" && unseen > 0 && (
+                    <span aria-label={`${unseen} 位學員有新狀況`} className="ml-1 min-w-5 rounded-full bg-brand px-1.5 text-center text-[11px] font-bold leading-5 text-white">{unseen}</span>
+                  )}
                 </Link>
               </li>
             );

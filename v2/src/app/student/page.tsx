@@ -20,6 +20,7 @@ import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSe
 import { backoffKg } from "@/lib/progression";
 import { haptic } from "@/lib/haptics";
 import { sendOrQueue } from "@/lib/outbox";
+import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
@@ -239,11 +240,28 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
   const [now, setNow] = useState(0);
   const fired = useRef<number | null>(null);
   const end = rest?.end ?? null;
+  // 螢幕關著也提醒：倒數一開始就請伺服器在結束時推播；人在畫面前看到時間到，就取消推播避免重複
+  const pushOn = useRestPush();
+  const [pushMsg, setPushMsg] = useState("");
+  const seenEnd = useRef<number | null>(null);
+  const pushToken = useRef("");
+  useEffect(() => {
+    if (end === null) return;
+    // 每次排程用不同代號：取消舊的請求晚到，也不會誤取消新的
+    const token = `${end.toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    pushToken.current = token;
+    scheduleRestPush((end - Date.now()) / 1000, token);
+    return () => cancelRestPush(token);
+  }, [end, pushOn]);
   useEffect(() => {
     if (!rest) return;
     const tick = () => {
       const t = Date.now();
       setNow(t);
+      if (end !== null && seenEnd.current !== end && t >= end - 1500 && document.visibilityState === "visible") {
+        seenEnd.current = end;
+        cancelRestPush(pushToken.current);
+      }
       if (end !== null && t >= end && fired.current !== end) {
         fired.current = end;
         try { navigator.vibrate?.([300, 150, 300]); } catch { /* 不支援震動就算了 */ }
@@ -292,6 +310,10 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
             <button key={p} type="button" onClick={() => restart(p)} className="min-h-9 rounded-full border border-line bg-card px-3 text-xs text-muted hover:border-brand hover:text-brand">{mmss(p)}</button>
           ))}
         </div>
+        {pushOn === false && !finished && (
+          <button type="button" className="mt-1 text-xs text-brand underline" onClick={async () => setPushMsg((await enableRestPush()) || "✓ 已開啟，螢幕關掉也會提醒")}>🔔 螢幕關掉也提醒我</button>
+        )}
+        {pushMsg && <p className="mt-1 text-xs text-muted">{pushMsg}</p>}
       </div>
     </div>
   );
@@ -606,6 +628,26 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         <div className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs">
           <p className="font-medium text-muted">上次（{lastTime.label}）做的</p>
           <p className="mt-0.5 leading-relaxed">{lastTime.sets.filter((x) => x.isWorking).map((x) => pastSetLabel(effort, x)).join("　／　") || "只有熱身組"}</p>
+          {(() => {
+            // 一鍵照上次：把上次「同一組次」的重量、次數、強度帶進輸入欄，再按記錄就好
+            const prev = lastTime.sets.filter((x) => x.isWorking);
+            const n = done + optimistic + pending.filter((x) => x.body.isWorking !== false).length;
+            const t = prev[n] ?? prev[prev.length - 1];
+            if (!t || !working) return null;
+            const same = Number(load) === t.loadKg && Number(reps) === t.reps;
+            return (
+              <button type="button" disabled={same}
+                onClick={() => {
+                  setLoad(String(t.loadKg)); setReps(String(t.reps));
+                  if (effort === "rir" && t.rir !== null) setRir(String(t.rir));
+                  else if (effort === "mrs" && t.mrs !== null) setMrs(t.mrs);
+                  else if (effort === "rpe") setRpe(String(t.rpe));
+                }}
+                className="press mt-2 w-full rounded-lg border border-brand/40 bg-card px-3 py-2 text-sm font-semibold text-brand disabled:border-line disabled:text-muted">
+                {same ? `✓ 已帶入上次第 ${Math.min(n + 1, prev.length)} 組` : `照上次第 ${Math.min(n + 1, prev.length)} 組：${pastSetLabel(effort, t)}`}
+              </button>
+            );
+          })()}
         </div>
       )}
 

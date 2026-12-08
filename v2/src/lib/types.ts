@@ -243,7 +243,12 @@ export interface Database {
   inboxDone?: { coachId: string; key: string; at: string }[];
   /** 學員回報的身體不適（疼痛部位與程度） */
   pains?: PainReport[];
+  /** 推播通知：VAPID 金鑰（私鑰加密保存）、各帳號的訂閱、休息倒數的排程代號 */
+  push?: PushState;
 }
+
+export interface PushSub { userId: string; endpoint: string; keys: { p256dh: string; auth: string }; createdAt: string }
+export interface PushState { publicKey: string; privateKeyEnc: string; subs: PushSub[]; rest?: Record<string, string> }
 
 export type PainArea = "neck" | "shoulder" | "elbow" | "wrist" | "upperBack" | "lowerBack" | "hip" | "knee" | "ankle" | "other";
 export type PainSide = "L" | "R" | "both";

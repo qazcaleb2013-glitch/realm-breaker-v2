@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { isUnseen, markAlertsSeen, readSeen } from "@/lib/coach-alerts";
 import { LEADERBOARD_ENABLED } from "@/lib/features";
 import { Card, Skeleton } from "@/components/shell";
 import { CoachInbox } from "@/components/coach-inbox";
@@ -12,6 +14,9 @@ import type { StudentOverview } from "@/lib/overview";
 
 export default function CoachOverview() {
   const { data, error } = useRemote(() => api<{ students: StudentOverview[] }>("/api/coach/overview"), "overview");
+  // 「新」標記用打開這頁當下的紀錄判斷（停留期間一直顯示）；資料一到就記成看過，分頁上的紅點跟著消失
+  const [seen] = useState(readSeen);
+  useEffect(() => { if (data) markAlertsSeen(data.students); }, [data]);
   if (!data) return (error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />);
   const attention = data.students.filter((s) => s.flags.length > 0).length;
   return (
@@ -28,12 +33,20 @@ export default function CoachOverview() {
       {data.students.map((s) => (
         <Card key={s.id} className={s.flags.length ? "border-brand/40" : ""}>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-lg font-bold">{s.name}{s.light && <LightDot color={s.light} />}</h2>
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              {s.name}{s.light && <LightDot color={s.light} />}
+              {isUnseen(s, seen) && <span className="rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">新</span>}
+            </h2>
             <span className="text-xs text-muted">{s.cycle ? `${s.cycle.name} 第 ${s.cycle.weekNo} / ${s.cycle.weeks} 週` : "沒有進行中的週期"}</span>
           </div>
           {s.flags.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5">
               {s.flags.map((f) => <li key={f} className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-medium text-brand">{f}</li>)}
+            </ul>
+          )}
+          {s.news.length > 0 && (
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {s.news.map((f) => <li key={f} className="rounded-full bg-ok/10 px-2.5 py-0.5 text-xs font-medium text-ok">🎉 {f}</li>)}
             </ul>
           )}
           <LiftRpeChips data={s.liftRpe} />

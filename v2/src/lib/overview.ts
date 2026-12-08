@@ -4,6 +4,8 @@ import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { cycleWeekOf } from "@/lib/cycles";
 import { currentDay, dayStatus, sameWeekDays } from "@/lib/program";
 import { readinessLight, type LightColor } from "@/lib/readiness-light";
+import { addDays } from "@/lib/dates";
+import { persistentPains } from "@/lib/pain";
 import type { Database } from "@/lib/types";
 
 export interface StudentOverview {
@@ -28,7 +30,11 @@ export interface StudentOverview {
   light: LightColor | null;
   /** 需要教練注意的原因（空 = 一切正常） */
   flags: string[];
+  /** 好消息（近 3 天的新紀錄），綠色顯示 */
+  news: string[];
 }
+
+const LIFT_NAME: Record<Lift, string> = { squat: "深蹲", bench: "臥推", deadlift: "硬舉" };
 
 const STALL_DAYS = 5;
 const RPE_OVER = 1;
@@ -76,6 +82,19 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
     else if (hasTodo && daysSinceLast === null) flags.push("還沒開始記錄");
     if (openAdjustments > 0) flags.push(`${openAdjustments} 筆調整待回覆`);
     if (rpeOver !== null && rpeOver >= RPE_OVER) flags.push(`RPE 平均比目標高 ${rpeOver}`);
+    else {
+      // 整體沒超標，但單一大項明顯偏高（例如只有硬舉一直練太重）
+      for (const lift of ["squat", "bench", "deadlift"] as const) {
+        const r = liftRpe[lift];
+        if (r && r.over >= RPE_OVER) flags.push(`${LIFT_NAME[lift]} RPE 比目標高 ${r.over}`);
+      }
+    }
+    for (const pain of persistentPains(db, s.id, today)) flags.push(`${pain.label} 持續不適 ${pain.days} 天`);
+
+    const since = addDays(today, -2);
+    const news = (db.prs ?? []).filter((p) => p.studentId === s.id && p.at.slice(0, 10) >= since)
+      .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 2)
+      .map((p) => `新紀錄 ${p.exercise} ${p.kg}kg×${p.reps}`);
 
     return {
       id: s.id, name: s.name, light: readinessLight(db.readiness.filter((r) => r.studentId === s.id), today)?.color ?? null, week, sets: setsPlanned ? { planned: setsPlanned, done: setsDone } : null,
@@ -84,6 +103,7 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
       substituteSets: weekSets.filter((x) => x.substitute).length,
       nextCompetition: comp ? { name: comp.name, date: comp.date, days: daysBetween(today, comp.date) } : null,
       flags,
+      news,
     };
   });
   // 有狀況的排前面，其次比賽近的，最後依姓名

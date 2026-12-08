@@ -5,6 +5,7 @@ import { Card } from "@/components/shell";
 import { ChangePassword } from "@/components/password-panels";
 import { ProfileForm } from "@/components/profile-form";
 import { confirmLogout } from "@/lib/sync";
+import { disableRestPush, enableRestPush, useRestPush } from "@/lib/push-client";
 import { api } from "@/lib/client";
 import { parsePrefs, type Accent, type Size, type Style, type Theme } from "@/lib/ui-prefs";
 import { usePrefs } from "@/lib/use-prefs";
@@ -66,6 +67,7 @@ export default function SettingsPage() {
             <Seg value={p.gym ? "on" : "off"} options={[["off", "關"], ["on", "開"]]} onChange={(v) => update({ gym: v === "on" })} />
             <p className="mt-1 text-xs text-muted">字更大、對比更高、按鈕更大，流汗或戴手套也好按。頂部左上角的「大字」也能快速切換。</p>
           </div>
+          <RestPushSetting />
           <div>
             <p className="mb-1 text-sm">按鈕震動回饋</p>
             <Seg value={p.haptics ? "on" : "off"} options={[["off", "關"], ["on", "開"]]} onChange={(v) => update({ haptics: v === "on" })} />
@@ -84,6 +86,20 @@ export default function SettingsPage() {
       </section>
 
       <button onClick={logout} className="w-full rounded-xl border border-line bg-card py-3 text-brand">登出</button>
+    </div>
+  );
+}
+
+/** 休息結束通知：開了之後，輔助項倒數結束時螢幕關著也會跳通知。 */
+function RestPushSetting() {
+  const on = useRestPush();
+  const [msg, setMsg] = useState("");
+  return (
+    <div>
+      <p className="mb-1 text-sm">休息結束通知</p>
+      <Seg value={on ? "on" : "off"} options={[["off", "關"], ["on", "開"]]}
+        onChange={async (v) => { setMsg(""); if (v === "on") setMsg((await enableRestPush()) || "✓ 已開啟"); else await disableRestPush(); }} />
+      <p className="mt-1 text-xs text-muted">{msg || (on === null ? "iPhone 要先把 App 加到主畫面，從圖示打開後才能開啟。" : "輔助項休息倒數結束時，螢幕關著也會跳通知。")}</p>
     </div>
   );
 }

@@ -137,3 +137,5 @@ main button:not(:disabled):active, nav a:active, .press:active { transform: scal
   .page-enter > *, .fade-up, .pop-in { animation: none; }
   main button:not(:disabled):active, nav a:active, .press:active { transform: none; }
 }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+.ptr-spin { animation: ptr-spin .8s linear infinite; }

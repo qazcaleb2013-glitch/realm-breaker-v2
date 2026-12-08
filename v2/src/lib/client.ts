@@ -89,6 +89,10 @@ function persist(ck: string, data: unknown) {
 
 const noopSubscribe = () => () => undefined;
 
+/** 發出這個事件，畫面上所有 useRemote 讀的資料都會重新抓。 */
+export const REFRESH_EVENT = "sl2-refresh";
+export function refreshAll() { window.dispatchEvent(new Event(REFRESH_EVENT)); }
+
 export function useRemote<T>(fetcher: () => Promise<T>, key: string) {
   const ck = `${fetcher.toString()}|${key}`;
   const [state, setState] = useState<{ key: string; data: T | null; error: string }>({ key: "", data: null, error: "" });
@@ -97,6 +101,12 @@ export function useRemote<T>(fetcher: () => Promise<T>, key: string) {
   const isClient = useSyncExternalStore(noopSubscribe, () => true, () => false);
   const ref = useRef(fetcher);
   useEffect(() => { ref.current = fetcher; });
+  // 下拉重新整理、或背景補送完資料：所有正在顯示的資料都重抓一次
+  useEffect(() => {
+    const again = () => setVersion((v) => v + 1);
+    window.addEventListener(REFRESH_EVENT, again);
+    return () => window.removeEventListener(REFRESH_EVENT, again);
+  }, []);
   useEffect(() => {
     let alive = true;
     ref.current().then(

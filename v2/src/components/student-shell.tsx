@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { OfflineBanner, WarmOffline } from "@/components/offline-support";
 import { SyncManager } from "@/components/sync-manager";
+import { PullToRefresh } from "@/components/pull-to-refresh";
+import { Onboarding } from "@/components/onboarding";
 import { GymToggle, ThemeToggle } from "@/components/theme-toggle";
 import { TapFeedback } from "@/components/tap-feedback";
 
@@ -57,6 +59,8 @@ export function StudentShell({ children }: { children: ReactNode }) {
       <WarmOffline />
       <TapFeedback />
       <SyncManager />
+      <PullToRefresh />
+      {path === "/student" && <Onboarding />}
       <nav aria-label="主選單" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-2xl">
           {NAV.map((i) => {
