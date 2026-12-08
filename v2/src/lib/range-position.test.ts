@@ -14,7 +14,7 @@ describe("rangePosition", () => {
   });
   it("區間外也能標示：低於、超出（位置夾在 0 / 100）", () => {
     expect(rangePosition(95, 100, 110)).toMatchObject({ pct: 0, zone: "below", label: "低於區間" });
-    expect(rangePosition(115, 100, 110)).toMatchObject({ pct: 100, zone: "above", label: "超出區間" });
+    expect(rangePosition(115, 100, 110)).toMatchObject({ pct: 100, zone: "above", label: "超過進度" });
   });
   it("沒有區間（寬度 0 或沒設）就沒有位置", () => {
     expect(rangePosition(100, 100, 100)).toBeNull();

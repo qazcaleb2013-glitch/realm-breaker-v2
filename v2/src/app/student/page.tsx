@@ -63,7 +63,7 @@ export default function StudentToday() {
     return () => { window.removeEventListener("online", run); clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const [restEnd, setRestEnd] = useState<number | null>(null);
+  const [rest, setRest] = useState<Rest | null>(null);
 
   // 正在做的動作 = 第一個還沒做滿正式組數的；做完一個動作後自動捲到下一個
   const currentRxId = (data?.prescriptions ?? []).find((rx) => (data?.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length < rx.sets)?.id ?? null;
@@ -106,7 +106,7 @@ export default function StudentToday() {
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
               lastTime={data.lastTime?.[rx.id] ?? null}
               substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
-              onLogged={() => setRestEnd(restEndIn(readRestSecs()))}
+              onLogged={(isMain) => setRest(startRest(isMain))}
               reload={reload} />
             </CollapsibleExercise>
             );
@@ -116,33 +116,46 @@ export default function StudentToday() {
           <DayStatusButtons key={`st-${day.id}`} dayId={day.id} status={data.status?.status ?? "todo"} onDone={(next) => { if (next) setDayId(null); void reload(); }} />
         </>
       )}
-      <RestTimer end={restEnd} onChange={setRestEnd} />
+      <RestTimer rest={rest} onChange={setRest} />
     </div>
   );
 }
 
-const REST_KEY = "sl2_rest_secs";
-const REST_PRESETS = [60, 90, 120, 180, 300];
-/** 上次選的休息秒數（沒有就 2 分鐘）。 */
+const REST_KEY = "sl2_rest_secs_acc";
+/** 輔助項的休息倒數（秒）。輔助項壓力小，休息拉長就失去意義，所以最長只給 150 秒。 */
+const REST_PRESETS = [45, 60, 90, 120, 150];
+/** 上次選的輔助項休息秒數（沒有就 90 秒）。 */
 function readRestSecs(): number {
   try {
     const n = Number(window.localStorage.getItem(REST_KEY));
-    return REST_PRESETS.includes(n) ? n : 120;
-  } catch { return 120; }
+    return REST_PRESETS.includes(n) ? n : 90;
+  } catch { return 90; }
 }
-const restEndIn = (secs: number) => Date.now() + secs * 1000;
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 
-/** 記完一組後自動開始的休息倒數。浮在底部導覽列上面；時間到會震動。 */
-function RestTimer({ end, onChange }: { end: number | null; onChange: (end: number | null) => void }) {
+/** 休息狀態：主項只往上計時（記錄用，不限時）；輔助項倒數，時間到會震動、超過會變橘。 */
+interface Rest { start: number; main: boolean; end: number | null }
+const startRest = (isMain: boolean): Rest => {
+  const now = Date.now();
+  return { start: now, main: isMain, end: isMain ? null : now + readRestSecs() * 1000 };
+};
+
+const restartRest = (r: Rest, secs: number): Rest => {
+  const t = Date.now();
+  return { ...r, start: t, end: t + secs * 1000 };
+};
+
+/** 記完一組後自動開始。浮在底部導覽列上面。休息長度由組與組的時間自動記下來，教練看得到。 */
+function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest | null) => void }) {
   const [now, setNow] = useState(0);
   const fired = useRef<number | null>(null);
+  const end = rest?.end ?? null;
   useEffect(() => {
-    if (end === null) return;
+    if (!rest) return;
     const tick = () => {
       const t = Date.now();
       setNow(t);
-      if (t >= end && fired.current !== end) {
+      if (end !== null && t >= end && fired.current !== end) {
         fired.current = end;
         try { navigator.vibrate?.([300, 150, 300]); } catch { /* 不支援震動就算了 */ }
       }
@@ -150,27 +163,44 @@ function RestTimer({ end, onChange }: { end: number | null; onChange: (end: numb
     tick();
     const id = setInterval(tick, 250);
     return () => clearInterval(id);
-  }, [end]);
-  if (end === null) return null;
-  const left = Math.max(0, Math.ceil((end - now) / 1000));
-  const finished = now >= end;
+  }, [rest, end]);
+  if (!rest) return null;
   const restart = (secs: number) => {
     try { window.localStorage.setItem(REST_KEY, String(secs)); } catch { /* 略過 */ }
-    onChange(restEndIn(secs));
+    onChange(restartRest(rest, secs));
   };
+
+  if (rest.main) {
+    const used = Math.max(0, Math.floor((now - rest.start) / 1000));
+    return (
+      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-2 shadow-lg">
+          <span className="text-sm"><span className="font-bold tabular-nums">休息 {mmss(used)}</span><span className="ml-2 text-xs text-muted">主項只記錄，不限時</span></span>
+          <button type="button" onClick={() => onChange(null)} className="min-h-9 px-2 text-sm text-muted hover:text-brand">關閉</button>
+        </div>
+      </div>
+    );
+  }
+
+  const e = end as number;
+  const left = Math.max(0, Math.ceil((e - now) / 1000));
+  const over = Math.max(0, Math.floor((now - e) / 1000));
+  const finished = now >= e;
   return (
     <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
-      <div className={`rounded-xl border px-3 py-2 shadow-lg ${finished ? "border-ok bg-green-50" : "border-line bg-card"}`}>
+      <div className={`rounded-xl border px-3 py-2 shadow-lg ${finished ? "border-warn bg-amber-50" : "border-line bg-card"}`}>
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-lg font-bold tabular-nums ${finished ? "text-ok" : "text-brand"}`}>{finished ? "休息結束，開始下一組" : `休息 ${mmss(left)}`}</span>
-          <span className="flex gap-3 text-sm">
-            {!finished && <button type="button" onClick={() => onChange(end + 30000)} className="text-muted hover:text-brand">＋30 秒</button>}
-            <button type="button" onClick={() => onChange(null)} className="text-muted hover:text-brand">關閉</button>
+          <span className={`text-lg font-bold tabular-nums ${finished ? "text-warn" : "text-brand"}`}>
+            {finished ? `休息結束，開始下一組${over >= 10 ? `（已超過 ${mmss(over)}）` : ""}` : `輔助項休息 ${mmss(left)}`}
+          </span>
+          <span className="flex gap-1 text-sm">
+            {!finished && <button type="button" onClick={() => onChange({ ...rest, end: e + 30000 })} className="min-h-9 px-2 text-muted hover:text-brand">＋30 秒</button>}
+            <button type="button" onClick={() => onChange(null)} className="min-h-9 px-2 text-muted hover:text-brand">關閉</button>
           </span>
         </div>
         <div className="mt-1 flex flex-wrap gap-1.5">
           {REST_PRESETS.map((p) => (
-            <button key={p} type="button" onClick={() => restart(p)} className="rounded-full border border-line bg-white px-2.5 py-0.5 text-xs text-muted hover:border-brand hover:text-brand">{mmss(p)}</button>
+            <button key={p} type="button" onClick={() => restart(p)} className="min-h-9 rounded-full border border-line bg-card px-3 text-xs text-muted hover:border-brand hover:text-brand">{mmss(p)}</button>
           ))}
         </div>
       </div>
@@ -604,7 +634,7 @@ const ZONE_STYLE: Record<Zone, string> = {
   low: "bg-green-50 text-ok",
   mid: "bg-amber-50 text-warn",
   high: "bg-brand-soft text-brand",
-  above: "bg-brand text-white",
+  above: "bg-green-50 font-bold text-ok",
 };
 
 /** 已記錄那一組的落點標籤。沒有區間時不顯示。 */
@@ -642,7 +672,7 @@ function buzz(pattern: number | number[]) {
   try { navigator.vibrate?.(pattern); } catch { /* 不支援就略過 */ }
 }
 
-const RPE_OPTIONS = ["6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
+const RPE_OPTIONS = ["4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
 const RIR_OPTIONS = ["0", "1", "2", "3", "4", "5"];
 
 /** 大按鈕步進輸入：中間可以直接打字，下面 −／＋ 一次加減 step。 */

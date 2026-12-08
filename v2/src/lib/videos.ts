@@ -1,3 +1,4 @@
+import { liftOf } from "@/lib/analytics";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { findDef, libraryFor } from "@/lib/exercise-library";
@@ -5,7 +6,8 @@ import type { Database, Prescription, Video } from "@/lib/types";
 
 /** 學員只需要錄深蹲／臥推／硬舉類主項的影片；輔助項不收（學員傳到教練的社群）。 */
 export function videoAllowedFor(db: Database, studentId: string, rx: Pick<Prescription, "isMain" | "exercise">): boolean {
-  return rx.isMain && !!findDef(libraryFor(db, studentId), rx.exercise);
+  // 動作庫有的，或名稱看得出是蹲／臥推／硬舉（例如「背蹲」）都算
+  return rx.isMain && (!!findDef(libraryFor(db, studentId), rx.exercise) || liftOf(rx.exercise) !== null);
 }
 
 export const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
