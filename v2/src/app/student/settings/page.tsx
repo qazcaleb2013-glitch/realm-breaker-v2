@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Card } from "@/components/shell";
 import { ChangePassword } from "@/components/password-panels";
 import { ProfileForm } from "@/components/profile-form";
+import { confirmLogout } from "@/lib/sync";
 import { api } from "@/lib/client";
 import { parsePrefs, type Accent, type Size, type Style, type Theme } from "@/lib/ui-prefs";
 import { usePrefs } from "@/lib/use-prefs";
@@ -30,6 +31,7 @@ export default function SettingsPage() {
   useEffect(() => { api<{ name: string; email: string }>("/api/me").then(setMe).catch(() => undefined); }, []);
 
   async function logout() {
+    if (!confirmLogout()) return;
     await api("/api/auth/logout", { method: "POST", body: {} });
     window.location.href = "/";
   }

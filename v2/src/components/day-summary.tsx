@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Btn } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
+import { sendOrQueue } from "@/lib/outbox";
 import type { DaySummary } from "@/lib/day-summary";
 
 const FEELINGS = ["😫", "😐", "🙂", "💪", "🔥"];
@@ -13,9 +14,9 @@ export function DaySummaryOverlay({ dayId, onClose }: { dayId: string; onClose: 
   const [feeling, setFeeling] = useState<number | null>(null);
   const [srpe, setSrpe] = useState<number | null>(null);
   const [mins, setMins] = useState<string | null>(null);
-  const saveLoad = (body: Record<string, number>) => void api("/api/student/day-summary", { method: "PUT", body: { dayId, ...body } }).catch(() => undefined);
+  const saveLoad = (body: Record<string, number>) => void sendOrQueue({ key: `day-summary:${dayId}:${Object.keys(body).sort().join("+")}`, method: "PUT", url: "/api/student/day-summary", body: { dayId, ...body } }).catch(() => undefined);
   const s = data?.summary;
-  const pick = (f: number) => { setFeeling(f); void api("/api/student/day-summary", { method: "PUT", body: { dayId, feeling: f } }).catch(() => undefined); };
+  const pick = (f: number) => { setFeeling(f); void sendOrQueue({ key: `day-summary:${dayId}:feeling`, method: "PUT", url: "/api/student/day-summary", body: { dayId, feeling: f } }).catch(() => undefined); };
   const diff = s && s.prevVolumeKg ? Math.round(((s.volumeKg - s.prevVolumeKg) / s.prevVolumeKg) * 100) : null;
   const chosen = feeling ?? s?.feeling ?? null;
   return (

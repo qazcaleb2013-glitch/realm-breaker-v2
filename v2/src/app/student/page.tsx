@@ -19,6 +19,7 @@ import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
 import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
 import { backoffKg } from "@/lib/progression";
 import { haptic } from "@/lib/haptics";
+import { sendOrQueue } from "@/lib/outbox";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
@@ -61,8 +62,10 @@ export default function StudentToday() {
     const run = () => { void flushPendingSets().then((n) => { if (n > 0) reload(); }); };
     run();
     window.addEventListener("online", run);
+    const synced = () => reload(); // 在別的分頁或背景補送完資料後，這頁也更新
+    window.addEventListener("sl2-synced", synced);
     const t = setInterval(run, 20000);
-    return () => { window.removeEventListener("online", run); clearInterval(t); };
+    return () => { window.removeEventListener("online", run); window.removeEventListener("sl2-synced", synced); clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [rest, setRest] = useState<Rest | null>(null);
@@ -172,16 +175,23 @@ function AllDoneBar({ dayId, onHide, onDone }: { dayId: string; onHide: () => vo
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [summary, setSummary] = useState(false);
+  const [queued, setQueued] = useState(false);
   async function complete() {
     setBusy(true); setError("");
     try {
-      await api("/api/student/day-status", { body: { dayId, action: "complete" } });
+      const r = await sendOrQueue({ key: `day-status:${dayId}`, method: "POST", url: "/api/student/day-status", body: { dayId, action: "complete" } });
       haptic("success");
-      setSummary(true);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，連上後再按一次。已記錄的組不會遺失。"); }
+      if (r.queued) { setQueued(true); setTimeout(onHide, 4000); } // 沒網路：不跳總結（要連線才算得出來），連上後自動完成這天
+      else setSummary(true);
+    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗，請再按一次。"); }
     setBusy(false);
   }
   if (summary) return <DaySummaryOverlay dayId={dayId} onClose={() => { setSummary(false); onDone(); }} />;
+  if (queued) return (
+    <div className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-line bg-card p-3 text-sm shadow-xl" role="status">
+      ✓ 已記下。目前沒有網路，連上後會自動完成這一天，今天的總結到時再看。
+    </div>
+  );
   return (
     <div className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-ok/40 bg-card p-3 shadow-xl" role="status">
       <div className="flex items-center gap-3">
@@ -341,14 +351,16 @@ function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: Da
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [summary, setSummary] = useState(false);
+  const [note, setNote] = useState("");
   async function act(action: "complete" | "skip" | "reopen") {
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setNote("");
     try {
-      await api("/api/student/day-status", { body: { dayId, action } });
+      const r = await sendOrQueue({ key: `day-status:${dayId}`, method: "POST", url: "/api/student/day-status", body: { dayId, action } });
+      if (r.queued) setNote("✓ 已記下。目前沒有網路，連上後會自動完成這個動作。");
       // 完成這天：先跳出當天總結，關掉才換到下一天
-      if (action === "complete") setSummary(true); else onDone(action !== "reopen");
+      else if (action === "complete") setSummary(true); else onDone(action !== "reopen");
     }
-    catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，這個動作需要連線。已記錄的組不會遺失，連上網路後再按一次。"); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗，請再按一次。"); }
     setBusy(false);
   }
   return (
@@ -369,6 +381,7 @@ function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: Da
           <Btn variant="ghost" onClick={() => act("reopen")} disabled={busy}>取消標記</Btn>
         </div>
       )}
+      {note && <p className="mt-2 text-sm text-ok" role="status">{note}</p>}
       <ErrorList message={error} />
     </Card>
   );
@@ -408,8 +421,8 @@ function SetEditRow({ s, effort, onCancel, onSaved }: { s: SetLog; effort: "rpe"
     setBusy(true); setError("");
     const base = { id: s.id, loadKg: Number(load), reps: Number(reps) };
     const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
-    try { await api("/api/student/sets", { method: "PATCH", body }); await onSaved(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    try { await api("/api/student/sets", { method: "PATCH", body, timeoutMs: 15000 }); await onSaved(); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，修改已記錄的組需要連線。"); }
     setBusy(false);
   }
   return (
@@ -482,7 +495,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       await api("/api/student/substitute", { method: "PUT", body: { prescriptionId: rx.id, exercise: name } });
       setSubEditing(false);
       await reload();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，換替代動作需要連線。"); }
     setBusy(false);
   };
   const clearSubstitute = async () => {
@@ -491,7 +504,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       await api(`/api/student/substitute?prescriptionId=${rx.id}`, { method: "DELETE" });
       setSubEditing(false);
       await reload();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "取消失敗"); }
+    } catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，取消替代動作需要連線。"); }
     setBusy(false);
   };
 
@@ -535,7 +548,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
     if (counts) { setOptimistic((n) => n + 1); onLogged(rx.isMain); }
     haptic("success");
     try {
-      const r = await api<{ pr?: PrEvent | null }>("/api/student/sets", { body });
+      const r = await api<{ pr?: PrEvent | null }>("/api/student/sets", { body, timeoutMs: 15000 });
       if (r.pr) { haptic("strong"); setPr(r.pr); }
       await reload();
     } catch (e) {
@@ -671,7 +684,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       <div className="mt-3 border-t border-line pt-3">
         {videos.last && <VideoToggle id={videos.last.id} topSet={videos.last.topSet} label={`▶ 上一次訓練影片（${videos.last.label}）`} />}
         {videos.here.map((v, i) => <VideoToggle key={v.id} id={v.id} topSet={v.topSet} label={`▶ 這堂的影片 ${i + 1}${v.note ? `：${v.note}` : ""}`} />)}
-        {videos.canUpload && <VideoUploader prescriptionId={rx.id} onDone={reload} defaultTop={isTop} label="上傳這個動作的影片" />}
+        {videos.canUpload && <VideoUploader prescriptionId={rx.id} exerciseLabel={subName || rx.exercise} onDone={reload} defaultTop={isTop} label="上傳這個動作的影片" />}
       </div>
     </Card>
   );
@@ -698,8 +711,8 @@ function DayNote({ dayId, initial }: { dayId: string; initial: string }) {
   async function save() {
     setMsg("");
     try {
-      await api("/api/student/day-note", { method: "PUT", body: { dayId, text } });
-      setSaved(text); setMsg("已儲存");
+      const r = await sendOrQueue({ key: `day-note:${dayId}`, method: "PUT", url: "/api/student/day-note", body: { dayId, text } });
+      setSaved(text); setMsg(r.queued ? "已存在手機，連上網路後自動上傳" : "已儲存");
     } catch (e) { setMsg(e instanceof ApiError ? e.message : "儲存失敗"); }
   }
   return (

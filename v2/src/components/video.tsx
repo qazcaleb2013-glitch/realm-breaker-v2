@@ -4,32 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { VbtAnalyzer } from "@/components/vbt-analyzer";
 import { Btn, ErrorList, inputCls } from "@/components/shell";
 import { api, ApiError } from "@/lib/client";
+import { queueVideo } from "@/lib/video-queue";
+import { guessMime, uploadVideoFile } from "@/lib/video-upload";
+import { syncAll } from "@/lib/sync";
 import { VBT_ENABLED } from "@/lib/features";
 import { compressSupported, compressVideo, SKIP_UNDER_BYTES } from "@/lib/video-compress";
-
-function guessMime(file: File): string {
-  if (file.type) return file.type;
-  return /\.mov$/i.test(file.name) ? "video/quicktime" : "video/mp4";
-}
-
-/** 用 XHR 上傳，才能顯示進度。回傳伺服器的回應文字。 */
-function putWithProgress(url: string, file: File, mime: string, onProgress: (pct: number) => void): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("content-type", mime);
-    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve(xhr.responseText) : reject(new Error(`上傳失敗（${xhr.status}）`)));
-    xhr.onerror = () => reject(new Error("上傳中斷，請檢查網路後再試一次"));
-    xhr.send(file);
-  });
-}
 
 /**
  * 上傳影片。學員端帶 prescriptionId；教練端帶 studentId（可另外填動作名稱）。
  * 手機會直接開相機或相簿。
  */
-export function VideoUploader(props: { studentId?: string; prescriptionId?: string; askExercise?: boolean; onDone: () => void; label?: string; defaultTop?: boolean }) {
+export function VideoUploader(props: { exerciseLabel?: string; studentId?: string; prescriptionId?: string; askExercise?: boolean; onDone: () => void; label?: string; defaultTop?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const [exercise, setExercise] = useState("");
   const [note, setNote] = useState("");
@@ -54,12 +39,21 @@ export function VideoUploader(props: { studentId?: string; prescriptionId?: stri
         } else setInfo("這支影片沒辦法壓縮，直接傳原檔");
       }
       const mime = guessMime(file);
-      const start = await api<{ id: string; uploadUrl: string; mode: "drive" | "file" }>("/api/videos/start", {
-        body: { studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, note, mime, size: file.size, topSet: top },
-      });
-      const text = await putWithProgress(start.uploadUrl, file, mime, setPct);
-      const driveFileId = start.mode === "drive" ? (JSON.parse(text) as { id?: string }).id ?? "" : "";
-      await api("/api/videos/finish", { body: { id: start.id, driveFileId } });
+      const meta = { studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, note, topSet: top };
+      // 沒網路就直接存手機；有網路但上傳中斷（訊號差），也改存手機，之後自動補傳
+      let stored = typeof navigator !== "undefined" && navigator.onLine === false;
+      if (!stored) {
+        try { await uploadVideoFile(file, mime, meta, setPct); }
+        catch (e) { if (e instanceof ApiError) throw e; stored = true; }
+      }
+      if (stored) {
+        await queueVideo(file, meta, props.exerciseLabel);
+        setPct(null); setNote(""); setExercise("");
+        setInfo(`目前沒有穩定的網路：影片（${Math.max(1, Math.round(file.size / 1048576))}MB）已存在手機，連上網路後會自動上傳。請先別關掉 App，也不要登出。`);
+        if (input.current) input.current.value = "";
+        void syncAll();
+        return;
+      }
       setPct(null); setNote(""); setExercise("");
       props.onDone();
     } catch (e) {

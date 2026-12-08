@@ -6,6 +6,9 @@ import type { ReactNode } from "react";
 import { api } from "@/lib/client";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { TapFeedback } from "@/components/tap-feedback";
+import { SyncManager } from "@/components/sync-manager";
+import { VideoQueueList } from "@/components/offline-support";
+import { confirmLogout } from "@/lib/sync";
 
 const NAV = {
   student: [
@@ -24,6 +27,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
   const path = usePathname();
   const items = NAV[role];
   async function logout() {
+    if (!confirmLogout()) return;
     await api("/api/auth/logout", { method: "POST", body: {} });
     window.location.href = "/";
   }
@@ -36,8 +40,9 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
           <button onClick={logout} className="text-sm text-muted underline-offset-2 hover:underline">登出</button>
         </span>
       </header>
-      <main className="px-4"><div key={path} className="page-enter">{children}</div></main>
+      <main className="px-4"><VideoQueueList /><div key={path} className="page-enter">{children}</div></main>
       <TapFeedback />
+      <SyncManager />
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <ul className="mx-auto flex max-w-2xl">
           {items.map((i) => {

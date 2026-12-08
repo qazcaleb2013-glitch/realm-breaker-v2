@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
+import { sendOrQueue } from "@/lib/outbox";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { addDays, todayTaipei } from "@/lib/dates";
 import { ReadinessLightCard } from "@/components/readiness-light";
@@ -51,9 +52,9 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
     const body: Record<string, string> = {};
     for (const k of [...Object.keys(READINESS_FIELDS), ...Object.keys(SUBJECTIVE_FIELDS)]) body[k] = val(k);
     try {
-      await api("/api/student/readiness", { body: { ...body, date } });
-      setForm({}); setMsg("已儲存"); reload(); onSaved?.();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，連上網路後再按一次儲存"); }
+      const r = await sendOrQueue({ key: `readiness:${date}`, method: "POST", url: "/api/student/readiness", body: { ...body, date } });
+      setForm({}); setMsg(r.queued ? "已存在手機，連上網路後自動上傳" : "已儲存"); reload(); onSaved?.();
+    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗，請再按一次"); }
   }
   function pick(d: string) { setDate(d); setForm({}); setMsg(""); setError(""); }
   const dayLabel = (d: string) => (d === today ? "今天" : d === addDays(today, -1) ? "昨天" : d.slice(5).replace("-", "/"));

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Btn, Card, ErrorList, inputCls, Skeleton } from "@/components/shell";
+import { sendOrQueue } from "@/lib/outbox";
+import { todayTaipei } from "@/lib/dates";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { areaLabel, PAIN_AREAS, PERSIST_DAYS, SIDE_LABEL, type PersistentPain } from "@/lib/pain";
 import type { PainArea, PainReport, PainSide } from "@/lib/types";
@@ -32,11 +34,12 @@ export function PainReportCard() {
   async function submit() {
     setBusy(true); setErr(""); setMsg("");
     try {
-      await api("/api/pain", { body: { area, side, level, note } });
-      setMsg("已送出，教練看得到。");
+      const date = todayTaipei(); // 帶上日期：晚一點補送時，仍算在今天
+      const r = await sendOrQueue({ key: `pain:${date}:${area}:${side ?? ""}`, method: "POST", url: "/api/pain", body: { area, side, level, note, date } });
+      setMsg(r.queued ? "已存在手機，連上網路後自動送出給教練。" : "已送出，教練看得到。");
       setArea(null); setSide(null); setLevel(null); setNote(""); setOpen(false);
       reload();
-    } catch (e) { setErr(e instanceof ApiError ? e.message : "送出失敗"); }
+    } catch (e) { setErr(e instanceof ApiError ? e.message : "送出失敗，請再試一次"); }
     setBusy(false);
   }
   async function remove(id: string) {

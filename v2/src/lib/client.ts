@@ -11,7 +11,7 @@ const NO_CACHE = /^\/api\/auth\//;
 const SLOW_MS = 6000;
 
 /** 呼叫 API。401 一律導回登入頁。GET 成功會存在手機；沒網路或太慢時改用上次的內容。 */
-export async function api<T>(url: string, init?: { method?: string; body?: unknown }): Promise<T> {
+export async function api<T>(url: string, init?: { method?: string; body?: unknown; timeoutMs?: number }): Promise<T> {
   const method = init?.method ?? (init?.body ? "POST" : "GET");
   const isGet = method === "GET" && !NO_CACHE.test(url);
   const cached = isGet ? loadCached(url) : null;
@@ -19,8 +19,10 @@ export async function api<T>(url: string, init?: { method?: string; body?: unkno
     markServedFromCache(cached.t);
     return cached.d as T;
   }
-  const ctl = cached ? new AbortController() : null;
-  const timer = ctl ? setTimeout(() => ctl.abort(), SLOW_MS) : null;
+  // 有舊資料可用時 6 秒沒回應就改用舊資料；寫入類請求可自己指定逾時（訊號很差時不要一直轉圈）
+  const limit = init?.timeoutMs ?? (cached ? SLOW_MS : 0);
+  const ctl = limit ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), limit) : null;
   let res: Response;
   try {
     res = await fetch(url, {
