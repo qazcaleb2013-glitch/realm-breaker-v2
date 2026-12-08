@@ -89,8 +89,15 @@ interface SavedRep { mcv: number; peak: number; romM: number; startT?: number; e
 interface SavedVbt { reps: SavedRep[]; lossPct: number | null; best: number | null }
 
 /** 影片播放。下面一顆「每一下槓速」按鈕，直接列出每一下的速度，播放時畫面上會即時顯示。學員與教練都看得到。 */
-export function VideoPlayer({ id, topSet }: { id: string; topSet?: boolean }) {
-  const wanted = topSet !== false; // 不是 Top set 的影片不強調槓速，要測再按小字
+export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: boolean; onChanged?: () => void }) {
+  const [top, setTop] = useState(topSet !== false);
+  const wanted = top; // 不是 Top set 的影片不強調槓速，要測再按小字
+  async function toggleTop() {
+    const next = !top;
+    if (!next && !confirm("取消 Top set 後，這支影片 2 個月後會自動刪除。確定嗎？")) return;
+    try { await api(`/api/videos/${id}`, { method: "PATCH", body: { topSet: next } }); setTop(next); onChanged?.(); }
+    catch { alert("更新失敗，請再試一次"); }
+  }
   const [vbt, setVbt] = useState(false);
   const [saved, setSaved] = useState<SavedVbt | null | undefined>(undefined);
   const [showReps, setShowReps] = useState(false);
@@ -128,6 +135,9 @@ export function VideoPlayer({ id, topSet }: { id: string; topSet?: boolean }) {
           {vbt ? "收起測槓速" : saved && reps.length ? "重新測槓速" : wanted ? "📈 用這支影片測槓速" : "也想測槓速（非 Top set，選用）"}
         </button>
       </div>
+      <button type="button" onClick={toggleTop} className="mt-1 text-[11px] text-muted underline">
+        {top ? "Top set・長期保存（點一下取消）" : "非 Top set・2 個月後自動刪除（點一下改成 Top set）"}
+      </button>
       {wanted && (saved === null || (saved && reps.length === 0)) ? <p className="mt-1 text-[11px] text-muted">這支影片還沒測過槓速。按「測槓速」分析一次，之後每一下的速度就會直接顯示。</p> : null}
       {showReps && reps.length > 0 && (
         <div className="mt-2 rounded-lg bg-bg p-2 text-sm">
@@ -157,12 +167,12 @@ export function VideoPlayer({ id, topSet }: { id: string; topSet?: boolean }) {
 }
 
 /** 點了才載入的影片（避免一頁同時載很多支）。 */
-export function VideoToggle({ id, label, topSet }: { id: string; label: string; topSet?: boolean }) {
+export function VideoToggle({ id, label, topSet, onChanged }: { id: string; label: string; topSet?: boolean; onChanged?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
     <div>
       <button className="text-sm text-brand underline-offset-2 hover:underline" onClick={() => setOpen(!open)}>{open ? "收起影片" : label}</button>
-      {open && <VideoPlayer id={id} topSet={topSet} />}
+      {open && <VideoPlayer id={id} topSet={topSet} onChanged={onChanged} />}
     </div>
   );
 }

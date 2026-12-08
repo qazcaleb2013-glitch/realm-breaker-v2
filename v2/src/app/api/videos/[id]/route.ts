@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { currentUser, readToken, SESSION_COOKIE } from "@/lib/auth";
 import { mutateDb, readDb, storageMode } from "@/lib/db";
 import { deleteFile, streamFile } from "@/lib/google-drive";
-import { fail } from "@/lib/http";
+import { fail, jsonBody } from "@/lib/http";
 import { canAccessStudent, downloadName, rangeResponse, readLocal } from "@/lib/videos";
 import type { Video } from "@/lib/types";
 import { contentDisposition } from "@/lib/google-drive";
@@ -66,4 +66,24 @@ export async function DELETE(_req: Request, ctx: RouteContext<"/api/videos/[id]"
   for (const k of accessCache.keys()) if (k.endsWith(`|${id}`)) accessCache.delete(k);
   if (removed.driveFileId && storageMode() === "drive") await deleteFile(removed.driveFileId);
   return NextResponse.json({ ok: true });
+}
+
+/** 改這支影片是不是 Top set（Top set 長期保存、會測槓速；其他的 2 個月後自動刪除）。上傳者本人或教練。 */
+export async function PATCH(req: Request, ctx: RouteContext<"/api/videos/[id]">) {
+  const user = await currentUser();
+  if (!user) return fail("請先登入", 401);
+  const { id } = await ctx.params;
+  const body = (await jsonBody(req)) ?? {};
+  if (typeof body.topSet !== "boolean") return fail("缺少 topSet");
+  const topSet = body.topSet;
+  const ok = await mutateDb((db) => {
+    const v = db.videos.find((x) => x.id === id);
+    if (!v || !canAccessStudent(db, user, v.studentId)) return false;
+    if (user.role === "student" && v.uploadedBy !== "student") return false;
+    v.topSet = topSet;
+    return true;
+  });
+  if (!ok) return fail("找不到這支影片或沒有權限", 404);
+  for (const k of accessCache.keys()) if (k.endsWith(`|${id}`)) accessCache.delete(k);
+  return NextResponse.json({ ok: true, topSet });
 }

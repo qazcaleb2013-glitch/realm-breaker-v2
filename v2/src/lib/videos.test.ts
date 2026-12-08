@@ -56,13 +56,18 @@ describe("downloadName", () => {
 describe("影片保留期", () => {
   const NOW = Date.parse("2026-12-02T00:00:00Z");
   const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
-  it("超過 60 天才會被選中", () => {
-    const list = [{ id: "old", createdAt: daysAgo(61) }, { id: "edge", createdAt: daysAgo(59) }, { id: "new", createdAt: daysAgo(1) }];
+  it("非 Top set 超過 60 天才會被選中", () => {
+    const list = [{ id: "old", createdAt: daysAgo(61), topSet: false }, { id: "edge", createdAt: daysAgo(59), topSet: false }, { id: "new", createdAt: daysAgo(1), topSet: false }];
     expect(expiredVideos(list, NOW).map((v) => v.id)).toEqual(["old"]);
   });
-  it("剩餘天數：剛上傳是 60 天，過期後是 0", () => {
-    expect(daysUntilPurge(daysAgo(0), NOW)).toBe(60);
-    expect(daysUntilPurge(daysAgo(59), NOW)).toBe(1);
-    expect(daysUntilPurge(daysAgo(70), NOW)).toBe(0);
+  it("Top set 與沒有標記的舊影片永遠不會被選中", () => {
+    const list = [{ id: "top", createdAt: daysAgo(400), topSet: true }, { id: "legacy", createdAt: daysAgo(400) }];
+    expect(expiredVideos(list, NOW)).toEqual([]);
+  });
+  it("剩餘天數：非 Top set 剛上傳是 60 天，過期後是 0；Top set 是 null", () => {
+    expect(daysUntilPurge({ createdAt: daysAgo(0), topSet: false }, NOW)).toBe(60);
+    expect(daysUntilPurge({ createdAt: daysAgo(59), topSet: false }, NOW)).toBe(1);
+    expect(daysUntilPurge({ createdAt: daysAgo(70), topSet: false }, NOW)).toBe(0);
+    expect(daysUntilPurge({ createdAt: daysAgo(70), topSet: true }, NOW)).toBeNull();
   });
 });
