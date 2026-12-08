@@ -369,6 +369,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const isTop = rx.scheme === "topset" && rx.isMain;
   const workingSoFar = sets.filter((s) => s.isWorking);
   // Top set：第 1 組是 Top set；之後的回拉組重量 = Top set 實際重量 × 百分比（沒有 Top 紀錄就用區間中點估）
+  /** 這一組的目標 RPE：Top set 之後的回拉組用回拉 RPE */
+  const targetRpeFor = (x: SetLog) => (isTop && workingSoFar[0]?.id !== x.id ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe);
   const topKgLogged = workingSoFar[0]?.loadKg;
   const backoffSuggest = isTop && rx.backoffPct ? backoffKg(topKgLogged ?? rx.plannedKg, rx.backoffPct) : null;
   const isTopNext = isTop && workingSoFar.length === 0;
@@ -522,6 +524,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
                 <span>
                   {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}{s.isTest && <em className="ml-1 text-brand">測試</em>}{s.substitute && <em className="ml-1 text-brand">替代：{s.substitute}</em>}
                   {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+                  {s.isWorking && effort !== "mrs" && <RpeOverTag rpe={s.rpe} target={targetRpeFor(s)} />}
                 </span>
                 <span className="flex shrink-0 gap-3">
                   <button onClick={() => setEditingId(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`修改第 ${s.setNo} 組`}>修改</button>
@@ -553,7 +556,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         <Stepper label="重量 kg" value={load} onChange={setLoad} step={2.5} decimal placeholder="自己選" />
         <Stepper label="次數" value={reps} onChange={setReps} step={1} />
       </div>
-      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={setRpe} cols={5} />}
+      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={setRpe} cols={5} target={isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe} />}
       {effort === "rir" && <ChipPicker label="RIR（還能做幾下）" options={RIR_OPTIONS} value={rir} onChange={setRir} cols={6} />}
       {effort === "mrs" && (
         <div className="mt-3">
@@ -698,7 +701,7 @@ function Stepper({ label, value, onChange, step, decimal = false, placeholder }:
 }
 
 /** 一排按鈕選 RPE／RIR，不用叫出鍵盤。 */
-function ChipPicker({ label, options, value, onChange, cols }: { label: string; options: string[]; value: string; onChange: (v: string) => void; cols: number }) {
+function ChipPicker({ label, options, value, onChange, cols, target }: { label: string; options: string[]; value: string; onChange: (v: string) => void; cols: number; target?: number }) {
   return (
     <div className="mt-3">
       <p className="mb-1 text-xs text-muted">{label}</p>
@@ -711,8 +714,20 @@ function ChipPicker({ label, options, value, onChange, cols }: { label: string; 
           );
         })}
       </div>
+      {target !== undefined && Number(value) > target && (
+        <p role="alert" className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium ${Number(value) - target >= 1 ? "bg-brand text-white" : "bg-amber-50 text-warn"}`}>
+          ⚠ RPE {value} 高於目標 {target}（+{Math.round((Number(value) - target) * 10) / 10}）
+        </p>
+      )}
     </div>
   );
+}
+
+/** 已記錄那一組的 RPE 超過目標：高 0.5 橘色提醒，高 1 以上紅色示警。 */
+function RpeOverTag({ rpe, target }: { rpe: number; target: number }) {
+  const d = Math.round((rpe - target) * 10) / 10;
+  if (!(d > 0)) return null;
+  return <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-bold ${d >= 1 ? "bg-brand text-white" : "bg-amber-50 text-warn"}`}>RPE 超標 +{d}</span>;
 }
 
 /** 今天優先：今天的課、整堂組數進度條、一顆大按鈕直接帶到正在做的動作。 */
