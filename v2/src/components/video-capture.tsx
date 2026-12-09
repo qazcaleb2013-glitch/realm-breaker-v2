@@ -18,6 +18,8 @@ export interface CaptureTarget {
   /** 存手機時顯示用 */
   exerciseLabel?: string;
   defaultTop?: boolean;
+  /** 這支影片拍的是第幾組 */
+  setNo?: number | null;
   /** 剪輯畫面要不要顯示備註與 Top set（教練端在外面填） */
   showMeta?: boolean;
   note?: string;
@@ -169,7 +171,7 @@ const MAX_BYTES = 300 * 1024 * 1024;
 async function uploadDirect(file: File, p: { target: CaptureTarget; onDone: () => void; onSkip?: () => void; onError: (msg: string) => void }) {
   if (!file.type.startsWith("video/") && !/\.(mp4|mov|m4v|webm|3gp)$/i.test(file.name)) { p.onError("只能上傳影片檔"); return; }
   if (file.size > MAX_BYTES) { p.onError(`這支影片 ${Math.round(file.size / 1048576)}MB，超過 300MB 的上限。請把相機畫質調低，或錄短一點再傳。`); return; }
-  const meta: VideoMeta = { prescriptionId: p.target.prescriptionId, exercise: "", note: "", topSet: p.target.defaultTop ?? false };
+  const meta: VideoMeta = { prescriptionId: p.target.prescriptionId, exercise: "", note: "", topSet: p.target.defaultTop ?? false, setNo: p.target.setNo ?? null };
   try {
     await queueVideo(file, meta, p.target.exerciseLabel);
     haptic("success");

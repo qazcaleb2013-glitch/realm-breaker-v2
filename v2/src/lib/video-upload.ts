@@ -8,6 +8,8 @@ export interface VideoMeta {
   exercise: string;
   note: string;
   topSet: boolean;
+  /** 這支影片拍的是第幾組 */
+  setNo?: number | null;
 }
 
 /** 雲端硬碟（或本機儲存）回了錯誤狀態碼；和「網路中斷」區分，才不會無限重試。 */
@@ -48,7 +50,7 @@ export function putWithProgress(url: string, file: Blob, mime: string, onProgres
  */
 export async function uploadVideoFile(file: Blob, mime: string, meta: VideoMeta, onPct: (pct: number) => void, onStarted?: (id: string) => void): Promise<void> {
   const start = await api<{ id: string; uploadUrl: string; mode: "drive" | "file" }>("/api/videos/start", {
-    body: { studentId: meta.studentId, prescriptionId: meta.prescriptionId, exercise: meta.exercise, note: meta.note, mime, size: file.size, topSet: meta.topSet },
+    body: { studentId: meta.studentId, prescriptionId: meta.prescriptionId, exercise: meta.exercise, note: meta.note, mime, size: file.size, topSet: meta.topSet, setNo: meta.setNo ?? null },
     timeoutMs: 30000,
   });
   onStarted?.(start.id);

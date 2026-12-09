@@ -77,6 +77,8 @@ export interface QueueVideo {
   note: string;
   /** 這個動作當天的所有正式組（影片對應整個動作，不對應某一組） */
   sets: string[];
+  /** 這支影片拍的那一組（有標組次且找得到才有），例如「第 2 組　95 kg × 7 @7」 */
+  setLine: string;
   createdAt: string;
   topSet: boolean;
   /** 那一個動作當天最重的正式組，例：160 kg × 3 @8.5 */
@@ -93,8 +95,9 @@ export function coachVideoQueue(db: Database, coachId: string, now: Date, days =
     .map((v) => {
       const sets = v.prescriptionId ? db.sets.filter((s) => s.prescriptionId === v.prescriptionId && s.isWorking) : [];
       const top = [...sets].sort((a, b) => b.loadKg - a.loadKg || b.reps - a.reps)[0];
-      const fmt = (x: { loadKg: number; reps: number; rpe: number }) => `${Math.round(x.loadKg * 100) / 100}×${x.reps} @${x.rpe}`;
+      const fmt = (x: { loadKg: number; reps: number; rpe: number }) => `${Math.round(x.loadKg * 100) / 100} kg × ${x.reps} @${x.rpe}`;
       return {
+        setLine: (() => { const t = v.setNo ? db.sets.find((x) => x.prescriptionId === v.prescriptionId && x.setNo === v.setNo) : undefined; return t ? `第 ${t.setNo} 組　${fmt(t)}` : ""; })(),
         sets: [...sets].sort((a, b) => a.setNo - b.setNo).map(fmt),
         id: v.id, studentId: v.studentId, studentName: students.get(v.studentId) ?? "", exercise: v.exercise, date: v.date, note: v.note,
         createdAt: v.createdAt, topSet: v.topSet !== false, best: top ? `${Math.round(top.loadKg * 100) / 100} kg × ${top.reps} @${top.rpe}` : "",

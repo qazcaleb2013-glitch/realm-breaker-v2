@@ -67,8 +67,9 @@ export default function VideoQueuePage() {
             <button type="button" onClick={() => next(false)} className="text-sm">略過 ›</button>
           </div>
           <p className="mt-1 text-lg font-bold">{v.exercise || "影片"}</p>
-          {v.sets.length > 0 && <p className="text-sm text-muted">這天這個動作做了：{v.sets.map((t, i) => `第${i + 1}組 ${t}`).join("　")}</p>}
-          <p className="text-xs text-muted">影片對應整個動作，不特定某一組。</p>
+          {v.setLine
+            ? <p className="mt-1 inline-block rounded-lg bg-brand-soft px-2 py-1 text-sm font-semibold">🎥 這支影片：{v.setLine}</p>
+            : v.sets.length > 0 && <p className="text-sm text-muted">這天這個動作做了：{v.sets.map((t, i) => `第${i + 1}組 ${t}`).join("　")}（這支影片沒有標是哪一組）</p>}
           {v.note && <p className="text-sm text-muted">學員備註：{v.note}</p>}
           <VideoPlayer id={v.id} topSet={v.topSet} />
           <ReviewPanel videoId={v.id} review={null} startOpen initialIssues={lastIssues} onSavedDetail={(r) => setLastIssues(r.issues)} onSaved={() => next(true)} />

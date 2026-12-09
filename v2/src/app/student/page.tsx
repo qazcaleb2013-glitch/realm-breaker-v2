@@ -636,7 +636,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const setVideoPrompt = (id: string, v: "ask" | "skip") => { try { sessionStorage.setItem(`sl2_vprompt:${id}`, v); } catch { /* 無痕模式 */ } bumpPrompt((n) => n + 1); };
   const techLift = techLiftFor(rx.exercise);
   const [techOpen, setTechOpen] = useState(false);
-  const captureTarget = { prescriptionId: rx.id, exerciseLabel: subName || rx.exercise, defaultTop: isTop };
+  // 影片綁組次：記完一組後問的 → 剛記的那一組；記錄鈕旁的 🎥 → 接下來要記的那一組
+  const lastSetNo = sets.reduce((m, s) => Math.max(m, s.setNo), 0);
+  const captureTarget = { prescriptionId: rx.id, exerciseLabel: subName || rx.exercise, defaultTop: isTop, setNo: askVideo ? Math.max(1, lastSetNo) : lastSetNo + 1 };
   const maybeAskVideo = () => { if (videos.canUpload && videos.here.length === 0 && getVideoPrompt(rx.id) !== "skip") setVideoPrompt(rx.id, "ask"); };
   async function add() {
     if (!canRecord) return; // S1：驗證不過不送出（按鈕平時就 disabled，這是第二道防線）
