@@ -22,7 +22,7 @@ import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
 import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
 import { backoffKg } from "@/lib/progression";
 import { haptic } from "@/lib/haptics";
-import { rpeHint } from "@/lib/rpe-definitions";
+import { RPE_DEFINITIONS, RPE_LEVELS, rpeHint } from "@/lib/rpe-definitions";
 import { sendOrQueue } from "@/lib/outbox";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
@@ -859,6 +859,7 @@ function Stepper({ label, value, onChange, step, decimal = false, placeholder }:
  */
 function ChipPicker({ label, options, value, onChange, cols, target, hint }: { label: string; options: string[]; value: string; onChange: (v: string) => void; cols: number; target?: number; hint?: (option: string) => { title: string; lines: string[] } | null }) {
   const [shown, setShown] = useState<string | null>(null);
+  const [allOpen, setAllOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressed = useRef(false);
   const stop = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
@@ -866,7 +867,12 @@ function ChipPicker({ label, options, value, onChange, cols, target, hint }: { l
   const detail = shown != null && hint ? hint(shown) : null;
   return (
     <div className="mt-3 select-none" style={{ WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
-      <p className="mb-1 text-xs text-muted">{label}{hint && !detail ? "・按住數字看定義" : ""}</p>
+      <p className="mb-1 text-xs text-muted">{label}{hint && target !== undefined ? <> ・ <b className="text-ink">目標 {target}</b></> : null}{hint && !detail ? "・按住數字看定義" : ""}</p>
+      {hint && target !== undefined && !detail && Number.isFinite(Math.floor(target)) && (
+        <p className="mb-1.5 rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted">
+          今天要到的體感（{target}）：{rpeHint(target)?.lines.join("；") ?? ""}
+        </p>
+      )}
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
         {options.map((o) => {
           const on = Number(value) === Number(o);
@@ -876,10 +882,22 @@ function ChipPicker({ label, options, value, onChange, cols, target, hint }: { l
               onPointerUp={hint ? stop : undefined} onPointerLeave={hint ? stop : undefined} onPointerCancel={hint ? stop : undefined}
               onContextMenu={hint ? (e) => e.preventDefault() : undefined}
               onClick={() => { if (longPressed.current) { longPressed.current = false; return; } setShown(null); onChange(o); }}
-              className={`h-11 select-none rounded-lg border text-sm font-semibold tabular-nums ${on ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{o}</button>
+              className={`h-11 select-none rounded-lg border text-sm font-semibold tabular-nums ${on ? "border-transparent btn-primary text-white" : target !== undefined && hint && Number(o) === target ? "border-brand bg-card ring-2 ring-brand/30" : "border-line bg-card"}`}>{o}</button>
           );
         })}
       </div>
+      {hint && (
+        <button type="button" className="mt-1.5 text-xs text-brand" aria-expanded={allOpen} onClick={() => setAllOpen((v) => !v)}>
+          {allOpen ? "收起 RPE 定義" : "RPE 定義（4～10）"}
+        </button>
+      )}
+      {hint && allOpen && (
+        <ul className="mt-1 space-y-1 rounded-lg bg-zinc-50 px-2.5 py-2 text-xs leading-5">
+          {RPE_LEVELS.map((n) => (
+            <li key={n} className={target !== undefined && Math.round(target) === n ? "font-semibold" : undefined}><b className="mr-1.5 tabular-nums">{n}</b>{RPE_DEFINITIONS[n]}</li>
+          ))}
+        </ul>
+      )}
       {detail && (
         <div role="status" className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm leading-5">
           <p className="font-semibold">{detail.title}</p>

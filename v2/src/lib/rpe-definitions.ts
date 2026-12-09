@@ -25,3 +25,6 @@ export function rpeHint(value: number): { title: string; lines: string[] } | nul
   if (!a || !b) return null;
   return { title: `RPE ${value}（介於 ${low} 與 ${low + 1}）`, lines: [`${low}：${a}`, `${low + 1}：${b}`] };
 }
+
+/** 完整定義列表（由高到低），給「RPE 定義」展開用。 */
+export const RPE_LEVELS = [10, 9, 8, 7, 6, 5, 4] as const;
