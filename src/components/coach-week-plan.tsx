@@ -8,11 +8,12 @@ import { addDays, isoWeekStart } from "@/lib/date-utils";
 import type { TopSetReview } from "@/lib/coach/videos";
 import type { CycleInfo } from "@/lib/cycles";
 import { PHASE_LABEL, todayInTaipei } from "@/lib/labels";
+import { suggestFromContext, type ProgressionContext, type ProgressionSuggestion } from "@/lib/rpe-progression";
 import { RIR_LABEL, SPEED_LABEL, type RirKey, type SpeedKey } from "@/lib/rpe-profile";
 import { emptyExercise, type LoadedWeekPlan, type PlanDay, type PlanExercise, type WeekPlan } from "@/lib/week-plan";
 
 type StudentRow = { id: string; name: string; active: boolean };
-type Loaded = LoadedWeekPlan & { studentName: string; lastWeekTopSets: TopSetReview[] };
+type Loaded = LoadedWeekPlan & { studentName: string; lastWeekTopSets: TopSetReview[]; progression: ProgressionContext };
 
 const WEEKDAY = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];
 
@@ -281,6 +282,13 @@ export function CoachWeekPlan() {
                   <Field label="目標RPE" value={ex.rpe} placeholder="7" inputMode="decimal" onChange={(value) => updateExercise(dayIndex, exIndex, { rpe: value })} />
                   <Field label="建議重量" value={ex.load} placeholder="180-190" onChange={(value) => updateExercise(dayIndex, exIndex, { load: value })} />
                 </div>
+                {loaded ? (
+                  <ProgressionHint
+                    ex={ex}
+                    context={loaded.progression}
+                    onAdopt={(loadKg) => updateExercise(dayIndex, exIndex, { load: String(loadKg) })}
+                  />
+                ) : null}
                 <div className="flex items-center gap-2 pl-7">
                   <input
                     className={inputClass}
@@ -382,6 +390,54 @@ function Field({
       {label}
       <input className={inputClass} value={value} placeholder={placeholder} inputMode={inputMode} onChange={(event) => onChange(event.target.value)} />
     </label>
+  );
+}
+
+const CONFIDENCE_LABEL: Record<ProgressionSuggestion["confidence"], string> = { high: "信心高", medium: "信心中", low: "信心低" };
+
+/**
+ * RPE 推進建議：依上次這個動作頂組的實際 RPE，換算這週的重量。
+ * 只顯示建議與依據；教練按「採用」才會填進建議重量欄，不會自動改課表。
+ */
+function ProgressionHint({
+  ex,
+  context,
+  onAdopt,
+}: {
+  ex: PlanExercise;
+  context: ProgressionContext;
+  onAdopt: (loadKg: number) => void;
+}) {
+  const suggestion = useMemo(() => suggestFromContext(context, { exercise: ex.name, reps: ex.reps, rpe: ex.rpe }), [ex.name, ex.reps, ex.rpe, context]);
+  if (!suggestion) return null;
+  const adopted = ex.load.trim() === String(suggestion.loadKg);
+  return (
+    <div className="ml-7 grid gap-1 rounded-lg bg-brand/10 px-3 py-2 text-[13px] leading-5" aria-label="RPE 推進建議">
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-semibold">
+          RPE 推進建議：{suggestion.loadKg} kg
+          <span className="ml-1 font-normal text-muted-foreground">
+            （{suggestion.deltaKg > 0 ? "+" : ""}
+            {suggestion.deltaKg} kg · {CONFIDENCE_LABEL[suggestion.confidence]}）
+          </span>
+        </span>
+        <button
+          type="button"
+          disabled={adopted}
+          className="h-9 shrink-0 rounded-full border border-brand px-3 text-[13px] font-medium text-brand disabled:opacity-40"
+          onClick={() => onAdopt(suggestion.loadKg)}
+        >
+          {adopted ? "已採用" : "採用"}
+        </button>
+      </div>
+      <p className="text-muted-foreground">{suggestion.reason}</p>
+      {suggestion.flags.map((flag) => (
+        <p key={flag} className="text-destructive">
+          ⚠ {flag}
+        </p>
+      ))}
+      <p className="text-[12px] text-muted-foreground">只是建議，是否採用由教練決定。</p>
+    </div>
   );
 }
 
