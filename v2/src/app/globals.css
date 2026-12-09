@@ -12,6 +12,9 @@
   --color-warn: #b7791f;
   --color-sub: #f1f0ec;
   --color-chart-blue: #1f5fbf;
+  /* 儀表板雙序列（實際 vs 目標）：已用色盲檢查工具驗過，淺色與深色各一組 */
+  --color-chart-actual: #c8102e;
+  --color-chart-target: #2a6fdb;
   --font-sans: "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
 }
 
@@ -73,7 +76,7 @@ html[data-theme="dark"] {
   color-scheme: dark;
   --color-bg: #121212; --color-card: #1e1e1e; --color-ink: #ececec; --color-muted: #9a9a94; --color-line: #33332f;
   --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, #1e1e1e);
-  --color-ok: #4cc07f; --color-warn: #e0a43f; --color-sub: #262624; --color-chart-blue: #6aa8ff;
+  --color-ok: #4cc07f; --color-warn: #e0a43f; --color-sub: #262624; --color-chart-blue: #6aa8ff; --color-chart-actual: #e86a7e; --color-chart-target: #5b9bf5;
 }
 /* 深色底上品牌紅文字太暗，提亮一點才讀得清楚 */
 html[data-theme="dark"] .text-brand { color: color-mix(in srgb, var(--color-brand) 62%, white); }

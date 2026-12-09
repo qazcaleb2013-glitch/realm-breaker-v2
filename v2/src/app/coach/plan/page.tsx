@@ -6,7 +6,7 @@ import { prescribeKg, type PersonalModel } from "@/lib/personal-model";
 import { liftOf } from "@/lib/analytics";
 import { useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
-import { Btn, Card, ErrorList, inputCls, Skeleton } from "@/components/shell";
+import { Btn, Card, ErrorList, Fold, inputCls, Skeleton } from "@/components/shell";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { VideoToggle } from "@/components/video";
 import { RecoveryCard } from "@/components/insights-panel";
@@ -25,6 +25,8 @@ import type { ExerciseDef } from "@/lib/exercise-library";
 import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
 import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitle, validateRpe } from "@/lib/input-validation";
+import { findDef } from "@/lib/exercise-library";
+import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus } from "@/lib/progression-curve";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -151,9 +153,14 @@ function PlanPage() {
   const [unsaved, setUnsaved] = useState(false);
   const [pendingSwitch, setPendingSwitch] = useState<{ studentId?: string; week?: string } | null>(null);
 
+  const curWeek = week ?? data?.week ?? "";
+  const { data: curve } = useRemote(
+    () => (studentId && curWeek ? api<CurveReport>(`/api/coach/curve?studentId=${studentId}&week=${curWeek}`) : Promise.resolve(undefined as unknown as CurveReport)),
+    `curve|${studentId}|${curWeek}`,
+  );
   if (!students) return <Skeleton />;
   if (!studentId) return <Card className="text-center text-muted">目前沒有學員。</Card>;
-  const cur = week ?? data?.week ?? "";
+  const cur = curWeek;
   const cycle = data?.cycle ?? null;
   const pick = (id: string) => { setPicked(id); setWeek(null); };
   const requestPick = (id: string) => {
@@ -180,19 +187,31 @@ function PlanPage() {
           <Btn variant="ghost" disabled={cycle.weekNo >= cycle.weeks} onClick={() => requestWeek(addDays(cur, 7))}>下一週 ›</Btn>
         </div>
       )}
-      <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
-      {data && <CycleCard key={`${studentId}|${cycle?.id ?? "none"}|${cycle?.weeks ?? 0}`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
-      <RpeAccuracyCard key={`ra-${studentId}`} studentId={studentId} />
-      {cycle && cur && <ProgressionCurveCard key={`pc-${studentId}-${cur}`} studentId={studentId} week={cur} />}
-      {cycle && <CycleChart cycleId={cycle.id} weekNo={cycle.weekNo} version={String(JSON.stringify(data?.days ?? []).length)} />}
+      {data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
+      {cycle && cur && <StrategyPanel key={`sp-${studentId}-${cur}`} report={curve} weekLabel={`W${cycle.weekNo}`} />}
       {cycle && cur && cycle.weekNo < cycle.weeks && <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />}
-      {cycle && cur && <SheetImport key={`si-${studentId}-${cur}`} studentId={studentId} week={cur} weekLabel={`W${cycle.weekNo}`} onDone={reload} />}
-      {!data ? (error ? <p className="text-center text-muted">{error}</p> : <Skeleton />) : !cycle ? (
-        <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。</Card>
-      ) : data.days.length === 0 ? (
-        <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
-      ) : (
-        <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} lib={lib} onSaved={reload} onDirtyChange={setUnsaved} />
+      <StrategyCtx.Provider value={{ report: curve ?? null, lib }}>
+        {!data ? (error ? <p className="text-center text-muted">{error}</p> : <Skeleton />) : !cycle ? (
+          <Card className="text-sm text-muted">先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。</Card>
+        ) : data.days.length === 0 ? (
+          <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
+        ) : (
+          <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} lib={lib} onSaved={reload} onDirtyChange={setUnsaved} />
+        )}
+      </StrategyCtx.Provider>
+      {cycle && (
+        <Fold title="📊 排課參考數據" sub="恢復、RPE 準確度、推進曲線、週期圖">
+          <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
+          <RpeAccuracyCard key={`ra-${studentId}`} studentId={studentId} />
+          {cur && <ProgressionCurveCard key={`pc-${studentId}-${cur}`} studentId={studentId} week={cur} />}
+          <CycleChart cycleId={cycle.id} weekNo={cycle.weekNo} version={String(JSON.stringify(data?.days ?? []).length)} />
+        </Fold>
+      )}
+      {cycle && data && (
+        <Fold title="⚙️ 週期設定與匯入" sub="週期長度、推進區間、從試算表匯入">
+          <CycleCard key={`${studentId}|${cycle.id}|${cycle.weeks}`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />
+          {cur && <SheetImport key={`si-${studentId}-${cur}`} studentId={studentId} week={cur} weekLabel={`W${cycle.weekNo}`} onDone={reload} />}
+        </Fold>
       )}
       {/* C4：切換學員／週之前攔截未儲存變更；確認才切換，取消就留下來 */}
       <ConfirmDialog
@@ -210,6 +229,66 @@ function PlanPage() {
         }}
         onCancel={() => setPendingSwitch(null)}
       />
+    </div>
+  );
+}
+
+// ---------- 推進策略（系統依上週數據提出，教練按「套用」才會改課表） ----------
+const StrategyCtx = createContext<{ report: CurveReport | null; lib: ExerciseDef[] }>({ report: null, lib: [] });
+const STATUS_MARK: Record<CurveStatus, string> = { on_track: "✓", room: "↑", over: "!", fatigue: "⚠", stall: "→", no_data: "·" };
+const STATUS_TONE: Record<CurveStatus, string> = {
+  on_track: "text-ok", room: "text-ok", over: "text-warn", fatigue: "text-brand", stall: "text-warn", no_data: "text-muted",
+};
+
+/** 排課最上方：三個主項各一行，狀態＋下週頂組建議，一眼看完。 */
+function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | undefined; weekLabel: string }) {
+  if (!report || !report.lifts.length) return null;
+  const warn = report.recovery.filter((r) => r.tone === "warn");
+  return (
+    <Card>
+      <div className="flex items-baseline justify-between">
+        <h2 className="font-bold">{weekLabel} 推進策略</h2>
+        <span className="text-xs text-muted">依上週實際數據・只是建議</span>
+      </div>
+      <ul className="mt-2 divide-y divide-line">
+        {report.lifts.map((l) => (
+          <li key={l.lift} className="py-2 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <b>{LIFT_LABEL[l.lift]}</b>
+              <span className={`text-xs ${STATUS_TONE[l.status]}`}><span aria-hidden>{STATUS_MARK[l.status]} </span>{CURVE_STATUS_LABEL[l.status]}</span>
+            </div>
+            {l.suggestion ? (
+              <p className="tabular-nums">Top set <b>{l.suggestion.loadKg} kg × {l.suggestion.reps}</b>{l.suggestion.targetRpe != null ? ` @${l.suggestion.targetRpe}` : ""}
+                <span className="ml-1 text-xs text-muted">（{l.suggestion.ratePct > 0 ? "+" : ""}{l.suggestion.ratePct}%）</span></p>
+            ) : <p className="text-xs text-muted">上週沒有紀錄，沒有建議。</p>}
+            {l.responses[0] && <p className="text-xs text-muted">{l.responses[0].text}</p>}
+          </li>
+        ))}
+      </ul>
+      {warn.length > 0 && <p className="mt-1 text-xs text-brand">⚠ {warn.map((w) => w.text).join("；")}</p>}
+      <p className="mt-1 text-[11px] text-muted">在下面每個主項裡按「套用」才會改重量區間；不按就不會動。</p>
+    </Card>
+  );
+}
+
+/** 主項編輯框裡的推進策略：把比賽動作的建議重量換算成這個動作（變化式依動作庫比例）。 */
+function InlineStrategy({ item, onApply }: { item: ItemDraft; onApply: (kg: number, rpe: number | null) => void }) {
+  const { report, lib } = useContext(StrategyCtx);
+  if (!report || !item.exercise) return null;
+  const def = findDef(lib, item.exercise);
+  const lift = def?.track ? def.lift : liftOf(item.exercise);
+  const curve = lift ? report.lifts.find((l) => l.lift === lift) : null;
+  const s = curve?.suggestion;
+  if (!curve || !s) return null;
+  const ratio = def?.track && def.ratio > 0 ? def.ratio : 1;
+  const kg = Math.round((s.loadKg * ratio) / 2.5) * 2.5;
+  return (
+    <div className="mt-2 rounded-lg border border-line bg-sub p-2 text-xs">
+      <p><span className={STATUS_TONE[curve.status]}>{STATUS_MARK[curve.status]} {CURVE_STATUS_LABEL[curve.status]}</span>　建議 Top set <b className="tabular-nums">{kg} kg × {s.reps}</b>{s.targetRpe != null ? ` @${s.targetRpe}` : ""}
+        {ratio !== 1 ? <span className="text-muted">（{LIFT_LABEL[curve.lift]} {s.loadKg} kg × 比例 {ratio}）</span> : null}</p>
+      <p className="mt-0.5 text-muted">{s.basis}</p>
+      <button className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(kg, s.targetRpe)}>
+        套用：區間 {Math.max(0, kg - 2.5)}～{kg} kg{s.targetRpe != null ? `、目標 RPE ${s.targetRpe}` : ""}</button>
     </div>
   );
 }
@@ -641,6 +720,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
 
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       <input className={`${inputCls} mt-2`} placeholder="熱身說明（選填，學員看得到，例：槓鈴 ×10、40kg ×5、60kg ×3）" value={item.warmup ?? ""} onChange={(e) => set("warmup", e.target.value)} />
+      {item.isMain && <InlineStrategy item={item} onApply={(kg, rpe) => onChange({ ...item, loadMinKg: Math.max(0, kg - 2.5), loadMaxKg: kg, plannedKg: Math.round((Math.max(0, kg - 2.5) + kg) / 2 / 1.25) * 1.25, ...(rpe != null ? { targetRpe: rpe } : {}) })} />}
       {item.isMain && <RpeSuggest item={item} onApply={(kg) => setRange(Math.max(0, kg - 2.5), kg + 2.5)} />}
       {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
