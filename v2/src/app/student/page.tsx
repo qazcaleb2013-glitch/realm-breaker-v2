@@ -199,12 +199,12 @@ function AllDoneBar({ dayId, onHide, onDone }: { dayId: string; onHide: () => vo
   }
   if (summary) return <DaySummaryOverlay dayId={dayId} onClose={() => { setSummary(false); onDone(); }} />;
   if (queued) return (
-    <div className="pop-in rb-fixed-pop fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-line bg-card p-3 text-sm shadow-xl" role="status">
+    <div className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-line bg-card p-3 text-sm shadow-xl" role="status">
       ✓ 已記下。目前沒有網路，連上後會自動完成這一天，今天的總結到時再看。
     </div>
   );
   return (
-    <div className="pop-in rb-fixed-pop fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-ok/40 bg-card p-3 shadow-xl" role="status">
+    <div className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-ok/40 bg-card p-3 shadow-xl" role="status">
       <div className="flex items-center gap-3">
         <span className="text-3xl" aria-hidden="true">🎉</span>
         <div className="min-w-0 flex-1">
@@ -290,7 +290,7 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
   if (rest.main) {
     const used = Math.max(0, Math.floor((now - rest.start) / 1000));
     return (
-      <div className="rb-fixed-bar fixed inset-x-0 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
+      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
         <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-2 shadow-lg">
           <span className="text-sm"><span className="font-bold tabular-nums">休息 {mmss(used)}</span><span className="ml-2 text-xs text-muted">主項只記錄，不限時</span></span>
           <button type="button" onClick={() => onChange(null)} className="min-h-9 px-2 text-sm text-muted hover:text-brand">關閉</button>
@@ -304,7 +304,7 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
   const over = Math.max(0, Math.floor((now - e) / 1000));
   const finished = now >= e;
   return (
-    <div className="rb-fixed-bar fixed inset-x-0 bottom-[calc(0.5rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
+    <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-10 mx-auto max-w-2xl px-3">
       <div className={`rounded-xl border px-3 py-2 shadow-lg ${finished ? "border-warn bg-amber-50" : "border-line bg-card"}`}>
         <div className="flex items-center justify-between gap-2">
           <span className={`text-lg font-bold tabular-nums ${finished ? "text-warn" : "text-brand"}`}>

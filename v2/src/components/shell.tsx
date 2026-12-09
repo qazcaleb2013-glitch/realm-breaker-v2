@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { api, useRemote } from "@/lib/client";
@@ -10,7 +11,9 @@ import { SyncManager } from "@/components/sync-manager";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { VideoQueueList } from "@/components/offline-support";
 import { confirmLogout } from "@/lib/sync";
-import { AppRail, ICONS, PageHead, RailIcon, type RailItem } from "@/components/app-rail";
+import { AppDrawer, DrawerHandle, useEdgeSwipe, type DrawerItem } from "@/components/app-drawer";
+import { ICONS } from "@/components/rail-icons";
+import { useCallback, useState } from "react";
 
 const NAV = {
   student: [
@@ -37,7 +40,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
     await api("/api/auth/logout", { method: "POST", body: {} });
     window.location.href = "/";
   }
-  const coachItems: RailItem[] = [
+  const coachDrawer: DrawerItem[] = [
     { href: "/coach/overview", label: "總覽", en: "OVERVIEW", icon: ICONS.overview, active: path.startsWith("/coach/overview"), badge: unseen, badgeLabel: unseen + " 位學員有新狀況" },
     { href: "/coach", label: "學員", en: "ATHLETES", icon: ICONS.students, active: path === "/coach" },
     { href: "/coach/plan", label: "排課", en: "PLAN", icon: ICONS.plan, active: path.startsWith("/coach/plan") },
@@ -47,31 +50,37 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
     { href: "/coach/report", label: "週報", en: "REPORT", icon: ICONS.report, active: path.startsWith("/coach/report") },
     { href: "/coach/leaderboard", label: "排行", en: "RANKING", icon: ICONS.leaderboard, active: path.startsWith("/coach/leaderboard") },
   ];
-  const studentItems: RailItem[] = items.map((i) => ({ href: i.href, label: i.label, en: i.label === "課表" ? "TODAY" : "PROGRESS", icon: i.label === "課表" ? ICONS.today : ICONS.progress, active: i.href === path || (i.href !== "/" + role && path.startsWith(i.href)) }));
-  const railItems = role === "coach" ? coachItems : studentItems;
-  const cur = railItems.find((i) => i.active) ?? railItems[0];
+  const [drawer, setDrawer] = useState(false);
+  useEdgeSwipe(useCallback(() => setDrawer(true), []));
   return (
-    <div className="rb-app">
-      <AppRail
-        label={role === "coach" ? "教練選單" : "學員選單"}
-        items={railItems}
-        footer={
-          <button type="button" onClick={logout} className="rb-rail-item" title="登出">
-            <span className="rb-rail-ic"><RailIcon d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></span>
-            <span className="rb-rail-lb">登出</span>
-            <span className="rb-rail-en">LOGOUT</span>
-          </button>
-        }
-      />
-      <div className="rb-content pb-[calc(2rem+env(safe-area-inset-bottom))]">
-        <div className="mx-auto max-w-2xl">
-          <PageHead en={cur.en} title={role === "coach" ? cur.label : cur.label} right={<ThemeToggle />} />
-          <main className="px-3"><VideoQueueList /><div key={path} className="page-enter">{children}</div></main>
-        </div>
-      </div>
+    <div className="rb-app mx-auto min-h-dvh max-w-2xl pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <header className="rb-topbar">
+        <DrawerHandle onClick={() => setDrawer(true)} open={drawer} />
+        <span className="rb-topbar-title">{role === "coach" ? "教練" : "REALM BREAKER"}</span>
+        <span className="rb-topbar-tools"><ThemeToggle /></span>
+      </header>
+      <main className="px-4"><VideoQueueList /><div key={path} className="page-enter">{children}</div></main>
       <TapFeedback />
       <SyncManager />
       <PullToRefresh />
+      <nav aria-label="主選單" className="rb-tabs fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]">
+        <ul className="mx-auto flex max-w-2xl">
+          {items.map((i) => {
+            const active = i.href === path || (i.href !== "/" + role && path.startsWith(i.href));
+            return (
+              <li key={i.href} className="flex-1">
+                <Link href={i.href} aria-current={active ? "page" : undefined} className={"rb-tab rb-tab-text relative flex min-h-14 items-center justify-center text-sm font-bold" + (active ? " on" : "")}>
+                  {i.label}
+                  {i.href === "/coach/overview" && unseen > 0 && (
+                    <span aria-label={unseen + " 位學員有新狀況"} className="ml-1 min-w-5 rounded-full bg-brand px-1.5 text-center text-[11px] font-bold leading-5 text-white">{unseen}</span>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      {role === "coach" && <AppDrawer open={drawer} onClose={() => setDrawer(false)} items={coachDrawer} title="教練" onLogout={logout} tools={<ThemeToggle />} />}
     </div>
   );
 }

@@ -234,44 +234,6 @@ html[data-theme="dark"] input:focus, html[data-theme="dark"] select:focus, html[
 /* 圖表：橘線 */
 html[data-theme="dark"] .recharts-cartesian-grid line { stroke: #2a2a2e; }
 
-/* ---------- 外殼：左側導覽 ---------- */
-.rb-app { min-height: 100dvh; }
-.rb-content { padding-left: calc(var(--rail-w) + env(safe-area-inset-left)); min-height: 100dvh; }
-.rb-rail {
-  position: fixed; z-index: 30; left: 0; top: 0; bottom: 0; width: calc(var(--rail-w) + env(safe-area-inset-left));
-  padding: max(10px, env(safe-area-inset-top)) 0 max(10px, env(safe-area-inset-bottom)) env(safe-area-inset-left);
-  display: flex; flex-direction: column; gap: 6px; overflow-y: auto; scrollbar-width: none;
-  background: #050506; border-right: 1px solid #1f1f22; color: #a1a1a7;
-}
-html[data-theme="light"] .rb-rail { background: #111; border-right-color: #000; }
-.rb-rail::-webkit-scrollbar { display: none; }
-.rb-rail-brand { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 6px 8px; text-decoration: none; color: #fff; }
-.rb-rail-brand img { width: 40px; height: auto; display: block; filter: drop-shadow(0 0 10px rgba(255, 90, 31, .35)); }
-.rb-rail-word { display: none; }
-.rb-rail-nav ul { display: flex; flex-direction: column; gap: 2px; }
-.rb-rail-item {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  width: 100%; min-height: 56px; padding: 6px 2px; color: #a1a1a7; text-decoration: none; background: none; border: 0; font: inherit;
-}
-.rb-rail-item.on { color: var(--rb-orange); background: linear-gradient(90deg, rgba(255, 90, 31, .18), transparent 80%); }
-.rb-rail-item.on::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: var(--rb-orange); box-shadow: 0 0 12px var(--rb-orange); }
-.rb-rail-item:active { transform: scale(.95); }
-.rb-rail-ic { position: relative; display: flex; }
-.rb-rail-lb { font-size: 11px; font-weight: 700; line-height: 1.1; text-align: center; }
-.rb-rail-en { display: none; }
-.rb-badge { position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--rb-orange); color: var(--rb-ink-on-orange); font-size: 10px; font-weight: 900; line-height: 18px; text-align: center; }
-.rb-rail-foot { margin-top: auto; border-top: 1px solid #1f1f22; padding-top: 4px; }
-@media (min-width: 1024px) {
-  .rb-rail { padding-left: 12px; padding-right: 12px; }
-  .rb-rail-brand { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 8px 8px 18px; }
-  .rb-rail-brand img { width: 46px; }
-  .rb-rail-word { display: block; font-family: var(--rb-display); font-style: italic; font-weight: 900; font-size: 18px; line-height: 1; letter-spacing: .04em; }
-  .rb-rail-item { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: 6px; }
-  .rb-rail-item.on::before { top: 10px; bottom: 10px; }
-  .rb-rail-lb { font-size: 15px; }
-  .rb-rail-en { display: block; margin-left: auto; font-family: var(--rb-display); font-style: italic; font-weight: 900; font-size: 10px; letter-spacing: .12em; opacity: .55; }
-}
-
 /* 頁首大標 */
 .rb-pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; padding: max(12px, env(safe-area-inset-top)) 12px 10px; }
 .rb-kicker { font-family: var(--rb-display); font-style: italic; font-weight: 900; font-size: 11px; letter-spacing: .28em; color: var(--color-brand); }
@@ -285,5 +247,63 @@ html[data-theme="light"] .rb-hero { background: #0a0a0b; margin: 0 0 12px; }
 .rb-hero-tools { position: absolute; right: 4px; top: max(6px, env(safe-area-inset-top)); display: flex; }
 
 /* 固定在底部的列（休息計時、提示）：讓出左側導覽 */
-.rb-fixed-bar { left: calc(var(--rail-w) + env(safe-area-inset-left)); }
-.rb-fixed-pop { left: calc(var(--rail-w) + env(safe-area-inset-left) + .75rem); }
+
+
+/* =====================================================================
+   v2 導覽（依 King 回饋）：底部欄位保留為主要導覽；左側欄平常收起來，
+   左上角小按鈕／底部「選單」／左緣往右滑 → 彈出抽屜。
+   ===================================================================== */
+.rb-topbar {
+  position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: 10px;
+  padding: max(6px, env(safe-area-inset-top)) 8px 6px;
+  background: color-mix(in srgb, var(--color-bg) 86%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.rb-handle {
+  display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 10px 0 6px; border-radius: 999px;
+  background: #050506; border: 1px solid #2a2a2e; color: #c9c9cf; box-shadow: 0 0 14px rgba(255, 90, 31, .18);
+}
+.rb-handle img { width: 30px; height: auto; display: block; }
+.rb-handle:active { transform: scale(.94); }
+.rb-topbar-title {
+  flex: 1; text-align: center; font-family: var(--rb-display); font-style: italic; font-weight: 900;
+  font-size: 17px; letter-spacing: .18em; color: var(--color-ink);
+}
+.rb-topbar-tools { display: flex; align-items: center; margin-right: -4px; }
+
+/* 底部欄位 */
+.rb-tabs { background: color-mix(in srgb, var(--color-card) 94%, transparent); border-top: 1px solid var(--color-line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.rb-tab { position: relative; color: var(--color-muted); font-style: italic; letter-spacing: .04em; }
+.rb-tab.on { color: var(--color-brand); }
+.rb-tab.on::before { content: ""; position: absolute; top: 0; left: 22%; right: 22%; height: 3px; background: var(--color-brand); box-shadow: 0 0 12px var(--color-brand); transform: skewX(-20deg); }
+.rb-tab-text { font-family: var(--rb-display); font-style: italic; font-weight: 900; letter-spacing: .12em; }
+
+/* 抽屜 */
+.rb-drawer-root { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+.rb-drawer-root.open { pointer-events: auto; }
+.rb-drawer-overlay { position: absolute; inset: 0; background: rgba(0, 0, 0, .6); opacity: 0; transition: opacity .22s ease; }
+.rb-drawer-root.open .rb-drawer-overlay { opacity: 1; }
+.rb-drawer {
+  position: absolute; inset-block: 0; left: 0; width: min(82vw, 320px); display: flex; flex-direction: column;
+  background: #0c0c0e; color: #f3f3f3; border-right: 2px solid var(--rb-orange); box-shadow: 12px 0 40px rgba(0, 0, 0, .6);
+  padding: max(14px, env(safe-area-inset-top)) 0 max(14px, env(safe-area-inset-bottom)); transition: transform .24s cubic-bezier(.2, .8, .3, 1);
+}
+.rb-drawer-head { display: flex; align-items: center; gap: 12px; padding: 0 12px 14px 16px; border-bottom: 1px solid #222; }
+.rb-drawer-head img { width: 48px; height: auto; filter: drop-shadow(0 0 12px rgba(255, 90, 31, .35)); }
+.rb-drawer-word { font-family: var(--rb-display); font-style: italic; font-weight: 900; font-size: 18px; line-height: 1; letter-spacing: .05em; }
+.rb-drawer-who { margin-top: 4px; font-size: 12px; color: #a1a1a7; }
+.rb-drawer-close { margin-left: auto; width: 44px; height: 44px; border-radius: 999px; color: #c9c9cf; font-size: 20px; }
+.rb-drawer-nav { flex: 1; overflow-y: auto; padding: 8px; }
+.rb-drawer-nav ul { display: flex; flex-direction: column; gap: 2px; }
+.rb-drawer-item {
+  position: relative; display: flex; align-items: center; gap: 14px; min-height: 50px; padding: 0 14px; border-radius: 6px; color: #c9c9cf;
+}
+.rb-drawer-item.on { color: var(--rb-orange); background: linear-gradient(90deg, rgba(255, 90, 31, .2), transparent 85%); }
+.rb-drawer-item.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; background: var(--rb-orange); box-shadow: 0 0 12px var(--rb-orange); }
+.rb-drawer-lb { font-size: 16px; font-weight: 800; font-style: italic; }
+.rb-drawer-en { margin-left: auto; font-family: var(--rb-display); font-style: italic; font-weight: 900; font-size: 10px; letter-spacing: .14em; opacity: .5; }
+.rb-drawer-item .rb-badge { position: static; margin-left: 6px; }
+.rb-drawer-foot { border-top: 1px solid #222; padding: 10px 16px 0; }
+.rb-drawer-tools { display: flex; justify-content: space-between; align-items: center; }
+.rb-drawer-logout { margin-top: 8px; width: 100%; min-height: 46px; border: 1px solid #3a3a40; border-radius: 6px; color: #c9c9cf; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .rb-drawer, .rb-drawer-overlay { transition: none !important; } }
+.rb-topbar-title { white-space: nowrap; letter-spacing: .1em; }
