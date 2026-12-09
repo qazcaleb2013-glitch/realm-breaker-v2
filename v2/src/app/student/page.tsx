@@ -8,6 +8,8 @@ import type { PrEvent } from "@/lib/pr";
 import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
+import { CoachTip, VideoFeedbackCard } from "@/components/video-feedback";
+import type { FeedbackItem } from "@/lib/video-review";
 import { DailyMax } from "@/components/daily-max";
 import { DaySummaryOverlay } from "@/components/day-summary";
 import { ReviewWeek } from "@/components/review-week";
@@ -47,7 +49,7 @@ interface DayData {
 }
 
 interface VideoRef { id: string; label: string; note: string; topSet?: boolean }
-interface RxVideos { here: VideoRef[]; last: VideoRef | null; canUpload?: boolean }
+interface RxVideos { here: VideoRef[]; last: VideoRef | null; canUpload?: boolean; tip?: FeedbackItem | null }
 
 const STATUS_MARK: Record<DayStatus, string> = { done: "✓", skipped: "－", todo: "" };
 
@@ -108,6 +110,7 @@ export default function StudentToday() {
     <div className="space-y-4 pb-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {day && <TodayHero data={data} currentRxId={currentRxId} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
+      <VideoFeedbackCard />
       <CompetitionBanner />
       <ReadinessStatusCard />
       <ReadinessLightCard />
@@ -620,6 +623,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         )}
       </div>
       {rx.note && <p className="mt-1 text-sm">{rx.note}</p>}
+      {videos.tip && <CoachTip tip={videos.tip} />}
       {rx.warmup && <p className="mt-1 text-sm"><span className="text-muted">熱身：</span>{rx.warmup}</p>}
 
       <SetSlots need={need} done={done + optimistic} pending={pending.filter((x) => x.body.isWorking !== false).length} />

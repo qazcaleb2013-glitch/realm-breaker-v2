@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Card, Skeleton } from "@/components/shell";
 import { VideoToggle, VideoUploader } from "@/components/video";
+import { ReviewPanel } from "@/components/video-feedback";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { daysUntilPurge } from "@/lib/video-retention";
 import { mmss } from "@/lib/session-timing";
@@ -34,6 +35,7 @@ function VideoRow({ v, prefix, onChanged }: { v: ExecVideo; prefix?: string; onC
         <button type="button" onClick={remove} className="text-xs text-muted hover:text-brand">刪除</button>
         <span className="text-[11px] text-muted">{v.by === "coach" ? "教練上傳" : "學員上傳"}・{(() => { const d = daysUntilPurge(v); return d === null ? "Top set・長期保存" : `${d} 天後自動刪除`; })()}</span>
       </div>
+      {v.by === "student" && <ReviewPanel key={v.review?.at ?? "none"} videoId={v.id} review={v.review} onSaved={onChanged} />}
       {error && <p className="text-xs text-brand">{error}</p>}
     </div>
   );

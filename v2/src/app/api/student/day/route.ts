@@ -5,6 +5,8 @@ import { readDb } from "@/lib/db";
 import { fail } from "@/lib/http";
 import { lastTimeFor } from "@/lib/last-time";
 import { adjacentWeekDay, currentDay, dayNoOf, dayStatus, programLabel, sameWeekDays } from "@/lib/program";
+import { todayTaipei } from "@/lib/dates";
+import { latestFixFor } from "@/lib/video-review";
 import { lastVideoFor, resolveTopSet, videoAllowedFor } from "@/lib/videos";
 
 /**
@@ -46,11 +48,11 @@ export async function GET(req: Request) {
       substitutions: (db.substitutions ?? []).filter((x) => ids.has(x.prescriptionId) && x.studentId === sid),
       /** 每個動作「上一次」做的重量與次數（同動作、課表順序更前、有記錄的最近一天） */
       lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, lastTimeFor(db, sid, p.exercise, day.date)])),
-      /** 每個動作：這堂已上傳的影片、上一次訓練的影片 */
+      /** 每個動作：這堂已上傳的影片、上一次訓練的影片、最近一次教練看影片說要修正的地方（tip） */
       videos: Object.fromEntries(prescriptions.map((p) => {
         const here = db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, label: programLabel(db, sid, v.date), note: v.note, topSet: resolveTopSet(db, v) }));
         const last = lastVideoFor(db, sid, p.exercise, day.date);
-        return [p.id, { here, last: last ? { id: last.id, label: programLabel(db, sid, last.date), note: last.note, topSet: resolveTopSet(db, last) } : null, canUpload: videoAllowedFor(db, sid, p) }];
+        return [p.id, { here, last: last ? { id: last.id, label: programLabel(db, sid, last.date), note: last.note, topSet: resolveTopSet(db, last) } : null, canUpload: videoAllowedFor(db, sid, p), tip: latestFixFor(db, sid, p.exercise, todayTaipei()) }];
       })),
     };
   });

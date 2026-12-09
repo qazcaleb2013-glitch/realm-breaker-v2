@@ -35,7 +35,7 @@ export function validSubscription(x: unknown): Omit<PushSub, "userId" | "created
 export interface PushPayload { title: string; body: string; tag?: string; url?: string }
 
 /** 推播給某個帳號的所有裝置。失效的訂閱（404／410）順手刪掉。回傳成功送出幾台。 */
-export async function pushToUser(userId: string, payload: PushPayload, subject: string): Promise<number> {
+export async function pushToUser(userId: string, payload: PushPayload, subject: string, ttlSec = 120): Promise<number> {
   const subs = await readDb((db) => (db.push?.subs ?? []).filter((s) => s.userId === userId));
   if (!subs.length) return 0;
   const { publicKey, privateKey } = await vapidKeys();
@@ -44,7 +44,7 @@ export async function pushToUser(userId: string, payload: PushPayload, subject: 
   await Promise.all(subs.map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), {
-        TTL: 120, urgency: "high", vapidDetails: { subject, publicKey, privateKey },
+        TTL: ttlSec, urgency: "high", vapidDetails: { subject, publicKey, privateKey },
       });
       ok += 1;
     } catch (e) {

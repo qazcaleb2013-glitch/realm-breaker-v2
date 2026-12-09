@@ -62,6 +62,17 @@ export interface Cycle {
 }
 
 /** 訓練影片。實際檔案在雲端硬碟（或本機開發時的 data/media）。 */
+export interface VideoReview {
+  verdict: "good" | "fix";
+  /** 有問題的地方（從常見問題挑，或教練自己打） */
+  issues: string[];
+  comment: string;
+  coachName: string;
+  at: string;
+  /** 學員按「知道了」的時間 */
+  seenAt: string | null;
+}
+
 export interface Video {
   id: string;
   studentId: string;
@@ -80,6 +91,8 @@ export interface Video {
   /** 影片測槓速的結果（教練或學員在瀏覽器分析後存的） */
   /** 這支是 Top set 影片（會用來測槓速）；沒有這個欄位的舊影片視為是 */
   topSet?: boolean;
+  /** 教練看完影片給的回饋；學員今天頁會跳提醒，看過後記 seenAt */
+  review?: VideoReview | null;
   vbt?: { reps: { mcv: number; peak: number; romM: number; startT?: number; endT?: number }[]; lossPct: number | null; best: number | null; plateCm: number; analyzedAt: string } | null;
 }
 
