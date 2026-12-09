@@ -75,6 +75,8 @@ export interface QueueVideo {
   exercise: string;
   date: string;
   note: string;
+  /** 這個動作當天的所有正式組（影片對應整個動作，不對應某一組） */
+  sets: string[];
   createdAt: string;
   topSet: boolean;
   /** 那一個動作當天最重的正式組，例：160 kg × 3 @8.5 */
@@ -91,7 +93,9 @@ export function coachVideoQueue(db: Database, coachId: string, now: Date, days =
     .map((v) => {
       const sets = v.prescriptionId ? db.sets.filter((s) => s.prescriptionId === v.prescriptionId && s.isWorking) : [];
       const top = [...sets].sort((a, b) => b.loadKg - a.loadKg || b.reps - a.reps)[0];
+      const fmt = (x: { loadKg: number; reps: number; rpe: number }) => `${Math.round(x.loadKg * 100) / 100}×${x.reps} @${x.rpe}`;
       return {
+        sets: [...sets].sort((a, b) => a.setNo - b.setNo).map(fmt),
         id: v.id, studentId: v.studentId, studentName: students.get(v.studentId) ?? "", exercise: v.exercise, date: v.date, note: v.note,
         createdAt: v.createdAt, topSet: v.topSet !== false, best: top ? `${Math.round(top.loadKg * 100) / 100} kg × ${top.reps} @${top.rpe}` : "",
       };
