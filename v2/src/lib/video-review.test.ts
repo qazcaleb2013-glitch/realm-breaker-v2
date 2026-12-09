@@ -50,3 +50,29 @@ describe("trainingCalendar", () => {
     expect(c.activeDays).toBe(3);
   });
 });
+
+import { coachVideoQueue } from "./video-review";
+describe("coachVideoQueue", () => {
+  it("只列自己學員、學員上傳、14 天內、還沒回饋的，最舊在前，附最重那組", () => {
+    const now = new Date("2026-12-09T12:00:00Z");
+    const d = {
+      students: [{ id: "s1", name: "小明", coachId: "c" }, { id: "s2", name: "別人", coachId: "x" }],
+      videos: [
+        vid("a", { createdAt: "2026-12-08T10:00:00Z", prescriptionId: "p1" }),
+        vid("b", { createdAt: "2026-12-07T10:00:00Z" }),
+        vid("old", { createdAt: "2026-11-01T10:00:00Z" }),
+        vid("done", { createdAt: "2026-12-08T10:00:00Z", review: fix("2026-12-08T11:00:00Z") }),
+        vid("coach", { createdAt: "2026-12-08T10:00:00Z", uploadedBy: "coach" }),
+        vid("other", { studentId: "s2", createdAt: "2026-12-08T10:00:00Z" }),
+      ],
+      sets: [
+        { prescriptionId: "p1", isWorking: true, loadKg: 150, reps: 3, rpe: 8 },
+        { prescriptionId: "p1", isWorking: true, loadKg: 160, reps: 3, rpe: 8.5 },
+        { prescriptionId: "p1", isWorking: false, loadKg: 200, reps: 1, rpe: 5 },
+      ],
+    } as unknown as Database;
+    const q = coachVideoQueue(d, "c", now);
+    expect(q.map((x) => x.id)).toEqual(["b", "a"]);
+    expect(q[1]).toMatchObject({ studentName: "小明", best: "160 kg × 3 @8.5" });
+  });
+});

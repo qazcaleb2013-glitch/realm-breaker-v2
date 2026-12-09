@@ -67,3 +67,33 @@ export function markFeedbackSeen(db: Database, studentId: string, ids: string[],
   }
   return n;
 }
+
+export interface QueueVideo {
+  id: string;
+  studentId: string;
+  studentName: string;
+  exercise: string;
+  date: string;
+  note: string;
+  createdAt: string;
+  topSet: boolean;
+  /** 那一個動作當天最重的正式組，例：160 kg × 3 @8.5 */
+  best: string;
+}
+
+/** 教練待回饋的學員影片：最近 days 天上傳、還沒回饋的，最舊在前。 */
+export function coachVideoQueue(db: Database, coachId: string, now: Date, days = 14): QueueVideo[] {
+  const students = new Map(db.students.filter((s) => s.coachId === coachId).map((s) => [s.id, s.name]));
+  const since = new Date(now.getTime() - days * 86400e3).toISOString();
+  return db.videos
+    .filter((v) => students.has(v.studentId) && v.status === "ready" && v.uploadedBy === "student" && !v.review && v.createdAt >= since)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((v) => {
+      const sets = v.prescriptionId ? db.sets.filter((s) => s.prescriptionId === v.prescriptionId && s.isWorking) : [];
+      const top = [...sets].sort((a, b) => b.loadKg - a.loadKg || b.reps - a.reps)[0];
+      return {
+        id: v.id, studentId: v.studentId, studentName: students.get(v.studentId) ?? "", exercise: v.exercise, date: v.date, note: v.note,
+        createdAt: v.createdAt, topSet: v.topSet !== false, best: top ? `${Math.round(top.loadKg * 100) / 100} kg × ${top.reps} @${top.rpe}` : "",
+      };
+    });
+}

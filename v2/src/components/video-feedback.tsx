@@ -69,8 +69,8 @@ export function CoachTip({ tip }: { tip: FeedbackItem }) {
 }
 
 /** 教練：看完影片給回饋。 */
-export function ReviewPanel({ videoId, review, onSaved }: { videoId: string; review: VideoReview | null; onSaved: () => void }) {
-  const [open, setOpen] = useState(false);
+export function ReviewPanel({ videoId, review, onSaved, startOpen = false }: { videoId: string; review: VideoReview | null; onSaved: () => void; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   const [verdict, setVerdict] = useState<VideoReview["verdict"] | null>(review?.verdict ?? null);
   const [issues, setIssues] = useState<string[]>(review?.issues ?? []);
   const [comment, setComment] = useState(review?.comment ?? "");
@@ -85,7 +85,8 @@ export function ReviewPanel({ videoId, review, onSaved }: { videoId: string; rev
     setBusy(true); setError("");
     try {
       await api(`/api/videos/${videoId}/review`, { method: "POST", body: { verdict, issues, comment }, timeoutMs: 15000 });
-      setOpen(false); onSaved();
+      if (!startOpen) setOpen(false);
+      onSaved();
     } catch (e) { setError(e instanceof ApiError ? e.message : "送出失敗，請再試一次"); }
     finally { setBusy(false); }
   }
@@ -131,9 +132,28 @@ export function ReviewPanel({ videoId, review, onSaved }: { videoId: string; rev
         className="mt-3 w-full rounded-md border border-line bg-card px-2 py-1.5 text-sm" />
       {error && <p className="mt-1 text-xs text-brand">{error}</p>}
       <div className="mt-2 flex justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm text-muted">取消</button>
-        <button type="button" disabled={busy} onClick={save} className="rounded-md bg-brand px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "送出中…" : "送出，學員會收到提醒"}</button>
+        {!startOpen && <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm text-muted">取消</button>}
+        <button type="button" disabled={busy} onClick={save} className="rounded-md bg-brand px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "送出中…" : startOpen ? "送出，下一支 ›" : "送出，學員會收到提醒"}</button>
       </div>
     </div>
+  );
+}
+
+/** 總覽頁：還有幾支影片待回饋。 */
+export function VideoQueueCard() {
+  const { data } = useRemote(() => api<{ items: { createdAt: string }[]; oldestDays: number }>("/api/coach/video-queue"), "coach-video-queue");
+  const n = data?.items.length ?? 0;
+  if (!n) return null;
+  const waited = data?.oldestDays ?? 0;
+  return (
+    <a href="/coach/videos" className="block rounded-xl border border-warn/50 bg-card px-4 py-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="font-bold">🎥 {n} 支影片待回饋</p>
+          <p className="text-xs text-muted">{waited >= 1 ? `最舊的已等 ${waited} 天` : "都是今天傳的"}・一支接一支看，送出自動跳下一支</p>
+        </div>
+        <span className="shrink-0 rounded-full bg-brand px-3 py-1.5 text-sm font-semibold text-white">開始看 ›</span>
+      </div>
+    </a>
   );
 }
