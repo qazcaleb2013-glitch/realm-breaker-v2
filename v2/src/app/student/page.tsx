@@ -7,7 +7,8 @@ import type { PrEvent } from "@/lib/pr";
 
 import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
-import { VideoToggle, VideoUploader } from "@/components/video";
+import { VideoToggle } from "@/components/video";
+import { CaptureHost, VideoCapture } from "@/components/video-capture";
 import { CoachTip, VideoFeedbackCard } from "@/components/video-feedback";
 import type { FeedbackItem } from "@/lib/video-review";
 import { DailyMax } from "@/components/daily-max";
@@ -50,6 +51,8 @@ interface DayData {
 
 interface VideoRef { id: string; label: string; note: string; topSet?: boolean }
 interface RxVideos { here: VideoRef[]; last: VideoRef | null; canUpload?: boolean; tip?: FeedbackItem | null }
+
+const getVideoPrompt = (id: string) => { try { return sessionStorage.getItem(`sl2_vprompt:${id}`); } catch { return null; } };
 
 const STATUS_MARK: Record<DayStatus, string> = { done: "✓", skipped: "－", todo: "" };
 
@@ -111,6 +114,7 @@ export default function StudentToday() {
       {day && <TodayHero data={data} currentRxId={currentRxId} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
       <VideoFeedbackCard />
+      <CaptureHost />
       <CompetitionBanner />
       <ReadinessStatusCard />
       <ReadinessLightCard />
@@ -555,6 +559,12 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   };
 
   const [pr, setPr] = useState<PrEvent | null>(null);
+  // 記完一組後問「要傳這組的影片嗎？」：這堂還沒傳過影片的動作才問；略過就這堂不再問
+  const [, bumpPrompt] = useState(0);
+  const askVideo = getVideoPrompt(rx.id) === "ask";
+  const setVideoPrompt = (id: string, v: "ask" | "skip") => { try { sessionStorage.setItem(`sl2_vprompt:${id}`, v); } catch { /* 無痕模式 */ } bumpPrompt((n) => n + 1); };
+  const captureTarget = { prescriptionId: rx.id, exerciseLabel: subName || rx.exercise, defaultTop: isTop };
+  const maybeAskVideo = () => { if (videos.canUpload && videos.here.length === 0 && getVideoPrompt(rx.id) !== "skip") setVideoPrompt(rx.id, "ask"); };
   async function add() {
     setBusy(true); setError("");
     const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, ...(subName ? { substitute: subName } : {}) };
@@ -570,7 +580,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   async function send(raw: Record<string, unknown> & { prescriptionId: string; loadKg: number; reps: number }) {
     const body = { ...raw, clientId: newClientId() };
     const counts = raw.isWorking !== false;
-    if (counts) { setOptimistic((n) => n + 1); onLogged(rx.isMain); }
+    if (counts) { setOptimistic((n) => n + 1); onLogged(rx.isMain); maybeAskVideo(); }
     haptic("success");
     try {
       const r = await api<{ pr?: PrEvent | null }>("/api/student/sets", { body, timeoutMs: 15000 });
@@ -719,19 +729,22 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
           ➕ {isTop && done >= 1 ? "加一組回拉" : "加一組（沿用上一組）"}
         </button>
       )}
-      <div className="mt-2 flex items-center justify-between">
-        <label className="flex items-center gap-2 text-sm text-muted">
-          <input type="checkbox" checked={!working} onChange={(e) => setWorking(!e.target.checked)} />熱身組
-        </label>
-        <Btn onClick={add} disabled={busy} className="min-h-12 px-6 text-base font-bold">{busy ? (optimistic > 0 ? "✓ 已記錄" : "儲存中…") : working ? `記錄第 ${done + optimistic + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
+      <div className="mt-2 flex gap-2">
+        {videos.canUpload && <VideoCapture variant="icon" target={captureTarget} onDone={reload} />}
+        <Btn onClick={add} disabled={busy} className="min-h-12 flex-1 px-6 text-base font-bold">{busy ? (optimistic > 0 ? "✓ 已記錄" : "儲存中…") : working ? `記錄第 ${done + optimistic + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
       </div>
+      <label className="mt-2 flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" checked={!working} onChange={(e) => setWorking(!e.target.checked)} />熱身組
+      </label>
+      {askVideo && videos.canUpload && <VideoCapture variant="prompt" target={captureTarget} onDone={reload} onSkip={() => setVideoPrompt(rx.id, "skip")} />}
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
 
-      <div className="mt-3 border-t border-line pt-3">
-        {videos.last && <VideoToggle id={videos.last.id} topSet={videos.last.topSet} label={`▶ 上一次訓練影片（${videos.last.label}）`} />}
-        {videos.here.map((v, i) => <VideoToggle key={v.id} id={v.id} topSet={v.topSet} label={`▶ 這堂的影片 ${i + 1}${v.note ? `：${v.note}` : ""}`} />)}
-        {videos.canUpload && <VideoUploader prescriptionId={rx.id} exerciseLabel={subName || rx.exercise} onDone={reload} defaultTop={isTop} label="上傳這個動作的影片" />}
-      </div>
+      {(videos.last || videos.here.length > 0) && (
+        <div className="mt-3 border-t border-line pt-3">
+          {videos.here.map((v, i) => <VideoToggle key={v.id} id={v.id} topSet={v.topSet} label={`▶ 這堂的影片 ${i + 1}${v.note ? `：${v.note}` : ""}`} />)}
+          {videos.last && <VideoToggle id={videos.last.id} topSet={videos.last.topSet} label={`▶ 上一次訓練影片（${videos.last.label}）`} />}
+        </div>
+      )}
     </Card>
   );
 }

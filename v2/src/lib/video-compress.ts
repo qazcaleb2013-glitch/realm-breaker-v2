@@ -45,8 +45,14 @@ async function pickCodec(width: number, height: number, bitrate: number, fps: nu
 
 export interface CompressResult { file: File; fps: number; width: number; height: number }
 
-/** 壓縮。onProgress 0–100。回傳 null＝不支援或失敗（呼叫端改傳原檔）。 */
-export async function compressVideo(file: File, onProgress: (pct: number) => void, signal?: { aborted: boolean }): Promise<CompressResult | null> {
+/** 剪輯範圍（秒）。 */
+export interface TrimRange { start: number; end: number }
+
+/**
+ * 壓縮。onProgress 0–100。回傳 null＝不支援或失敗（呼叫端改傳原檔）。
+ * 有 range 就只轉出這一段，存成一支新的短影片（原檔不上傳）。
+ */
+export async function compressVideo(file: File, onProgress: (pct: number) => void, signal?: { aborted: boolean }, range?: TrimRange): Promise<CompressResult | null> {
   if (!compressSupported()) return null;
   const url = URL.createObjectURL(file);
   const video = document.createElement("video");
@@ -76,8 +82,10 @@ export async function compressVideo(file: File, onProgress: (pct: number) => voi
     });
     encoder.configure(picked.cfg);
 
-    if (video.currentTime > 0.01) {
-      await new Promise<void>((res) => { video.onseeked = () => res(); video.currentTime = 0; });
+    const from = range ? Math.max(0, Math.min(range.start, duration)) : 0;
+    const to = range ? Math.max(from + 0.2, Math.min(range.end, duration)) : duration;
+    if (Math.abs(video.currentTime - from) > 0.01) {
+      await new Promise<void>((res) => { video.onseeked = () => res(); video.currentTime = from; });
     }
 
     let frames = 0, lastPresented = 0, rate = 1, firstTs: number | null = null, lastKey = -1e9;
@@ -85,6 +93,7 @@ export async function compressVideo(file: File, onProgress: (pct: number) => voi
       const onFrame = (_now: number, md: VideoFrameCallbackMetadata) => {
         if (signal?.aborted) return reject(new Error("已取消"));
         if (encError) return reject(encError);
+        if (md.mediaTime >= to) { video.pause(); return resolve(); }
         // 有跳過畫格就放慢播放，確保每一格都編碼到（維持幀率）
         if (lastPresented && md.presentedFrames - lastPresented > 1 && rate > 0.25) { rate = Math.max(0.25, rate * 0.7); video.playbackRate = rate; }
         lastPresented = md.presentedFrames;
@@ -96,9 +105,9 @@ export async function compressVideo(file: File, onProgress: (pct: number) => voi
         if (key) lastKey = ts;
         encoder!.encode(frame, { keyFrame: key });
         frame.close(); frames++;
-        onProgress(Math.min(99, Math.round((md.mediaTime / duration) * 100)));
+        onProgress(Math.min(99, Math.max(0, Math.round(((md.mediaTime - from) / (to - from)) * 100))));
         // 編碼跟不上就暫停等它
-        if (encoder!.encodeQueueSize > 6) { video.pause(); void waitQueue(encoder!).then(() => { if (!video.ended) void video.play(); }); }
+        if (encoder!.encodeQueueSize > 6) { video.pause(); void waitQueue(encoder!).then(() => { if (!video.ended && video.currentTime < to) void video.play(); }); }
         video.requestVideoFrameCallback(onFrame);
       };
       video.onended = () => resolve();

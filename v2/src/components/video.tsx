@@ -2,13 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { VbtAnalyzer } from "@/components/vbt-analyzer";
-import { Btn, ErrorList, inputCls } from "@/components/shell";
-import { api, ApiError } from "@/lib/client";
-import { queueVideo } from "@/lib/video-queue";
-import { guessMime, uploadVideoFile } from "@/lib/video-upload";
-import { syncAll } from "@/lib/sync";
+import { Btn, inputCls } from "@/components/shell";
+import { TrimSheet } from "@/components/video-capture";
+import { api } from "@/lib/client";
 import { VBT_ENABLED } from "@/lib/features";
-import { compressSupported, compressVideo, SKIP_UNDER_BYTES } from "@/lib/video-compress";
 
 /**
  * 上傳影片。學員端帶 prescriptionId；教練端帶 studentId（可另外填動作名稱）。
@@ -18,64 +15,21 @@ export function VideoUploader(props: { exerciseLabel?: string; studentId?: strin
   const input = useRef<HTMLInputElement>(null);
   const [exercise, setExercise] = useState("");
   const [note, setNote] = useState("");
-  const [pct, setPct] = useState<number | null>(null);
-  const [packing, setPacking] = useState<number | null>(null);
   const [top, setTop] = useState(props.defaultTop ?? false);
-  const [info, setInfo] = useState("");
-  const [error, setError] = useState("");
-
-  async function upload(original: File) {
-    setError(""); setInfo(""); setPct(0);
-    try {
-      // 先在手機上壓成 IG 等級（短邊 1080、H.264、幀率不變）。不支援或失敗就傳原檔。
-      let file = original;
-      if (original.size >= SKIP_UNDER_BYTES && compressSupported()) {
-        setPacking(0);
-        const r = await compressVideo(original, setPacking);
-        setPacking(null);
-        if (r && r.file.size < original.size) {
-          file = r.file;
-          setInfo(`已壓縮 ${Math.round(original.size / 1048576)}MB → ${Math.round(r.file.size / 1048576)}MB（${r.width}×${r.height}・${r.fps} 幀）`);
-        } else setInfo("這支影片沒辦法壓縮，直接傳原檔");
-      }
-      const mime = guessMime(file);
-      const meta = { studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, note, topSet: top };
-      // 沒網路就直接存手機；有網路但上傳中斷（訊號差），也改存手機，之後自動補傳
-      let stored = typeof navigator !== "undefined" && navigator.onLine === false;
-      if (!stored) {
-        try { await uploadVideoFile(file, mime, meta, setPct); }
-        catch (e) { if (e instanceof ApiError) throw e; stored = true; }
-      }
-      if (stored) {
-        await queueVideo(file, meta, props.exerciseLabel);
-        setPct(null); setNote(""); setExercise("");
-        setInfo(`目前沒有穩定的網路：影片（${Math.max(1, Math.round(file.size / 1048576))}MB）已存在手機，連上網路後會自動上傳。請先別關掉 App，也不要登出。`);
-        if (input.current) input.current.value = "";
-        void syncAll();
-        return;
-      }
-      setPct(null); setNote(""); setExercise("");
-      props.onDone();
-    } catch (e) {
-      setPct(null); setPacking(null);
-      setError(e instanceof ApiError || e instanceof Error ? e.message : "上傳失敗");
-    }
-    if (input.current) input.current.value = "";
-  }
-
+  const [file, setFile] = useState<File | null>(null);
   return (
     <div className="mt-2 space-y-2">
       {props.askExercise && <input className={inputCls} placeholder="動作名稱（例：背蹲）" value={exercise} onChange={(e) => setExercise(e.target.value)} />}
       <input className={inputCls} placeholder="影片備註（選填，例：頂組 110kg）" value={note} onChange={(e) => setNote(e.target.value)} />
-      <input ref={input} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
+      <input ref={input} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setFile(f); }} />
       <label className="flex items-center gap-2 text-sm text-muted">
         <input type="checkbox" checked={top} onChange={(e) => setTop(e.target.checked)} />這是 Top set（長期保存）
       </label>
-      <Btn variant="ghost" disabled={pct !== null || packing !== null || (props.askExercise && !exercise.trim())} onClick={() => input.current?.click()}>
-        {packing !== null ? `壓縮中 ${packing}%（請先別離開畫面）` : pct !== null ? `上傳中 ${pct}%` : props.label ?? "上傳影片"}
-      </Btn>
-      {info && <p className="text-xs text-muted">{info}</p>}
-      <ErrorList message={error} />
+      <Btn variant="ghost" disabled={props.askExercise && !exercise.trim()} onClick={() => input.current?.click()}>{props.label ?? "上傳影片"}</Btn>
+      {file && (
+        <TrimSheet file={file} onClose={() => setFile(null)} onDone={() => { setNote(""); setExercise(""); props.onDone(); }}
+          target={{ studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, exerciseLabel: props.exerciseLabel ?? exercise, note, defaultTop: top, showMeta: false }} />
+      )}
     </div>
   );
 }
