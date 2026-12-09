@@ -1,5 +1,6 @@
 import { requireRole, verifySigned } from "@/lib/auth";
 import { appOrigin } from "@/lib/app-origin";
+import { driveAuthBroken } from "@/lib/google-drive";
 
 const page = (title: string, body: string) =>
   new Response(
@@ -15,16 +16,21 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** Google 同意後回到這裡：用授權碼換長期授權（refresh token），顯示給教練貼到 Vercel。 */
 export async function GET(req: Request) {
-  const gate = await requireRole("coach");
-  if (gate.error) return page("請先登入", `<h1>請先用教練帳號登入</h1><p>登入後再按一次「連接雲端硬碟」。</p>`);
-
   const url = new URL(req.url);
+  const bootstrap = await driveAuthBroken();
+  let me = "boot";
+  if (!bootstrap) {
+    const gate = await requireRole("coach");
+    if (gate.error) return page("請先登入", `<h1>請先用教練帳號登入</h1><p>登入後再按一次「連接雲端硬碟」。</p>`);
+    me = gate.user.id;
+  }
+
   const err = url.searchParams.get("error");
   if (err) return page("沒有授權", `<h1>沒有完成授權</h1><p>Google 回覆：${esc(err)}</p>`);
 
   const state = verifySigned(url.searchParams.get("state") ?? "");
   const [uid, ts] = (state ?? "").split("|");
-  if (!state || uid !== gate.user.id || !(Date.now() - Number(ts) < 15 * 60_000)) {
+  if (!state || uid !== me || !(Date.now() - Number(ts) < 15 * 60_000)) {
     return page("連結失效", `<h1>連結已失效</h1><p>請回到 App，重新按「連接雲端硬碟」。</p>`);
   }
 

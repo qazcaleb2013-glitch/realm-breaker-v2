@@ -37,6 +37,12 @@ async function accessToken(): Promise<string> {
   return token.value;
 }
 
+/** 雲端硬碟授權目前是不是壞的（例如授權碼過期）。壞掉時 App 連登入都做不到，所以重新授權不能要求先登入。 */
+export async function driveAuthBroken(): Promise<boolean> {
+  if (!driveConfigured()) return false;
+  try { await accessToken(); return false; } catch { return true; }
+}
+
 async function call(url: string, init: RequestInit = {}): Promise<Response> {
   const res = await fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), authorization: `Bearer ${await accessToken()}` } });
   if (!res.ok && res.status !== 206) {
