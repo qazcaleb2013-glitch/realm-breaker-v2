@@ -5,6 +5,8 @@ import { ApiError } from "@/lib/client";
 import { haptic } from "@/lib/haptics";
 import { compressSupported, type TrimRange } from "@/lib/video-compress";
 import { sendVideo } from "@/lib/video-send";
+import { queueVideo } from "@/lib/video-queue";
+import { syncAll } from "@/lib/sync";
 import { clampRange, defaultRange, isWhole, secLabel, TRIM_MAX_SEC, TRIM_SUGGEST_SEC, TRIM_TAIL_SEC, trimLevel } from "@/lib/video-trim";
 import type { VideoMeta } from "@/lib/video-upload";
 
@@ -157,38 +159,43 @@ export function TrimSheet({ file, target, onClose, onDone }: { file: File; targe
   );
 }
 
-interface Pending { file: File; target: CaptureTarget; onDone: () => void; onSkip?: () => void }
-let pending: Pending | null = null;
-const listeners = new Set<() => void>();
-const setPending = (p: Pending | null) => { pending = p; listeners.forEach((l) => l()); };
+const MAX_BYTES = 300 * 1024 * 1024;
+
+/**
+ * 學員選好影片後：不剪、不壓縮，直接排進背景上傳（存在手機裡，有網路就傳，傳完會自動出現在動作卡）。
+ * 學員可以馬上離開這一頁；上傳進度顯示在每一頁上方，失敗會自動重試。
+ */
+async function uploadDirect(file: File, p: { target: CaptureTarget; onDone: () => void; onSkip?: () => void }) {
+  if (!file.type.startsWith("video/") && !/\.(mp4|mov|m4v|webm|3gp)$/i.test(file.name)) { alert("只能上傳影片檔"); return; }
+  if (file.size > MAX_BYTES) { alert(`這支影片 ${Math.round(file.size / 1048576)}MB，超過 300MB 的上限。請把相機畫質調低，或錄短一點再傳。`); return; }
+  const meta: VideoMeta = { prescriptionId: p.target.prescriptionId, exercise: "", note: "", topSet: p.target.defaultTop ?? false };
+  try {
+    await queueVideo(file, meta, p.target.exerciseLabel);
+    haptic("success");
+    p.onSkip?.();
+    void syncAll();
+  } catch (e) {
+    alert(e instanceof Error ? e.message : "影片沒有加入上傳，請再試一次");
+  }
+}
 
 /**
  * 開相機／相簿。選檔用的 input 不放在 React 畫面裡，
  * 這樣記完一組畫面重整（動作卡重建）時，相機回來的影片也接得到。
  */
-function pickVideo(capture: boolean, p: Omit<Pending, "file">) {
+function pickVideo(capture: boolean, p: { target: CaptureTarget; onDone: () => void; onSkip?: () => void }) {
   const i = document.createElement("input");
   i.type = "file"; i.accept = "video/*"; i.style.display = "none";
   if (capture) i.setAttribute("capture", "environment");
-  i.onchange = () => { const f = i.files?.[0]; i.remove(); if (f) setPending({ ...p, file: f }); };
+  i.onchange = () => { const f = i.files?.[0]; i.remove(); if (f) void uploadDirect(f, p); };
   document.body.appendChild(i);
   i.click();
 }
 
-/** 整頁只放一個：顯示剪輯畫面。 */
-export function CaptureHost() {
-  const [, bump] = useState(0);
-  useEffect(() => { const l = () => bump((n) => n + 1); listeners.add(l); return () => { listeners.delete(l); }; }, []);
-  if (!pending) return null;
-  const p = pending;
-  return <TrimSheet key={`${p.file.name}-${p.file.size}-${p.file.lastModified}`} file={p.file} target={p.target} onClose={() => setPending(null)} onDone={() => { p.onSkip?.(); p.onDone(); }} />;
-}
-
 /**
- * 錄影入口。variant：
+ * 學員的錄影入口。variant：
  * - icon：記錄鈕左邊的 🎥（手機會跳出「拍攝影片／照片圖庫」）
  * - prompt：記完一組後的「要傳這組的影片嗎？」
- * 頁面上要放一個 <CaptureHost />。
  */
 export function VideoCapture({ target, variant, onDone, onSkip }: { target: CaptureTarget; variant: "icon" | "prompt"; onDone: () => void; onSkip?: () => void }) {
   const open = (capture: boolean) => pickVideo(capture, { target, onDone, onSkip });

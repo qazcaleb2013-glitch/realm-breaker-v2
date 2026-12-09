@@ -5,6 +5,8 @@ import { VbtAnalyzer } from "@/components/vbt-analyzer";
 import { Btn, inputCls } from "@/components/shell";
 import { TrimSheet } from "@/components/video-capture";
 import { api } from "@/lib/client";
+import { sendVideo } from "@/lib/video-send";
+import { TRIM_MAX_SEC } from "@/lib/video-trim";
 import { VBT_ENABLED } from "@/lib/features";
 
 /**
@@ -17,15 +19,34 @@ export function VideoUploader(props: { exerciseLabel?: string; studentId?: strin
   const [note, setNote] = useState("");
   const [top, setTop] = useState(props.defaultTop ?? false);
   const [file, setFile] = useState<File | null>(null);
+  const [msg, setMsg] = useState("");
+  /** 一分鐘內的影片不用剪，直接背景上傳；超過才開剪輯畫面。 */
+  async function choose(f: File) {
+    const dur = await new Promise<number>((res) => {
+      const v = document.createElement("video"); const u = URL.createObjectURL(f);
+      const done = (n: number) => { URL.revokeObjectURL(u); res(n); };
+      v.preload = "metadata"; v.onloadedmetadata = () => done(v.duration); v.onerror = () => done(Infinity);
+      setTimeout(() => done(Infinity), 5000); v.src = u;
+    });
+    if (dur <= TRIM_MAX_SEC) {
+      setMsg("上傳中…");
+      try {
+        const r = await sendVideo(f, null, { studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, note, topSet: top }, props.exerciseLabel ?? exercise, { onPack: (p) => p !== null && setMsg(`處理中 ${p}%`), onPct: (p) => p !== null && setMsg(`上傳中 ${p}%`) });
+        setMsg(r.queued ? "目前沒有網路，影片已存在手機，連線後自動上傳" : "");
+        setNote(""); setExercise(""); props.onDone();
+      } catch (e) { setMsg(e instanceof Error ? e.message : "上傳失敗，請再試一次"); }
+    } else setFile(f);
+  }
   return (
     <div className="mt-2 space-y-2">
       {props.askExercise && <input className={inputCls} placeholder="動作名稱（例：背蹲）" value={exercise} onChange={(e) => setExercise(e.target.value)} />}
       <input className={inputCls} placeholder="影片備註（選填，例：頂組 110kg）" value={note} onChange={(e) => setNote(e.target.value)} />
-      <input ref={input} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setFile(f); }} />
+      <input ref={input} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void choose(f); }} />
       <label className="flex items-center gap-2 text-sm text-muted">
         <input type="checkbox" checked={top} onChange={(e) => setTop(e.target.checked)} />這是 Top set（長期保存）
       </label>
       <Btn variant="ghost" disabled={props.askExercise && !exercise.trim()} onClick={() => input.current?.click()}>{props.label ?? "上傳影片"}</Btn>
+      {msg && <p className="text-xs text-muted">{msg}</p>}
       {file && (
         <TrimSheet file={file} onClose={() => setFile(null)} onDone={() => { setNote(""); setExercise(""); props.onDone(); }}
           target={{ studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, exerciseLabel: props.exerciseLabel ?? exercise, note, defaultTop: top, showMeta: false }} />

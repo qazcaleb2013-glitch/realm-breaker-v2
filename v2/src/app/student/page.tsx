@@ -8,7 +8,7 @@ import type { PrEvent } from "@/lib/pr";
 import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
 import { VideoToggle } from "@/components/video";
-import { CaptureHost, VideoCapture } from "@/components/video-capture";
+import { VideoCapture } from "@/components/video-capture";
 import { EDGE_PX } from "@/components/student-drawer";
 import { TechniqueSheet } from "@/components/technique-view";
 import { techLiftFor } from "@/lib/technique";
@@ -118,7 +118,6 @@ export default function StudentToday() {
       {day && <TodayHero data={data} currentRxId={currentRxId} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
       <VideoFeedbackCard />
-      <CaptureHost />
       <CompetitionBanner />
       <ReadinessStatusCard />
       <ReadinessLightCard />
