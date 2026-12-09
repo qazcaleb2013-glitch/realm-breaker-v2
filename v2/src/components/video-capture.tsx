@@ -103,15 +103,14 @@ export function TrimSheet({ file, target, onClose, onDone }: { file: File; targe
 
         {canTrim && duration > 0 && (
           <div className="mt-3">
-            <div className="relative h-2 rounded-full bg-line">
-              <div className="absolute inset-y-0 rounded-full bg-brand" style={{ left: pos(range.start), width: `calc(${pos(range.end)} - ${pos(range.start)})` }} />
+            <p className="text-xs text-muted">拉左右兩個把手，框出要留的那一段</p>
+            <div className="dual-range relative mt-2 h-12">
+              <div className="absolute inset-x-0 top-1/2 h-3 -translate-y-1/2 rounded-full bg-line" />
+              <div className="absolute top-1/2 h-3 -translate-y-1/2 rounded-full bg-brand" style={{ left: pos(range.start), width: `calc(${pos(range.end)} - ${pos(range.start)})` }} />
+              <input type="range" min={0} max={duration} step={0.1} value={range.start} disabled={busy} onChange={(e) => move("start", Number(e.target.value))} aria-label="開始" />
+              <input type="range" min={0} max={duration} step={0.1} value={range.end} disabled={busy} onChange={(e) => move("end", Number(e.target.value))} aria-label="結束" />
             </div>
-            <label className="mt-3 block text-xs text-muted">開始 <b className="text-ink">{secLabel(range.start)}</b>
-              <input type="range" min={0} max={duration} step={0.1} value={range.start} disabled={busy} onChange={(e) => move("start", Number(e.target.value))} className="mt-1 w-full accent-brand" aria-label="開始時間" />
-            </label>
-            <label className="mt-1 block text-xs text-muted">結束 <b className="text-ink">{secLabel(range.end)}</b>
-              <input type="range" min={0} max={duration} step={0.1} value={range.end} disabled={busy} onChange={(e) => move("end", Number(e.target.value))} className="mt-1 w-full accent-brand" aria-label="結束時間" />
-            </label>
+            <div className="flex justify-between text-[11px] text-muted"><span>0:00</span><span>{secLabel(duration)}</span></div>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <button type="button" onClick={playRange} disabled={busy} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold">▶ 播放這一段</button>
               {duration > TRIM_TAIL_SEC && <button type="button" onClick={tail} disabled={busy} className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold">只留最後 {TRIM_TAIL_SEC} 秒</button>}
