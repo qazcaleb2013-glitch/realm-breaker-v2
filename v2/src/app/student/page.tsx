@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
 import { VideoToggle } from "@/components/video";
 import { CaptureHost, VideoCapture } from "@/components/video-capture";
+import { EDGE_PX } from "@/components/student-drawer";
 import { TechniqueSheet } from "@/components/technique-view";
 import { techLiftFor } from "@/lib/technique";
 import { CoachTip, VideoFeedbackCard } from "@/components/video-feedback";
@@ -93,7 +94,7 @@ export default function StudentToday() {
   const swipe = useRef<{ x: number; y: number; t: number } | null>(null);
   const onTouchStart = (e: React.TouchEvent) => {
     const el = e.target as Element;
-    if (e.touches.length !== 1 || el.closest("input, textarea, select, [data-noswipe], [role=dialog]")) { swipe.current = null; return; }
+    if (e.touches.length !== 1 || e.touches[0].clientX <= EDGE_PX || el.closest("input, textarea, select, [data-noswipe], [role=dialog]")) { swipe.current = null; return; }
     swipe.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
   };
   const onTouchEnd = (e: React.TouchEvent) => {
