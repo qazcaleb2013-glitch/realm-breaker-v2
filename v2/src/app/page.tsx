@@ -17,6 +17,7 @@ export default function LoginPage() {
   const [showPw, setShowPw] = useState(false);
   const [remember, setRemember] = useState(true);
   const [error, setError] = useState("");
+  const [driveBroken, setDriveBroken] = useState(false);
   const [busy, setBusy] = useState(false);
   const { offline } = useConnection();
 
@@ -49,6 +50,10 @@ export default function LoginPage() {
       window.location.href = user.role === "coach" ? "/coach" : "/student/checkin";
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "連不上伺服器，請確認網路後再試一次。");
+      if (err instanceof ApiError && err.status >= 500) {
+        const h = await fetch("/api/drive/health", { cache: "no-store" }).then((r) => r.json()).catch(() => null) as { broken?: boolean } | null;
+        setDriveBroken(Boolean(h?.broken));
+      }
       setBusy(false);
     }
   }
@@ -101,6 +106,12 @@ export default function LoginPage() {
           </label>
 
           {error && <div role="alert" className="rounded-xl bg-[#3a0d12] p-3 text-sm text-[#ffb3ba]">{error}</div>}
+          {driveBroken && (
+            <div className="rounded-xl bg-[#3a2a0d] p-3 text-sm text-[#ffd98a]">
+              資料庫（Google 雲端硬碟）的授權過期了，所以暫時登入不了。你的資料都還在。請教練到
+              {" "}<a href="/api/drive/connect" className="underline">這裡重新授權</a>，學員先不用重試。
+            </div>
+          )}
 
           <button type="submit" disabled={busy} className="press btn-primary w-full rounded-xl py-3.5 text-base font-semibold text-white disabled:opacity-60">
             {busy ? "登入中…" : "登入"}
