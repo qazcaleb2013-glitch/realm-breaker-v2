@@ -4,7 +4,7 @@ import { cycleForWeek } from "@/lib/cycles";
 import { addDays } from "@/lib/date-utils";
 import { todayInTaipei } from "@/lib/labels";
 import { fail, messageOf, readJson } from "@/lib/request";
-import { progressionContext } from "@/lib/rpe-progression";
+import { buildCurveReport } from "@/lib/progression-curve";
 import { resolveWeekStart } from "@/lib/sheet-sync";
 import { updateDb, viewDb } from "@/lib/store";
 import { checkWeekPlan, loadWeekPlan, planKeyFor, readWeekPlan } from "@/lib/week-plan";
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
         studentName: student.name,
         ...loadWeekPlan(db, studentId, weekStart),
         lastWeekTopSets: listTopSets(db, studentId, addDays(weekStart, -7), addDays(weekStart, -1)),
-        progression: progressionContext(db, studentId, weekStart),
+        curve: buildCurveReport(db, studentId, weekStart),
       };
     });
     return Response.json(payload);
@@ -74,7 +74,7 @@ export async function PUT(request: Request) {
         studentName: student.name,
         ...loadWeekPlan(db, studentId, weekStart),
         lastWeekTopSets: listTopSets(db, studentId, addDays(weekStart, -7), addDays(weekStart, -1)),
-        progression: progressionContext(db, studentId, weekStart),
+        curve: buildCurveReport(db, studentId, weekStart),
       };
     });
     return Response.json(payload);
