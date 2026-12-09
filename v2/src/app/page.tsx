@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Logo } from "@/components/student-shell";
+import "./login-v5.css";
 import { api, ApiError } from "@/lib/client";
 import { servedFromCache, useConnection } from "@/lib/offline-cache";
 
@@ -64,12 +64,20 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login-screen flex min-h-dvh w-full flex-col items-center justify-center bg-black px-6 py-10 text-white">
-      <div className="fade-up w-full max-w-sm">
+    <main className="lv5-screen flex min-h-dvh w-full flex-col items-center justify-center px-6 py-8 text-white">
+      <div className="lv5-wall" aria-hidden="true">
+        <div className="lv5-row r1"><span>200 300 400 500 200 300 400 500</span><span>200 300 400 500 200 300 400 500</span></div>
+        <div className="lv5-row r2 fill"><span>PR 200 PR 300 PR 400 PR 500</span><span>PR 200 PR 300 PR 400 PR 500</span></div>
+        <div className="lv5-row r3"><span>300 400 500 600 300 400 500 600</span><span>300 400 500 600 300 400 500 600</span></div>
+        <div className="lv5-row r4"><span>KG 200 KG 300 KG 400 KG 500</span><span>KG 200 KG 300 KG 400 KG 500</span></div>
+        <div className="lv5-row r5"><span>400 500 600 200 400 500 600 200</span><span>400 500 600 200 400 500 600 200</span></div>
+      </div>
+      <div className="lv5-veil" aria-hidden="true" />
+
+      <div className="fade-up lv5-content w-full max-w-sm">
         <div className="flex flex-col items-center text-center">
-          <Logo className="w-44" />
-          <h1 className="mt-2 text-2xl font-bold tracking-wide">力量訓練紀錄</h1>
-          <p className="mt-1 text-[11px] tracking-[0.35em] text-white/50">REALM BREAKER</p>
+          <img src="/rb-logo.svg" alt="Realm Breaker" width={855} height={1086} className="lv5-logo" />
+          <h1 className="sr-only">Realm Breaker</h1>
         </div>
 
         {offline && (
@@ -78,15 +86,15 @@ export default function LoginPage() {
           </div>
         )}
 
-        <form onSubmit={submit} className="mt-8 space-y-4">
+        <form onSubmit={submit} className="lv5-form mt-6 space-y-4">
           <label className="block text-xs text-white/60">
             Email
-            <input ref={emailRef} className={`${fieldCls} mt-1`} type="email" name="email" autoComplete="username" inputMode="email" autoCapitalize="none" required placeholder="you@example.com" />
+            <input ref={emailRef} className={`${fieldCls} lv5-input mt-1`} type="email" name="email" autoComplete="username" inputMode="email" autoCapitalize="none" required placeholder="you@example.com" />
           </label>
           <label className="block text-xs text-white/60">
             密碼
             <div className="relative mt-1">
-              <input ref={passwordRef} className={`${fieldCls} pr-14`} type={showPw ? "text" : "password"} name="password" autoComplete="current-password" required />
+              <input ref={passwordRef} className={`${fieldCls} lv5-input pr-14`} type={showPw ? "text" : "password"} name="password" autoComplete="current-password" required />
               <button
                 type="button"
                 onClick={() => setShowPw((v) => !v)}
@@ -100,7 +108,7 @@ export default function LoginPage() {
           </label>
 
           <label className="flex items-center gap-2 text-sm text-white/80">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 accent-[var(--color-brand)]" />
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 accent-[#ff5a1f]" />
             保持登入 30 天
             {!remember && <span className="text-xs text-white/45">（關掉瀏覽器就登出）</span>}
           </label>
@@ -113,12 +121,12 @@ export default function LoginPage() {
             </div>
           )}
 
-          <button type="submit" disabled={busy} className="press btn-primary w-full rounded-xl py-3.5 text-base font-semibold text-white disabled:opacity-60">
+          <button type="submit" disabled={busy} className="press lv5-btn w-full rounded-xl py-3.5 text-base font-semibold text-white disabled:opacity-60">
             {busy ? "登入中…" : "登入"}
           </button>
         </form>
 
-        <div className="mt-6 flex items-center justify-between text-xs text-white/45">
+        <div className="lv5-links mt-4 flex items-center justify-between text-xs">
           <button type="button" onClick={forgetEmail} className="underline-offset-2 hover:underline">換一個帳號</button>
           <span>忘記密碼請找教練重設</span>
         </div>
