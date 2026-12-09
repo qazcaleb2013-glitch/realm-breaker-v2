@@ -8,11 +8,12 @@ import { addDays, isoWeekStart } from "@/lib/date-utils";
 import type { TopSetReview } from "@/lib/coach/videos";
 import type { CycleInfo } from "@/lib/cycles";
 import { PHASE_LABEL, todayInTaipei } from "@/lib/labels";
+import { CURVE_LIFT_LABEL, CURVE_STATUS_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
 import { RIR_LABEL, SPEED_LABEL, type RirKey, type SpeedKey } from "@/lib/rpe-profile";
 import { emptyExercise, type LoadedWeekPlan, type PlanDay, type PlanExercise, type WeekPlan } from "@/lib/week-plan";
 
 type StudentRow = { id: string; name: string; active: boolean };
-type Loaded = LoadedWeekPlan & { studentName: string; lastWeekTopSets: TopSetReview[] };
+type Loaded = LoadedWeekPlan & { studentName: string; lastWeekTopSets: TopSetReview[]; curve: CurveReport };
 
 const WEEKDAY = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];
 
@@ -234,6 +235,7 @@ export function CoachWeekPlan() {
           onChanged={() => void load(studentId, weekStart)}
         />
       ) : null}
+      {loaded ? <CurvePanel report={loaded.curve} /> : null}
       {loaded ? <TopSetsPanel key={`${studentId}-${weekStart}`} weekStart={weekStart} rows={loaded.lastWeekTopSets} /> : null}
 
       {busy && !plan ? <p className="text-sm text-muted-foreground">正在讀取…</p> : null}
@@ -281,6 +283,13 @@ export function CoachWeekPlan() {
                   <Field label="目標RPE" value={ex.rpe} placeholder="7" inputMode="decimal" onChange={(value) => updateExercise(dayIndex, exIndex, { rpe: value })} />
                   <Field label="建議重量" value={ex.load} placeholder="180-190" onChange={(value) => updateExercise(dayIndex, exIndex, { load: value })} />
                 </div>
+                {loaded ? (
+                  <CurveHint
+                    ex={ex}
+                    report={loaded.curve}
+                    onAdopt={(loadKg) => updateExercise(dayIndex, exIndex, { load: String(loadKg) })}
+                  />
+                ) : null}
                 <div className="flex items-center gap-2 pl-7">
                   <input
                     className={inputClass}
@@ -382,6 +391,156 @@ function Field({
       {label}
       <input className={inputClass} value={value} placeholder={placeholder} inputMode={inputMode} onChange={(event) => onChange(event.target.value)} />
     </label>
+  );
+}
+
+const STATUS_TONE: Record<CurveStatus, string> = {
+  on_track: "bg-success/10 text-success",
+  room: "bg-brand/10 text-brand",
+  over: "bg-destructive/10 text-destructive",
+  fatigue: "bg-destructive/10 text-destructive",
+  stall: "bg-muted text-foreground",
+  no_data: "bg-muted text-muted-foreground",
+};
+
+const signed = (value: number) => `${value > 0 ? "+" : ""}${value}`;
+
+/**
+ * 推進曲線：上週（相對於正在排的這週）每一項的最大／平均強度、是否在個人曲線上、推進後的反應、下週建議。
+ * 只顯示看法；下週要推多少由教練決定。
+ */
+function CurvePanel({ report }: { report: CurveReport }) {
+  return (
+    <section aria-label="推進曲線" className="glass-card grid gap-3 px-4 py-4">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="text-[15px] font-semibold">推進曲線</span>
+        <span className="text-[12px] text-muted-foreground">評估 {shortDate(report.weekStart)} 那一週 · 只是看法，由教練決定</span>
+      </div>
+      {report.lifts.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">近 6 週沒有深蹲、臥推、硬舉的正式組紀錄。</p>
+      ) : null}
+      {report.recovery.length ? (
+        <div className="grid gap-0.5 text-[13px] leading-5">
+          <span className="text-[12px] text-muted-foreground">恢復（與前 3 週比）</span>
+          {report.recovery.map((item) => (
+            <p key={item.text} className={item.tone === "warn" ? "text-destructive" : "text-success"}>
+              {item.tone === "warn" ? "⚠ " : "✓ "}
+              {item.text}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      {report.lifts.map((curve) => (
+        <LiftCurveCard key={curve.lift} curve={curve} />
+      ))}
+    </section>
+  );
+}
+
+function LiftCurveCard({ curve }: { curve: LiftCurve }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="grid gap-2 rounded-xl border border-border bg-white px-3 py-3 text-[13px] leading-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[14px] font-semibold">
+          {CURVE_LIFT_LABEL[curve.lift]}
+          <span className="ml-1 font-normal text-muted-foreground">{curve.exercise}</span>
+        </span>
+        <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${STATUS_TONE[curve.status]}`}>{CURVE_STATUS_LABEL[curve.status]}</span>
+      </div>
+      {curve.suggestion ? (
+        <p className="font-semibold">
+          下週頂組建議：{curve.suggestion.loadKg} kg × {curve.suggestion.reps}
+          {curve.suggestion.targetRpe != null ? ` @${curve.suggestion.targetRpe}` : ""}（{signed(curve.suggestion.ratePct)}%）
+          <span className="block font-normal text-muted-foreground">{curve.suggestion.basis}</span>
+        </p>
+      ) : null}
+      <ul className="grid gap-0.5 text-muted-foreground">
+        {curve.reasons.map((reason) => (
+          <li key={reason}>· {reason}</li>
+        ))}
+      </ul>
+      {curve.responses.length ? (
+        <div className="grid gap-0.5">
+          <span className="text-[12px] text-muted-foreground">推進後的反應</span>
+          {curve.responses.map((item) => (
+            <p key={item.text} className={item.tone === "warn" ? "text-destructive" : item.tone === "good" ? "text-success" : "text-foreground"}>
+              {item.tone === "warn" ? "⚠ " : item.tone === "good" ? "✓ " : "· "}
+              {item.text}
+            </p>
+          ))}
+        </div>
+      ) : null}
+      <button type="button" className="justify-self-start text-[12px] text-brand" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        {open ? "收起每週紀錄" : `每週紀錄（${curve.weeks.length} 週）`}
+      </button>
+      {open ? (
+        <table className="w-full text-[12px] tabular-nums">
+          <thead className="text-muted-foreground">
+            <tr className="text-left">
+              <th className="font-normal">週</th>
+              <th className="font-normal">最大強度</th>
+              <th className="font-normal">平均</th>
+              <th className="font-normal">組數</th>
+            </tr>
+          </thead>
+          <tbody>
+            {curve.weeks.map((week) => (
+              <tr key={week.weekStart}>
+                <td>{shortDate(week.weekStart)}</td>
+                <td>
+                  {week.maxKg}×{week.topReps}
+                  {week.topRpe != null ? ` @${week.topRpe}` : ""}
+                  {week.topTargetRpe != null ? <span className="text-muted-foreground">（目標 {week.topTargetRpe}）</span> : null}
+                </td>
+                <td>{week.avgKg}</td>
+                <td>
+                  {week.workingSets}
+                  {week.prescribedSets ? `／${week.prescribedSets}` : ""}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * 課表上的動作若就是推進曲線追蹤的那一個：顯示下週建議重量。
+ * 次數與上週頂組相同才給「採用」（不同次數不硬換算）；採用只是填進建議重量欄，還要存檔。
+ */
+function CurveHint({ ex, report, onAdopt }: { ex: PlanExercise; report: CurveReport; onAdopt: (loadKg: number) => void }) {
+  const curve = report.lifts.find((item) => item.exercise === ex.name.trim());
+  const suggestion = curve?.suggestion;
+  if (!curve || !suggestion) return null;
+  const reps = Number.parseInt(ex.reps, 10);
+  const sameReps = reps === suggestion.reps;
+  const adopted = ex.load.trim() === String(suggestion.loadKg);
+  return (
+    <div className="ml-7 flex items-center justify-between gap-2 rounded-lg bg-brand/10 px-3 py-2 text-[13px] leading-5" aria-label="推進曲線建議">
+      <span>
+        <span className="font-semibold">
+          推進建議：{sameReps ? `${suggestion.loadKg} kg` : `${signed(suggestion.ratePct)}%`}
+        </span>
+        <span className="ml-1 text-muted-foreground">
+          {sameReps
+            ? `（上週 ${curve.weeks.at(-1)?.maxKg} kg，${signed(suggestion.ratePct)}%，${CURVE_STATUS_LABEL[curve.status]}）`
+            : `（上週頂組是 ${suggestion.reps} 下，次數不同請自行換算）`}
+        </span>
+      </span>
+      {sameReps ? (
+        <button
+          type="button"
+          disabled={adopted}
+          className="h-9 shrink-0 rounded-full border border-brand px-3 text-[13px] font-medium text-brand disabled:opacity-40"
+          onClick={() => onAdopt(suggestion.loadKg)}
+        >
+          {adopted ? "已採用" : "採用"}
+        </button>
+      ) : null}
+    </div>
   );
 }
 

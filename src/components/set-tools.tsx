@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { platesPerSide, plateColor } from "@/lib/plates";
-import { FEEL_OPTIONS } from "@/lib/rpe-check";
+import { FEEL_OPTIONS, RPE_DEFINITIONS } from "@/lib/rpe-check";
 import {
   RIR_KEYS,
   RIR_LABEL,
@@ -41,6 +41,26 @@ export function RpePicker({
   const hasValue = Number.isFinite(current) && value.trim() !== "";
   const [plusHalf, setPlusHalf] = useState(!onPick && hasValue && current % 1 === 0.5);
   const selectedWhole = hasValue ? Math.floor(current) : null;
+  // 按住數字 0.4 秒顯示定義；放開後提示留著，按到別的數字才換。按住後放開不算選取。
+  const [hint, setHint] = useState<number | null>(null);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressed = useRef(false);
+
+  function startPress(option: number) {
+    longPressed.current = false;
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = setTimeout(() => {
+      longPressed.current = true;
+      setHint(option);
+    }, 400);
+  }
+
+  function endPress() {
+    if (pressTimer.current) clearTimeout(pressTimer.current);
+    pressTimer.current = null;
+  }
+
+  useEffect(() => () => endPress(), []);
 
   function pick(whole: number) {
     const next = String(whole < 10 && plusHalf ? whole + 0.5 : whole);
@@ -82,8 +102,22 @@ export function RpePicker({
               type="button"
               role="radio"
               aria-checked={selected}
-              onClick={() => pick(option)}
-              className={`rb-num h-11 rounded-lg border text-sm ${
+              title={RPE_DEFINITIONS[option]}
+              onPointerDown={() => startPress(option)}
+              onPointerUp={endPress}
+              onPointerLeave={endPress}
+              onPointerCancel={endPress}
+              onContextMenu={(event) => event.preventDefault()}
+              onClick={() => {
+                if (longPressed.current) {
+                  longPressed.current = false;
+                  return;
+                }
+                setHint(null);
+                pick(option);
+              }}
+              style={{ WebkitTouchCallout: "none" }}
+              className={`rb-num h-11 select-none rounded-lg border text-sm ${
                 selected ? "border-brand bg-brand/15 font-semibold text-foreground" : "border-border text-foreground/80"
               }`}
             >
@@ -92,6 +126,18 @@ export function RpePicker({
           );
         })}
       </div>
+      {hint != null && RPE_DEFINITIONS[hint] ? (
+        <p role="status" className="rounded-lg bg-brand/10 px-3 py-2 text-[13px] leading-5">
+          <span className="font-semibold">RPE {hint}</span>：{RPE_DEFINITIONS[hint]}
+          {profile && anchorOf(profile, hint) ? (
+            <span className="block text-[12px] text-muted-foreground">
+              你的{RPE_LIFT_LABEL[profile.lift]}：{anchorOf(profile, hint)}
+            </span>
+          ) : null}
+        </p>
+      ) : (
+        <p className="text-[12px] text-muted-foreground">按住數字可以看這一級的定義</p>
+      )}
       <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
         <button
           type="button"

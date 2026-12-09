@@ -13,6 +13,7 @@ import { RecoveryCard } from "@/components/insights-panel";
 import { CompetitionBanner } from "@/components/competitions-panel";
 import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
 import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
+import { ProgressionCurveCard } from "@/components/progression-curve-card";
 import { DeloadCard } from "@/components/deload-card";
 import { SheetImport } from "@/components/sheet-import";
 import { CycleChart } from "@/components/cycle-chart";
@@ -99,6 +100,7 @@ function PlanPage() {
       <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
       {data && <CycleCard key={`${studentId}|${cycle?.id ?? "none"}|${cycle?.weeks ?? 0}`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
       <RpeAccuracyCard key={`ra-${studentId}`} studentId={studentId} />
+      {cycle && cur && <ProgressionCurveCard key={`pc-${studentId}-${cur}`} studentId={studentId} week={cur} />}
       {cycle && <CycleChart cycleId={cycle.id} weekNo={cycle.weekNo} version={String(JSON.stringify(data?.days ?? []).length)} />}
       {cycle && cur && cycle.weekNo < cycle.weeks && <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />}
       {cycle && cur && <SheetImport key={`si-${studentId}-${cur}`} studentId={studentId} week={cur} weekLabel={`W${cycle.weekNo}`} onDone={reload} />}
