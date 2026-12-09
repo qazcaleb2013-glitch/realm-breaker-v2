@@ -9,6 +9,8 @@ import { useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
 import { VideoToggle } from "@/components/video";
 import { CaptureHost, VideoCapture } from "@/components/video-capture";
+import { TechniqueSheet } from "@/components/technique-view";
+import { techLiftFor } from "@/lib/technique";
 import { CoachTip, VideoFeedbackCard } from "@/components/video-feedback";
 import type { FeedbackItem } from "@/lib/video-review";
 import { DailyMax } from "@/components/daily-max";
@@ -563,6 +565,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const [, bumpPrompt] = useState(0);
   const askVideo = getVideoPrompt(rx.id) === "ask";
   const setVideoPrompt = (id: string, v: "ask" | "skip") => { try { sessionStorage.setItem(`sl2_vprompt:${id}`, v); } catch { /* 無痕模式 */ } bumpPrompt((n) => n + 1); };
+  const techLift = techLiftFor(rx.exercise);
+  const [techOpen, setTechOpen] = useState(false);
   const captureTarget = { prescriptionId: rx.id, exerciseLabel: subName || rx.exercise, defaultTop: isTop };
   const maybeAskVideo = () => { if (videos.canUpload && videos.here.length === 0 && getVideoPrompt(rx.id) !== "skip") setVideoPrompt(rx.id, "ask"); };
   async function add() {
@@ -602,8 +606,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   return (
     <Card className={`border-l-4 ${rx.isMain ? "border-l-brand" : "border-l-line"}`}>
       {pr && <PrCelebrate pr={pr} onClose={() => setPr(null)} />}
+      {techOpen && techLift && <TechniqueSheet lift={techLift} onClose={() => setTechOpen(false)} />}
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-bold">{subName || rx.exercise}</h2>
+        <h2 className="text-lg font-bold">{subName || rx.exercise}{techLift && !subName && <button type="button" onClick={() => setTechOpen(true)} className="ml-2 rounded-full border border-brand px-2 py-0.5 align-middle text-xs font-semibold text-brand">📖 口令</button>}</h2>
         {unlimited
           ? <span className="text-sm font-medium text-muted">已做 {done} 組（至少 {need}）</span>
           : <span className={`text-sm font-medium ${done >= need ? "text-ok" : "text-muted"}`}>{done}/{need} 組</span>}
