@@ -42,11 +42,6 @@ export default function SettingsPage() {
     <div className="space-y-4 pb-6">
       <h1 className="text-xl font-bold">我</h1>
 
-      <a href="/student/technique" className="flex items-center justify-between rounded-xl border border-line bg-card px-4 py-3 shadow-sm">
-        <span><b className="block">📖 技術學習</b><span className="text-xs text-muted">深蹲（高槓／低槓）、硬舉、臥推的技術口令與完整教材</span></span>
-        <span className="text-muted" aria-hidden>›</span>
-      </a>
-
       <section>
         <h2 className="mb-1 px-1 text-xs tracking-wide text-muted">帳號</h2>
         <Card className="space-y-2 text-sm">
