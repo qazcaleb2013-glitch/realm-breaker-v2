@@ -1,0 +1,24 @@
+/* 登入頁（範本 5：PR 數字牆）專用樣式，只由 src/app/page.tsx 載入，類別一律 lv5- 開頭 */
+.lv5-screen { position: relative; overflow: hidden; background: #070707; padding-top: max(2rem, env(safe-area-inset-top)); padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+.lv5-content { position: relative; z-index: 2; }
+
+.lv5-wall { position: absolute; inset: 0; z-index: 0; display: flex; flex-direction: column; justify-content: space-around; transform: rotate(-8deg) scale(1.3); pointer-events: none; }
+.lv5-row { display: flex; width: max-content; white-space: nowrap; font-family: var(--font-sans); font-size: clamp(110px, 36vw, 170px); line-height: .95; font-weight: 900; font-style: italic; letter-spacing: -.02em; color: transparent; -webkit-text-stroke: 2px rgba(255,90,31,.34); animation: lv5-slide 60s linear infinite; }
+.lv5-row span { padding-right: .35em; }
+.lv5-row.r2 { animation-direction: reverse; animation-duration: 75s; }
+.lv5-row.r2.fill { color: rgba(255,90,31,.85); -webkit-text-stroke: 0; }
+.lv5-row.r3 { animation-duration: 90s; -webkit-text-stroke-color: rgba(255,255,255,.18); }
+.lv5-row.r4 { animation-direction: reverse; animation-duration: 70s; }
+@keyframes lv5-slide { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .lv5-row { animation: none; } }
+
+/* 中央壓暗，讓 Logo 與表單清楚 */
+.lv5-veil { position: absolute; inset: 0; z-index: 1; pointer-events: none; background: radial-gradient(70% 45% at 50% 28%, rgba(0,0,0,.82) 30%, rgba(0,0,0,.25) 75%), radial-gradient(90% 60% at 50% 72%, rgba(0,0,0,.86) 40%, rgba(0,0,0,.45)); }
+
+.lv5-logo { display: block; width: min(64vw, 250px); height: auto; filter: drop-shadow(0 0 18px rgba(0,0,0,.9)) drop-shadow(0 0 34px rgba(255,90,31,.22)); }
+
+.lv5-input { background: rgba(10,10,10,.62); border-color: rgba(255,255,255,.22); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.lv5-input:focus { border-color: #ff5a1f; background: rgba(10,10,10,.78); }
+.lv5-btn { letter-spacing: .1em; background: linear-gradient(#ff7440, #ff5a1f 55%, #e0430a); box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 20px rgba(255,90,31,.38); }
+.lv5-btn:disabled { opacity: .6; }
+.lv5-links { color: rgba(255,255,255,.62); }
