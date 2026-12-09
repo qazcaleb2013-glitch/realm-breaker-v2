@@ -1,0 +1,148 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #fafaf8;
+  --color-card: #ffffff;
+  --color-ink: #1a1a1a;
+  --color-muted: #6b6b66;
+  --color-line: #e6e5e0;
+  --color-brand: #c8102e;
+  --color-brand-soft: #fdecee;
+  --color-ok: #1f8a4c;
+  --color-warn: #b7791f;
+  --color-sub: #f1f0ec;
+  --color-chart-blue: #1f5fbf;
+  --font-sans: "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+}
+
+@layer base {
+  html { background: var(--color-bg); color: var(--color-ink); }
+  body { font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+  /* 放在 base layer，Tailwind 的 text-3xl 等大小才蓋得過去 */
+  input, select, textarea, button { font: inherit; }
+}
+
+/* 團隊標誌：白色標誌放在黑色圓角底上（與主畫面圖示一致），淺色與深色主題都看得清楚 */
+.logo-badge {
+  position: relative;
+  aspect-ratio: 1;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 22%;
+  background: #000;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, .15);
+}
+.logo-mask {
+  position: absolute;
+  inset: 16%;
+  -webkit-mask: url(/logo-mask.png) center / contain no-repeat;
+  mask: url(/logo-mask.png) center / contain no-repeat;
+  background: #fff;
+}
+
+/* 卡片與按鈕：淡淡的漸層與上緣高光，有一點立體感 */
+.surface {
+  background: linear-gradient(#ffffff, #f9f8f5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(20, 20, 20, .05);
+}
+.btn-primary {
+  background: linear-gradient(color-mix(in srgb, var(--color-brand) 92%, white), color-mix(in srgb, var(--color-brand) 92%, black));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 1px 2px rgba(120, 0, 20, .25);
+  letter-spacing: .02em;
+}
+
+/* ===== 使用者設定（外觀）：由 <html data-theme / data-size / data-accent> 切換 ===== */
+html[data-size="s"] { font-size: 14px; }
+html[data-size="l"] { font-size: 18px; }
+html[data-size="xl"] { font-size: 20px; }
+
+/* 健身房模式：字至少 19px、灰字變深、主畫面的按鈕與輸入框更大更好按 */
+html[data-gym="1"]:not([data-size="xl"]) { font-size: 19px; }
+html[data-gym="1"] { --color-muted: #45453f; --color-line: #cfcdc5; }
+html[data-gym="1"][data-theme="dark"] { --color-muted: #c4c4bd; --color-line: #4a4a44; }
+html[data-gym="1"] main button, html[data-gym="1"] main a[role="button"] { min-height: 3rem; }
+html[data-gym="1"] main input { min-height: 3.25rem; font-weight: 600; }
+html[data-gym="1"] main { font-weight: 500; }
+
+html[data-accent="blue"] { --color-brand: #1f6feb; --color-brand-soft: #e7f0fe; --logo-color: #1f6feb; }
+html[data-accent="green"] { --color-brand: #1f8a4c; --color-brand-soft: #e5f4eb; --logo-color: #1f8a4c; }
+html[data-accent="gold"] { --color-brand: #b7791f; --color-brand-soft: #faf0e0; --logo-color: #b7791f; }
+html[data-accent="purple"] { --color-brand: #6e40c9; --color-brand-soft: #efe9fb; --logo-color: #6e40c9; }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg: #121212; --color-card: #1e1e1e; --color-ink: #ececec; --color-muted: #9a9a94; --color-line: #33332f;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, #1e1e1e);
+  --color-ok: #4cc07f; --color-warn: #e0a43f; --color-sub: #262624; --color-chart-blue: #6aa8ff;
+}
+/* 深色底上品牌紅文字太暗，提亮一點才讀得清楚 */
+html[data-theme="dark"] .text-brand { color: color-mix(in srgb, var(--color-brand) 62%, white); }
+html[data-theme="dark"] .border-brand { border-color: color-mix(in srgb, var(--color-brand) 75%, white); }
+html[data-theme="dark"] .bg-black\/40 { background-color: rgba(0,0,0,.6); }
+html[data-theme="dark"] .text-amber-800, html[data-theme="dark"] .text-amber-700 { color: #f1c27d; }
+html[data-theme="dark"] .bg-amber-100 { background-color: #3a2e14; }
+html[data-theme="dark"] .surface { background: linear-gradient(#232323, #1c1c1c); box-shadow: inset 0 1px 0 rgba(255,255,255,.04), 0 1px 2px rgba(0,0,0,.4); }
+html[data-theme="dark"] .bg-white { background-color: #1e1e1e; }
+html[data-theme="dark"] .bg-white\/95 { background-color: rgba(30,30,30,.95); }
+html[data-theme="dark"] .bg-amber-50 { background-color: #3a2e14; }
+html[data-theme="dark"] .bg-green-50 { background-color: #15301f; }
+html[data-theme="dark"] .bg-slate-100 { background-color: #2a2a2a; }
+html[data-theme="dark"] .text-green-700 { color: #5fd08f; }
+html[data-theme="dark"] .text-slate-600, html[data-theme="dark"] .text-slate-700 { color: #b8b8b2; }
+
+/* ===== 科學風格（預設，data-style="lab"）：實驗室儀表 + 期刊圖表 =====
+   紙白底、平面卡片與細線、數字等寬對齊、頁標題用襯線字；顏色只拿來標示重點。 */
+html[data-style="lab"] { --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; }
+html[data-style="lab"] body { font-variant-numeric: tabular-nums; }
+html[data-style="lab"]:not([data-theme="dark"]) {
+  --color-bg: #f6f6f2; --color-ink: #15171a; --color-muted: #6f7176; --color-line: #dcdcd4;
+}
+html[data-style="lab"] .surface {
+  background: var(--color-card); box-shadow: none; border-radius: 8px;
+  border-top: 2px solid var(--color-ink);
+}
+html[data-style="lab"] .btn-primary {
+  background: var(--color-brand); box-shadow: none; border-radius: 6px; letter-spacing: .04em;
+}
+html[data-style="lab"] h1 { font-family: "Noto Serif TC", "Songti TC", "PMingLiU", serif; font-weight: 700; letter-spacing: .01em; }
+html[data-style="lab"] section h2 { letter-spacing: .02em; }
+/* 大數字（e1RM、體重、訓練量…）用等寬字，像儀器讀數 */
+html[data-style="lab"] .text-3xl, html[data-style="lab"] .text-5xl {
+  font-family: var(--font-mono), var(--font-sans); font-weight: 600; letter-spacing: -.01em;
+}
+html[data-style="lab"] input { border-radius: 6px; font-variant-numeric: tabular-nums; }
+html[data-style="lab"] table { font-variant-numeric: tabular-nums; }
+
+/* 圖表提示框跟著深淺色 */
+.recharts-default-tooltip { background: var(--color-card) !important; border-color: var(--color-line) !important; color: var(--color-ink); border-radius: 8px; }
+.recharts-cartesian-axis-tick text { fill: var(--color-muted); }
+
+/* 骨架載入：灰色區塊慢慢閃 */
+.skeleton { background: var(--color-line); border-radius: 10px; animation: sk 1.2s ease-in-out infinite; }
+@keyframes sk { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
+/* ---- 流暢度：換頁淡入、讀取完成淡入、按下回彈 ---- */
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+/* 換頁時整頁淡入；讀取骨架（section）換成內容（div）時元素型別不同會重新掛上，所以也會淡入 */
+.page-enter > * { animation: page-in .22s cubic-bezier(.2, .7, .3, 1) backwards; }
+@keyframes fade-up { from { opacity: 0; transform: translateY(14px); } }
+.fade-up { animation: fade-up .45s cubic-bezier(.2, .7, .3, 1) backwards; }
+@keyframes pop-in { 0% { opacity: 0; transform: translateY(24px) scale(.96); } 70% { transform: translateY(-2px) scale(1.01); } }
+.pop-in { animation: pop-in .38s cubic-bezier(.2, .8, .3, 1.2) backwards; }
+button, a, [role="button"] { -webkit-tap-highlight-color: transparent; }
+main button:not(:disabled), nav a, .press { transition: transform .12s ease, background-color .15s ease, opacity .15s ease; }
+main button:not(:disabled):active, nav a:active, .press:active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+  .page-enter > *, .fade-up, .pop-in { animation: none; }
+  main button:not(:disabled):active, nav a:active, .press:active { transform: none; }
+}
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+.ptr-spin { animation: ptr-spin .8s linear infinite; }
+
+/* 剪影片：同一條進度條上兩個把手 */
+.dual-range input[type="range"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; background: transparent; pointer-events: none; -webkit-appearance: none; appearance: none; }
+.dual-range input[type="range"]::-webkit-slider-runnable-track { background: transparent; height: 100%; }
+.dual-range input[type="range"]::-moz-range-track { background: transparent; }
+.dual-range input[type="range"]::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 22px; height: 44px; margin-top: 0; border-radius: 8px; background: var(--color-card); border: 3px solid var(--color-brand); box-shadow: 0 2px 6px #0003; cursor: grab; }
+.dual-range input[type="range"]::-moz-range-thumb { pointer-events: auto; width: 18px; height: 40px; border-radius: 8px; background: var(--color-card); border: 3px solid var(--color-brand); cursor: grab; }

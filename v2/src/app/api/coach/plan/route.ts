@@ -1,0 +1,99 @@
+import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
+import { mutateDb, readDb } from "@/lib/db";
+import { addDays, isDateKey, todayTaipei, weekStart } from "@/lib/dates";
+import { fail, jsonBody, str } from "@/lib/http";
+import { applyPlan, parsePlan } from "@/lib/plan";
+import { sampleDays } from "@/lib/seed";
+import { templateDays } from "@/lib/templates";
+import { cycleWeekOf } from "@/lib/cycles";
+import { lastVideoFor } from "@/lib/videos";
+import { defaultPlanWeek, programLabel } from "@/lib/program";
+import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/lib/progression";
+
+async function ownStudent(coachId: string, studentId: string) {
+  return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
+}
+
+export async function GET(req: Request) {
+  const gate = await requireRole("coach");
+  if (gate.error) return gate.error;
+  const url = new URL(req.url);
+  const studentId = url.searchParams.get("studentId") ?? "";
+  const raw = url.searchParams.get("week");
+  if (raw && !isDateKey(raw)) return fail("日期格式錯誤");
+  if (!(await ownStudent(gate.user.profileId, studentId))) return fail("找不到學員", 404);
+  const week = raw ? weekStart(raw) : await readDb((db) => defaultPlanWeek(db, studentId, todayTaipei()));
+
+  const data = await readDb((db) => {
+    const days = db.days.filter((d) => d.studentId === studentId && d.date >= week && d.date <= addDays(week, 6))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    // 上一週各動作的建議重量，用來算「建議區間」（只在這週屬於某個週期、且不是第 1 週時才有）
+    const cycleHit = cycleWeekOf(db.cycles, studentId, week);
+    const progression = normalizeProgression(cycleHit?.cycle.progression);
+    const prevWeek = addDays(week, -7);
+    // 基準 = 上週實際正式組的平均重量；沒紀錄就用上週課表區間的中點
+    const prevBase = new Map<string, { avg: number | null; top: number | null; planned: number | null }>();
+    if (cycleHit && cycleHit.weekNo > 1) {
+      const prevDayIds = new Set(db.days.filter((d) => d.studentId === studentId && d.date >= prevWeek && d.date <= addDays(prevWeek, 6)).map((d) => d.id));
+      const prevRx = db.prescriptions.filter((x) => prevDayIds.has(x.dayId));
+      for (const p of prevRx) {
+        const cur = prevBase.get(p.exercise) ?? { avg: null, top: null, planned: null };
+        prevBase.set(p.exercise, { ...cur, planned: p.loadMaxKg > 0 ? midpoint(p.loadMinKg, p.loadMaxKg) : cur.planned });
+      }
+      // 平均要用「所有組」重算，不是各處方平均的平均
+      for (const name of new Set(prevRx.map((p) => p.exercise))) {
+        const ids = new Set(prevRx.filter((p) => p.exercise === name).map((p) => p.id));
+        const loads = db.sets.filter((s) => ids.has(s.prescriptionId) && s.isWorking && s.loadKg > 0).map((s) => s.loadKg);
+        if (loads.length) {
+          const b = prevBase.get(name)!;
+          b.avg = Math.round((loads.reduce((a, c) => a + c, 0) / loads.length) * 100) / 100;
+          b.top = Math.max(...loads);
+        }
+      }
+    }
+    return days.map((d) => ({
+      ...d,
+      items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order)
+        .map((p) => {
+          const last = lastVideoFor(db, studentId, p.exercise, d.date);
+          const range = stepRangeFor(p.exercise, p.isMain, progression);
+          const prev = prevBase.get(p.exercise);
+          const baseKg = prev ? prev.avg ?? prev.planned : null;
+          const hint = range && prev && baseKg
+            ? { basis: prev.avg !== null ? "actual" as const : "plan" as const, baseKg, topKg: prev.top, step: range, suggested: suggestRange(baseKg, range) }
+            : null;
+          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
+        }),
+    }));
+  });
+  const cycle = await readDb((db) => {
+    const hit = cycleWeekOf(db.cycles, studentId, week);
+    return hit ? { ...hit.cycle, weekNo: hit.weekNo } : null;
+  });
+  return NextResponse.json({ week, days: data, cycle });
+}
+
+export async function PUT(req: Request) {
+  const gate = await requireRole("coach");
+  if (gate.error) return gate.error;
+  const body = await jsonBody(req);
+  const studentId = str(body?.studentId, 100);
+  if (!isDateKey(body?.week)) return fail("缺少週起始日");
+  const week = weekStart(body.week);
+  if (!(await ownStudent(gate.user.profileId, studentId))) return fail("找不到學員", 404);
+
+  const tpl = typeof body?.template === "string" ? templateDays(body.template, week) : null;
+  if (typeof body?.template === "string" && !tpl) return fail("找不到這個範本");
+  const parsed = tpl ? parsePlan(tpl, week) : body?.sample === true ? { days: sampleDays(week), errors: [] as string[] } : parsePlan(body?.days, week);
+  const { days, errors } = parsed;
+  if (errors.length) return NextResponse.json({ error: "課表有問題，沒有儲存", errors }, { status: 400 });
+  const fromCycle = await readDb((db) => cycleWeekOf(db.cycles, studentId, week)?.weekNo ?? null);
+  const weekNo = fromCycle ?? (Number.isInteger(body?.weekNo) && (body?.weekNo as number) > 0 ? (body?.weekNo as number) : 1);
+
+  const partial = body?.partial === true;
+  const deleteDates = Array.isArray(body?.deleteDates) ? (body.deleteDates as unknown[]).filter(isDateKey).map(String) : [];
+  const blockers = await mutateDb((db) => applyPlan(db, studentId, week, days, weekNo, { partial, deleteDates }));
+  if (blockers.length) return NextResponse.json({ error: "有已記錄的動作不能改，沒有儲存", errors: blockers }, { status: 409 });
+  return NextResponse.json({ ok: true, saved: days.length });
+}

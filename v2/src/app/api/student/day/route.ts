@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+import { requireRole } from "@/lib/auth";
+import { cycleWeekOf } from "@/lib/cycles";
+import { readDb } from "@/lib/db";
+import { fail } from "@/lib/http";
+import { lastTimeFor } from "@/lib/last-time";
+import { adjacentWeekDay, currentDay, dayNoOf, dayStatus, programLabel, sameWeekDays } from "@/lib/program";
+import { todayTaipei } from "@/lib/dates";
+import { latestFixFor } from "@/lib/video-review";
+import { lastVideoFor, resolveTopSet, videoAllowedFor } from "@/lib/videos";
+
+/**
+ * 學員的課：以「天（D1、D2…）」為單位，不給日期。
+ * 不帶 dayId 就是「目前該做的那一天」（第一個還沒做完也沒標沒練的）。
+ */
+export async function GET(req: Request) {
+  const gate = await requireRole("student");
+  if (gate.error) return gate.error;
+  const sid = gate.user.profileId;
+  const dayId = new URL(req.url).searchParams.get("dayId");
+
+  const data = await readDb((db) => {
+    const student = db.students.find((s) => s.id === sid);
+    const current = currentDay(db, sid);
+    const day = dayId ? db.days.find((d) => d.id === dayId && d.studentId === sid) ?? null : current;
+    if (dayId && !day) return "notfound" as const;
+    if (!day) return { coachNote: student?.coachNote ?? "", day: null };
+
+    const prescriptions = db.prescriptions.filter((p) => p.dayId === day.id).sort((a, b) => a.order - b.order);
+    const ids = new Set(prescriptions.map((p) => p.id));
+    const hit = cycleWeekOf(db.cycles, sid, day.date);
+    return {
+      coachNote: student?.coachNote ?? "",
+      day, prescriptions,
+      /** 內部排序用的錨點，只拿來呼叫回顧上週，不要顯示 */
+      date: day.date,
+      label: programLabel(db, sid, day.date),
+      dayNo: dayNoOf(day.date),
+      isCurrent: current?.id === day.id,
+      status: dayStatus(db, day),
+      cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
+      weekDays: sameWeekDays(db, sid, day.date).map((d) => ({ id: d.id, dayNo: dayNoOf(d.date), title: d.title, ...dayStatus(db, d) })),
+      prevWeekDayId: adjacentWeekDay(db, sid, day.date, -1)?.id ?? null,
+      nextWeekDayId: adjacentWeekDay(db, sid, day.date, 1)?.id ?? null,
+      sets: db.sets.filter((s) => ids.has(s.prescriptionId)).sort((a, b) => a.setNo - b.setNo),
+      adjustments: db.adjustments.filter((a) => ids.has(a.prescriptionId)),
+      /** 學員自己設的替代動作（沒器材時用） */
+      substitutions: (db.substitutions ?? []).filter((x) => ids.has(x.prescriptionId) && x.studentId === sid),
+      /** 每個動作「上一次」做的重量與次數（同動作、課表順序更前、有記錄的最近一天） */
+      lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, lastTimeFor(db, sid, p.exercise, day.date)])),
+      /** 每個動作：這堂已上傳的影片、上一次訓練的影片、最近一次教練看影片說要修正的地方（tip） */
+      videos: Object.fromEntries(prescriptions.map((p) => {
+        const here = db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map((v) => ({ id: v.id, label: programLabel(db, sid, v.date), note: v.note, topSet: resolveTopSet(db, v) }));
+        const last = lastVideoFor(db, sid, p.exercise, day.date);
+        return [p.id, { here, last: last ? { id: last.id, label: programLabel(db, sid, last.date), note: last.note, topSet: resolveTopSet(db, last) } : null, canUpload: videoAllowedFor(db, sid, p), tip: latestFixFor(db, sid, p.exercise, todayTaipei()) }];
+      })),
+    };
+  });
+  return data === "notfound" ? fail("找不到這一天", 404) : NextResponse.json(data);
+}
