@@ -5,7 +5,7 @@ import { ReadinessStatusCard } from "@/components/readiness-status";
 import { PrCelebrate } from "@/components/pr-celebrate";
 import type { PrEvent } from "@/lib/pr";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
 import { VideoToggle } from "@/components/video";
 import { VideoCapture } from "@/components/video-capture";
@@ -25,7 +25,13 @@ import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
 import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
 import { backoffKg } from "@/lib/progression";
 import { haptic } from "@/lib/haptics";
-import { RPE_DEFINITIONS, RPE_LEVELS, rpeHint } from "@/lib/rpe-definitions";
+import { RPE_DEFINITIONS, RPE_LEVELS } from "@/lib/rpe-definitions";
+import {
+  DEFAULT_WEIGHT_STEP, MRS_EXPLAIN, WEIGHT_STEPS, rpeDefinition, stepLoad,
+  validateLoadKg, validateReps, validateRir, validateRpe,
+  type WeightStep,
+} from "@/lib/input-validation";
+import { SaveStatus, type SaveState } from "@/components/save-status";
 import { sendOrQueue } from "@/lib/outbox";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
@@ -440,47 +446,81 @@ function SetSlots({ need, done, pending }: { need: number; done: number; pending
   );
 }
 
-/** 修改已記錄的一組：重量、次數、強度（依這個動作用 RPE／RIR／MRS）。 */
+/** 修改已記錄的一組：重量、次數、強度（依這個動作用 RPE／RIR／MRS）、熱身／正式（S3）。
+ * 全部用 Stepper＋ChipPicker，不用自由文字輸入（S1）；送出前用同一套驗證。
+ * 修改走離線佇列 sendOrQueue（S4）：沒網路先存手機、連上自動補送；失敗顯示 SaveStatus 的 error＋重試。 */
 function SetEditRow({ s, effort, onCancel, onSaved }: { s: SetLog; effort: "rpe" | "rir" | "mrs"; onCancel: () => void; onSaved: () => Promise<void> }) {
   const [load, setLoad] = useState(String(s.loadKg));
   const [reps, setReps] = useState(String(s.reps));
   const [rpe, setRpe] = useState(String(s.rpe));
   const [rir, setRir] = useState(String(s.rir ?? 10 - s.rpe));
   const [mrs, setMrs] = useState<boolean>(s.mrs ?? true);
-  const [error, setError] = useState("");
+  const [isWorking, setIsWorking] = useState(s.isWorking);
+  const [weightStep, setWeightStep] = useState<WeightStep>(() => readWeightStep());
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
+  const loadError = validateLoadKg(load);
+  const repsError = validateReps(reps);
+  const effortError = effort === "rir" ? validateRir(rir) : effort === "mrs" ? undefined : validateRpe(rpe);
+  const canSave = !loadError && !repsError && !effortError;
+  const changeStep = (st: WeightStep) => { setWeightStep(st); storeWeightStep(st); };
   async function save() {
-    setBusy(true); setError("");
-    const base = { id: s.id, loadKg: Number(load), reps: Number(reps) };
+    setTried(true);
+    if (!canSave) return;
+    setBusy(true); setSaveState({ kind: "saving" });
+    const base = { id: s.id, loadKg: Number(load), reps: Number(reps), isWorking };
     const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
-    try { await api("/api/student/sets", { method: "PATCH", body, timeoutMs: 15000 }); await onSaved(); }
-    catch (e) { setError(e instanceof ApiError ? e.message : "目前沒有網路，修改已記錄的組需要連線。"); }
+    try {
+      const r = await sendOrQueue({ key: `set-edit:${s.id}`, method: "PATCH", url: "/api/student/sets", body });
+      if (r.queued) { setSaveState({ kind: "queued", count: 1 }); setBusy(false); return; }
+      setSaveState({ kind: "saved", at: new Date() });
+      await onSaved();
+    } catch (e) {
+      setSaveState({ kind: "error", message: e instanceof ApiError ? e.message : "儲存失敗，請再按一次。" });
+    }
     setBusy(false);
   }
   return (
     <div className="rounded-lg bg-bg p-2">
       <p className="mb-1 text-xs text-muted">修改第 {s.setNo} 組</p>
-      <div className="grid grid-cols-3 gap-2">
-        <Field label="重量 kg"><input className={inputCls} inputMode="decimal" value={load} onChange={(e) => setLoad(e.target.value)} /></Field>
-        <Field label="次數"><input className={inputCls} inputMode="numeric" value={reps} onChange={(e) => setReps(e.target.value)} /></Field>
-        {effort === "rpe" && <Field label="RPE"><input className={inputCls} inputMode="decimal" value={rpe} onChange={(e) => setRpe(e.target.value)} /></Field>}
-        {effort === "rir" && <Field label="RIR"><input className={inputCls} inputMode="numeric" value={rir} onChange={(e) => setRir(e.target.value)} /></Field>}
-        {effort === "mrs" && (
-          <Field label="技術力竭？">
-            <div className="flex gap-1">
-              {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
-                <button key={l} type="button" onClick={() => setMrs(v)}
-                  className={`flex-1 rounded-lg border px-2 py-2 text-sm ${mrs === v ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>{l}</button>
-              ))}
-            </div>
-          </Field>
-        )}
+      <div className="mb-2 grid grid-cols-2 gap-2" role="group" aria-label="這一組是正式組還是熱身組">
+        {([[true, "正式組"], [false, "熱身組"]] as const).map(([v, label]) => (
+          <button key={label} type="button" onClick={() => setIsWorking(v)} aria-pressed={isWorking === v}
+            className={`min-h-11 rounded-lg border text-sm font-bold ${isWorking === v ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{label}</button>
+        ))}
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Stepper label="重量 kg" value={load} onChange={setLoad} step={weightStep} decimal
+          error={tried ? loadError : undefined} stepOptions={WEIGHT_STEPS} stepValue={weightStep} onStepChange={(st) => changeStep(st as WeightStep)} />
+        <Stepper label="次數" value={reps} onChange={setReps} step={1} error={tried ? repsError : undefined} />
+      </div>
+      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={setRpe} cols={5}
+        definition={(o) => rpeDefinition(Number(o))} error={tried ? effortError : undefined} />}
+      {effort === "rir" && <ChipPicker label="RIR（還能做幾下）" options={RIR_OPTIONS} value={rir} onChange={setRir} cols={6}
+        error={tried ? effortError : undefined} />}
+      {effort === "mrs" && (
+        <div className="mt-3">
+          <p className="mb-1 text-xs text-muted">有做到技術力竭嗎？</p>
+          <div className="grid grid-cols-2 gap-2">
+            {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
+              <button key={l} type="button" onClick={() => setMrs(v)} aria-pressed={mrs === v}
+                className={`h-11 rounded-lg border text-sm font-medium ${mrs === v ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{l}</button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-xs leading-5 text-muted">{MRS_EXPLAIN}</p>
+        </div>
+      )}
       <div className="mt-2 flex items-center gap-2">
-        <button type="button" onClick={save} disabled={busy} className="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "儲存中…" : "儲存"}</button>
+        <button type="button" onClick={save} disabled={busy || (tried && !canSave)} className="rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "儲存中…" : "儲存"}</button>
         <button type="button" onClick={onCancel} className="rounded-lg border border-line px-3 py-1.5 text-sm">取消</button>
-        {error && <span className="text-xs text-brand">{error}</span>}
       </div>
+      {saveState.kind !== "idle" && (
+        <div className="mt-2">
+          <SaveStatus state={saveState} onRetry={saveState.kind === "error" ? () => void save() : undefined} />
+          {saveState.kind === "queued" && <p className="mt-1 text-xs text-muted">修改已存在手機，連上網路後自動上傳；可以先關掉，之後會自己同步。</p>}
+        </div>
+      )}
     </div>
   );
 }
@@ -488,11 +528,24 @@ function SetEditRow({ s, effort, onCancel, onSaved }: { s: SetLog; effort: "rpe"
 function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; substitution: { exercise: string } | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
-  const last = sets[sets.length - 1];
+  // S4 刪除兩段式＋5 秒復原：先在畫面藏起該組，5 秒後才真的送 DELETE；期間可復原
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; setNo: number; left: number } | null>(null);
+  const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (deleteTimer.current) clearTimeout(deleteTimer.current); }, []);
+  useEffect(() => {
+    if (!pendingDelete) return;
+    const t = setInterval(() => setPendingDelete((pd) => (pd && pd.left > 1 ? { ...pd, left: pd.left - 1 } : pd)), 1000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingDelete?.id]);
+  /** 待刪除倒數中的組先不顯示、不計入下一組的預設值 */
+  const visibleSets = pendingDelete ? sets.filter((s) => s.id !== pendingDelete.id) : sets;
+  const last = visibleSets[visibleSets.length - 1];
   const lastPast = lastTime?.sets[lastTime.sets.length - 1];
   // 重量預設值：這堂最後一組 → 上次最後一組 → 主項的區間中點（輔助項沒有建議重量，留空由學員填）
   const isTop = rx.scheme === "topset" && rx.isMain;
-  const workingSoFar = sets.filter((s) => s.isWorking);
+  const workingSoFar = visibleSets.filter((s) => s.isWorking);
   // Top set：第 1 組是 Top set；之後的回拉組重量 = Top set 實際重量 × 百分比（沒有 Top 紀錄就用區間中點估）
   /** 這一組的目標 RPE：Top set 之後的回拉組用回拉 RPE */
   const targetRpeFor = (x: SetLog) => (isTop && workingSoFar[0]?.id !== x.id ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe);
@@ -513,6 +566,14 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // A2：重量步進 0.5／1／1.25／2.5 kg 可選，存在手機，預設 2.5
+  const [weightStep, setWeightStep] = useState<WeightStep>(() => readWeightStep());
+  const changeWeightStep = (st: WeightStep) => { setWeightStep(st); storeWeightStep(st); };
+  // S1：重量空白或 <=0、次數／強度超範圍時，記錄按鈕 disabled，欄位旁紅字提示
+  const loadError = validateLoadKg(load);
+  const repsError = validateReps(reps);
+  const effortError = effort === "rir" ? validateRir(rir) : effort === "mrs" ? undefined : validateRpe(rpe);
+  const canRecord = !loadError && !repsError && !effortError;
   // 還沒送出的組（弱網路時先存在手機，連線後自動補送）
   const pending = usePendingSets().filter((p) => p.body.prescriptionId === rx.id);
   // 替代動作：沒器材時改做別的動作；設了之後記下的組都標註替代動作名稱
@@ -540,23 +601,30 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
     setBusy(false);
   };
 
-  const done = sets.filter((s) => s.isWorking).length;
+  const done = visibleSets.filter((s) => s.isWorking).length;
   const need = rx.sets;
   const unlimited = rx.volumeMode === "unlimited";
-  /** 無限加組：沿用最後一組的重量、次數、RPE，一按就記一組 */
+  /** S2 同上一組：沿用本堂上一組的重量、次數、強度，一按就記一組（所有 volumeMode 都有） */
   const quickAdd = async () => {
-    const prev = [...sets].reverse().find((s) => s.isWorking);
+    const prev = [...visibleSets].reverse().find((s) => s.isWorking);
     // Top set 之後的加組一律是回拉：重量 = Top 實際重量 × 百分比，次數與回拉 RPE 照課表
     const backoff = isTop && workingSoFar.length >= 1;
     if (!prev && !(load && reps)) return void setError("先填重量與次數");
     setBusy(true); setError("");
+    const loggedRpe = backoff ? Number(rx.backoffRpe ?? rx.targetRpe) : prev?.rpe ?? Number(rpe);
+    const loggedRir = prev?.rir ?? Number(rir);
+    const loggedMrs = prev?.mrs ?? true;
     const base = {
       ...(backoff
         ? { prescriptionId: rx.id, loadKg: backoffSuggest ?? Number(load), reps: rx.reps, isWorking: true, isTest: false }
         : { prescriptionId: rx.id, loadKg: prev?.loadKg ?? Number(load), reps: prev?.reps ?? Number(reps), isWorking: true, isTest: false }),
       ...(subName ? { substitute: subName } : {}),
     };
-    const body = effort === "rir" ? { ...base, rir: prev?.rir ?? Number(rir) } : effort === "mrs" ? { ...base, mrs: prev?.mrs ?? true } : { ...base, rpe: backoff ? Number(rx.backoffRpe ?? rx.targetRpe) : prev?.rpe ?? Number(rpe) };
+    const body = effort === "rir" ? { ...base, rir: loggedRir } : effort === "mrs" ? { ...base, mrs: loggedMrs } : { ...base, rpe: loggedRpe };
+    // S2：記完一組後，強度預設停在上組值
+    if (effort === "rir") setRir(String(loggedRir));
+    else if (effort === "mrs") setMrs(loggedMrs);
+    else setRpe(String(loggedRpe));
     await send(body);
     setBusy(false);
   };
@@ -571,9 +639,14 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const captureTarget = { prescriptionId: rx.id, exerciseLabel: subName || rx.exercise, defaultTop: isTop };
   const maybeAskVideo = () => { if (videos.canUpload && videos.here.length === 0 && getVideoPrompt(rx.id) !== "skip") setVideoPrompt(rx.id, "ask"); };
   async function add() {
+    if (!canRecord) return; // S1：驗證不過不送出（按鈕平時就 disabled，這是第二道防線）
     setBusy(true); setError("");
     const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, ...(subName ? { substitute: subName } : {}) };
     const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
+    // S2：記完一組後，強度預設停在上組值（熱身組不會重掛元件時也適用）
+    if (effort === "rir") setRir(String(Number(rir)));
+    else if (effort === "mrs") setMrs(mrs);
+    else setRpe(String(Number(rpe)));
     await send(body);
     setBusy(false);
   }
@@ -599,10 +672,23 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       } else setError(e instanceof ApiError ? e.message : "儲存失敗");
     }
   }
-  async function remove(id: string) {
-    await api(`/api/student/sets?id=${id}`, { method: "DELETE" });
-    await reload();
-  }
+  /** S4：點刪除 → 行內問「確定刪除？」→ 確定後先藏起該組，5 秒內可復原，時間到才真的送 DELETE。 */
+  const startDelete = (s: SetLog) => {
+    setConfirmDeleteId(null);
+    setPendingDelete({ id: s.id, setNo: s.setNo, left: 5 });
+    deleteTimer.current = setTimeout(() => { void fireDelete(s.id); }, 5000);
+  };
+  const fireDelete = async (id: string) => {
+    deleteTimer.current = null;
+    setPendingDelete(null);
+    try { await api(`/api/student/sets?id=${id}`, { method: "DELETE" }); await reload(); }
+    catch (e) { setError(e instanceof ApiError ? e.message : "刪除失敗，請再試一次。"); }
+  };
+  const undoDelete = () => {
+    if (deleteTimer.current) clearTimeout(deleteTimer.current);
+    deleteTimer.current = null;
+    setPendingDelete(null);
+  };
 
   return (
     <Card className={`border-l-4 ${rx.isMain ? "border-l-brand" : "border-l-line"}`}>
@@ -673,7 +759,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
 
       {(sets.length > 0 || pending.length > 0) && (
         <ol className="mt-3 divide-y divide-line text-sm">
-          {sets.map((s) => (
+          {visibleSets.map((s) => (
             editingId === s.id ? (
               <li key={s.id} className="py-2">
                 <SetEditRow s={s} effort={effort} onCancel={() => setEditingId(null)} onSaved={async () => { setEditingId(null); await reload(); }} />
@@ -685,9 +771,17 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
                   {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
                   {s.isWorking && effort !== "mrs" && <RpeOverTag rpe={s.rpe} target={targetRpeFor(s)} />}
                 </span>
-                <span className="flex shrink-0 gap-3">
+                <span className="flex shrink-0 items-center gap-3">
                   <button onClick={() => setEditingId(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`修改第 ${s.setNo} 組`}>修改</button>
-                  <button onClick={() => remove(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
+                  {confirmDeleteId === s.id ? (
+                    <span className="flex items-center gap-2">
+                      <span className="text-xs text-brand">確定刪除？</span>
+                      <button onClick={() => startDelete(s)} className="text-xs font-bold text-brand" aria-label={`確定刪除第 ${s.setNo} 組`}>確定刪除</button>
+                      <button onClick={() => setConfirmDeleteId(null)} className="text-xs text-muted">取消</button>
+                    </span>
+                  ) : (
+                    <button onClick={() => setConfirmDeleteId(s.id)} disabled={pendingDelete !== null} className="text-xs text-muted hover:text-brand disabled:opacity-30" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
+                  )}
                 </span>
               </li>
             )
@@ -701,6 +795,12 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
           ))}
         </ol>
       )}
+      {pendingDelete && (
+        <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm" role="status">
+          <span>已刪除第 {pendingDelete.setNo} 組</span>
+          <button type="button" onClick={undoDelete} className="shrink-0 rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-bold text-brand">復原（{pendingDelete.left} 秒）</button>
+        </div>
+      )}
 
       {adjustments.map((a) => (
         <div key={a.id} className="mt-3 rounded-lg bg-bg p-3 text-sm">
@@ -712,11 +812,15 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
       ))}
 
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Stepper label="重量 kg" value={load} onChange={setLoad} step={2.5} decimal placeholder="自己選" />
-        <Stepper label="次數" value={reps} onChange={setReps} step={1} />
+        <Stepper label="重量 kg" value={load} onChange={setLoad} step={weightStep} decimal placeholder="自己選"
+          error={loadError} stepOptions={WEIGHT_STEPS} stepValue={weightStep} onStepChange={(st) => changeWeightStep(st as WeightStep)} />
+        <Stepper label="次數" value={reps} onChange={setReps} step={1} error={repsError} />
       </div>
-      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={setRpe} cols={5} hint={(o) => rpeHint(Number(o))} target={isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe} />}
-      {effort === "rir" && <ChipPicker label="RIR（還能做幾下）" options={RIR_OPTIONS} value={rir} onChange={setRir} cols={6} />}
+      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={setRpe} cols={5}
+        target={isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe}
+        targetDefinition={rpeDefinition(isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe)}
+        definition={(o) => rpeDefinition(Number(o))} error={effortError} />}
+      {effort === "rir" && <ChipPicker label="RIR（還能做幾下）" options={RIR_OPTIONS} value={rir} onChange={setRir} cols={6} error={effortError} />}
       {effort === "mrs" && (
         <div className="mt-3">
           <p className="mb-1 text-xs text-muted">有做到技術力竭嗎？</p>
@@ -726,22 +830,26 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
                 className={`h-11 rounded-lg border text-sm font-medium ${mrs === v ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{l}</button>
             ))}
           </div>
+          <p className="mt-1.5 text-xs leading-5 text-muted">{MRS_EXPLAIN}</p>
         </div>
       )}
       {hasRange && <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />}
-      {unlimited && (
+      {(visibleSets.length > 0 || (load && reps)) && (
         <button type="button" onClick={quickAdd} disabled={busy}
           className="mt-3 w-full rounded-lg border-2 border-brand bg-white py-2 text-base font-bold text-brand disabled:opacity-50">
-          ➕ {isTop && done >= 1 ? "加一組回拉" : "加一組（沿用上一組）"}
+          ➕ {isTop && done >= 1 ? "加一組回拉" : last ? `同上一組：${pastSetLabel(effort, last)}` : "加一組（沿用輸入的重量／次數）"}
         </button>
       )}
+      <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="這一組是正式組還是熱身組">
+        {([[true, "正式組"], [false, "熱身組"]] as const).map(([v, label]) => (
+          <button key={label} type="button" onClick={() => setWorking(v)} aria-pressed={working === v}
+            className={`min-h-12 rounded-xl border text-base font-bold ${working === v ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{label}</button>
+        ))}
+      </div>
       <div className="mt-2 flex gap-2">
         {videos.canUpload && <VideoCapture variant="icon" target={captureTarget} onDone={reload} />}
-        <Btn onClick={add} disabled={busy} className="min-h-12 flex-1 px-6 text-base font-bold">{busy ? (optimistic > 0 ? "✓ 已記錄" : "儲存中…") : working ? `記錄第 ${done + optimistic + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
+        <Btn onClick={add} disabled={busy || !canRecord} className="min-h-12 flex-1 px-6 text-base font-bold">{busy ? (optimistic > 0 ? "✓ 已記錄" : "儲存中…") : working ? `記錄第 ${done + optimistic + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
       </div>
-      <label className="mt-2 flex items-center gap-2 text-sm text-muted">
-        <input type="checkbox" checked={!working} onChange={(e) => setWorking(!e.target.checked)} />熱身組
-      </label>
       {askVideo && videos.canUpload && <VideoCapture variant="prompt" target={captureTarget} onDone={reload} onSkip={() => setVideoPrompt(rx.id, "skip")} />}
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
 
@@ -768,27 +876,67 @@ function ReviewLastWeek({ date }: { date: string }) {
   );
 }
 
-/** 今天的訓練筆記：學員自己寫，教練在「週期」分頁看得到。 */
+/** 今天的訓練筆記：學員自己寫，教練在「週期」分頁看得到。輸入停止 2 秒自動儲存。 */
 function DayNote({ dayId, initial }: { dayId: string; initial: string }) {
   const [text, setText] = useState(initial);
   const [saved, setSaved] = useState(initial);
-  const [msg, setMsg] = useState("");
-  async function save() {
-    setMsg("");
+  const [state, setState] = useState<SaveState>({ kind: "idle" });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const latest = useRef({ text, saved });
+  useEffect(() => { latest.current = { text, saved }; });
+
+  // S7 落點：從紀錄頁「修改」跳過來時，捲到該動作（review-week.tsx 寫入 sl2_jump_rx）
+  useEffect(() => {
+    let rxId: string | null = null;
+    try { rxId = sessionStorage.getItem("sl2_jump_rx"); sessionStorage.removeItem("sl2_jump_rx"); } catch { /* 無痕模式就只跳天，不捲動 */ }
+    if (!rxId) return;
+    document.getElementById(`rx-${rxId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const doSave = useCallback(async (value: string) => {
+    setState({ kind: "saving" });
     try {
-      const r = await sendOrQueue({ key: `day-note:${dayId}`, method: "PUT", url: "/api/student/day-note", body: { dayId, text } });
-      setSaved(text); setMsg(r.queued ? "已存在手機，連上網路後自動上傳" : "已儲存");
-    } catch (e) { setMsg(e instanceof ApiError ? e.message : "儲存失敗"); }
-  }
+      const r = await sendOrQueue({ key: `day-note:${dayId}`, method: "PUT", url: "/api/student/day-note", body: { dayId, text: value } });
+      // 存檔期間又打了字：這次結果已過期，等下一輪自動儲存，不要蓋掉狀態
+      if (latest.current.text !== value) return;
+      setSaved(value);
+      setState(r.queued ? { kind: "queued", count: 1 } : { kind: "saved", at: new Date() });
+    } catch (e) {
+      if (latest.current.text !== value) return;
+      setState({ kind: "error", message: e instanceof ApiError ? e.message : "儲存失敗" });
+    }
+  }, [dayId]);
+
+  // S8：輸入停止 2 秒自動儲存
+  const onChange = (value: string) => {
+    setText(value);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void doSave(value), 2000);
+  };
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+
+  // S8：離開頁面有未存內容時提示
+  useEffect(() => {
+    const guard = (e: BeforeUnloadEvent) => {
+      if (latest.current.text !== latest.current.saved) { e.preventDefault(); e.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", guard);
+    return () => window.removeEventListener("beforeunload", guard);
+  }, []);
+
+  const dirty = text !== saved;
   return (
     <Card>
       <h2 className="font-bold">今天的訓練筆記</h2>
-      <p className="text-xs text-muted">感覺、哪裡不順、技術提醒都可以寫，教練看得到。</p>
-      <textarea className={`${inputCls} mt-2`} rows={4} value={text} onChange={(e) => setText(e.target.value)}
+      <p className="text-xs text-muted">感覺、哪裡不順、技術提醒都可以寫，教練看得到。輸入停止 2 秒自動儲存。</p>
+      <textarea className={`${inputCls} mt-2`} rows={4} value={text} onChange={(e) => onChange(e.target.value)}
         placeholder="例如：蹲舉第三組底部有點晃，膝蓋沒有不舒服。" />
       <div className="mt-2 flex items-center gap-3">
-        <Btn onClick={save} disabled={text === saved}>儲存筆記</Btn>
-        <span className="text-sm text-muted">{msg}</span>
+        <Btn onClick={() => void doSave(text)} disabled={!dirty || state.kind === "saving"}>儲存筆記</Btn>
+        {dirty && state.kind !== "saving" && state.kind !== "error"
+          ? <span className="text-xs text-muted">有未儲存的變更…</span>
+          : <SaveStatus state={state} onRetry={() => void doSave(text)} />}
       </div>
     </Card>
   );
@@ -835,47 +983,75 @@ function RangeMeter({ kg: weight, min, max }: { kg: number; min: number; max: nu
 const RPE_OPTIONS = ["4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
 const RIR_OPTIONS = ["0", "1", "2", "3", "4", "5"];
 
-/** 大按鈕步進輸入：中間可以直接打字，下面 −／＋ 一次加減 step。 */
-function Stepper({ label, value, onChange, step, decimal = false, placeholder }: { label: string; value: string; onChange: (v: string) => void; step: number; decimal?: boolean; placeholder?: string }) {
-  const bump = (d: number) => {
+/** 重量步進選擇（A2）：存在手機，下次還記得；預設 2.5 kg，絕對不要鎖死。 */
+const WEIGHT_STEP_KEY = "sl2_weight_step";
+function readWeightStep(): WeightStep {
+  try {
+    const n = Number(window.localStorage.getItem(WEIGHT_STEP_KEY));
+    return (WEIGHT_STEPS as readonly number[]).includes(n) ? (n as WeightStep) : DEFAULT_WEIGHT_STEP;
+  } catch { return DEFAULT_WEIGHT_STEP; }
+}
+function storeWeightStep(step: WeightStep) {
+  try { window.localStorage.setItem(WEIGHT_STEP_KEY, String(step)); } catch { /* 無痕模式 */ }
+}
+
+/**
+ * 大按鈕步進輸入：中間可以直接打字，下面 −／＋ 一次加減 step。
+ * 重量用 stepLoad（A2：0.5／1／1.25／2.5 kg 可選）；error 有值時紅框＋紅字（S1）。
+ */
+function Stepper({ label, value, onChange, step, decimal = false, placeholder, error, stepOptions, stepValue, onStepChange }: {
+  label: string; value: string; onChange: (v: string) => void; step: number; decimal?: boolean; placeholder?: string;
+  error?: string; stepOptions?: readonly number[]; stepValue?: number; onStepChange?: (v: number) => void;
+}) {
+  const bump = (d: 1 | -1) => {
+    if (decimal) { onChange(String(stepLoad(Number(value) || 0, step as WeightStep, d))); return; }
     const n = Number(value) || 0;
-    const next = Math.max(0, Math.round((n + d) * 100) / 100);
+    const next = Math.max(0, Math.round((n + d * step) * 100) / 100);
     onChange(String(next));
   };
   return (
-    <div className="rounded-xl border border-line bg-bg p-2">
+    <div className={`rounded-xl border bg-bg p-2 ${error ? "border-red-500" : "border-line"}`}>
       <label className="block text-center text-xs text-muted">
         {label}
         <input className="mt-0.5 w-full bg-transparent text-center text-3xl font-bold tabular-nums text-ink outline-none placeholder:text-base placeholder:font-normal placeholder:text-muted"
           inputMode={decimal ? "decimal" : "numeric"} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
       </label>
       <div className="mt-1 grid grid-cols-2 gap-1.5">
-        <button type="button" onClick={() => bump(-step)} aria-label={`${label} 減 ${step}`} className="h-11 rounded-lg border border-line bg-card text-xl font-bold">−</button>
-        <button type="button" onClick={() => bump(step)} aria-label={`${label} 加 ${step}`} className="h-11 rounded-lg border border-line bg-card text-xl font-bold">＋</button>
+        <button type="button" onClick={() => bump(-1)} aria-label={`${label} 減 ${step}`} className="h-11 rounded-lg border border-line bg-card text-xl font-bold">−</button>
+        <button type="button" onClick={() => bump(1)} aria-label={`${label} 加 ${step}`} className="h-11 rounded-lg border border-line bg-card text-xl font-bold">＋</button>
       </div>
+      {stepOptions && onStepChange && stepValue !== undefined && (
+        <div className="mt-1.5 flex justify-center gap-1" role="group" aria-label="重量每次加減多少">
+          {stepOptions.map((s) => (
+            <button key={s} type="button" onClick={() => onStepChange(s)} aria-pressed={stepValue === s}
+              className={`min-h-7 rounded-full border px-2 text-[11px] font-semibold tabular-nums ${stepValue === s ? "border-brand bg-brand-soft text-brand" : "border-line bg-card text-muted"}`}>
+              {s} kg
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <p className="mt-1 text-center text-xs font-medium text-red-600" role="alert">{error}</p>}
     </div>
   );
 }
 
 /**
- * 一排按鈕選 RPE／RIR，不用叫出鍵盤。
- * hint：按住按鈕約 0.4 秒顯示這一格的說明（RPE 用）。按住後放開不算選取；按鈕本身不可選取文字，
- * 避免 iOS 長按時跳出選字框。
+ * 一排按鈕選 RPE／RIR，不用叫出鍵盤（S9）。
+ * 點一下就選取，不靠長按；選中的值、目標值的白話定義常駐顯示在格子下方，
+ * ⓘ 按鈕可展開全部定義。RIR 沒有定義，就不顯示定義列。
  */
-function ChipPicker({ label, options, value, onChange, cols, target, hint }: { label: string; options: string[]; value: string; onChange: (v: string) => void; cols: number; target?: number; hint?: (option: string) => { title: string; lines: string[] } | null }) {
-  const [shown, setShown] = useState<string | null>(null);
+function ChipPicker({ label, options, value, onChange, cols, target, targetDefinition, definition, error }: {
+  label: string; options: string[]; value: string; onChange: (v: string) => void; cols: number;
+  target?: number; targetDefinition?: string; definition?: (option: string) => string | undefined; error?: string;
+}) {
   const [allOpen, setAllOpen] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const longPressed = useRef(false);
-  const stop = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; };
-  useEffect(() => stop, []);
-  const detail = shown != null && hint ? hint(shown) : null;
+  const selectedDefinition = definition?.(value);
   return (
-    <div className="mt-3 select-none" style={{ WebkitUserSelect: "none", WebkitTouchCallout: "none" }}>
-      <p className="mb-1 text-xs text-muted">{label}{hint && target !== undefined ? <> ・ <b className="text-ink">目標 {target}</b></> : null}{hint && !detail ? "・按住數字看定義" : ""}</p>
-      {hint && target !== undefined && !detail && Number.isFinite(Math.floor(target)) && (
+    <div className="mt-3">
+      <p className="mb-1 text-xs text-muted">{label}{target !== undefined ? <> ・ <b className="text-ink">目標 {target}</b></> : null}</p>
+      {target !== undefined && targetDefinition && (
         <p className="mb-1.5 rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted">
-          今天要到的體感（{target}）：{rpeHint(target)?.lines.join("；") ?? ""}
+          目標 {target}：{targetDefinition}
         </p>
       )}
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
@@ -883,31 +1059,28 @@ function ChipPicker({ label, options, value, onChange, cols, target, hint }: { l
           const on = Number(value) === Number(o);
           return (
             <button key={o} type="button" role="radio" aria-checked={on}
-              onPointerDown={hint ? () => { longPressed.current = false; stop(); timer.current = setTimeout(() => { longPressed.current = true; setShown(o); }, 400); } : undefined}
-              onPointerUp={hint ? stop : undefined} onPointerLeave={hint ? stop : undefined} onPointerCancel={hint ? stop : undefined}
-              onContextMenu={hint ? (e) => e.preventDefault() : undefined}
-              onClick={() => { if (longPressed.current) { longPressed.current = false; return; } setShown(null); onChange(o); }}
-              className={`h-11 select-none rounded-lg border text-sm font-semibold tabular-nums ${on ? "border-transparent btn-primary text-white" : target !== undefined && hint && Number(o) === target ? "border-brand bg-card ring-2 ring-brand/30" : "border-line bg-card"}`}>{o}</button>
+              onClick={() => onChange(o)}
+              className={`h-11 rounded-lg border text-sm font-semibold tabular-nums ${on ? "border-transparent btn-primary text-white" : target !== undefined && Number(o) === target ? "border-brand bg-card ring-2 ring-brand/30" : "border-line bg-card"}`}>{o}</button>
           );
         })}
       </div>
-      {hint && (
+      {selectedDefinition && (
+        <p className="mt-1.5 rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted" role="status">
+          {value}：{selectedDefinition}
+        </p>
+      )}
+      {error && <p className="mt-1 text-xs font-medium text-red-600" role="alert">{error}</p>}
+      {definition && (
         <button type="button" className="mt-1.5 text-xs text-brand" aria-expanded={allOpen} onClick={() => setAllOpen((v) => !v)}>
-          {allOpen ? "收起 RPE 定義" : "RPE 定義（4～10）"}
+          {allOpen ? "ⓘ 收起 RPE 定義" : "ⓘ RPE 定義（4～10）"}
         </button>
       )}
-      {hint && allOpen && (
+      {definition && allOpen && (
         <ul className="mt-1 space-y-1 rounded-lg bg-zinc-50 px-2.5 py-2 text-xs leading-5">
           {RPE_LEVELS.map((n) => (
             <li key={n} className={target !== undefined && Math.round(target) === n ? "font-semibold" : undefined}><b className="mr-1.5 tabular-nums">{n}</b>{RPE_DEFINITIONS[n]}</li>
           ))}
         </ul>
-      )}
-      {detail && (
-        <div role="status" className="mt-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-sm leading-5">
-          <p className="font-semibold">{detail.title}</p>
-          {detail.lines.map((l) => <p key={l}>{l}</p>)}
-        </div>
       )}
       {target !== undefined && Number(value) > target && (
         <p role="alert" className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium ${Number(value) - target >= 1 ? "bg-brand text-white" : "bg-amber-50 text-warn"}`}>

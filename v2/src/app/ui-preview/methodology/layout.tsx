@@ -5,13 +5,12 @@ import { useState, type ReactNode } from "react";
 import { AppDrawer, DrawerHandle } from "@/components/app-drawer";
 import { ICONS } from "@/components/rail-icons";
 
-/** 方法論的免登入預覽外殼：仿 /ui-preview/mix，模擬頂列、底部 4 個分頁與抽屜。 */
+/** 方法論的免登入預覽外殼：仿 /ui-preview/mix，模擬頂列、底部 3 個分頁與抽屜。 */
 const HREF = "/ui-preview/methodology";
 const ITEMS = [
   { href: HREF, label: "總覽", en: "OVERVIEW", icon: ICONS.overview },
   { href: HREF, label: "學員", en: "ATHLETES", icon: ICONS.students },
   { href: HREF, label: "排課", en: "PLAN", icon: ICONS.plan },
-  { href: HREF, label: "動作庫", en: "LIBRARY", icon: ICONS.library },
   { href: HREF, label: "方法論", en: "METHOD", icon: ICONS.methodology, active: true },
   { href: HREF, label: "影片", en: "VIDEOS", icon: ICONS.videos },
   { href: HREF, label: "簡報", en: "BRIEF", icon: ICONS.brief },
@@ -34,7 +33,7 @@ export default function PreviewLayout({ children }: { children: ReactNode }) {
       </main>
       <nav aria-label="主選單（示意）" className="rb-tabs fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-2xl">
-          {["總覽", "學員", "排課", "動作庫"].map((t) => (
+          {["總覽", "學員", "排課"].map((t) => (
             <li key={t} className="flex-1"><Link href={HREF} className="rb-tab rb-tab-text flex min-h-14 items-center justify-center text-sm font-bold">{t}</Link></li>
           ))}
         </ul>

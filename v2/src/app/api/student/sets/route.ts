@@ -83,7 +83,7 @@ export async function POST(req: Request) {
   return NextResponse.json(result);
 }
 
-/** 修改已記錄的一組（重量、次數、強度、是否測試組）。熱身／正式、替代動作名稱不變。 */
+/** 修改已記錄的一組（重量、次數、強度、是否測試組、熱身／正式）。替代動作名稱不變。 */
 export async function PATCH(req: Request) {
   const gate = await requireRole("student");
   if (gate.error) return gate.error;
@@ -101,6 +101,8 @@ export async function PATCH(req: Request) {
     if ("error" in eff) return eff;
     set.loadKg = lr.loadKg; set.reps = lr.reps;
     set.rpe = eff.rpe; set.rir = eff.rir; set.mrs = eff.mrs;
+    // S3：熱身／正式可以在修改時改（之前寫死不變）
+    if (typeof body?.isWorking === "boolean") set.isWorking = body.isWorking;
     if (set.isWorking && typeof body?.isTest === "boolean") set.isTest = body.isTest;
     return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
   });

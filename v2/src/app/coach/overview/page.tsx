@@ -9,6 +9,7 @@ import { CoachInbox } from "@/components/coach-inbox";
 import { VideoQueueCard } from "@/components/video-feedback";
 import { api, useRemote } from "@/lib/client";
 import { RiskRadar } from "@/components/risk-radar";
+import { ThemePicker } from "@/components/theme-picker";
 import { LightDot } from "@/components/readiness-light";
 import { phaseOf } from "@/lib/competitions";
 import type { StudentOverview } from "@/lib/overview";
@@ -84,6 +85,11 @@ export default function CoachOverview() {
       {data.students.length > 0 && (
         <a href="/api/coach/export?studentId=all" className="block text-center text-sm text-muted underline-offset-2 hover:underline">匯出全部學員的訓練紀錄（CSV）</a>
       )}
+      <Card>
+        <h2 className="font-bold">外觀主題</h2>
+        <p className="mt-0.5 text-xs text-muted">深色主題（10 種，點了馬上換），只套用在這支手機。</p>
+        <div className="mt-3"><ThemePicker /></div>
+      </Card>
     </div>
   );
 }

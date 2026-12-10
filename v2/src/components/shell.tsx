@@ -24,7 +24,6 @@ const NAV = {
     { href: "/coach/overview", label: "總覽" },
     { href: "/coach", label: "學員" },
     { href: "/coach/plan", label: "排課" },
-    { href: "/coach/library", label: "動作庫" },
   ],
 } as const;
 
@@ -44,7 +43,6 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
     { href: "/coach/overview", label: "總覽", en: "OVERVIEW", icon: ICONS.overview, active: path.startsWith("/coach/overview"), badge: unseen, badgeLabel: unseen + " 位學員有新狀況" },
     { href: "/coach", label: "學員", en: "ATHLETES", icon: ICONS.students, active: path === "/coach" },
     { href: "/coach/plan", label: "排課", en: "PLAN", icon: ICONS.plan, active: path.startsWith("/coach/plan") },
-    { href: "/coach/library", label: "動作庫", en: "LIBRARY", icon: ICONS.library, active: path.startsWith("/coach/library") },
     { href: "/coach/methodology", label: "方法論", en: "METHOD", icon: ICONS.methodology, active: path.startsWith("/coach/methodology") },
     { href: "/coach/videos", label: "影片", en: "VIDEOS", icon: ICONS.videos, active: path.startsWith("/coach/videos") },
     { href: "/coach/brief", label: "簡報", en: "BRIEF", icon: ICONS.brief, active: path.startsWith("/coach/brief") },
@@ -64,7 +62,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
       <TapFeedback />
       <SyncManager />
       <PullToRefresh />
-      <nav aria-label="主選單" className="rb-tabs fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="主選單" className="rb-tabs shell-nav fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-2xl">
           {items.map((i) => {
             const active = i.href === path || (i.href !== "/" + role && path.startsWith(i.href));

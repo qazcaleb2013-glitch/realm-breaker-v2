@@ -6,15 +6,15 @@ import { sendOrQueue } from "@/lib/outbox";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { addDays, todayTaipei } from "@/lib/dates";
 import { ReadinessLightCard } from "@/components/readiness-light";
-import { BODY_CONTROL_KEYS, READINESS_FIELDS, SUBJECTIVE_FIELDS } from "@/lib/readiness";
+import { READINESS_FIELDS, SUBJECTIVE_FIELDS } from "@/lib/readiness";
 import type { Readiness as ReadinessRow } from "@/lib/types";
 
 type NumKey = keyof typeof READINESS_FIELDS;
 const START: Record<NumKey, number> = { sleepHours: 7, hrv: 60, restingHr: 60, gripKg: 40, steps: 6000, bodyweightKg: 70, waistCm: 80, proteinG: 120, carbsG: 250 };
 const FACES = { soreness: ["😌", "🙂", "😐", "😣", "😫"], stress: ["😌", "🙂", "😐", "😟", "😰"], mood: ["😞", "😕", "😐", "🙂", "😄"] } as const;
 
-/** 數字欄位：−／＋ 按鈕（空白時從上次的值開始），一手就能調。 */
-function Stepper({ k, value, last, onChange }: { k: NumKey; value: string; last: number | null; onChange: (v: string) => void }) {
+/** 數字欄位：−／＋ 按鈕（空白時從上次的值開始），一手就能調。超範圍即時紅框＋欄位旁錯誤。 */
+function Stepper({ k, value, last, error, onChange }: { k: NumKey; value: string; last: number | null; error?: string; onChange: (v: string) => void }) {
   const f = READINESS_FIELDS[k];
   const step = k === "steps" ? 500 : k === "proteinG" || k === "carbsG" ? 10 : f.step < 1 ? (k === "sleepHours" ? 0.5 : 0.1) : 1;
   const bump = (d: number) => {
@@ -28,9 +28,10 @@ function Stepper({ k, value, last, onChange }: { k: NumKey; value: string; last:
     <Field label={f.label}>
       <div className="flex items-stretch gap-1">
         <button type="button" className="w-9 shrink-0 rounded-lg border border-line bg-card text-lg" aria-label={`${f.label} 減少`} onClick={() => bump(-1)}>−</button>
-        <input className={`${inputCls} min-w-0 text-center`} inputMode="decimal" placeholder={last !== null ? `上次 ${last}` : f.hint} value={value} onChange={(e) => onChange(e.target.value)} />
+        <input aria-invalid={!!error} className={`${inputCls} min-w-0 text-center ${error ? "border-red-500" : ""}`} inputMode="decimal" placeholder={last !== null ? `上次 ${last}` : f.hint} value={value} onChange={(e) => onChange(e.target.value)} />
         <button type="button" className="w-9 shrink-0 rounded-lg border border-line bg-card text-lg" aria-label={`${f.label} 增加`} onClick={() => bump(1)}>＋</button>
       </div>
+      {error && <p className="mt-1 text-xs text-red-600" role="alert">{error}</p>}
     </Field>
   );
 }
@@ -44,11 +45,24 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
   const [form, setForm] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const [moreOpen, setMoreOpen] = useState(false);
   const val = (k: string) => (k in form ? form[k] : existing ? (existing[k as keyof ReadinessRow] ?? "")?.toString() ?? "" : "");
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  /** S5：打字超範圍即時報錯（READINESS_FIELDS 的 min/max），空白不算錯。 */
+  const fieldError = (k: NumKey): string | undefined => {
+    const raw = val(k);
+    if (raw === "") return undefined;
+    const n = Number(raw);
+    const f = READINESS_FIELDS[k];
+    if (!Number.isFinite(n)) return `${f.label}需要是數字`;
+    if (n < f.min || n > f.max) return `${f.label}需在 ${f.min}–${f.max} 之間`;
+    return undefined;
+  };
 
   async function save() {
     setMsg(""); setError("");
+    const bad = (Object.keys(READINESS_FIELDS) as NumKey[]).map((k) => fieldError(k)).filter((e): e is string => !!e);
+    if (bad.length) return void setError(bad.join("；"));
     const body: Record<string, string> = {};
     for (const k of [...Object.keys(READINESS_FIELDS), ...Object.keys(SUBJECTIVE_FIELDS)]) body[k] = val(k);
     try {
@@ -61,11 +75,15 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
 
   const last = [...rows].filter((r) => r.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const lastOf = (k: NumKey) => (last?.[k] ?? null) as number | null;
+  /** S5：「空白的沿用上次」同時補 3 個感覺，不只數字欄。 */
   function copyLast() {
     if (!last) return;
     setForm((f) => {
       const n = { ...f };
       for (const k of Object.keys(READINESS_FIELDS) as NumKey[]) if (!val(k) && lastOf(k) !== null) n[k] = String(lastOf(k));
+      for (const k of Object.keys(SUBJECTIVE_FIELDS) as (keyof typeof SUBJECTIVE_FIELDS)[]) {
+        if (!val(k) && last[k] != null) n[k] = String(last[k]);
+      }
       return n;
     });
   }
@@ -76,7 +94,7 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
       <h2 className="font-bold">{date === today ? "今天" : dayLabel(date)}的狀態</h2>
       <p className="text-xs text-muted">客觀數據為主，全部選填。只做紀錄，不會自動改重量。填錯或漏填都可以選日期補上、修改（近 14 天）。</p>
       <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="選擇日期">
-        {Array.from({ length: 7 }, (_, i) => addDays(today, -i)).map((d) => {
+        {Array.from({ length: 14 }, (_, i) => addDays(today, -i)).map((d) => {
           const has = rows.some((r) => r.date === d);
           return (
             <button key={d} type="button" role="radio" aria-checked={d === date} onClick={() => pick(d)}
@@ -88,20 +106,9 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
       </div>
       {existing && date === today && <div className="mt-3"><ReadinessLightCard version={existing.id + JSON.stringify(existing).length} /></div>}
       {last && (
-        <button type="button" className="mt-2 text-xs text-brand underline" onClick={copyLast}>空白的數字沿用上次（{last.date.slice(5).replace("-", "/")}）</button>
+        <button type="button" className="mt-2 text-xs text-brand underline" onClick={copyLast}>空白的沿用上次（{last.date.slice(5).replace("-", "/")}，含感覺）</button>
       )}
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        {(Object.keys(READINESS_FIELDS) as NumKey[]).filter((k) => !(BODY_CONTROL_KEYS as readonly string[]).includes(k)).map((k) => (
-          <Stepper key={k} k={k} value={val(k)} last={lastOf(k)} onChange={(v) => set(k, v)} />
-        ))}
-      </div>
-      <p className="mt-4 text-sm font-medium">體重控制</p>
-      <p className="text-xs text-muted">體重與腰圍晨起空腹量；蛋白質、碳水填今天吃了多少克（睡前或隔天早上補填都可以）。</p>
-      <div className="mt-2 grid grid-cols-2 gap-3">
-        {BODY_CONTROL_KEYS.map((k) => (
-          <Stepper key={k} k={k} value={val(k)} last={lastOf(k)} onChange={(v) => set(k, v)} />
-        ))}
-      </div>
+      {/* S5 第一步：3 個感覺＋睡眠／體重，先填最常用的 */}
       <p className="mt-4 text-xs text-muted">感覺（點一下選，再點一下取消）</p>
       <div className="mt-2 space-y-2">
         {(Object.keys(SUBJECTIVE_FIELDS) as (keyof typeof SUBJECTIVE_FIELDS)[]).map((k) => (
@@ -119,6 +126,32 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
         ))}
         <p className="text-[11px] text-muted">痠痛、壓力：左邊輕、右邊重；心情：左邊低落、右邊很好。</p>
       </div>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {(["sleepHours", "bodyweightKg"] as NumKey[]).map((k) => (
+          <Stepper key={k} k={k} value={val(k)} last={lastOf(k)} error={fieldError(k)} onChange={(v) => set(k, v)} />
+        ))}
+      </div>
+      {/* S5 第二步：其餘數字收合在「更多數據」裡 */}
+      <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen}
+        className="mt-4 w-full rounded-xl border border-line bg-card px-4 py-2.5 text-left text-sm font-medium">
+        {moreOpen ? "▾ 收起更多數據" : "▸ 更多數據（HRV、心跳、握力、步數、腰圍、飲食）"}
+      </button>
+      {moreOpen && (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {(["hrv", "restingHr", "gripKg", "steps"] as NumKey[]).map((k) => (
+              <Stepper key={k} k={k} value={val(k)} last={lastOf(k)} error={fieldError(k)} onChange={(v) => set(k, v)} />
+            ))}
+          </div>
+          <p className="mt-4 text-sm font-medium">體重控制</p>
+          <p className="text-xs text-muted">體重與腰圍晨起空腹量；蛋白質、碳水填今天吃了多少克（睡前或隔天早上補填都可以）。</p>
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            {(["waistCm", "proteinG", "carbsG"] as NumKey[]).map((k) => (
+              <Stepper key={k} k={k} value={val(k)} last={lastOf(k)} error={fieldError(k)} onChange={(v) => set(k, v)} />
+            ))}
+          </div>
+        </>
+      )}
       <div className="mt-3 flex items-center gap-3"><Btn onClick={save}>{existing ? `更新${dayLabel(date)}` : "儲存"}</Btn><span className="text-sm text-muted">{msg}</span></div>
       <ErrorList message={error} />
       {recentRows.length > 0 && (

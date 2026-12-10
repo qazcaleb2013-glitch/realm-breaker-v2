@@ -3,7 +3,7 @@ import { dayStatus, sortedDays } from "@/lib/program";
 import { dayTiming, restStat, type RestStat, type Timing } from "@/lib/session-timing";
 import type { Database, VideoReview } from "@/lib/types";
 
-export interface ExecSet { setNo: number; kg: number; reps: number; rpe: number; rir: number | null; mrs: boolean | null; working: boolean; test: boolean; substitute: string | null; note: string; at: string }
+export interface ExecSet { id: string; setNo: number; kg: number; reps: number; rpe: number; rir: number | null; mrs: boolean | null; working: boolean; test: boolean; substitute: string | null; note: string; at: string; coachModifiedAt?: string | null }
 export interface ExecVideo { id: string; label: string; note: string; by: "coach" | "student"; createdAt: string; topSet: boolean; review: VideoReview | null }
 export interface ExecItem {
   id: string; exercise: string; isMain: boolean;
@@ -44,7 +44,7 @@ export function studentExecution(db: Database, studentId: string): ExecDay[] {
     const rxs = db.prescriptions.filter((p) => p.dayId === day.id).sort((a, b) => a.order - b.order);
     const items = rxs.map((p): ExecItem => {
       const sets = db.sets.filter((s) => s.prescriptionId === p.id).sort((a, b) => a.at.localeCompare(b.at))
-        .map((s): ExecSet => ({ setNo: s.setNo, kg: s.loadKg, reps: s.reps, rpe: s.rpe, rir: s.rir ?? null, mrs: s.mrs ?? null, working: s.isWorking, test: s.isTest === true, substitute: s.substitute ?? null, note: s.note, at: s.at }));
+        .map((s): ExecSet => ({ id: s.id, setNo: s.setNo, kg: s.loadKg, reps: s.reps, rpe: s.rpe, rir: s.rir ?? null, mrs: s.mrs ?? null, working: s.isWorking, test: s.isTest === true, substitute: s.substitute ?? null, note: s.note, at: s.at, coachModifiedAt: s.coachModifiedAt ?? null }));
       return {
         id: p.id, exercise: p.exercise, isMain: p.isMain,
         planned: { sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe, targetRir: p.targetRir ?? null, loadMin: p.loadMinKg, loadMax: p.loadMaxKg, note: p.note },
