@@ -23,6 +23,8 @@ import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
 import type { ExerciseDef } from "@/lib/exercise-library";
 import { targetLabel } from "@/lib/effort";
+import { ConfirmDialog } from "@/components/save-status";
+import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitle, validateRpe } from "@/lib/input-validation";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -31,25 +33,95 @@ interface CycleInfo { id: string; name: string; startWeek: string; weeks: number
 const DEFAULT_PROG: Progression = { stepRangePct: { squat: [0, 2.5], bench: [0, 2.5], deadlift: [0, 2.5] } };
 interface Hint { basis: "actual" | "plan"; baseKg: number; topKg: number | null; step: [number, number]; suggested: { min: number; max: number } }
 
-/** 小數輸入（RPE、重量）：保留打字中的草稿（例如「6.」「80.5」），否則小數點會被立刻吃掉。 */
-function DecimalInput({ value, onCommit, placeholder }: { value: number | undefined; onCommit: (v: number | undefined) => void; placeholder?: string }) {
+/** C3：整數欄位範圍錯誤（組數／次數／Top 次數／回拉 %／最多加組）。 */
+function intRangeError(raw: string, v: number | undefined, min: number, max: number, noun: string): string | undefined {
+  if (raw.trim() === "") return `請填${noun}`;
+  if (v === undefined) return `${noun}需要是數字`;
+  if (!Number.isInteger(v)) return `${noun}要是整數`;
+  if (v < min || v > max) return `${noun}需在 ${min}–${max}`;
+  return undefined;
+}
+/** C3：重量區間欄位錯誤（0–700 kg，下限 ≤ 上限）。other 是同一區間的另一端。 */
+function loadRangeError(raw: string, v: number | undefined, other: number, isMin: boolean): string | undefined {
+  if (raw.trim() === "") return "請填重量";
+  if (v === undefined) return "重量需要是數字";
+  if (v < LOAD_KG.min || v > LOAD_KG.max) return `重量需在 ${LOAD_KG.min}–${LOAD_KG.max} kg`;
+  if (isMin && v > other) return "下限不能高於上限";
+  if (!isMin && v < other) return "上限不能低於下限";
+  return undefined;
+}
+
+/** 小數輸入（RPE、重量）：保留打字中的草稿（例如「6.」「80.5」），否則小數點會被立刻吃掉。
+ * C3：非數字不寫入 state；validate 回傳錯誤就即時紅框＋欄位旁小字，並透過 onError 往上報。 */
+function DecimalInput({ value, onCommit, placeholder, id, error, validate, onError }: {
+  value: number | undefined; onCommit: (v: number | undefined) => void; placeholder?: string; id?: string;
+  error?: string; validate?: (raw: string, v: number | undefined) => string | undefined;
+  onError?: (msg: string | undefined) => void;
+}) {
   const [draft, setDraft] = useState<string | null>(null);
   return (
-    <input
-      className={inputCls}
-      inputMode="decimal"
-      placeholder={placeholder}
-      value={draft ?? (value === undefined ? "" : String(value))}
-      onChange={(e) => {
-        const t = e.target.value;
-        setDraft(t);
-        if (t === "") return onCommit(undefined);
-        const v = Number(t);
-        if (Number.isFinite(v)) onCommit(v);
-      }}
-      onBlur={() => setDraft(null)}
-    />
+    <span className="block">
+      <input
+        id={id}
+        className={`${inputCls} ${error ? "border-brand ring-1 ring-brand" : ""}`}
+        inputMode="decimal"
+        placeholder={placeholder}
+        aria-invalid={!!error}
+        value={draft ?? (value === undefined ? "" : String(value))}
+        onChange={(e) => {
+          const t = e.target.value;
+          setDraft(t);
+          const v = t === "" ? undefined : Number(t);
+          const finite = v !== undefined && Number.isFinite(v);
+          if (t === "") onCommit(undefined);
+          else if (finite) onCommit(v);
+          // 非數字不寫入 state；validate 會報「需要是數字」
+          onError?.(validate?.(t, finite ? v : undefined));
+        }}
+        onBlur={() => setDraft(null)}
+      />
+      {error && <span className="mt-0.5 block text-[11px] text-brand">{error}</span>}
+    </span>
   );
+}
+
+/** C3：整數輸入（組數、次數、Top 次數、回拉 %、最多加組、RIR）：非數字不寫入 state，
+ * 超範圍也不寫入（畫面留著打的字），即時紅框＋欄位旁小字，並透過 onError 往上報。 */
+function IntInput({ value, onCommit, id, error, validate, onError }: {
+  value: number; onCommit: (v: number) => void; id?: string;
+  error?: string; validate: (raw: string, v: number | undefined) => string | undefined;
+  onError?: (msg: string | undefined) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <span className="block">
+      <input
+        id={id}
+        className={`${inputCls} ${error ? "border-brand ring-1 ring-brand" : ""}`}
+        inputMode="numeric"
+        aria-invalid={!!error}
+        value={draft ?? String(value)}
+        onChange={(e) => {
+          const t = e.target.value;
+          setDraft(t);
+          if (t.trim() === "" || !/^-?\d+$/.test(t.trim())) { onError?.(validate(t, undefined)); return; }
+          const v = Number(t);
+          const msg = validate(t, v);
+          onError?.(msg);
+          if (!msg) onCommit(v);
+        }}
+        onBlur={() => setDraft(null)}
+      />
+      {error && <span className="mt-0.5 block text-[11px] text-brand">{error}</span>}
+    </span>
+  );
+}
+
+/** C2：新增天時的預設標題（依星期幾，教練可再改）。 */
+const DEFAULT_DAY_TITLES = ["下肢", "上肢", "硬舉", "下肢 容量", "上肢 容量", "全身", "恢復"] as const;
+function defaultDayTitle(date: string): string {
+  const dow = new Date(`${date}T00:00:00`).getDay(); // 0 是週日
+  return DEFAULT_DAY_TITLES[(dow + 6) % 7]; // 週一對到「下肢」
 }
 
 const blank = (): PlanItemInput => ({
@@ -75,26 +147,37 @@ function PlanPage() {
     () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null })),
     `${studentId}|${week ?? "auto"}`,
   );
+  /** C4：PlanEditor 回報有沒有未儲存變更；切換學員／週之前先攔截。 */
+  const [unsaved, setUnsaved] = useState(false);
+  const [pendingSwitch, setPendingSwitch] = useState<{ studentId?: string; week?: string } | null>(null);
 
   if (!students) return <Skeleton />;
   if (!studentId) return <Card className="text-center text-muted">目前沒有學員。</Card>;
   const cur = week ?? data?.week ?? "";
   const cycle = data?.cycle ?? null;
   const pick = (id: string) => { setPicked(id); setWeek(null); };
+  const requestPick = (id: string) => {
+    if (unsaved && id !== studentId) setPendingSwitch({ studentId: id });
+    else pick(id);
+  };
+  const requestWeek = (w: string) => {
+    if (unsaved) setPendingSwitch({ week: w });
+    else setWeek(w);
+  };
 
   return (
     <div className="space-y-4 pb-6">
-      <StudentPicker students={students} value={studentId} onChange={pick} />
+      <StudentPicker students={students} value={studentId} onChange={requestPick} />
       <CompetitionBanner key={`cb-${studentId}`} studentId={studentId} week={cur || undefined} />
       <datalist id="exercise-library">{lib.map((e) => <option key={e.id} value={e.name} />)}</datalist>
       {cycle && (
         <div className="flex items-center justify-between">
-          <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => setWeek(addDays(cur, -7))}>‹ 上一週</Btn>
+          <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => requestWeek(addDays(cur, -7))}>‹ 上一週</Btn>
           <div className="text-center">
             <b className="text-lg">W{cycle.weekNo}</b><span className="text-sm text-muted"> / {cycle.weeks}</span>
             <p className="text-xs text-muted">{cycle.name}</p>
           </div>
-          <Btn variant="ghost" disabled={cycle.weekNo >= cycle.weeks} onClick={() => setWeek(addDays(cur, 7))}>下一週 ›</Btn>
+          <Btn variant="ghost" disabled={cycle.weekNo >= cycle.weeks} onClick={() => requestWeek(addDays(cur, 7))}>下一週 ›</Btn>
         </div>
       )}
       <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
@@ -109,22 +192,88 @@ function PlanPage() {
       ) : data.days.length === 0 ? (
         <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
       ) : (
-        <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} lib={lib} onSaved={reload} />
+        <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} lib={lib} onSaved={reload} onDirtyChange={setUnsaved} />
       )}
+      {/* C4：切換學員／週之前攔截未儲存變更；確認才切換，取消就留下來 */}
+      <ConfirmDialog
+        open={pendingSwitch !== null}
+        title="有還沒儲存的變更"
+        body="這週的課表有還沒儲存的修改，現在切換會遺失。確定要捨棄這些修改並切換嗎？"
+        confirmLabel="捨棄變更並切換"
+        cancelLabel="留下來"
+        onConfirm={() => {
+          const p = pendingSwitch;
+          setPendingSwitch(null); setUnsaved(false);
+          if (!p) return;
+          if (p.studentId) pick(p.studentId);
+          else if (p.week !== undefined) setWeek(p.week);
+        }}
+        onCancel={() => setPendingSwitch(null)}
+      />
     </div>
   );
 }
 
 const ModelCtx = createContext<PersonalModel | null>(null);
 
-function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: () => void }) {
+function PlanEditor({ studentId, week, initial, lib, onSaved, onDirtyChange }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const [days, setDays] = useState<DayDraft[]>(initial);
   const [error, setError] = useState<{ message: string; details: string[] }>({ message: "", details: [] });
   const [saved, setSaved] = useState("");
   /** 已存在伺服器上的日期（每天儲存、刪除會用到） */
   const [persisted, setPersisted] = useState<Set<string>>(() => new Set(initial.map((d) => d.date)));
   const [dayMsg, setDayMsg] = useState<{ date: string; ok: boolean; text: string; details: string[] } | null>(null);
+  /** C4：未儲存變更的基準點（每存好一天就更新該天，發布就整週更新）。 */
+  const [baseline, setBaseline] = useState<DayDraft[]>(initial);
+  const dirty = JSON.stringify(days) !== JSON.stringify(baseline);
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  /** C2：標題錯誤（日期 → 訊息），儲存擋下時卡片標紅＋欄位旁顯示。 */
+  const [titleErrors, setTitleErrors] = useState<Record<string, string>>({});
+  /** C3：欄位錯誤（key：日期|動作序|欄位），帶「D3 第 2 個動作：…」可點跳到該欄位。 */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, { label: string; fieldId: string }>>({});
+  /** C4：發布本週課表前的確認框。 */
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const update = (i: number, fn: (d: DayDraft) => DayDraft) => setDays((ds) => ds.map((d, n) => (n === i ? fn(d) : d)));
+
+  const scrollToId = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+  /** C3：ItemEditor 往上報／清除欄位錯誤；label 帶「D3 第 2 個動作：…」。 */
+  const reportFieldError = (key: string, label: string, fieldId: string, msg: string | undefined) => {
+    setFieldErrors((prev) => {
+      if (msg) {
+        if (prev[key]?.label === label) return prev;
+        return { ...prev, [key]: { label, fieldId } };
+      }
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+  /** 清掉某一天（或某個動作）留下的欄位錯誤，例：刪天、刪動作後舊錯誤不該留著。 */
+  const clearFieldErrors = (date: string, itemIdx?: number) => {
+    setFieldErrors((prev) => {
+      const next: typeof prev = {};
+      for (const [k, v] of Object.entries(prev)) {
+        const [d, j] = k.split("|");
+        if (d === date && (itemIdx === undefined || Number(j) === itemIdx)) continue;
+        next[k] = v;
+      }
+      return next;
+    });
+  };
+  /** C2：檢查這些天的標題，錯的寫進 titleErrors 並回傳第一個錯的日期（沒有就 null）。 */
+  const checkTitles = (list: DayDraft[]): string | null => {
+    const errs: Record<string, string> = {};
+    let first: string | null = null;
+    list.forEach((d) => {
+      const e = validatePlanTitle(d.title);
+      if (e) { errs[d.date] = e; first ??= d.date; }
+    });
+    setTitleErrors((prev) => ({ ...prev, ...errs }));
+    return first;
+  };
 
   /** 整週儲存（會移除本週沒列出的天） */
   async function save() {
@@ -136,12 +285,47 @@ function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: str
       if (e instanceof ApiError) setError({ message: e.message, details: e.details });
     }
   }
+  /** C4：整週儲存改成「發布本週課表」，先擋標題與欄位錯誤，再用確認框說明會移除沒列出的天。 */
+  function requestPublish() {
+    const badTitle = checkTitles(days);
+    if (badTitle) { scrollToId(`title-${badTitle}`); return; }
+    if (Object.keys(fieldErrors).length > 0) {
+      scrollToId(Object.values(fieldErrors)[0].fieldId);
+      return;
+    }
+    setConfirmPublish(true);
+  }
+  async function publish() {
+    setConfirmPublish(false);
+    await save();
+    setBaseline(days);
+  }
   /** 只儲存這一天，其他天不動、不用整週一起存。 */
   async function saveDay(d: DayDraft) {
     setDayMsg(null);
+    // C2：標題必填，沒填就擋下並跳到該欄位
+    const titleErr = validatePlanTitle(d.title);
+    if (titleErr) {
+      setTitleErrors((p) => ({ ...p, [d.date]: titleErr }));
+      scrollToId(`title-${d.date}`);
+      return;
+    }
+    // C3：這天還有欄位錯誤就擋下，跳到第一個錯的欄位
+    const firstBad = Object.entries(fieldErrors).find(([k]) => k.startsWith(`${d.date}|`));
+    if (firstBad) {
+      setDayMsg({ date: d.date, ok: false, text: "這天還有欄位沒填對，請先修正（點上方錯誤可跳到該欄位）", details: [] });
+      scrollToId(firstBad[1].fieldId);
+      return;
+    }
     try {
       await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [d], partial: true } });
       setPersisted((p) => new Set(p).add(d.date));
+      setBaseline((b) => {
+        const i = b.findIndex((x) => x.date === d.date);
+        if (i >= 0) return b.map((x, n) => (n === i ? d : x));
+        return [...b, d].sort((a, c) => a.date.localeCompare(c.date));
+      });
+      setTitleErrors((p) => { const n = { ...p }; delete n[d.date]; return n; });
       setDayMsg({ date: d.date, ok: true, text: `D${dayNoOf(d.date)} 已儲存`, details: [] });
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
@@ -162,6 +346,9 @@ function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: str
       setPersisted((p) => { const n = new Set(p); n.delete(d.date); return n; });
     }
     setDays(days.filter((_, n) => n !== i));
+    setBaseline((b) => b.filter((x) => x.date !== d.date));
+    setTitleErrors((p) => { const n = { ...p }; delete n[d.date]; return n; });
+    clearFieldErrors(d.date);
   }
   async function copyLast() {
     const prev = await api<{ days: DayDraft[] }>(`/api/coach/plan?studentId=${studentId}&week=${addDays(week, -7)}`);
@@ -172,22 +359,49 @@ function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: str
   return (
     <ModelCtx.Provider value={pmodel ?? null}>
     <>
+      {/* C4：有未儲存變更時頂部提示條 */}
+      {dirty && (
+        <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          有未儲存的變更 — 改好的天請按「儲存這天」，整週排好後按「發布本週課表」。切換學員或週之前，記得先存好。
+        </div>
+      )}
+      {/* C3：欄位錯誤總覽，點一下跳到該欄位 */}
+      {Object.keys(fieldErrors).length > 0 && (
+        <div role="alert" className="rounded-lg bg-brand-soft p-3 text-sm text-brand">
+          <p className="font-semibold">有 {Object.keys(fieldErrors).length} 個欄位需要修正（點一下跳過去）：</p>
+          <ul className="mt-1 list-disc pl-5">
+            {Object.entries(fieldErrors).map(([k, v]) => (
+              <li key={k}><button type="button" className="underline underline-offset-2" onClick={() => scrollToId(v.fieldId)}>{v.label}</button></li>
+            ))}
+          </ul>
+        </div>
+      )}
       <WeekGlance days={days} lib={lib} />
-      <WeightAdjust days={days} original={initial} onSave={save}
+      <WeightAdjust days={days} original={initial} onSave={requestPublish}
         onChange={(date, idx, r) => setDays((ds) => ds.map((d) => d.date !== date ? d : { ...d, items: d.items.map((it, n) => n !== idx ? it : { ...it, loadMinKg: r.min, loadMaxKg: r.max, plannedKg: (r.min + r.max) / 2 }) }))} />
       {days.map((d, i) => (
-        <Card key={d.date} id={`day-${d.date}`}>
+        <Card key={d.date} id={`day-${d.date}`} className={titleErrors[d.date] ? "ring-2 ring-brand/60" : ""}>
           <div className="flex items-center gap-2">
             <b className="shrink-0">D{dayNoOf(d.date)}</b>
-            <input className={inputCls} placeholder="標題" value={d.title} onChange={(e) => update(i, (x) => ({ ...x, title: e.target.value }))} />
-            <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={d.isD2} onChange={(e) => update(i, (x) => ({ ...x, isD2: e.target.checked }))} />D2</label>
+            <input id={`title-${d.date}`} className={`${inputCls} ${titleErrors[d.date] ? "border-brand ring-1 ring-brand" : ""}`} placeholder="標題（必填，例：下肢）" aria-label={`D${dayNoOf(d.date)} 標題`} aria-invalid={!!titleErrors[d.date]} value={d.title}
+              onChange={(e) => {
+                const t = e.target.value;
+                update(i, (x) => ({ ...x, title: t }));
+                const msg = validatePlanTitle(t);
+                if (msg) setTitleErrors((p) => ({ ...p, [d.date]: msg }));
+                else setTitleErrors((p) => { const n = { ...p }; delete n[d.date]; return n; });
+              }} />
+            {/* C1：D2 改名「D2 訓練日（技術日）」；勾了代表技術日，主項 RPE ≥ 8 會觸發進階上限（見 lib/rules.ts R-D2CAP） */}
+            <label className="flex shrink-0 items-center gap-1 text-xs text-muted" title="D2 日：這天的主項有正式組 RPE ≥ 8 時，週進階上限截斷為 +2.5%（技術日保護）。"><input type="checkbox" checked={d.isD2} onChange={(e) => update(i, (x) => ({ ...x, isD2: e.target.checked }))} />D2 訓練日（技術日）</label>
             <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={() => deleteDay(i, d)}>刪除這天</button>
           </div>
+          {titleErrors[d.date] && <p className="mt-1 text-[11px] text-brand">{titleErrors[d.date]}</p>}
+          <p className="mt-1 text-[11px] text-muted">D2 訓練日（技術日）：這天的主項有正式組 RPE ≥ 8 時，週進階上限截斷為 +2.5%（技術日保護）。沒勾就是一般訓練日。</p>
           <div className="mt-3 space-y-3">
             {d.items.map((it, j) => (
-              <ItemEditor key={j} item={it}
+              <ItemEditor key={j} item={it} dayDate={d.date} dayLabel={`D${dayNoOf(d.date)}`} itemIdx={j} reportFieldError={reportFieldError}
                 onChange={(next) => update(i, (x) => ({ ...x, items: x.items.map((y, n) => (n === j ? next : y)) }))}
-                onRemove={() => update(i, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) }))} />
+                onRemove={() => { clearFieldErrors(d.date, j); update(i, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) })); }} />
             ))}
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -202,13 +416,23 @@ function PlanEditor({ studentId, week, initial, lib, onSaved }: { studentId: str
           )}
         </Card>
       ))}
-      <AddDay week={week} existing={days.map((d) => d.date)} onAdd={(date) => setDays([...days, { date, title: "", isD2: false, items: [blank()] }].sort((a, b) => a.date.localeCompare(b.date)))} />
+      <AddDay week={week} existing={days.map((d) => d.date)} onAdd={(date) => setDays([...days, { date, title: defaultDayTitle(date), isD2: false, items: [blank()] }].sort((a, b) => a.date.localeCompare(b.date)))} />
       <ErrorList message={error.message} details={error.details} />
       <div className="flex items-center gap-3">
-        <Btn variant="ghost" onClick={save}>整週一起儲存</Btn>
+        <Btn variant="ghost" onClick={requestPublish}>發布本週課表</Btn>
         <Btn variant="ghost" onClick={copyLast}>複製上一週</Btn>
         <span className="text-sm text-ok">{saved}</span>
       </div>
+      {/* C4：發布前確認，說明會移除本週沒列出的天 */}
+      <ConfirmDialog
+        open={confirmPublish}
+        title="發布本週課表"
+        body="發布後，這週的課表就以現在畫面上的天為準：本週沒列出的天會被移除。還沒按「儲存這天」的天也會一起發布。確定要發布嗎？"
+        confirmLabel="發布"
+        cancelLabel="再檢查一下"
+        onConfirm={publish}
+        onCancel={() => setConfirmPublish(false)}
+      />
     </>
     </ModelCtx.Provider>
   );
@@ -234,9 +458,30 @@ function itemSummary(item: ItemDraft): string {
   return `${name}　${item.sets}×${item.reps}　${targetLabel(item.effort, item.targetRpe, item.targetRir)}${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
 }
 
-function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (i: ItemDraft) => void; onRemove: () => void }) {
+function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChange, onRemove }: {
+  item: ItemDraft; dayDate: string; dayLabel: string; itemIdx: number;
+  reportFieldError: (key: string, label: string, fieldId: string, msg: string | undefined) => void;
+  onChange: (i: ItemDraft) => void; onRemove: () => void;
+}) {
   // 新動作預設展開；輸入完按「收起」就只剩一行摘要
   const [open, setOpen] = useState(!item.exercise);
+  /** C3：這個動作的欄位錯誤（欄位名 → 訊息），即時紅框＋欄位旁小字。 */
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  /** C3：setRange 中點四捨五入到 1.25 kg 時的提示。 */
+  const [roundNote, setRoundNote] = useState<string | null>(null);
+  const fieldId = (f: string) => `f-${dayDate}-${itemIdx}-${f}`;
+  const fieldKey = (f: string) => `${dayDate}|${itemIdx}|${f}`;
+  /** 寫入／清除一個欄位錯誤：本地紅框＋往 PlanEditor 的錯誤總覽報（label 帶「D3 第 2 個動作：…」）。 */
+  const setFieldErr = (f: string, msg: string | undefined) => {
+    setErrs((prev) => {
+      if (prev[f] === msg) return prev;
+      const next = { ...prev };
+      if (msg) next[f] = msg;
+      else delete next[f];
+      return next;
+    });
+    reportFieldError(fieldKey(f), msg ? `${dayLabel} 第 ${itemIdx + 1} 個動作：${msg}` : "", fieldId(f), msg);
+  };
   if (!open) {
     return (
       <div className="flex items-center gap-2 rounded-lg bg-bg px-3 py-2">
@@ -248,10 +493,22 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
   }
   const set = <K extends keyof PlanItemInput>(k: K, v: PlanItemInput[K]) => onChange({ ...item, [k]: v });
   /** 重量區間：教練只設定下限～上限；系統內部用中點當預設起始重量。只有主項才有。 */
-  const setRange = (lo: number, hi: number) =>
-    onChange({ ...item, loadMinKg: lo, loadMaxKg: hi, plannedKg: Math.round(((lo + hi) / 2) / 1.25) * 1.25 });
-  const n = (k: "sets" | "reps" | "maxExtraSets") => (
-    <input className={inputCls} inputMode="decimal" value={String(item[k])} onChange={(e) => set(k, Number(e.target.value) || 0)} />
+  const setRange = (lo: number, hi: number) => {
+    const mid = (lo + hi) / 2;
+    const rounded = Math.round(mid / 1.25) * 1.25;
+    onChange({ ...item, loadMinKg: lo, loadMaxKg: hi, plannedKg: rounded });
+    // C3：中點四捨五入到 1.25 kg 時顯示提示
+    setRoundNote(Math.abs(rounded - mid) > 0.001 ? `中點 ${mid} kg 已四捨五入到最接近的 1.25 kg（${rounded} kg）` : null);
+    // 交叉檢查即時更新：改一端，另一端的「上限不能低於下限」也要跟著變
+    setFieldErr("loadMinKg", lo > hi ? "下限不能高於上限" : loadRangeError(String(lo), lo, hi, true));
+    setFieldErr("loadMaxKg", hi < lo ? "上限不能低於下限" : loadRangeError(String(hi), hi, lo, false));
+  };
+  /** C3：整數欄位（組數／次數／最多加組），範圍與 parsePlan 同一份規則。 */
+  const n = (k: "sets" | "reps" | "maxExtraSets", noun: string, min: number, max: number) => (
+    <IntInput value={item[k]} id={fieldId(k)} error={errs[k]}
+      validate={(raw, v) => intRangeError(raw, v, min, max, noun)}
+      onError={(m) => setFieldErr(k, m)}
+      onCommit={(v) => set(k, v)} />
   );
   const cell = (label: string, node: React.ReactNode) => <label className="block text-[11px] text-muted">{label}{node}</label>;
 
@@ -283,7 +540,7 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
         {item.logged ? <span className="shrink-0 text-xs text-muted">已有紀錄</span> : <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>移除</button>}
       </div>
 
-      {!isTop && <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets"))}{cell("次數", n("reps"))}</div>}
+      {!isTop && <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets", "組數", PLAN_SETS.min, PLAN_SETS.max))}{cell("次數", n("reps", "次數", REPS.min, REPS.max))}</div>}
       {!isTop && !item.isMain && (
         <div className="mt-2">
           {cell("模式", (
@@ -297,20 +554,35 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
         <div className="mt-2 space-y-2 rounded-lg border-l-4 border-brand bg-white p-3">
           <p className="text-xs font-semibold text-brand">Top set ＋ 回拉</p>
           <div className="grid grid-cols-2 gap-2">
-            {cell("總組數（含 Top）", n("sets"))}
-            {cell("回拉次數", n("reps"))}
+            {cell("總組數（含 Top）", n("sets", "組數", PLAN_SETS.min, PLAN_SETS.max))}
+            {cell("回拉次數", n("reps", "次數", REPS.min, REPS.max))}
           </div>
           <p className="text-[11px] font-semibold text-muted">Top set（第 1 組）</p>
           <div className="grid grid-cols-2 gap-2">
-            {cell("Top 次數", <input className={inputCls} inputMode="numeric" value={String(item.topSetReps ?? 3)} onChange={(e) => set("topSetReps", Number(e.target.value) || 0)} />)}
-            {cell("Top 目標 RPE", <DecimalInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
-            {cell("Top 區間 下限 kg", <DecimalInput value={item.loadMinKg} onCommit={(v) => setRange(v ?? 0, item.loadMaxKg)} />)}
-            {cell("Top 區間 上限 kg", <DecimalInput value={item.loadMaxKg} onCommit={(v) => setRange(item.loadMinKg, v ?? 0)} />)}
+            {cell("Top 次數", <IntInput value={item.topSetReps ?? 3} id={fieldId("topSetReps")} error={errs.topSetReps}
+              validate={(raw, v) => intRangeError(raw, v, 1, 10, "Top 次數")}
+              onError={(m) => setFieldErr("topSetReps", m)}
+              onCommit={(v) => set("topSetReps", v)} />)}
+            {cell("Top 目標 RPE", <DecimalInput value={item.targetRpe} id={fieldId("targetRpe")} error={errs.targetRpe}
+              validate={(raw) => validateRpe(raw)} onError={(m) => setFieldErr("targetRpe", m)}
+              onCommit={(v) => set("targetRpe", v ?? 0)} />)}
+            {cell("Top 區間 下限 kg", <DecimalInput value={item.loadMinKg} id={fieldId("loadMinKg")} error={errs.loadMinKg}
+              validate={(raw, v) => loadRangeError(raw, v, item.loadMaxKg, true)} onError={(m) => setFieldErr("loadMinKg", m)}
+              onCommit={(v) => setRange(v ?? 0, item.loadMaxKg)} />)}
+            {cell("Top 區間 上限 kg", <DecimalInput value={item.loadMaxKg} id={fieldId("loadMaxKg")} error={errs.loadMaxKg}
+              validate={(raw, v) => loadRangeError(raw, v, item.loadMinKg, false)} onError={(m) => setFieldErr("loadMaxKg", m)}
+              onCommit={(v) => setRange(item.loadMinKg, v ?? 0)} />)}
           </div>
+          {roundNote && <p className="text-[11px] text-muted">{roundNote}</p>}
           <p className="text-[11px] font-semibold text-muted">回拉（第 2 組起）</p>
           <div className="grid grid-cols-2 gap-2">
-            {cell("重量 % of Top", <input className={inputCls} inputMode="numeric" value={String(item.backoffPct ?? 85)} onChange={(e) => set("backoffPct", Number(e.target.value) || 0)} />)}
-            {cell("回拉目標 RPE", <DecimalInput value={item.backoffRpe} placeholder={String(item.targetRpe)} onCommit={(v) => set("backoffRpe", v)} />)}
+            {cell("重量 % of Top", <IntInput value={item.backoffPct ?? 85} id={fieldId("backoffPct")} error={errs.backoffPct}
+              validate={(raw, v) => intRangeError(raw, v, 50, 100, "回拉百分比")}
+              onError={(m) => setFieldErr("backoffPct", m)}
+              onCommit={(v) => set("backoffPct", v)} />)}
+            {cell("回拉目標 RPE", <DecimalInput value={item.backoffRpe} placeholder={String(item.targetRpe)} id={fieldId("backoffRpe")} error={errs.backoffRpe}
+              validate={(raw) => (raw.trim() === "" ? undefined : validateRpe(raw))} onError={(m) => setFieldErr("backoffRpe", m)}
+              onCommit={(v) => set("backoffRpe", v)} />)}
             {cell("模式", (
               <select className={inputCls} value={item.volumeMode === "unlimited" ? "unlimited" : "anchored"} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "unlimited")}>
                 <option value="anchored">組數固定</option><option value="unlimited">無限加回拉（GTG）</option>
@@ -323,15 +595,22 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
       ) : item.isMain ? (
         <>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            {cell("目標 RPE", <DecimalInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
-            {cell("最多加組", n("maxExtraSets"))}
+            {cell("目標 RPE", <DecimalInput value={item.targetRpe} id={fieldId("targetRpe")} error={errs.targetRpe}
+              validate={(raw) => validateRpe(raw)} onError={(m) => setFieldErr("targetRpe", m)}
+              onCommit={(v) => set("targetRpe", v ?? 0)} />)}
+            {cell("最多加組", n("maxExtraSets", "最多加組", 0, 10))}
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {cell("重量區間 下限 kg", (
-              <DecimalInput value={item.loadMinKg} onCommit={(v) => setRange(v ?? 0, item.loadMaxKg)} />))}
+              <DecimalInput value={item.loadMinKg} id={fieldId("loadMinKg")} error={errs.loadMinKg}
+                validate={(raw, v) => loadRangeError(raw, v, item.loadMaxKg, true)} onError={(m) => setFieldErr("loadMinKg", m)}
+                onCommit={(v) => setRange(v ?? 0, item.loadMaxKg)} />))}
             {cell("重量區間 上限 kg", (
-              <DecimalInput value={item.loadMaxKg} onCommit={(v) => setRange(item.loadMinKg, v ?? 0)} />))}
+              <DecimalInput value={item.loadMaxKg} id={fieldId("loadMaxKg")} error={errs.loadMaxKg}
+                validate={(raw, v) => loadRangeError(raw, v, item.loadMinKg, false)} onError={(m) => setFieldErr("loadMaxKg", m)}
+                onCommit={(v) => setRange(item.loadMinKg, v ?? 0)} />))}
           </div>
+          {roundNote && <p className="mt-1 text-[11px] text-muted">{roundNote}</p>}
           <div className="mt-2">
             {cell("模式", (
               <select className={inputCls} value={item.volumeMode} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "capacity" | "unlimited")}>
@@ -347,8 +626,13 @@ function ItemEditor({ item, onChange, onRemove }: { item: ItemDraft; onChange: (
               <select className={inputCls} value={item.effort} onChange={(e) => setEffort(e.target.value as "rpe" | "rir" | "mrs")}>
                 <option value="rpe">RPE</option><option value="rir">RIR（還能做幾下）</option><option value="mrs">MRS（做到技術力竭）</option>
               </select>))}
-            {item.effort === "rpe" && cell("目標 RPE", <DecimalInput value={item.targetRpe} onCommit={(v) => set("targetRpe", v ?? 0)} />)}
-            {item.effort === "rir" && cell("目標 RIR", <input className={inputCls} inputMode="numeric" value={String(item.targetRir ?? 2)} onChange={(e) => setRir(Math.max(0, Math.min(10, Math.floor(Number(e.target.value) || 0))))} />)}
+            {item.effort === "rpe" && cell("目標 RPE", <DecimalInput value={item.targetRpe} id={fieldId("targetRpe")} error={errs.targetRpe}
+              validate={(raw) => validateRpe(raw)} onError={(m) => setFieldErr("targetRpe", m)}
+              onCommit={(v) => set("targetRpe", v ?? 0)} />)}
+            {item.effort === "rir" && cell("目標 RIR", <IntInput value={item.targetRir ?? 2} id={fieldId("targetRir")} error={errs.targetRir}
+              validate={(raw, v) => intRangeError(raw, v, 0, 10, "目標 RIR")}
+              onError={(m) => setFieldErr("targetRir", m)}
+              onCommit={(v) => setRir(v)} />)}
             {item.effort === "mrs" && <div className="flex items-end pb-2 text-xs text-muted">每組做到技術力竭</div>}
           </div>
           <p className="mt-1 text-[11px] text-muted">輔助項不設重量，學員自己選，只要記錄就好。</p>
@@ -423,7 +707,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
         try {
           // 先放一個占位動作，課表才會通過驗證；之後直接改名即可
           const placeholder = { ...blank(), exercise: "新動作" };
-          await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [{ date, title: "", isD2: false, items: [placeholder] }] } });
+          await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [{ date, title: defaultDayTitle(date), isD2: false, items: [placeholder] }] } });
           onLoaded();
         } catch (e) { setError({ message: e instanceof ApiError ? e.message : "新增失敗", details: e instanceof ApiError ? e.details : [] }); }
         setBusy(false);
@@ -444,9 +728,38 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
     deadLo: String(prog.stepRangePct.deadlift[0]), deadHi: String(prog.stepRangePct.deadlift[1]),
   });
   const [error, setError] = useState("");
+  /** C9：百分比欄位錯誤（欄位名 → 訊息），即時限制 -20%～+20%。 */
+  const [pctErr, setPctErr] = useState<Record<string, string>>({});
+  /** C9：刪除週期的頁面內確認框（取代 window.prompt）。 */
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const fmtKg = (n: number) => String(Math.round(n * 100) / 100);
+  /** C9：百分比輸入即時驗證；非數字、空白、超範圍都紅框＋小字，存檔前也會再擋一次。 */
+  const setPct = (k: keyof typeof r, raw: string) => {
+    setR((prev) => ({ ...prev, [k]: raw }));
+    const msg = validateCyclePct(raw);
+    setPctErr((prev) => {
+      if (prev[k] === msg) return prev;
+      const next = { ...prev };
+      if (msg) next[k] = msg;
+      else delete next[k];
+      return next;
+    });
+  };
+  /** C9：建議區間預覽（以「上週平均 100 kg」為例，算出建議重量區間）。 */
+  const pctPreview = (lo: string, hi: string): string | null => {
+    const a = Number(lo), b = Number(hi);
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+    if (a < CYCLE_PCT.min || a > CYCLE_PCT.max || b < CYCLE_PCT.min || b > CYCLE_PCT.max) return null;
+    return `建議區間預覽：上週平均 100 kg → ${fmtKg(100 * (1 + a / 100))}～${fmtKg(100 * (1 + b / 100))} kg`;
+  };
 
   async function save() {
     setError("");
+    const bad = (["squatLo", "squatHi", "benchLo", "benchHi", "deadLo", "deadHi"] as const).some((k) => validateCyclePct(r[k]));
+    if (bad) { setError("百分比需在 -20%～+20%，請先修正紅框欄位"); return; }
+    if (!weeks || !Number.isInteger(Number(weeks)) || Number(weeks) < 1 || Number(weeks) > MAX_CYCLE_WEEKS) {
+      setError(`週期長度需是 1–${MAX_CYCLE_WEEKS} 週`); return;
+    }
     const body = {
       studentId, name, weeks: Number(weeks),
       progression: { stepRangePct: {
@@ -461,12 +774,10 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
       setEditing(false); onChanged();
     } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
   }
-  async function remove() {
+  /** C9：刪除週期改用頁面內確認框（ConfirmDialog，要輸入週期名稱才會刪），不再用 window.prompt。 */
+  async function doRemove() {
     if (!cycle) return;
-    // 要輸入週期名稱才會刪，避免誤觸
-    const typed = prompt(`要刪除週期「${cycle.name}」嗎？已排好的課不會被刪除。\n\n請輸入週期名稱「${cycle.name}」確認刪除：`);
-    if (typed === null) return;
-    if (typed.trim() !== cycle.name.trim()) { setError("名稱不一樣，沒有刪除"); return; }
+    setConfirmDelete(false);
     try { await api(`/api/coach/cycles?id=${cycle.id}`, { method: "DELETE" }); onChanged(); }
     catch (e) { setError(e instanceof ApiError ? e.message : "刪除失敗"); }
   }
@@ -494,12 +805,16 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
       <p className="text-xs text-muted">只有你看得到，可以填負數（減載）。複製上一週後，蹲、臥、硬主項旁邊會顯示「上週實際平均重量 ×（1 + 這個百分比）」當建議區間，要調多少由你決定。學員只看到你設的重量區間，區間內自己選。</p>
       <div className="mt-2 space-y-2">
         {([["蹲舉", "squatLo", "squatHi"], ["臥推", "benchLo", "benchHi"], ["硬舉", "deadLo", "deadHi"]] as const).map(([label, lo, hi]) => (
-          <div key={label} className="flex items-center gap-2 text-sm">
-            <span className="w-12 shrink-0">{label}</span>
-            <input className={inputCls} inputMode="decimal" value={r[lo]} onChange={(e) => setR({ ...r, [lo]: e.target.value })} aria-label={`${label} 下限`} />
-            <span className="text-muted">% ～</span>
-            <input className={inputCls} inputMode="decimal" value={r[hi]} onChange={(e) => setR({ ...r, [hi]: e.target.value })} aria-label={`${label} 上限`} />
-            <span className="text-muted">%</span>
+          <div key={label} className="space-y-1">
+            <div className="flex items-center gap-2 text-sm">
+              <span className="w-12 shrink-0">{label}</span>
+              <input className={`${inputCls} ${pctErr[lo] ? "border-brand ring-1 ring-brand" : ""}`} inputMode="decimal" value={r[lo]} onChange={(e) => setPct(lo, e.target.value)} aria-label={`${label} 下限`} aria-invalid={!!pctErr[lo]} />
+              <span className="text-muted">% ～</span>
+              <input className={`${inputCls} ${pctErr[hi] ? "border-brand ring-1 ring-brand" : ""}`} inputMode="decimal" value={r[hi]} onChange={(e) => setPct(hi, e.target.value)} aria-label={`${label} 上限`} aria-invalid={!!pctErr[hi]} />
+              <span className="text-muted">%</span>
+            </div>
+            {(pctErr[lo] || pctErr[hi]) && <p className="pl-14 text-[11px] text-brand">{pctErr[lo] ?? pctErr[hi]}</p>}
+            {!(pctErr[lo] || pctErr[hi]) && pctPreview(r[lo], r[hi]) && <p className="pl-14 text-[11px] text-muted">{pctPreview(r[lo], r[hi])}</p>}
           </div>
         ))}
       </div>
@@ -510,7 +825,15 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
         <label className="col-span-2 block text-xs text-muted">長度（週，1–{MAX_CYCLE_WEEKS}）
           <div className="mt-1 flex items-center gap-1">
             <button className="rounded-lg border border-line bg-white px-3 py-2" onClick={() => setWeeks(String(Math.max(1, Number(weeks) - 1)))}>−</button>
-            <input className={`${inputCls} text-center`} inputMode="numeric" value={weeks} onChange={(e) => setWeeks(e.target.value)} />
+            <input className={`${inputCls} text-center`} inputMode="numeric" value={weeks}
+              onChange={(e) => {
+                const t = e.target.value;
+                if (t === "") { setWeeks(""); return; }
+                // C9：打字也要 clamp 到 1–MAX_CYCLE_WEEKS；非數字不寫入
+                if (!/^\d+$/.test(t)) return;
+                setWeeks(String(Math.max(1, Math.min(MAX_CYCLE_WEEKS, Number(t)))));
+              }}
+              onBlur={() => { if (!weeks || Number(weeks) < 1) setWeeks(String(cycle?.weeks ?? 4)); }} />
             <button className="rounded-lg border border-line bg-white px-3 py-2" onClick={() => setWeeks(String(Math.min(MAX_CYCLE_WEEKS, Number(weeks) + 1)))}>＋</button>
           </div>
         </label>
@@ -519,7 +842,18 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
       <ErrorList message={error} />
       {cycle && (
         <div className="mt-6 border-t border-line pt-3">
-          <button className="text-xs text-muted underline-offset-2 hover:text-brand hover:underline" onClick={remove}>刪除這個週期…</button>
+          <button className="text-xs text-muted underline-offset-2 hover:text-brand hover:underline" onClick={() => setConfirmDelete(true)}>刪除這個週期…</button>
+          <ConfirmDialog
+            open={confirmDelete}
+            title={`刪除週期「${cycle.name}」`}
+            body="已排好的課不會被刪除。請輸入週期名稱確認刪除。"
+            confirmLabel="刪除"
+            cancelLabel="取消"
+            danger
+            requireText={cycle.name}
+            onConfirm={doRemove}
+            onCancel={() => setConfirmDelete(false)}
+          />
         </div>
       )}
     </Card>

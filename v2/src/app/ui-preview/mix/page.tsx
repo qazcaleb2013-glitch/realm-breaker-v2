@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AppDrawer, DrawerHandle } from "@/components/app-drawer";
 import { ICONS } from "@/components/rail-icons";
 import { Btn, Card } from "@/components/shell";
+import { ThemePicker } from "@/components/theme-picker";
 
 /**
  * 新介面（#14 版面＋#12 抽屜＋#1 配色）的免登入預覽：
@@ -17,10 +18,10 @@ function Line() {
   const d = pts.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
   return (
     <svg viewBox={"0 0 " + W + " " + H} className="mt-2 w-full" aria-hidden="true">
-      <defs><linearGradient id="mix-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ff5a1f" stopOpacity=".4" /><stop offset="1" stopColor="#ff5a1f" stopOpacity="0" /></linearGradient></defs>
+      <defs><linearGradient id="mix-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style={{ stopColor: "var(--color-brand)", stopOpacity: 0.4 }} /><stop offset="1" style={{ stopColor: "var(--color-brand)", stopOpacity: 0 }} /></linearGradient></defs>
       <path d={d + " L" + pts[pts.length - 1][0] + " " + H + " L" + pts[0][0] + " " + H + " Z"} fill="url(#mix-a)" />
-      <path d={d} fill="none" stroke="#ff5a1f" strokeWidth="3" />
-      {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === pts.length - 1 ? 5 : 2.5} fill="#ff5a1f" />)}
+      <path d={d} fill="none" style={{ stroke: "var(--color-brand)" }} strokeWidth="3" />
+      {pts.map(([x, y], i) => <circle key={i} cx={x} cy={y} r={i === pts.length - 1 ? 5 : 2.5} style={{ fill: "var(--color-brand)" }} />)}
     </svg>
   );
 }
@@ -31,7 +32,6 @@ export default function MixPreview() {
     { href: "/ui-preview/mix", label: "總覽", en: "OVERVIEW", icon: ICONS.overview, active: true },
     { href: "/ui-preview/mix", label: "學員", en: "ATHLETES", icon: ICONS.students },
     { href: "/ui-preview/mix", label: "排課", en: "PLAN", icon: ICONS.plan },
-    { href: "/ui-preview/mix", label: "動作庫", en: "LIBRARY", icon: ICONS.library },
     { href: "/ui-preview/mix", label: "影片", en: "VIDEOS", icon: ICONS.videos },
     { href: "/ui-preview/mix", label: "簡報", en: "BRIEF", icon: ICONS.brief },
     { href: "/ui-preview/mix", label: "週報", en: "REPORT", icon: ICONS.report },
@@ -62,10 +62,11 @@ export default function MixPreview() {
         </Card>
         <Card><div className="flex items-baseline justify-between"><h2 className="text-lg font-bold">估計 1RM・深蹲</h2><span className="text-sm font-bold text-ok">+22 kg</span></div>
           <p className="text-5xl font-bold">212<span className="text-base text-muted"> kg</span></p><Line /></Card>
+        <Card><h2 className="text-lg font-bold">深色主題</h2><div className="mt-2"><ThemePicker /></div></Card>
       </main>
-      <nav aria-label="主選單（示意）" className="rb-tabs fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="主選單（示意）" className="rb-tabs shell-nav fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-2xl">
-          {["總覽", "學員", "排課", "動作庫"].map((t, i) => (
+          {["總覽", "學員", "排課"].map((t, i) => (
             <li key={t} className="flex-1"><span className={"rb-tab rb-tab-text flex min-h-14 items-center justify-center text-sm font-bold" + (i === 0 ? " on" : "")}>{t}</span></li>
           ))}
         </ul>

@@ -1,0 +1,106 @@
+/** 共用驗證層（A1）：前端即時驗證與伺服器用同一份規則。
+ * 伺服器端 parsePlan / parseReadiness / sets API 的數字範圍見下方常數註解；
+ * 新增欄位時先在這裡加規則，再在伺服器端對照，兩邊不要各寫一套。 */
+
+/** 欄位錯誤：key 是欄位名，message 顯示在該欄位旁邊，不要只丟在頁面底部。 */
+export type FieldErrors = Record<string, string | undefined>;
+
+export const LOAD_KG = { min: 0, max: 700 } as const;
+export const REPS = { min: 1, max: 100 } as const;
+export const RPE = { min: 1, max: 10, step: 0.5 } as const;
+export const RIR = { min: 0, max: 10 } as const;
+export const MANUAL_MINUTES = { min: 1, max: 600 } as const;
+export const PLAN_SETS = { min: 1, max: 20 } as const;
+export const CYCLE_PCT = { min: -20, max: 20 } as const;
+/** S6：訓練時長封頂，超過視為時間戳異常，不直接顯示。 */
+export const SESSION_MINUTES_CAP = 600;
+/** S6：組間超過這麼久視為中斷，不計入訓練時長。 */
+export const SESSION_BREAK_MINUTES = 15;
+
+/** 重量步進（A2）：不要鎖死 2.5 kg，有些學生每次只能加一點點。
+ * 預設 2.5，依學生／動作可選 0.5 / 1 / 1.25。 */
+export const WEIGHT_STEPS = [0.5, 1, 1.25, 2.5] as const;
+export type WeightStep = (typeof WEIGHT_STEPS)[number];
+export const DEFAULT_WEIGHT_STEP: WeightStep = 2.5;
+
+export function stepLoad(kg: number, step: WeightStep, dir: 1 | -1): number {
+  const next = Math.round(((kg || 0) + dir * step) * 100) / 100;
+  return Math.max(0, next);
+}
+export function roundToStep(kg: number, step: WeightStep): number {
+  return Math.round((kg / step) * 100) / 100 * step;
+}
+
+/** RPE 白話定義（S9）：常駐顯示，不靠長按。 */
+export const RPE_DEFINITIONS: Record<number, string> = {
+  10: "完全力竭，再一下都做不了",
+  9.5: "幾乎力竭，大概還能做半下",
+  9: "還能再做 1 下",
+  8.5: "還能再做 1–2 下",
+  8: "還能再做 2 下",
+  7.5: "還能再做 2–3 下",
+  7: "還能再做 3 下",
+  6.5: "還能再做 3–4 下",
+  6: "還能再做 4 下，感覺輕鬆",
+  5.5: "很輕鬆，還能做很多下",
+  5: "熱身強度，很輕鬆",
+};
+export function rpeDefinition(rpe: number): string {
+  if (RPE_DEFINITIONS[rpe]) return RPE_DEFINITIONS[rpe];
+  const below = Math.floor(rpe * 2) / 2;
+  return RPE_DEFINITIONS[below] ?? `RPE ${rpe}`;
+}
+export const MRS_EXPLAIN = "做到技術力竭：動作一變形就停，不是做到完全推不動。";
+
+/** 重量：空白不准（S1），Number("") 會變 0 kg 存進去是髒資料的來源。 */
+export function validateLoadKg(raw: string | number | null | undefined): string | undefined {
+  if (raw === "" || raw === null || raw === undefined) return "請填重量，空白不能記成 0 kg";
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!Number.isFinite(n)) return "重量需要是數字";
+  if (n <= LOAD_KG.min) return "重量要大於 0 kg";
+  if (n > LOAD_KG.max) return `重量不能超過 ${LOAD_KG.max} kg`;
+  return undefined;
+}
+export function validateReps(raw: string | number | null | undefined): string | undefined {
+  if (raw === "" || raw === null || raw === undefined) return "請填次數";
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!Number.isFinite(n) || !Number.isInteger(n)) return "次數要是整數";
+  if (n < REPS.min || n > REPS.max) return `次數需在 ${REPS.min}–${REPS.max}`;
+  return undefined;
+}
+export function validateRpe(raw: string | number | null | undefined): string | undefined {
+  if (raw === "" || raw === null || raw === undefined) return "請選 RPE";
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!Number.isFinite(n)) return "RPE 需要是數字";
+  if (n < RPE.min || n > RPE.max) return `RPE 需在 ${RPE.min}–${RPE.max}`;
+  if (Math.round(n * 2) !== n * 2) return "RPE 以 0.5 為單位";
+  return undefined;
+}
+export function validateRir(raw: string | number | null | undefined): string | undefined {
+  if (raw === "" || raw === null || raw === undefined) return "請填 RIR";
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!Number.isFinite(n) || !Number.isInteger(n)) return "RIR 要是 0–10 的整數";
+  if (n < RIR.min || n > RIR.max) return "RIR 需在 0–10";
+  return undefined;
+}
+export function validateManualMinutes(raw: string | number | null | undefined): string | undefined {
+  if (raw === "" || raw === null || raw === undefined) return "請填訓練時長";
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!Number.isFinite(n)) return "時長需要是數字";
+  if (n < MANUAL_MINUTES.min || n > MANUAL_MINUTES.max)
+    return `時長需在 ${MANUAL_MINUTES.min}–${MANUAL_MINUTES.max} 分鐘`;
+  return undefined;
+}
+/** C2：排課標題必填。 */
+export function validatePlanTitle(title: string): string | undefined {
+  if (!title.trim()) return "請填標題，空白會讓課表認不出那天練什麼";
+  return undefined;
+}
+/** C9：週期百分比即時限制。 */
+export function validateCyclePct(raw: string | number | null | undefined): string | undefined {
+  if (raw === "" || raw === null || raw === undefined) return "請填百分比";
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!Number.isFinite(n)) return "百分比需要是數字";
+  if (n < CYCLE_PCT.min || n > CYCLE_PCT.max) return `百分比需在 ${CYCLE_PCT.min}%–${CYCLE_PCT.max}%`;
+  return undefined;
+}

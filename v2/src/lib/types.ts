@@ -176,6 +176,8 @@ export interface SetLog {
   clientId?: string;
   /** 輔助項用 MRS 記錄時才有：有沒有做到技術力竭 */
   mrs?: boolean | null;
+  /** 教練修改過這組的最後時間（C5 教練修改註記，持久化在紀錄上）。 */
+  coachModifiedAt?: string;
   note: string;
   at: string;
 }

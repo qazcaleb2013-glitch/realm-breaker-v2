@@ -9,6 +9,7 @@ import { disableRestPush, enableRestPush, useRestPush } from "@/lib/push-client"
 import { api } from "@/lib/client";
 import { parsePrefs, type Accent, type Size, type Style, type Theme } from "@/lib/ui-prefs";
 import { usePrefs } from "@/lib/use-prefs";
+import { ThemePicker } from "@/components/theme-picker";
 
 const STYLES: [Style, string][] = [["lab", "科學"], ["classic", "經典"]];
 const THEMES: [Theme, string][] = [["system", "跟隨手機"], ["light", "淺色"], ["dark", "深色"]];
@@ -61,6 +62,10 @@ export default function SettingsPage() {
         <Card className="space-y-4">
           <div><p className="mb-1 text-sm">風格</p><Seg value={p.style} options={STYLES} onChange={(style) => update({ style })} /></div>
           <div><p className="mb-1 text-sm">主題</p><Seg value={p.theme} options={THEMES} onChange={(theme) => update({ theme })} /></div>
+          <div>
+            <p className="mb-2 text-sm">深色主題（10 種，點了馬上換）</p>
+            <ThemePicker />
+          </div>
           <div><p className="mb-1 text-sm">文字大小</p><Seg value={p.size} options={SIZES} onChange={(size) => update({ size })} /></div>
           <div>
             <p className="mb-1 text-sm">健身房模式</p>

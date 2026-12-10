@@ -7,9 +7,14 @@ const db = (sets: ReturnType<typeof set>[]) => ({ prescriptions: [{ id: "m", day
 
 describe("dayTiming", () => {
   it("從第一組正式組算到最後一組，熱身不算起點", () => {
-    const t = dayTiming(db([set("w", "m", "2026-12-08T09:50:00Z", false), set("1", "m", "2026-12-08T10:00:00Z"), set("2", "a", "2026-12-08T10:45:00Z")]), "d");
-    expect(t?.minutes).toBe(45);
+    const t = dayTiming(db([set("w", "m", "2026-12-08T09:50:00Z", false), set("1", "m", "2026-12-08T10:00:00Z"), set("2", "a", "2026-12-08T10:10:00Z")]), "d");
+    expect(t?.minutes).toBe(10);
     expect(t?.startAt).toBe("2026-12-08T10:00:00Z");
+  });
+  it("S6：超過 15 分鐘的間隔視為中斷，不計入時長", () => {
+    const t = dayTiming(db([set("1", "m", "2026-12-08T10:00:00Z"), set("2", "a", "2026-12-08T10:45:00Z")]), "d");
+    expect(t?.minutes).toBe(0);
+    expect(t?.hasBreak).toBe(true);
   });
   it("只有熱身或只有一組就沒有時長", () => {
     expect(dayTiming(db([set("w", "m", "2026-12-08T09:50:00Z", false)]), "d")).toBeNull();

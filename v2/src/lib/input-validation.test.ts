@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import {
+  MRS_EXPLAIN, WEIGHT_STEPS, roundToStep, rpeDefinition, stepLoad, validateCyclePct, validateLoadKg, validateManualMinutes,
+  validatePlanTitle, validateReps, validateRir, validateRpe,
+} from "./input-validation";
+
+describe("validateLoadKg", () => {
+  it("空白不准，不能記成 0 kg", () => {
+    expect(validateLoadKg("")).toContain("請填重量");
+    expect(validateLoadKg(null)).toContain("請填重量");
+    expect(validateLoadKg(undefined)).toContain("請填重量");
+  });
+  it("0 與負數不行，超過 700 不行", () => {
+    expect(validateLoadKg(0)).toContain("大於 0");
+    expect(validateLoadKg(-5)).toContain("大於 0");
+    expect(validateLoadKg(701)).toContain("700");
+  });
+  it("字串數字也接受，正常重量通過", () => {
+    expect(validateLoadKg("100")).toBeUndefined();
+    expect(validateLoadKg(60.5)).toBeUndefined();
+    expect(validateLoadKg(700)).toBeUndefined();
+  });
+  it("非數字擋下", () => {
+    expect(validateLoadKg("abc")).toContain("數字");
+  });
+});
+
+describe("validateReps", () => {
+  it("空白不行", () => {
+    expect(validateReps("")).toContain("請填次數");
+  });
+  it("非整數與範圍外不行", () => {
+    expect(validateReps(2.5)).toContain("整數");
+    expect(validateReps(0)).toContain("1–100");
+    expect(validateReps(101)).toContain("1–100");
+  });
+  it("1–100 的整數通過", () => {
+    expect(validateReps(1)).toBeUndefined();
+    expect(validateReps("12")).toBeUndefined();
+    expect(validateReps(100)).toBeUndefined();
+  });
+});
+
+describe("validateRpe", () => {
+  it("空白不行", () => {
+    expect(validateRpe("")).toContain("請選 RPE");
+  });
+  it("範圍外與非 0.5 單位不行", () => {
+    expect(validateRpe(0.5)).toContain("1–10");
+    expect(validateRpe(11)).toContain("1–10");
+    expect(validateRpe(8.3)).toContain("0.5");
+  });
+  it("1–10 的 0.5 單位通過", () => {
+    expect(validateRpe(8)).toBeUndefined();
+    expect(validateRpe("8.5")).toBeUndefined();
+    expect(validateRpe(10)).toBeUndefined();
+  });
+});
+
+describe("validateRir", () => {
+  it("空白不行，非整數與範圍外不行", () => {
+    expect(validateRir("")).toContain("請填 RIR");
+    expect(validateRir(1.5)).toContain("0–10");
+    expect(validateRir(-1)).toContain("0–10");
+    expect(validateRir(11)).toContain("0–10");
+  });
+  it("0–10 的整數通過", () => {
+    expect(validateRir(0)).toBeUndefined();
+    expect(validateRir(2)).toBeUndefined();
+    expect(validateRir(10)).toBeUndefined();
+  });
+});
+
+describe("validateManualMinutes / validatePlanTitle / validateCyclePct", () => {
+  it("時長空白與範圍外不行", () => {
+    expect(validateManualMinutes("")).toContain("請填");
+    expect(validateManualMinutes(0)).toContain("1–600");
+    expect(validateManualMinutes(601)).toContain("1–600");
+    expect(validateManualMinutes(90)).toBeUndefined();
+  });
+  it("排課標題空白不行", () => {
+    expect(validatePlanTitle("   ")).toContain("請填標題");
+    expect(validatePlanTitle("D1 深蹲日")).toBeUndefined();
+  });
+  it("週期百分比限制在 ±20%", () => {
+    expect(validateCyclePct("")).toContain("請填");
+    expect(validateCyclePct(21)).toContain("-20%–20%");
+    expect(validateCyclePct(-21)).toContain("-20%–20%");
+    expect(validateCyclePct(-10)).toBeUndefined();
+    expect(validateCyclePct(5)).toBeUndefined();
+  });
+});
+
+describe("stepLoad / roundToStep（A2：小步進）", () => {
+  it("支援 0.5／1／1.25 kg 小步進，不鎖死 2.5", () => {
+    expect(stepLoad(100, 0.5, 1)).toBe(100.5);
+    expect(stepLoad(100, 1, 1)).toBe(101);
+    expect(stepLoad(100, 1.25, 1)).toBe(101.25);
+    expect(stepLoad(100, 2.5, 1)).toBe(102.5);
+  });
+  it("減到 0 就停，不會變負數", () => {
+    expect(stepLoad(1, 2.5, -1)).toBe(0);
+    expect(stepLoad(0, 0.5, -1)).toBe(0);
+  });
+  it("roundToStep 把重量對齊步進（比值取到小數 2 位）", () => {
+    expect(roundToStep(100, 0.5)).toBe(100);
+    expect(roundToStep(100.3, 0.5)).toBe(100.3);
+    expect(roundToStep(101.25, 1.25)).toBe(101.25);
+  });
+});
+
+describe("rpeDefinition / MRS_EXPLAIN（S9：白話定義常駐顯示）", () => {
+  it("目標 RPE 旁的白話定義：8 是還能再做 2 下", () => {
+    expect(rpeDefinition(8)).toBe("還能再做 2 下");
+    expect(rpeDefinition(9)).toBe("還能再做 1 下");
+    expect(rpeDefinition(10)).toContain("完全力竭");
+  });
+  it("半格也有定義", () => {
+    expect(rpeDefinition(9.5)).toContain("幾乎力竭");
+    expect(rpeDefinition(7.5)).toContain("2–3");
+  });
+  it("MRS 說明講的是技術力竭、動作變形就停", () => {
+    expect(MRS_EXPLAIN).toContain("技術力竭");
+    expect(MRS_EXPLAIN).toContain("變形");
+  });
+});
+
+describe("WEIGHT_STEPS（A2：步進選擇器）", () => {
+  it("四種步進都在，不鎖死 2.5", () => {
+    expect([...WEIGHT_STEPS]).toEqual([0.5, 1, 1.25, 2.5]);
+  });
+});

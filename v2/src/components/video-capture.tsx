@@ -165,9 +165,10 @@ const MAX_BYTES = 300 * 1024 * 1024;
  * 學員選好影片後：不剪、不壓縮，直接排進背景上傳（存在手機裡，有網路就傳，傳完會自動出現在動作卡）。
  * 學員可以馬上離開這一頁；上傳進度顯示在每一頁上方，失敗會自動重試。
  */
-async function uploadDirect(file: File, p: { target: CaptureTarget; onDone: () => void; onSkip?: () => void }) {
-  if (!file.type.startsWith("video/") && !/\.(mp4|mov|m4v|webm|3gp)$/i.test(file.name)) { alert("只能上傳影片檔"); return; }
-  if (file.size > MAX_BYTES) { alert(`這支影片 ${Math.round(file.size / 1048576)}MB，超過 300MB 的上限。請把相機畫質調低，或錄短一點再傳。`); return; }
+/** A1：檔案檢查與排隊失敗改為頁面內提示（不跳 window.alert）。 */
+async function uploadDirect(file: File, p: { target: CaptureTarget; onDone: () => void; onSkip?: () => void; onError: (msg: string) => void }) {
+  if (!file.type.startsWith("video/") && !/\.(mp4|mov|m4v|webm|3gp)$/i.test(file.name)) { p.onError("只能上傳影片檔"); return; }
+  if (file.size > MAX_BYTES) { p.onError(`這支影片 ${Math.round(file.size / 1048576)}MB，超過 300MB 的上限。請把相機畫質調低，或錄短一點再傳。`); return; }
   const meta: VideoMeta = { prescriptionId: p.target.prescriptionId, exercise: "", note: "", topSet: p.target.defaultTop ?? false };
   try {
     await queueVideo(file, meta, p.target.exerciseLabel);
@@ -175,7 +176,7 @@ async function uploadDirect(file: File, p: { target: CaptureTarget; onDone: () =
     p.onSkip?.();
     void syncAll();
   } catch (e) {
-    alert(e instanceof Error ? e.message : "影片沒有加入上傳，請再試一次");
+    p.onError(e instanceof Error ? e.message : "影片沒有加入上傳，請再試一次");
   }
 }
 
@@ -183,7 +184,7 @@ async function uploadDirect(file: File, p: { target: CaptureTarget; onDone: () =
  * 開相機／相簿。選檔用的 input 不放在 React 畫面裡，
  * 這樣記完一組畫面重整（動作卡重建）時，相機回來的影片也接得到。
  */
-function pickVideo(capture: boolean, p: { target: CaptureTarget; onDone: () => void; onSkip?: () => void }) {
+function pickVideo(capture: boolean, p: { target: CaptureTarget; onDone: () => void; onSkip?: () => void; onError: (msg: string) => void }) {
   const i = document.createElement("input");
   i.type = "file"; i.accept = "video/*"; i.style.display = "none";
   if (capture) i.setAttribute("capture", "environment");
@@ -198,11 +199,15 @@ function pickVideo(capture: boolean, p: { target: CaptureTarget; onDone: () => v
  * - prompt：記完一組後的「要傳這組的影片嗎？」
  */
 export function VideoCapture({ target, variant, onDone, onSkip }: { target: CaptureTarget; variant: "icon" | "prompt"; onDone: () => void; onSkip?: () => void }) {
-  const open = (capture: boolean) => pickVideo(capture, { target, onDone, onSkip });
+  const [error, setError] = useState("");
+  const open = (capture: boolean) => { setError(""); pickVideo(capture, { target, onDone, onSkip, onError: setError }); };
   if (variant === "icon") {
     return (
-      <button type="button" onClick={() => open(false)} aria-label="錄影或選影片"
-        className="flex min-h-12 w-14 shrink-0 items-center justify-center rounded-lg border border-line bg-card text-xl">🎥</button>
+      <span className="shrink-0">
+        <button type="button" onClick={() => open(false)} aria-label="錄影或選影片"
+          className="flex min-h-12 w-14 items-center justify-center rounded-lg border border-line bg-card text-xl">🎥</button>
+        {error && <span className="mt-1 block w-14 text-[11px] leading-tight text-brand">{error}</span>}
+      </span>
     );
   }
   return (
@@ -213,6 +218,7 @@ export function VideoCapture({ target, variant, onDone, onSkip }: { target: Capt
         <button type="button" onClick={() => open(false)} className="rounded-lg border border-line bg-card py-2 text-sm font-semibold">從相簿選</button>
         <button type="button" onClick={onSkip} className="rounded-lg border border-line bg-card py-2 text-sm text-muted">略過</button>
       </div>
+      {error && <p className="mt-2 text-xs text-brand">{error}</p>}
     </div>
   );
 }

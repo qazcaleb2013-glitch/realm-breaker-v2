@@ -3,8 +3,16 @@
 import { useState } from "react";
 import { Btn } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
+import { validateManualMinutes } from "@/lib/input-validation";
 import { sendOrQueue } from "@/lib/outbox";
 import type { DaySummary } from "@/lib/day-summary";
+
+/** S6：時長顯示（單一來源 dayTiming）。封頂顯示 600+、有排除中斷標「含中斷」，不直接顯示異常數字。 */
+function minutesLabel(s: DaySummary): string {
+  if (s.minutes === null) return "－";
+  if (s.minutesCapped) return "600+ 分（含中斷）";
+  return `${s.minutes} 分${s.minutesHasBreak ? "（含中斷）" : ""}`;
+}
 
 const FEELINGS = ["😫", "😐", "🙂", "💪", "🔥"];
 
@@ -14,7 +22,17 @@ export function DaySummaryOverlay({ dayId, onClose }: { dayId: string; onClose: 
   const [feeling, setFeeling] = useState<number | null>(null);
   const [srpe, setSrpe] = useState<number | null>(null);
   const [mins, setMins] = useState<string | null>(null);
+  const [minsError, setMinsError] = useState("");
   const saveLoad = (body: Record<string, number>) => void sendOrQueue({ key: `day-summary:${dayId}:${Object.keys(body).sort().join("+")}`, method: "PUT", url: "/api/student/day-summary", body: { dayId, ...body } }).catch(() => undefined);
+  /** S6：手動時長即時限制 1–600 分鐘，不合法不存、欄位旁顯示錯誤。 */
+  const validMinutes = (raw: string | null): number | null => {
+    const err = validateManualMinutes(raw ?? "");
+    setMinsError(err ?? "");
+    if (err) return null;
+    const m = Number(raw);
+    return m > 0 ? m : null;
+  };
+  const saveMinutes = (raw: string | null) => { if (raw === null) return; const m = validMinutes(raw); if (m !== null) saveLoad({ sessionMinutes: m }); };
   const s = data?.summary;
   const pick = (f: number) => { setFeeling(f); void sendOrQueue({ key: `day-summary:${dayId}:feeling`, method: "PUT", url: "/api/student/day-summary", body: { dayId, feeling: f } }).catch(() => undefined); };
   const diff = s && s.prevVolumeKg ? Math.round(((s.volumeKg - s.prevVolumeKg) / s.prevVolumeKg) * 100) : null;
@@ -32,7 +50,7 @@ export function DaySummaryOverlay({ dayId, onClose }: { dayId: string; onClose: 
               <div className="mt-2 grid grid-cols-2 gap-2 text-sm">
                 <Tile label="正式組" value={`${s.workingSets} 組`} />
                 <Tile label="平均 RPE" value={s.avgRpe === null ? "－" : String(s.avgRpe)} />
-                <Tile label="時長" value={s.minutes === null ? "－" : `${s.minutes} 分`} />
+                <Tile label="時長" value={minutesLabel(s)} />
                 <Tile label="新紀錄" value={s.records.length ? s.records.map((r) => `${r.exercise} ${r.loadKg}×${r.reps}`).join("、") : "－"} brand={s.records.length > 0} />
               </div>
             </div>
@@ -55,16 +73,17 @@ export function DaySummaryOverlay({ dayId, onClose }: { dayId: string; onClose: 
               <div className="mt-2 grid grid-cols-10 gap-1">
                 {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => {
                   const on = (srpe ?? s.sessionRpe ?? null) === n;
-                  return <button key={n} type="button" aria-label={`整堂課 ${n}`} onClick={() => { setSrpe(n); const m = Number(mins ?? s.sessionMinutes ?? s.minutes ?? 0); saveLoad({ sessionRpe: n, ...(m > 0 ? { sessionMinutes: m } : {}) }); }}
+                  return <button key={n} type="button" aria-label={`整堂課 ${n}`} onClick={() => { setSrpe(n); const raw = mins ?? (s.sessionMinutes ?? s.minutes ?? null)?.toString() ?? null; const m = raw === null ? null : validMinutes(raw); saveLoad({ sessionRpe: n, ...(m !== null ? { sessionMinutes: m } : {}) }); }}
                     className={`rounded-md border py-1.5 text-sm font-bold ${on ? "border-brand bg-brand text-white" : "border-line bg-bg"}`}>{n}</button>;
                 })}
               </div>
               <label className="mt-2 flex items-center gap-2 text-sm">
                 時長
-                <input className="w-20 rounded-md border border-line bg-bg px-2 py-1 text-center" inputMode="numeric" value={mins ?? String(s.sessionMinutes ?? s.minutes ?? "")}
-                  onChange={(e) => setMins(e.target.value)} onBlur={() => { const m = Number(mins); if (m > 0) saveLoad({ sessionMinutes: m }); }} />
+                <input className={`w-20 rounded-md border bg-bg px-2 py-1 text-center ${minsError ? "border-red-500" : "border-line"}`} inputMode="numeric" value={mins ?? String(s.sessionMinutes ?? s.minutes ?? "")}
+                  onChange={(e) => { setMins(e.target.value); validMinutes(e.target.value); }} onBlur={() => saveMinutes(mins)} />
                 分鐘
               </label>
+              {minsError && <p className="mt-1 text-xs text-red-600" role="alert">{minsError}</p>}
             </div>
           </>
         )}
