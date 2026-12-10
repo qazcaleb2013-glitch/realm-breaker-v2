@@ -1,3 +1,4 @@
+import { SESSION_MINUTES_CAP } from "@/lib/input-validation";
 import type { Database } from "@/lib/types";
 
 /** 超過這麼久的間隔視為中斷（去上廁所、手機放著），不算進休息。 */
@@ -12,8 +13,12 @@ export interface Timing {
   startAt: string;
   /** 最後一組的紀錄時間 */
   endAt: string;
-  /** 從第一組正式組到課表完成的分鐘數 */
+  /** 從第一組正式組到課表完成的分鐘數（已排除中斷、封頂 600） */
   minutes: number;
+  /** 有超過 15 分鐘的中斷被排除：顯示時要標「含中斷」 */
+  hasBreak: boolean;
+  /** 原始時長超過 600 分鐘封頂：不要直接顯示異常數字 */
+  capped: boolean;
 }
 
 export interface RestStat {
@@ -27,15 +32,31 @@ export interface RestStat {
 
 const ms = (iso: string) => Date.parse(iso);
 
-/** 這天從第一組正式組開始，到最後一組完成的時間。沒有正式組、或只有一組就是 null。 */
+/**
+ * 這天從第一組正式組開始，到最後一組完成的時間。沒有正式組、或只有一組就是 null。
+ * S6：組與組之間超過 15 分鐘（BREAK_SEC）的間隔視為中斷，不計入時長；
+ * 總時長封頂 SESSION_MINUTES_CAP（600 分鐘），超過只標示封頂，不顯示異常數字。
+ */
 export function dayTiming(db: Database, dayId: string): Timing | null {
   const ids = new Set(db.prescriptions.filter((p) => p.dayId === dayId).map((p) => p.id));
   const sets = db.sets.filter((s) => ids.has(s.prescriptionId) && !Number.isNaN(ms(s.at)));
   const first = sets.filter((s) => s.isWorking).sort((a, b) => ms(a.at) - ms(b.at))[0];
   if (!first) return null;
+  const times = sets.filter((s) => ms(s.at) >= ms(first.at)).map((s) => ms(s.at)).sort((a, b) => a - b);
+  if (times.length < 2) return null;
+  let minutes = 0;
+  let hasBreak = false;
+  for (let i = 1; i < times.length; i++) {
+    const gapSec = Math.round((times[i] - times[i - 1]) / 1000);
+    if (gapSec <= 0) continue;
+    if (gapSec > BREAK_SEC) { hasBreak = true; continue; }
+    minutes += gapSec / 60;
+  }
+  minutes = Math.round(minutes);
+  const capped = minutes > SESSION_MINUTES_CAP;
+  if (capped) minutes = SESSION_MINUTES_CAP;
   const last = sets.reduce((m, s) => (ms(s.at) > ms(m.at) ? s : m), first);
-  const minutes = Math.round((ms(last.at) - ms(first.at)) / 60000);
-  return last === first ? null : { startAt: first.at, endAt: last.at, minutes };
+  return { startAt: first.at, endAt: last.at, minutes, hasBreak, capped };
 }
 
 /** 某個動作的組間間隔。少於兩組沒有資料。輔助項會標示偏長。 */

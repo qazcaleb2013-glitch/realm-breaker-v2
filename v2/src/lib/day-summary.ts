@@ -12,8 +12,12 @@ export interface DaySummary {
   workingSets: number;
   /** RPE 制正式組的平均 RPE */
   avgRpe: number | null;
-  /** 第一組到最後一組相隔幾分鐘 */
+  /** 第一組到最後一組相隔幾分鐘（已排除 >15 分鐘中斷、封頂 600） */
   minutes: number | null;
+  /** 時長裡有被排除的中斷：顯示時標「含中斷」 */
+  minutesHasBreak: boolean;
+  /** 時長被封頂在 600 分鐘：顯示時標示，不要顯示原始異常數字 */
+  minutesCapped: boolean;
   /** 這天打破的紀錄（同動作、次數 ≥ 這組的舊紀錄都比較輕） */
   records: { exercise: string; loadKg: number; reps: number }[];
   week: { done: number; total: number; next: string | null };
@@ -61,13 +65,18 @@ export function daySummary(db: Database, studentId: string, dayId: string): DayS
   const done = week.filter((d) => dayStatus(db, d).status !== "todo").length;
   const next = week.find((d) => d.id !== day.id && dayStatus(db, d).status === "todo");
 
+  // S6：時長只用 dayTiming 這一個來源（執行頁 execution.ts 也是同一支），
+  // 不要在這裡或顯示層另外用 last-first 重算，否則兩頁數字會對不起來。
+  const timing = dayTiming(db, day.id);
   return {
     label: programLabel(db, studentId, day.date),
     volumeKg: Math.round(volume),
     prevVolumeKg: prev && prev.sets.length ? Math.round(prev.volume) : null,
     workingSets: sets.length,
     avgRpe: rpes.length ? r1(rpes.reduce((a, b) => a + b, 0) / rpes.length) : null,
-    minutes: dayTiming(db, day.id)?.minutes ?? null,
+    minutes: timing?.minutes ?? null,
+    minutesHasBreak: timing?.hasBreak ?? false,
+    minutesCapped: timing?.capped ?? false,
     records: [...best].map(([exercise, v]) => ({ exercise, ...v })),
     week: { done, total: week.length, next: next ? `D${dayNoOf(next.date)}${next.title ? ` ${next.title}` : ""}` : null },
     feeling: day.feeling ?? null,

@@ -18,7 +18,7 @@ function db(): Database {
     sets: [
       { id: "a", prescriptionId: "p0", studentId: "s", setNo: 1, isWorking: true, loadKg: 100, reps: 5, rpe: 7, note: "", at: "2026-11-30T10:00:00Z" },
       { id: "b", prescriptionId: "p1", studentId: "s", setNo: 1, isWorking: true, loadKg: 110, reps: 5, rpe: 8, note: "", at: "2026-12-07T10:00:00Z" },
-      { id: "c2", prescriptionId: "p1", studentId: "s", setNo: 2, isWorking: true, loadKg: 105, reps: 5, rpe: 7, note: "", at: "2026-12-07T10:30:00Z" },
+      { id: "c2", prescriptionId: "p1", studentId: "s", setNo: 2, isWorking: true, loadKg: 105, reps: 5, rpe: 7, note: "", at: "2026-12-07T10:10:00Z" },
     ],
     adjustments: [], readiness: [], threads: [{ id: "t", studentId: "s", authorRole: "student", authorName: "仲哲", text: "明天可以換天嗎", at: "2026-12-07T12:00:00Z" }],
     cycles: [], videos: [],
@@ -32,7 +32,7 @@ describe("daySummary", () => {
     expect(s.prevVolumeKg).toBe(500);
     expect(s.workingSets).toBe(2);
     expect(s.avgRpe).toBe(7.5);
-    expect(s.minutes).toBe(30);
+    expect(s.minutes).toBe(10); // S6：組間 10 分鐘計入；超過 15 分鐘視為中斷不計
     expect(s.records).toEqual([{ exercise: "深蹲", loadKg: 110, reps: 5 }]);
     expect(s.week).toEqual({ done: 1, total: 2, next: "D2 上肢" });
   });

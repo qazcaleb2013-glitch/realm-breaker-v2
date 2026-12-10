@@ -3,10 +3,23 @@
 import { useState } from "react";
 import { Card } from "@/components/shell";
 import { VideoToggle } from "@/components/video";
+import { SaveStatus, type SaveState } from "@/components/save-status";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { sendOrQueue } from "@/lib/outbox";
 import { ISSUE_PRESETS, type FeedbackItem } from "@/lib/video-review";
 import type { VideoReview } from "@/lib/types";
+
+/** C8：常用評語模板，一點即填入評語框（可再編輯；框裡已有文字時接在後面）。 */
+export const COMMENT_TEMPLATES = [
+  "下去時膝蓋往外推，對準腳尖",
+  "全程核心繃緊，不要洩氣",
+  "槓鈴貼著身體走，別往前飄",
+  "深度再下去一點，髖低於膝蓋",
+  "起槓前先吸飽氣、把背繃緊",
+  "鎖定時臀部夾緊、站直",
+  "速度很穩，繼續保持",
+  "這組做得很好，下次可以加一點重量",
+] as const;
 
 const md = (d: string) => d.slice(5).replace("-", "/");
 
@@ -68,26 +81,38 @@ export function CoachTip({ tip }: { tip: FeedbackItem }) {
   );
 }
 
-/** 教練：看完影片給回饋。 */
-export function ReviewPanel({ videoId, review, onSaved, startOpen = false }: { videoId: string; review: VideoReview | null; onSaved: () => void; startOpen?: boolean }) {
+/** 教練：看完影片給回饋。initialIssues：上一支影片帶過來的常用問題（影片佇列用）；onSavedDetail：送出成功時把這次的問題與評語交回呼叫端。 */
+export function ReviewPanel({ videoId, review, onSaved, startOpen = false, initialIssues, onSavedDetail }: { videoId: string; review: VideoReview | null; onSaved: () => void; startOpen?: boolean; initialIssues?: string[]; onSavedDetail?: (r: { issues: string[]; comment: string }) => void }) {
   const [open, setOpen] = useState(startOpen);
   const [verdict, setVerdict] = useState<VideoReview["verdict"] | null>(review?.verdict ?? null);
-  const [issues, setIssues] = useState<string[]>(review?.issues ?? []);
+  const [issues, setIssues] = useState<string[]>(review?.issues ?? initialIssues ?? []);
   const [comment, setComment] = useState(review?.comment ?? "");
   const [custom, setCustom] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
   const toggle = (x: string) => setIssues((l) => (l.includes(x) ? l.filter((y) => y !== x) : [...l, x]));
   const presets = [...ISSUE_PRESETS, ...issues.filter((x) => !(ISSUE_PRESETS as readonly string[]).includes(x))];
+  /** 點模板：填入評語框；已有文字時用句號接在後面，點完還能再改。 */
+  const applyTemplate = (t: string) => {
+    setComment((prev) => {
+      const p = prev.trim();
+      if (!p) return t;
+      if (p.length + t.length + 1 > 500) return prev;
+      return /[。！？，、]$/.test(p) ? `${p}${t}` : `${p}。${t}`;
+    });
+  };
 
   async function save() {
     if (!verdict) return setError("請先選「動作 OK」或「需要修正」");
-    setBusy(true); setError("");
+    setBusy(true); setError(""); setSaveState({ kind: "saving" });
     try {
       await api(`/api/videos/${videoId}/review`, { method: "POST", body: { verdict, issues, comment }, timeoutMs: 15000 });
+      setSaveState({ kind: "saved", at: new Date() });
+      onSavedDetail?.({ issues, comment });
       if (!startOpen) setOpen(false);
       onSaved();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "送出失敗，請再試一次"); }
+    } catch (e) { setSaveState({ kind: "error", message: e instanceof ApiError ? e.message : "送出失敗，請再試一次" }); }
     finally { setBusy(false); }
   }
 
@@ -112,6 +137,7 @@ export function ReviewPanel({ videoId, review, onSaved, startOpen = false }: { v
         <button type="button" onClick={() => setVerdict("good")} className={`rounded-lg border py-2 text-sm font-semibold ${verdict === "good" ? "border-ok bg-ok text-white" : "border-line"}`}>✓ 動作 OK</button>
         <button type="button" onClick={() => setVerdict("fix")} className={`rounded-lg border py-2 text-sm font-semibold ${verdict === "fix" ? "border-warn bg-warn text-white" : "border-line"}`}>⚠ 需要修正</button>
       </div>
+      {error && <p className="mt-1 text-xs text-brand">{error}</p>}
       {verdict === "fix" && (
         <>
           <p className="mt-3 text-xs text-muted">哪裡有問題（可多選）</p>
@@ -125,12 +151,20 @@ export function ReviewPanel({ videoId, review, onSaved, startOpen = false }: { v
             <input value={custom} onChange={(e) => setCustom(e.target.value)} maxLength={30} placeholder="其他問題…" className="min-w-0 flex-1 rounded-md border border-line bg-card px-2 py-1.5 text-sm" />
             <button type="button" disabled={!custom.trim()} onClick={() => { const x = custom.trim(); if (x && !issues.includes(x)) setIssues([...issues, x]); setCustom(""); }} className="rounded-md border border-line px-3 text-sm disabled:opacity-40">加入</button>
           </div>
+          <p className="mt-0.5 text-right text-[11px] text-muted">{custom.length}/30</p>
         </>
       )}
+      <p className="mt-3 text-xs text-muted">常用評語（點一下填入，可再編輯）</p>
+      <div className="mt-1 flex flex-wrap gap-1.5">
+        {COMMENT_TEMPLATES.map((t) => (
+          <button key={t} type="button" onClick={() => applyTemplate(t)} className="rounded-full border border-line bg-card px-2.5 py-1 text-left text-xs">{t}</button>
+        ))}
+      </div>
       <textarea value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500} rows={2}
         placeholder={verdict === "fix" ? "怎麼改（例：下去時膝蓋往外推，對準腳尖）" : "想對學員說的話（選填）"}
-        className="mt-3 w-full rounded-md border border-line bg-card px-2 py-1.5 text-sm" />
-      {error && <p className="mt-1 text-xs text-brand">{error}</p>}
+        className="mt-2 w-full rounded-md border border-line bg-card px-2 py-1.5 text-sm" />
+      <p className="mt-0.5 text-right text-[11px] text-muted">{comment.length}/500</p>
+      <SaveStatus state={saveState} onRetry={() => void save()} />
       <div className="mt-2 flex justify-end gap-2">
         {!startOpen && <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 text-sm text-muted">取消</button>}
         <button type="button" disabled={busy} onClick={save} className="rounded-md bg-brand px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50">{busy ? "送出中…" : startOpen ? "送出，下一支 ›" : "送出，學員會收到提醒"}</button>

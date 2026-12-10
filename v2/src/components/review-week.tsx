@@ -1,17 +1,62 @@
 "use client";
 
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Card, Skeleton } from "@/components/shell";
 import { api, kg, useRemote } from "@/lib/client";
+import { weekStart } from "@/lib/dates";
 import { pastSetLabel, targetLabel } from "@/lib/effort";
 import type { ReviewDay } from "@/lib/last-time";
 
-/** 某一週（date 所在週的前一週）的課表與自己的記錄，唯讀。 */
+/** 跳轉查表用：只需要日期、那週的 D 幾、上一週、課表動作。 */
+interface DayLookup {
+  date: string;
+  weekDays?: { id: string; dayNo: number }[];
+  prevWeekDayId?: string | null;
+  prescriptions?: { id: string; exercise: string }[];
+}
+const dayNoOf = (date: string) =>
+  Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${weekStart(date)}T00:00:00Z`)) / 86400000) + 1;
+
+/** S7：用現有 /api/student/day 從「目前那天」往前翻週，找到目標日期的 dayId。 */
+async function resolveDayId(date: string): Promise<string | null> {
+  const targetWeek = weekStart(date);
+  let cur = await api<DayLookup>("/api/student/day");
+  for (let i = 0; i < 60; i++) {
+    const w = weekStart(cur.date);
+    if (w === targetWeek) return (cur.weekDays ?? []).find((d) => d.dayNo === dayNoOf(date))?.id ?? null;
+    if (w < targetWeek || !cur.prevWeekDayId) return null;
+    cur = await api<DayLookup>(`/api/student/day?dayId=${cur.prevWeekDayId}`);
+  }
+  return null;
+}
+
+/** 某一週（date 所在週的前一週）的課表與自己的記錄，唯讀；每組有「修改」可跳回今天頁改。 */
 export function ReviewWeek({ date }: { date: string }) {
   const { data, error } = useRemote(() => api<{ weekStart: string; days: ReviewDay[] }>(`/api/student/review?date=${date}`), `review|${date}`);
+  const router = useRouter();
+  const [jumping, setJumping] = useState<string | null>(null);
+  const [jumpError, setJumpError] = useState("");
+  /** S7：跳到今天頁對應那天；動作 id 寫進 sessionStorage，今天頁載入後自動捲到該動作。 */
+  async function editItem(d: ReviewDay, exercise: string) {
+    const key = `${d.date}|${exercise}`;
+    setJumping(key); setJumpError("");
+    try {
+      const dayId = await resolveDayId(d.date);
+      if (!dayId) throw new Error("找不到那一天的課表");
+      const day = await api<DayLookup>(`/api/student/day?dayId=${dayId}`);
+      const rx = (day.prescriptions ?? []).find((p) => p.exercise === exercise);
+      if (rx) { try { sessionStorage.setItem("sl2_jump_rx", rx.id); } catch { /* 無痕模式就只跳天，不捲動 */ } }
+      router.push(`/student?dayId=${dayId}`);
+    } catch (e) {
+      setJumpError(e instanceof Error ? e.message : "跳轉失敗，請到今天頁用上方 D1、D2 切換");
+    } finally { setJumping(null); }
+  }
   if (!data) return (error ? <p className="py-4 text-center text-sm text-muted">{error}</p> : <Skeleton rows={2} />);
   if (data.days.length === 0) return <Card className="mt-2 text-sm text-muted">這一週沒有課表。</Card>;
   return (
     <div className="mt-2 space-y-3">
+      {jumpError && <p className="text-xs text-brand" role="alert">{jumpError}</p>}
       {data.days.map((d) => (
         <Card key={d.date}>
           <p className="text-sm font-bold">{d.label}　<span className="font-normal text-muted">{d.title}</span></p>
@@ -19,7 +64,15 @@ export function ReviewWeek({ date }: { date: string }) {
             {d.items.map((it) => (
               <li key={it.exercise} className="text-sm">
                 <p><b className={it.isMain ? "text-brand" : ""}>{it.exercise}</b>
-                  <span className="ml-2 text-xs text-muted">{it.sets}×{it.reps}　{targetLabel(it.effort, it.targetRpe, it.targetRir)}{it.loadMaxKg > it.loadMinKg ? `　區間 ${kg(it.loadMinKg)}–${kg(it.loadMaxKg)} kg` : ""}</span></p>
+                  <span className="ml-2 text-xs text-muted">{it.sets}×{it.reps}　{targetLabel(it.effort, it.targetRpe, it.targetRir)}{it.loadMaxKg > it.loadMinKg ? `　區間 ${kg(it.loadMinKg)}–${kg(it.loadMaxKg)} kg` : ""}</span>
+                  {it.logged.length > 0 && (
+                    <button type="button" onClick={() => editItem(d, it.exercise)} disabled={jumping !== null}
+                      aria-label={`修改 ${it.exercise} 的記錄`}
+                      className="ml-2 rounded-full border border-line bg-card px-2.5 py-0.5 text-xs text-brand disabled:opacity-50">
+                      {jumping === `${d.date}|${it.exercise}` ? "跳轉中…" : "修改"}
+                    </button>
+                  )}
+                </p>
                 <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs leading-relaxed">
                   {it.logged.length ? it.logged.map((x, i) => <span key={i} className="whitespace-nowrap">{x.isWorking ? "" : "熱身 "}{pastSetLabel(it.effort, x)}</span>) : <span className="text-muted">沒有記錄</span>}
                 </p>
