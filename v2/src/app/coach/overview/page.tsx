@@ -25,7 +25,7 @@ export default function CoachOverview() {
       <div>
         <div className="flex items-baseline justify-between">
           <h1 className="text-xl font-bold">學員總覽</h1>
-          <span className="flex gap-3 text-sm"><Link className="text-brand" href="/coach/brief">AI 助理</Link><Link className="text-brand" href="/coach/report">每週報告</Link>{LEADERBOARD_ENABLED && <Link className="text-brand" href="/coach/leaderboard">排行榜</Link>}</span>
+          <span className="flex gap-3 text-sm"><Link className="text-brand" href="/coach/methodology">方法論</Link><Link className="text-brand" href="/coach/brief">AI 助理</Link><Link className="text-brand" href="/coach/report">每週報告</Link>{LEADERBOARD_ENABLED && <Link className="text-brand" href="/coach/leaderboard">排行榜</Link>}</span>
         </div>
         <p className="text-sm text-muted">{data.students.length === 0 ? "還沒有學員。" : attention > 0 ? `${attention} 位需要你注意` : "目前一切正常"}</p>
       </div>

@@ -45,6 +45,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
     { href: "/coach", label: "學員", en: "ATHLETES", icon: ICONS.students, active: path === "/coach" },
     { href: "/coach/plan", label: "排課", en: "PLAN", icon: ICONS.plan, active: path.startsWith("/coach/plan") },
     { href: "/coach/library", label: "動作庫", en: "LIBRARY", icon: ICONS.library, active: path.startsWith("/coach/library") },
+    { href: "/coach/methodology", label: "方法論", en: "METHOD", icon: ICONS.methodology, active: path.startsWith("/coach/methodology") },
     { href: "/coach/videos", label: "影片", en: "VIDEOS", icon: ICONS.videos, active: path.startsWith("/coach/videos") },
     { href: "/coach/brief", label: "簡報", en: "BRIEF", icon: ICONS.brief, active: path.startsWith("/coach/brief") },
     { href: "/coach/report", label: "週報", en: "REPORT", icon: ICONS.report, active: path.startsWith("/coach/report") },
