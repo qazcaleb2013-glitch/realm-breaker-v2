@@ -90,6 +90,100 @@ html[data-theme="dark"] .bg-slate-100 { background-color: #2a2a2a; }
 html[data-theme="dark"] .text-green-700 { color: #5fd08f; }
 html[data-theme="dark"] .text-slate-600, html[data-theme="dark"] .text-slate-700 { color: #b8b8b2; }
 
+/* ===== 深色主題：10 組（色票見 src/lib/dark-themes.ts，逐字取自樣本頁實際渲染值）=====
+   只在深色模式下生效；權重（兩個 data 屬性）高於上方的 data-accent 主色設定，
+   所以選了深色主題後，主色就由主題決定，淺色模式下主色設定照舊。 */
+html[data-theme="dark"][data-dark-theme="arena"] {
+  --color-bg: #0A0A0B; --color-card: #171412; --color-sub: #26201C; --color-brand: #FF6B1A;
+  --color-ink: #FFF7ED; --color-muted: #A8A29E; --color-line: #2E2620;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 12px;
+}
+html[data-theme="dark"][data-dark-theme="iron"] {
+  --color-bg: #070B14; --color-card: #0F172A; --color-sub: #1E293B; --color-brand: #38BDF8;
+  --color-ink: #F1F5F9; --color-muted: #94A3B8; --color-line: #1E293B;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 16px;
+}
+html[data-theme="dark"][data-dark-theme="carbon"] {
+  --color-bg: #0A0A0A; --color-card: #141414; --color-sub: #262626; --color-brand: #FAFAFA;
+  --color-ink: #FAFAFA; --color-muted: #A3A3A3; --color-line: #262626;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 6px;
+}
+html[data-theme="dark"][data-dark-theme="emerald"] {
+  --color-bg: #071512; --color-card: #0D2420; --color-sub: #16382F; --color-brand: #34D399;
+  --color-ink: #ECFDF5; --color-muted: #8FB8AB; --color-line: #1A3A32;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 18px;
+}
+html[data-theme="dark"][data-dark-theme="crimson"] {
+  --color-bg: #140708; --color-card: #220D0F; --color-sub: #38181C; --color-brand: #E11D48;
+  --color-ink: #FFF1F2; --color-muted: #C4A0A3; --color-line: #3A1A1E;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 10px;
+}
+html[data-theme="dark"][data-dark-theme="gold"] {
+  --color-bg: #0C0A07; --color-card: #1A160F; --color-sub: #2A2317; --color-brand: #D4AF37;
+  --color-ink: #FEFCE8; --color-muted: #B8A88A; --color-line: #332B1A;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 8px;
+}
+html[data-theme="dark"][data-dark-theme="slate"] {
+  --color-bg: #111827; --color-card: #1F2937; --color-sub: #374151; --color-brand: #F59E0B;
+  --color-ink: #F9FAFB; --color-muted: #9CA3AF; --color-line: #2B3548;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 14px;
+}
+html[data-theme="dark"][data-dark-theme="neon"] {
+  --color-bg: #0D0716; --color-card: #1A1030; --color-sub: #2A1A4D; --color-brand: #A78BFA;
+  --color-ink: #F5F3FF; --color-muted: #B8AEDD; --color-line: #2E2150;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 20px;
+}
+html[data-theme="dark"][data-dark-theme="forge"] {
+  --color-bg: #17110C; --color-card: #241A12; --color-sub: #38281A; --color-brand: #F59E0B;
+  --color-ink: #FFFBEB; --color-muted: #C2AB8F; --color-line: #3A2A1A;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 16px;
+}
+html[data-theme="dark"][data-dark-theme="frost"] {
+  --color-bg: #0B1220; --color-card: #162032; --color-sub: #24344F; --color-brand: #7DD3FC;
+  --color-ink: #F0F9FF; --color-muted: #9DB4CC; --color-line: #23344E;
+  --color-brand-soft: color-mix(in srgb, var(--color-brand) 22%, var(--color-card));
+  --radius-card: 12px;
+}
+
+/* 深色主題下卡片一律平面（樣本：1px 邊框、無陰影）、圓角跟著主題走 */
+html[data-theme="dark"] .surface { background: var(--color-card); box-shadow: none; border-radius: var(--radius-card, 12px); }
+html[data-theme="dark"] .btn-primary { border-radius: calc(var(--radius-card, 12px) - 2px); }
+/* 深色主題下寫死白底的元素（bg-white / bg-slate-100）要跟著主題卡片色走，不能留在 #1e1e1e */
+html[data-theme="dark"] .bg-white { background-color: var(--color-card); }
+html[data-theme="dark"] .bg-white\/95 { background-color: color-mix(in srgb, var(--color-card) 95%, transparent); }
+html[data-theme="dark"] .bg-slate-100 { background-color: var(--color-sub); }
+
+/* 主色按鈕上的文字色：只有 03／06／10 在樣本裡有明確的深字規則，其餘沿用本站白字慣例 */
+html[data-theme="dark"][data-dark-theme="carbon"] .btn-primary,
+html[data-theme="dark"][data-dark-theme="carbon"] .bg-brand { color: #111; }
+html[data-theme="dark"][data-dark-theme="gold"] .btn-primary,
+html[data-theme="dark"][data-dark-theme="gold"] .bg-brand { color: #1A1400; }
+html[data-theme="dark"][data-dark-theme="frost"] .btn-primary,
+html[data-theme="dark"][data-dark-theme="frost"] .bg-brand { color: #082F49; }
+/* 08 霓虹：CTA 用樣本寫死的紫→青漸層（不是 --ac2 #22D3EE，那個值樣本裡沒真的用） */
+html[data-theme="dark"][data-dark-theme="neon"] .btn-primary { background: linear-gradient(135deg, #7C3AED, #06B6D4); }
+/* 01／05：問候標題用 Oswald（沒自架字體，離線時 fallback 到黑體）；06：襯線字只用在標題 */
+html[data-theme="dark"][data-dark-theme="arena"] h1,
+html[data-theme="dark"][data-dark-theme="crimson"] h1 {
+  font-family: "Oswald", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+}
+html[data-theme="dark"][data-dark-theme="gold"] h1,
+html[data-theme="dark"][data-dark-theme="gold"] h2 {
+  font-family: "Noto Serif TC", "Songti TC", serif;
+}
+
+/* 底部導覽必須不透明：半透明＋模糊會讓下方卡片文字透出來、和內容重疊、蓋住按鈕 */
+nav.shell-nav { background-color: var(--color-card); }
+
 /* ===== 科學風格（預設，data-style="lab"）：實驗室儀表 + 期刊圖表 =====
    紙白底、平面卡片與細線、數字等寬對齊、頁標題用襯線字；顏色只拿來標示重點。 */
 html[data-style="lab"] { --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; }

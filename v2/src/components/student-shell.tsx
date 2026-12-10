@@ -78,7 +78,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
       <SyncManager />
       <PullToRefresh />
       {path === "/student" && <Onboarding />}
-      <nav aria-label="主選單" className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      <nav aria-label="主選單" className="shell-nav fixed inset-x-0 bottom-0 z-20 border-t border-line pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-2xl">
           {NAV.map((i) => {
             const active = i.match(path);

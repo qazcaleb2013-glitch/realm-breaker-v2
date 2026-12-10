@@ -50,7 +50,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
       <TapFeedback />
       <SyncManager />
       <PullToRefresh />
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      <nav className="shell-nav fixed inset-x-0 bottom-0 z-20 border-t border-line pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-2xl">
           {items.map((i) => {
             const active = i.href === path || (i.href !== `/${role}` && path.startsWith(i.href));

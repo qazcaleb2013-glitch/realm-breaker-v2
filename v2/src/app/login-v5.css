@@ -6,7 +6,7 @@
 .lv5-row { display: flex; width: max-content; white-space: nowrap; font-family: var(--font-sans); font-size: clamp(110px, 36vw, 170px); line-height: .95; font-weight: 900; font-style: italic; letter-spacing: -.02em; color: transparent; -webkit-text-stroke: 2px rgba(255,90,31,.34); animation: lv5-slide 60s linear infinite; }
 .lv5-row span { padding-right: .35em; }
 .lv5-row.r2 { animation-direction: reverse; animation-duration: 75s; }
-.lv5-row.r2.fill { color: rgba(255,90,31,.85); -webkit-text-stroke: 0; }
+.lv5-row.r2.fill { color: rgba(255,90,31,.5); -webkit-text-stroke: 0; } /* 裝飾數字牆只能是背景：實心橘色太搶會壓住表單文字，降到 .5 */
 .lv5-row.r3 { animation-duration: 90s; -webkit-text-stroke-color: rgba(255,255,255,.18); }
 .lv5-row.r4 { animation-direction: reverse; animation-duration: 70s; }
 @keyframes lv5-slide { to { transform: translateX(-50%); } }
