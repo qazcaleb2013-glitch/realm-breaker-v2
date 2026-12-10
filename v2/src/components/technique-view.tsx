@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BREATH_HTML, BREATH_TOC } from "@/content/breathing-guide";
 import { GUIDE_HTML, GUIDE_TOC } from "@/content/technique-guide";
 import { TECHNIQUE, techOf, type TechLift } from "@/lib/technique";
 
@@ -82,6 +83,23 @@ export function GuideArticle() {
   );
 }
 
+/** 呼吸建設教材（深蹲與硬舉的筒狀支撐）。 */
+export function BreathingArticle() {
+  return (
+    <div>
+      <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-2">
+        {BREATH_TOC.map((t) => (
+          <button key={t.id} type="button" onClick={() => document.getElementById(t.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-xs font-medium">{t.title.replace(/^[一二三四五六七]、/, "").replace(/：.*$/, "")}</button>
+        ))}
+      </div>
+      <h2 className="mt-2 text-lg font-bold">深蹲與硬舉的呼吸建設：建立筒狀支撐</h2>
+      {/* 內容是教練提供、放在程式碼裡的固定教材，不是使用者輸入 */}
+      <article className="guide mt-2" dangerouslySetInnerHTML={{ __html: BREATH_HTML }} />
+    </div>
+  );
+}
+
 /** 練到這個動作時，從動作卡開的口令視窗。 */
 export function TechniqueSheet({ lift, onClose }: { lift: TechLift; onClose: () => void }) {
   return (
@@ -93,6 +111,7 @@ export function TechniqueSheet({ lift, onClose }: { lift: TechLift; onClose: () 
         </div>
         <div className="mt-3"><TechniqueSteps lift={lift} compact /></div>
         <a href={`/student/technique?lift=${lift}`} className="mt-4 block text-center text-sm text-brand underline">看完整教材</a>
+        {lift !== "bench" && <a href="/student/technique?tab=breath" className="mt-2 block text-center text-sm text-brand underline">深蹲、硬舉的呼吸建設</a>}
       </div>
     </div>
   );
