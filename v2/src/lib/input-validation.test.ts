@@ -126,7 +126,11 @@ describe("rpeDefinition / MRS_EXPLAIN（S9：白話定義常駐顯示）", () =>
 });
 
 describe("WEIGHT_STEPS（A2：步進選擇器）", () => {
-  it("四種步進都在，不鎖死 2.5", () => {
-    expect([...WEIGHT_STEPS]).toEqual([0.5, 1, 1.25, 2.5]);
+  it("五種步進都在，不鎖死 2.5", () => {
+    expect([...WEIGHT_STEPS]).toEqual([0.5, 1, 1.25, 2.5, 5]);
+  });
+  it("不在步進上時先對齊", () => {
+    expect(stepLoad(118.75, 2.5, 1)).toBe(120);
+    expect(stepLoad(118.75, 2.5, -1)).toBe(117.5);
   });
 });
