@@ -8,13 +8,31 @@ describe("parsePrefs", () => {
     expect(parsePrefs('{"theme":"neon","size":"xxl"}')).toEqual(DEFAULT_PREFS);
   });
   it("讀得到合法值", () => {
-    expect(parsePrefs('{"theme":"dark","size":"l","accent":"blue"}')).toEqual({ theme: "dark", size: "l", accent: "blue", style: "lab", gym: false, haptics: true, darkTheme: "arena" });
+    expect(parsePrefs('{"theme":"dark","size":"l","accent":"blue"}')).toEqual({ theme: "dark", size: "l", accent: "blue", style: "lab", gym: false, haptics: true, darkTheme: "realm" });
     expect(parsePrefs('{"darkTheme":"frost"}').darkTheme).toBe("frost");
   });
-  it("深色主題預設競技場，非法值回預設", () => {
-    expect(parsePrefs(null).darkTheme).toBe("arena");
-    expect(parsePrefs('{"darkTheme":"neon-x"}').darkTheme).toBe("arena");
-    expect(parsePrefs('{"darkTheme":5}').darkTheme).toBe("arena");
+  it("深色主題預設 Realm Breaker，非法值回預設", () => {
+    expect(parsePrefs(null).darkTheme).toBe("realm");
+    expect(parsePrefs('{"darkTheme":"neon-x"}').darkTheme).toBe("realm");
+    expect(parsePrefs('{"darkTheme":5}').darkTheme).toBe("realm");
+  });
+  it("新使用者預設深色；舊的 system／light 設定照舊生效", () => {
+    expect(DEFAULT_PREFS.theme).toBe("dark");
+    expect(parsePrefs('{"theme":"system"}').theme).toBe("system");
+    expect(parsePrefs('{"theme":"light"}').theme).toBe("light");
+  });
+  it("PREFS_BOOT：沒有儲存設定→深色＋realm；system 跟手機；light 維持淺色", () => {
+    const boot = (stored: object | null, dark: boolean) => {
+      const dataset: Record<string, string> = {};
+      const fakeDocument = { documentElement: { dataset }, querySelector: () => ({ setAttribute: () => {} }) };
+      const fakeStorage = { getItem: () => (stored ? JSON.stringify(stored) : null) };
+      new Function("document", "localStorage", "matchMedia", PREFS_BOOT)(fakeDocument, fakeStorage, () => ({ matches: dark, addEventListener: () => {} }));
+      return dataset;
+    };
+    expect(boot(null, false)).toMatchObject({ theme: "dark", darkTheme: "realm" });
+    expect(boot({ theme: "system" }, false).theme).toBe("light");
+    expect(boot({ theme: "system" }, true).theme).toBe("dark");
+    expect(boot({ theme: "light" }, true).theme).toBe("light");
   });
   it("風格預設科學，可切回經典", () => {
     expect(parsePrefs(null).style).toBe("lab");

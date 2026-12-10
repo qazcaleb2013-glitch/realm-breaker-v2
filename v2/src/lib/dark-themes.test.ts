@@ -4,11 +4,12 @@ import { DARK_THEMES, DEFAULT_DARK_THEME, darkThemeOf, isDarkThemeId } from "@/l
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 describe("dark-themes", () => {
-  it("10 組齊全，id 不重複，預設是 01 競技場", () => {
-    expect(DARK_THEMES).toHaveLength(10);
-    expect(new Set(DARK_THEMES.map((t) => t.id)).size).toBe(10);
-    expect(DEFAULT_DARK_THEME).toBe("arena");
-    expect(DARK_THEMES[0].id).toBe("arena");
+  it("11 組齊全，id 不重複，預設是 00 Realm Breaker 且排第一", () => {
+    expect(DARK_THEMES).toHaveLength(11);
+    expect(new Set(DARK_THEMES.map((t) => t.id)).size).toBe(11);
+    expect(DEFAULT_DARK_THEME).toBe("realm");
+    expect(DARK_THEMES[0].id).toBe("realm");
+    expect(darkThemeOf("realm").brand).toBe("#ff5a1f");
   });
   it("每組色票都是合法 hex、圓角在樣本範圍內", () => {
     for (const t of DARK_THEMES) {
@@ -30,7 +31,7 @@ describe("dark-themes", () => {
     expect(darkThemeOf("neon").gradient).toEqual({ from: "#7C3AED", to: "#06B6D4" });
     expect(DARK_THEMES.filter((t) => t.gradient)).toHaveLength(1);
   });
-  it("isDarkThemeId 只認 10 個 id", () => {
+  it("isDarkThemeId 只認 11 個 id", () => {
     expect(isDarkThemeId("frost")).toBe(true);
     expect(isDarkThemeId("neon-x")).toBe(false);
     expect(isDarkThemeId(null)).toBe(false);

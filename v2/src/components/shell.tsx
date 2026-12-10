@@ -11,6 +11,9 @@ import { SyncManager } from "@/components/sync-manager";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { VideoQueueList } from "@/components/offline-support";
 import { confirmLogout } from "@/lib/sync";
+import { AppDrawer, DrawerHandle, useEdgeSwipe, type DrawerItem } from "@/components/app-drawer";
+import { ICONS } from "@/components/rail-icons";
+import { useCallback, useState } from "react";
 
 const NAV = {
   student: [
@@ -36,29 +39,38 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
     await api("/api/auth/logout", { method: "POST", body: {} });
     window.location.href = "/";
   }
+  const coachDrawer: DrawerItem[] = [
+    { href: "/coach/overview", label: "總覽", en: "OVERVIEW", icon: ICONS.overview, active: path.startsWith("/coach/overview"), badge: unseen, badgeLabel: unseen + " 位學員有新狀況" },
+    { href: "/coach", label: "學員", en: "ATHLETES", icon: ICONS.students, active: path === "/coach" },
+    { href: "/coach/plan", label: "排課", en: "PLAN", icon: ICONS.plan, active: path.startsWith("/coach/plan") },
+    { href: "/coach/videos", label: "影片", en: "VIDEOS", icon: ICONS.videos, active: path.startsWith("/coach/videos") },
+    { href: "/coach/brief", label: "簡報", en: "BRIEF", icon: ICONS.brief, active: path.startsWith("/coach/brief") },
+    { href: "/coach/report", label: "週報", en: "REPORT", icon: ICONS.report, active: path.startsWith("/coach/report") },
+    { href: "/coach/leaderboard", label: "排行", en: "RANKING", icon: ICONS.leaderboard, active: path.startsWith("/coach/leaderboard") },
+  ];
+  const [drawer, setDrawer] = useState(false);
+  useEdgeSwipe(useCallback(() => setDrawer(true), []));
   return (
-    <div className="mx-auto min-h-dvh max-w-2xl pb-24">
-      <header className="flex items-center justify-between px-4 py-1.5">
-        <span className="text-lg font-bold tracking-tight text-brand">力量訓練紀錄</span>
-        <span className="flex items-center gap-1">
-          <ThemeToggle />
-          <button onClick={logout} className="text-sm text-muted underline-offset-2 hover:underline">登出</button>
-        </span>
+    <div className="rb-app mx-auto min-h-dvh max-w-2xl pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+      <header className="rb-topbar">
+        <DrawerHandle onClick={() => setDrawer(true)} open={drawer} />
+        <span className="rb-topbar-title">{role === "coach" ? "教練" : "REALM BREAKER"}</span>
+        <span className="rb-topbar-tools"><ThemeToggle /></span>
       </header>
       <main className="px-4"><VideoQueueList /><div key={path} className="page-enter">{children}</div></main>
       <TapFeedback />
       <SyncManager />
       <PullToRefresh />
-      <nav className="shell-nav fixed inset-x-0 bottom-0 z-20 border-t border-line pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="主選單" className="rb-tabs shell-nav fixed inset-x-0 bottom-0 z-20 pb-[env(safe-area-inset-bottom)]">
         <ul className="mx-auto flex max-w-2xl">
           {items.map((i) => {
-            const active = i.href === path || (i.href !== `/${role}` && path.startsWith(i.href));
+            const active = i.href === path || (i.href !== "/" + role && path.startsWith(i.href));
             return (
               <li key={i.href} className="flex-1">
-                <Link href={i.href} className={`relative flex min-h-12 items-center justify-center text-sm font-medium ${active ? "text-brand" : "text-muted"}`}>
+                <Link href={i.href} aria-current={active ? "page" : undefined} className={"rb-tab rb-tab-text relative flex min-h-14 items-center justify-center text-sm font-bold" + (active ? " on" : "")}>
                   {i.label}
                   {i.href === "/coach/overview" && unseen > 0 && (
-                    <span aria-label={`${unseen} 位學員有新狀況`} className="ml-1 min-w-5 rounded-full bg-brand px-1.5 text-center text-[11px] font-bold leading-5 text-white">{unseen}</span>
+                    <span aria-label={unseen + " 位學員有新狀況"} className="ml-1 min-w-5 rounded-full bg-brand px-1.5 text-center text-[11px] font-bold leading-5 text-white">{unseen}</span>
                   )}
                 </Link>
               </li>
@@ -66,6 +78,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
           })}
         </ul>
       </nav>
+      {role === "coach" && <AppDrawer open={drawer} onClose={() => setDrawer(false)} items={coachDrawer} title="教練" onLogout={logout} tools={<ThemeToggle />} />}
     </div>
   );
 }

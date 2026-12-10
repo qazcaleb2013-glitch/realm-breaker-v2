@@ -1,5 +1,6 @@
 /**
- * 深色主題：10 組，色票逐字取自「深色模式 UI 樣本」頁（artifact shen-se-mo-shi-ui-yang-ben）
+ * 深色主題：11 組。00 Realm Breaker（黑＋橘 #ff5a1f，取自新介面 PR #2 的深色 token）是預設；
+ * 01–10 的色票逐字取自「深色模式 UI 樣本」頁（artifact shen-se-mo-shi-ui-yang-ben）
  * 的實際渲染 CSS 變數（.t1–.t10）與 SAMPLES 資料，經 artifact.inspect 驗證。
  *
  * 缺口（照實記錄，不要自己編顏色）：
@@ -14,6 +15,7 @@
  */
 
 export type DarkThemeId =
+  | "realm"
   | "arena"
   | "iron"
   | "carbon"
@@ -58,6 +60,7 @@ export interface DarkTheme {
 }
 
 export const DARK_THEMES: DarkTheme[] = [
+  { id: "realm", name: "00 Realm Breaker", tag: "黑＋橘，Realm Breaker 預設", bg: "#0a0a0b", card: "#161618", sub: "#222225", brand: "#ff5a1f", ink: "#f3f3f3", muted: "#a1a1a7", line: "#2c2c30", nav: "#161618", radius: 12, font: "sans", onBrand: "#0A0A0B" },
   { id: "arena", name: "01 競技場", tag: "延續黑＋橘品牌，最有競技感", bg: "#0A0A0B", card: "#171412", sub: "#26201C", brand: "#FF6B1A", ink: "#FFF7ED", muted: "#A8A29E", line: "#2E2620", nav: "#0F0E0D", radius: 12, font: "oswald", onBrand: "#FFFFFF" },
   { id: "iron", name: "02 深夜鐵館", tag: "數據派、理性派，數字最易讀", bg: "#070B14", card: "#0F172A", sub: "#1E293B", brand: "#38BDF8", ink: "#F1F5F9", muted: "#94A3B8", line: "#1E293B", nav: "#0B1220", radius: 16, font: "sans", onBrand: "#FFFFFF" },
   { id: "carbon", name: "03 極簡碳黑", tag: "極度乾淨、最耐看", bg: "#0A0A0A", card: "#141414", sub: "#262626", brand: "#FAFAFA", ink: "#FAFAFA", muted: "#A3A3A3", line: "#262626", nav: "#0A0A0A", radius: 6, font: "sans", onBrand: "#111111" },
@@ -70,7 +73,7 @@ export const DARK_THEMES: DarkTheme[] = [
   { id: "frost", name: "10 冰霜冷調", tag: "最清爽、深色入門首選", bg: "#0B1220", card: "#162032", sub: "#24344F", brand: "#7DD3FC", ink: "#F0F9FF", muted: "#9DB4CC", line: "#23344E", nav: "#0A101D", radius: 12, font: "sans", onBrand: "#082F49" },
 ];
 
-export const DEFAULT_DARK_THEME: DarkThemeId = "arena";
+export const DEFAULT_DARK_THEME: DarkThemeId = "realm";
 
 export function isDarkThemeId(v: unknown): v is DarkThemeId {
   return typeof v === "string" && DARK_THEMES.some((t) => t.id === v);

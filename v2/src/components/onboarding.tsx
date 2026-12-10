@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { Logo } from "@/components/student-shell";
 
 /** 第一次登入時的簡短導覽（看過或略過就不再出現，只記在這支手機）。 */
 const KEY = "sl2_onboarded";
@@ -48,7 +47,7 @@ export function Onboarding() {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="使用導覽">
       <div key={i} className="pop-in w-full max-w-md rounded-3xl bg-card p-5 shadow-2xl">
         <div className="flex justify-center">
-          {step.icon === "logo" ? <Logo className="w-24" /> : <span className="text-5xl" aria-hidden="true">{step.icon}</span>}
+          {step.icon === "logo" ? <img src="/rb-logo.svg" alt="Realm Breaker" width={855} height={1086} className="h-28 w-auto" /> : <span className="text-5xl" aria-hidden="true">{step.icon}</span>}
         </div>
         <h2 className="mt-3 text-center text-xl font-bold">{step.title}</h2>
         <p className="mt-2 text-center text-sm leading-relaxed text-muted">{step.body}</p>

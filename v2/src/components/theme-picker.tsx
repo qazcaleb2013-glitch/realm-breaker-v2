@@ -1,16 +1,16 @@
 "use client";
 
-import { DARK_THEMES, type DarkTheme } from "@/lib/dark-themes";
+import { DARK_THEMES, DEFAULT_DARK_THEME, type DarkTheme } from "@/lib/dark-themes";
 import { usePrefs } from "@/lib/use-prefs";
 
 /**
- * 深色主題選擇器：10 組全列出來，點了馬上切換。
+ * 深色主題選擇器：11 組全列出來，點了馬上切換。
  * 選主題會同時把模式切到深色（深色主題只在深色模式下生效），
  * 選擇存在 localStorage（跟著現有的外觀設定走，見 src/lib/ui-prefs.ts）。
  */
 export function ThemePicker() {
   const [prefs, update] = usePrefs();
-  const current = prefs?.darkTheme ?? "arena";
+  const current = prefs?.darkTheme ?? DEFAULT_DARK_THEME;
   return (
     <div>
       <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="深色主題">
