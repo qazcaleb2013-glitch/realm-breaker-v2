@@ -14,5 +14,6 @@ export const ICONS = {
   videos: "M15 10l5-3v10l-5-3zM3 6h12v12H3z",
   brief: "M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5",
   report: "M3 3v18h18M7 15v2M11 11v6M15 7v10M19 12v5",
+  methodology: "M5 3h11a3 3 0 0 1 3 3v15H8a3 3 0 0 1-3-3zM5 18a3 3 0 0 1 3-3h11M10 3v7l2-1.5L14 10V3",
   leaderboard: "M8 21V11M16 21V7M12 21V3M4 21h16",
 } as const;
