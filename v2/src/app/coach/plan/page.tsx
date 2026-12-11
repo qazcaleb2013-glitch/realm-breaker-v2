@@ -21,6 +21,7 @@ import { addDays } from "@/lib/dates";
 import { dayNoOf } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
+import { WeekDraftCard } from "@/components/week-draft-card";
 import type { ExerciseDef } from "@/lib/exercise-library";
 import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
@@ -815,6 +816,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
   return (
     <Card>
       <h2 className="font-bold">這一週還沒有課表</h2>
+      {canCopy && <div className="mt-2"><WeekDraftCard studentId={studentId} week={week} onAdopted={onLoaded} /></div>}
       {canCopy && (
         <div className="mt-2 rounded-lg bg-brand-soft p-3 text-sm">
           <p className="font-semibold text-brand">第 {cycle!.weekNo} 週：複製上一週</p>
