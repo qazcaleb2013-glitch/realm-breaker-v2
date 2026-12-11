@@ -80,21 +80,37 @@ describe("historyInsights", () => {
   });
 });
 
-describe("推進曲線用歷史推進速率", () => {
-  it("最近幾週估不出個人速率時，改用舊課表的推進速率", () => {
+describe("推進曲線用他自己過去的 MAV 推進", () => {
+  it("同一個重量的組數還沒到他過去換重量的組數 → 擴容，重量不動", () => {
     const db = seeded();
     session(db, { id: "web", date: "2026-12-07", exercise: "低槓深蹲", load: 140, reps: 5, sets: 3, rpe: 8 });
-    const rate = historyRateFor(db, "s1", "squat")!;
     const c = buildCurveReport(db, "s1", "2026-12-14").lifts.find((l) => l.lift === "squat")!;
     expect(c.status).toBe("on_track");
-    expect(c.trend).toBeNull();
-    expect(c.suggestion?.ratePct).toBe(rate.ratePct);
-    expect(c.suggestion?.basis).toContain("歷史推進速率");
+    expect(c.profile.basedOn).toBe("history");
+    expect(c.profile.mav).toEqual({ start: 5, ceiling: 5 });
+    expect(c.mode.kind).toBe("volume");
+    expect(c.mode.sets).toEqual({ now: 3, min: 3, max: 5 });
+    expect(c.suggestion).toMatchObject({ ratePct: 0, loadKg: 140 });
   });
-  it("沒有舊課表時照舊用預設 +2.5%", () => {
+  it("組數到了他過去換重量的組數 → 換重量，幅度用他過去換重量的典型幅度，組數回到起點", () => {
+    const db = seeded();
+    session(db, { id: "web", date: "2026-12-07", exercise: "低槓深蹲", load: 140, reps: 5, sets: 5, rpe: 8 });
+    const c = buildCurveReport(db, "s1", "2026-12-14").lifts.find((l) => l.lift === "squat")!;
+    expect(c.mode.kind).toBe("intensity");
+    expect(c.mode.ratePct).toBe(c.profile.weightStep!.typical);
+    expect(c.profile.weightStep!.typical).toBeGreaterThan(2);
+    expect(c.profile.weightStep!.typical).toBeLessThan(2.5);
+    expect(c.mode.sets).toMatchObject({ min: 5, max: 5 });
+    expect(c.suggestion!.loadKg).toBeGreaterThan(140);
+  });
+  it("沒有舊課表：照錨定 RPE 擴容，什麼時候換重量由教練決定，不套一般人的數字", () => {
     const db = emptyDb();
     session(db, { id: "web", date: "2026-12-07", exercise: "低槓深蹲", load: 140, reps: 5, sets: 3, rpe: 8 });
     const c = buildCurveReport(db, "s1", "2026-12-14").lifts.find((l) => l.lift === "squat")!;
-    expect(c.suggestion?.ratePct).toBe(2.5);
+    expect(c.profile.basedOn).toBe("none");
+    expect(c.mode.kind).toBe("volume");
+    expect(c.mode.sets).toEqual({ now: 3, min: 3, max: null });
+    expect(c.suggestion).toMatchObject({ ratePct: 0, loadKg: 140 });
+    expect(c.suggestion?.basis).toContain("由你決定");
   });
 });

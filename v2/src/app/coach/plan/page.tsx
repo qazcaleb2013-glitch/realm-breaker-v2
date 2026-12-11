@@ -26,7 +26,8 @@ import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
 import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitle, validateRpe } from "@/lib/input-validation";
 import { findDef } from "@/lib/exercise-library";
-import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus } from "@/lib/progression-curve";
+import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
+import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -240,7 +241,27 @@ const STATUS_TONE: Record<CurveStatus, string> = {
   on_track: "text-ok", room: "text-ok", over: "text-warn", fatigue: "text-brand", stall: "text-warn", no_data: "text-muted",
 };
 
-/** 排課最上方：三個主項各一行，狀態＋下週頂組建議，一眼看完。 */
+const MODE_TONE: Record<ModeKind, string> = { intensity: "text-ok", volume: "text-ok", hold: "text-warn", pivot: "text-brand", unknown: "text-muted" };
+
+/** 推進模式一行：模式＋擴容的組數（一次只動一個變數）。 */
+function ModeLine({ curve }: { curve: LiftCurve }) {
+  const m = curve.mode;
+  if (m.kind === "unknown" && !m.reasons.length) return null;
+  return (
+    <p className="text-xs">
+      <b className={MODE_TONE[m.kind]}>{MODE_LABEL[m.kind]}</b>
+      {m.sets ? <span className="tabular-nums">：{setsText(m)}</span> : null}
+      {m.reasons.length ? <span className="text-muted">　{m.reasons.at(-1)}</span> : null}
+    </p>
+  );
+}
+
+/** 他自己的推進輪廓（過去的週期），收在一行小字。 */
+function ProfileLine({ curve }: { curve: LiftCurve }) {
+  return <p className="text-[11px] text-muted">依據：{profileText(curve.profile).join("・")}</p>;
+}
+
+/** 排課最上方：三個主項各一行，狀態＋推進模式＋下週頂組建議，一眼看完。 */
 function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | undefined; weekLabel: string }) {
   if (!report || !report.lifts.length) return null;
   const warn = report.recovery.filter((r) => r.tone === "warn");
@@ -261,7 +282,9 @@ function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | und
               <p className="tabular-nums">Top set <b>{l.suggestion.loadKg} kg × {l.suggestion.reps}</b>{l.suggestion.targetRpe != null ? ` @${l.suggestion.targetRpe}` : ""}
                 <span className="ml-1 text-xs text-muted">（{l.suggestion.ratePct > 0 ? "+" : ""}{l.suggestion.ratePct}%）</span></p>
             ) : <p className="text-xs text-muted">上週沒有紀錄，沒有建議。</p>}
+            {l.suggestion && <ModeLine curve={l} />}
             {l.responses[0] && <p className="text-xs text-muted">{l.responses[0].text}</p>}
+            {l.suggestion && <ProfileLine curve={l} />}
           </li>
         ))}
       </ul>
@@ -272,7 +295,7 @@ function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | und
 }
 
 /** 主項編輯框裡的推進策略：把比賽動作的建議重量換算成這個動作（變化式依動作庫比例）。 */
-function InlineStrategy({ item, onApply }: { item: ItemDraft; onApply: (kg: number, rpe: number | null) => void }) {
+function InlineStrategy({ item, onApply, onApplySets }: { item: ItemDraft; onApply: (kg: number, rpe: number | null) => void; onApplySets: (sets: number, maxExtraSets: number) => void }) {
   const { report, lib } = useContext(StrategyCtx);
   const step = useLoadStep(item.exercise);
   if (!report || !item.exercise) return null;
@@ -283,13 +306,21 @@ function InlineStrategy({ item, onApply }: { item: ItemDraft; onApply: (kg: numb
   if (!curve || !s) return null;
   const ratio = def?.track && def.ratio > 0 ? def.ratio : 1;
   const kg = toStep(s.loadKg * ratio, step);
+  const sets = curve.mode.sets;
   return (
     <div className="mt-2 rounded-lg border border-line bg-sub p-2 text-xs">
       <p><span className={STATUS_TONE[curve.status]}>{STATUS_MARK[curve.status]} {CURVE_STATUS_LABEL[curve.status]}</span>　建議 Top set <b className="tabular-nums">{kg} kg × {s.reps}</b>{s.targetRpe != null ? ` @${s.targetRpe}` : ""}
         {ratio !== 1 ? <span className="text-muted">（{LIFT_LABEL[curve.lift]} {s.loadKg} kg × 比例 {ratio}）</span> : null}</p>
       <p className="mt-0.5 text-muted">{s.basis}</p>
-      <button className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(kg, s.targetRpe)}>
-        套用：區間 {Math.max(0, kg - step)}～{kg} kg{s.targetRpe != null ? `、目標 RPE ${s.targetRpe}` : ""}</button>
+      {curve.mode.sets ? <p className="mt-0.5"><b className={MODE_TONE[curve.mode.kind]}>{MODE_LABEL[curve.mode.kind]}</b>：{setsText(curve.mode)}</p> : null}
+      <div className="mt-1 flex flex-wrap gap-1">
+        <button className="rounded border border-line bg-card px-2 py-1" onClick={() => onApply(kg, s.targetRpe)}>
+          套用：區間 {Math.max(0, kg - step)}～{kg} kg{s.targetRpe != null ? `、目標 RPE ${s.targetRpe}` : ""}</button>
+        {sets && sets.max !== null && item.scheme !== "topset" ? (
+          <button className="rounded border border-line bg-card px-2 py-1" onClick={() => onApplySets(sets.min, sets.max! - sets.min)}>
+            套用組數：最少 {sets.min} 組、可加到 {sets.max} 組</button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -733,7 +764,8 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
 
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       <input className={`${inputCls} mt-2`} placeholder="熱身說明（選填，學員看得到，例：槓鈴 ×10、40kg ×5、60kg ×3）" value={item.warmup ?? ""} onChange={(e) => set("warmup", e.target.value)} />
-      {item.isMain && <InlineStrategy item={item} onApply={(kg, rpe) => onChange({ ...item, loadMinKg: Math.max(0, kg - step), loadMaxKg: kg, plannedKg: toStep((Math.max(0, kg - step) + kg) / 2, step), ...(rpe != null ? { targetRpe: rpe } : {}) })} />}
+      {item.isMain && <InlineStrategy item={item} onApply={(kg, rpe) => onChange({ ...item, loadMinKg: Math.max(0, kg - step), loadMaxKg: kg, plannedKg: toStep((Math.max(0, kg - step) + kg) / 2, step), ...(rpe != null ? { targetRpe: rpe } : {}) })}
+        onApplySets={(sets, maxExtraSets) => onChange({ ...item, sets, volumeMode: "capacity", maxExtraSets })} />}
       {item.isMain && <RpeSuggest item={item} onApply={(kg) => setRange(Math.max(0, kg - step), kg + step)} />}
       {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">

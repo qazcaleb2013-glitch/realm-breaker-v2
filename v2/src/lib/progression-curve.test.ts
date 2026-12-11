@@ -99,7 +99,7 @@ describe("推進曲線", () => {
     expect(squat(db).status).toBe("on_track");
   });
 
-  it("反應：沒做完、恢復變差、備註；兩項以上警示時推進減半，備註只跟著有練這一項的那天", () => {
+  it("反應：沒做完、恢復變差、備註；兩項以上警示時這週穩住，備註只跟著有練這一項的那天", () => {
     const db = emptyDb();
     addSession(db, "2026-11-30", { load: 160, rpe: 8 });
     addSession(db, "2026-12-07", { load: 162.5, rpe: 8, sets: 2, rxSets: 4, note: "膝蓋有點緊" });
@@ -114,8 +114,15 @@ describe("推進曲線", () => {
     expect(texts).toContain("膝蓋有點緊");
     expect(texts).not.toContain("右肩");
     expect(report.recovery.map((r) => r.text).join()).toContain("HRV 比前 3 週平均低");
-    expect(c.suggestion?.ratePct).toBe(1.3);
-    expect(c.suggestion?.basis).toContain("減半");
+    expect(c.mode.kind).toBe("hold");
+    expect(c.suggestion?.ratePct).toBe(0);
+    expect(c.suggestion?.basis).toContain("警示");
+    // 有教練區間時照舊在區間裡減半
+    db.cycles.push({ id: "c", studentId: "s1", name: "週期", startWeek: "2026-11-02", weeks: 12, progression: { stepRangePct: { squat: [0, 2.5], bench: [0, 2.5], deadlift: [0, 2.5] } } });
+    const ranged = buildCurveReport(db, "s1", PLAN_WEEK).lifts.find((l) => l.lift === "squat")!;
+    expect(ranged.suggestion!.ratePct).toBeGreaterThan(0);
+    expect(ranged.suggestion!.ratePct).toBeLessThan(1.25);
+    expect(ranged.suggestion?.basis).toContain("減半");
   });
 
   it("學員拒絕的調整、替代動作與測試組不算；上週沒練就不給建議", () => {

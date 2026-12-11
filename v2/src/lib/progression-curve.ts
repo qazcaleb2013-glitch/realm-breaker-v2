@@ -4,7 +4,8 @@ import { addDays, weekStart } from "@/lib/dates";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { normalizeProgression, roundPlate } from "@/lib/progression";
 import { rpeIsPicked, targetRpeResolver } from "@/lib/rpe-target";
-import { historyRateFor } from "@/lib/history-insights";
+import { currentRun, decideMode, personalProfile, type PersonalProfile, type ProgressionMode } from "@/lib/progression-mode";
+import { studentE1rm } from "@/lib/rpe-table";
 import { loadStepFor } from "@/lib/load-step";
 import type { Database } from "@/lib/types";
 
@@ -12,6 +13,8 @@ import type { Database } from "@/lib/types";
  * 推進曲線：用學員「實際選的重量」看每週強度（最大強度＝最重的正式組，平均強度＝正式組平均），
  * 對照教練設的推進區間與學員自己的推進速率，判斷是否在合理的曲線上；
  * 再配合推進之後的反應（頂組 RPE、完成組數、恢復數據、拒絕的調整、備註），給下週的推進建議。
+ * 推進預設是 MAV 方式：同一個重量照錨定 RPE 擴容，擴到他自己過去的上限才換重量（見 progression-mode）。
+ * 教練在週期裡明確設了推進區間時，重量照區間。
  *
  * 不用剩餘次數換算 e1RM（教練的 RPE 量表在 8 以下不是用剩餘次數定義的）。
  * 變化式依動作庫比例折回比賽動作的等效重量。
@@ -23,10 +26,6 @@ export const CURVE = {
   weeks: 6,
   /** 估個人推進速率最少要幾週有紀錄 */
   minTrendWeeks: 3,
-  /** 沒有教練區間、也估不出個人速率時的預設每週推進（%） */
-  defaultRatePct: 2.5,
-  /** 沒有教練區間時，建議的每週推進上限（%） */
-  maxRatePct: 5,
   /** 頂組 RPE 高於目標幾格算超出／低於幾格算還有空間 */
   overRpe: 1,
   underRpe: 1,
@@ -53,6 +52,10 @@ export interface CurveWeek {
   prescribedSets: number;
   /** 正式組平均（RPE − 目標），沒有資料就 null */
   avgRpeGap: number | null;
+  /** 頂組換算的當週估計 1RM（頂組有選 RPE 才有） */
+  topE1rm: number | null;
+  /** 相對強度：頂組 ÷ 當週估計 1RM（%） */
+  relIntensity: number | null;
 }
 
 export type CurveStatus = "on_track" | "room" | "over" | "fatigue" | "stall" | "no_data";
@@ -81,6 +84,10 @@ export interface LiftCurve {
   status: CurveStatus;
   reasons: string[];
   responses: CurveResponse[];
+  /** 他自己的推進輪廓（過去的週期） */
+  profile: PersonalProfile;
+  /** 下週的推進模式（強度推進／擴容／穩住／轉換刺激） */
+  mode: ProgressionMode;
   /** 下週頂組建議；沒有上週紀錄就是 null */
   suggestion: { loadKg: number; ratePct: number; reps: number; targetRpe: number | null; basis: string } | null;
 }
@@ -170,8 +177,11 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
   const lib = libraryFor(db, studentId);
   const days = new Map(db.days.filter((day) => day.studentId === studentId && day.date >= firstWeek && day.date <= addDays(lastWeek, 6)).map((day) => [day.id, day]));
   const rxById = new Map(db.prescriptions.filter((item) => item.studentId === studentId && days.has(item.dayId)).map((item) => [item.id, item]));
-  const progression = normalizeProgression(cycleWeekOf(db.cycles, studentId, planWeek)?.cycle.progression);
-  const hasCycle = cycleWeekOf(db.cycles, studentId, planWeek) != null;
+  const planCycle = cycleWeekOf(db.cycles, studentId, planWeek);
+  const progression = normalizeProgression(planCycle?.cycle.progression);
+  // 只有教練在週期裡明確設了推進區間才用；沒設就照 MAV 推進，不套預設的固定 %
+  const hasCycle = planCycle?.cycle.progression != null;
+  const est = studentE1rm(db, studentId);
 
   const targetOf = targetRpeResolver(db);
   const student = db.students.find((s) => s.id === studentId);
@@ -209,6 +219,7 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
       const list = sets.filter((set) => set.week === week);
       if (!list.length) continue;
       const top = list.reduce((best, set) => (set.kg > best.kg || (set.kg === best.kg && set.rpe > best.rpe) ? set : best), list[0]);
+      const topE1rm = top.rpe > 0 ? est.byLift(lift, top.kg, top.reps, top.rpe) : null;
       const gaps = list.filter((set) => set.rpe > 0 && set.targetRpe > 0).map((set) => set.rpe - set.targetRpe);
       const rxIds = new Set(list.map((set) => set.rxId));
       weeks.push({
@@ -221,6 +232,8 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
         workingSets: list.length,
         prescribedSets: [...rxIds].reduce((sum, id) => sum + (rxById.get(id)?.sets ?? 0), 0),
         avgRpeGap: gaps.length ? round1(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length) : null,
+        topE1rm,
+        relIntensity: topE1rm ? Math.round((top.kg / topE1rm) * 100) : null,
       });
     }
 
@@ -231,6 +244,7 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
     const reasons: string[] = [];
     const responses: CurveResponse[] = [];
     let status: CurveStatus = "no_data";
+    let reserveUse = false;
 
     if (latest) {
       const gap = latest.topRpe != null && latest.topTargetRpe != null ? round1(latest.topRpe - latest.topTargetRpe) : null;
@@ -245,11 +259,20 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
         reasons.push(`最大強度 ${latest.maxKg} kg，平均強度 ${latest.avgKg} kg（之前幾週沒有紀錄）`);
       }
       if (gap != null) reasons.push(`頂組 ${latest.maxKg}×${latest.topReps} @${latest.topRpe}，目標 @${latest.topTargetRpe}（${signed(gap)}）`);
+      if (latest.relIntensity != null) {
+        const before = previous?.relIntensity;
+        reasons.push(before != null ? `相對強度（頂組 ÷ 當週估計 1RM）${before}% → ${latest.relIntensity}%` : `相對強度（頂組 ÷ 當週估計 1RM）${latest.relIntensity}%`);
+      }
+      if (previous?.topE1rm != null && latest.topE1rm != null && dMax != null && dMax > CURVE.flatPct) {
+        reserveUse = latest.topE1rm <= previous.topE1rm;
+        reasons.push(reserveUse ? `加重 ${dMax}% 但估計 1RM 沒有上升（${previous.topE1rm} → ${latest.topE1rm} kg），是在用掉儲備` : `加重 ${dMax}% 後估計 1RM ${previous.topE1rm} → ${latest.topE1rm} kg，是真的變強`);
+      }
       if (trend) reasons.push(`個人推進速率 ${signed(trend.ratePct)}%／週（${trend.weeks} 週，波動 ±${trend.noisePct}%）`);
 
       const rpeRise = previous && latest.topRpe != null && previous.topRpe != null ? latest.topRpe - previous.topRpe : null;
       const recent = weeks.slice(-3);
-      const flatRun = recent.length === 3 && recent.every((week, index) => index === 0 || pct(week.maxKg, recent[index - 1].maxKg) <= CURVE.flatPct);
+      // 重量持平但組數在長＝在同一個重量擴容（MAV 推進），不算停滯
+      const flatRun = recent.length === 3 && recent.every((week, index) => index === 0 || pct(week.maxKg, recent[index - 1].maxKg) <= CURVE.flatPct) && recent[2].workingSets <= recent[0].workingSets;
       if (dMax != null && dMax <= CURVE.flatPct && rpeRise != null && rpeRise >= 1) {
         status = "fatigue";
         reasons.push(`重量沒有增加，頂組 RPE 卻比前一週高 ${rpeRise}`);
@@ -257,7 +280,7 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
         status = "over";
       } else if (flatRun && (gap == null || gap >= 0)) {
         status = "stall";
-        reasons.push("最大強度連續 3 週沒有上升");
+        reasons.push("最大強度連續 3 週沒有上升，組數也沒有增加");
       } else if (gap != null && gap <= -CURVE.underRpe) {
         status = "room";
       } else {
@@ -283,54 +306,68 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
       }
     }
 
+    const until = addDays(lastWeek, 6);
+    const profile = personalProfile(db, studentId, lift, until, planCycle?.cycle.id);
+    const warnings = responses.filter((item) => item.tone === "warn").length + recoveryWarnings;
+    const mode = decideMode({
+      status,
+      profile,
+      cycleWeek: planCycle?.weekNo ?? null,
+      run: latest ? currentRun(db, studentId, lift, lastWeek, until) : null,
+      warnings,
+      reserveUse,
+    });
+
     let suggestion: LiftCurve["suggestion"] = null;
     if (latest) {
-      // 最近幾週估不出正向的個人速率時，用過去週期（含匯入的舊課表）的推進速率當參考
-      const hist = coachRange || (trend && trend.ratePct > 0) ? null : historyRateFor(db, studentId, lift);
-      const personal = trend && trend.ratePct > 0 ? Math.min(CURVE.maxRatePct, trend.ratePct) : hist ? Math.min(CURVE.maxRatePct, hist.ratePct) : null;
-      const personalText = trend && trend.ratePct > 0 ? "照個人推進速率" : hist ? `照歷史推進速率（過去 ${hist.blocks} 個週期的中位數 +${hist.ratePct}%／週）` : null;
-      // 有教練區間：在區間裡挑位置（空間大 → 上緣；正常 → 中間；要維持 → 下緣）。沒有就用個人速率／預設。
-      const mid = coachRange ? (coachRange[0] + coachRange[1]) / 2 : (personal ?? CURVE.defaultRatePct);
       let ratePct: number;
       let basis: string;
-      switch (status) {
-        case "room":
-          ratePct = coachRange ? coachRange[1] : Math.min(CURVE.maxRatePct, round1(mid * 1.5));
-          basis = coachRange ? "頂組低於目標，取你設的區間上緣" : `頂組低於目標，用推進速率的 1.5 倍${hist && !(trend && trend.ratePct > 0) ? "（歷史推進速率）" : ""}`;
-          break;
-        case "on_track":
-          ratePct = round1(mid);
-          basis = coachRange ? "頂組在目標，取你設的區間中間" : personalText ?? "預設 +2.5%（資料不足以估個人速率）";
-          break;
-        case "over":
-          ratePct = 0;
-          basis = "頂組超出目標，先維持重量";
-          break;
-        case "fatigue":
-          ratePct = 0;
-          basis = "疲勞訊號，維持重量；若下週仍上升，考慮減量";
-          break;
-        case "stall":
-          ratePct = 0;
-          basis = "停滯，維持重量；考慮換刺激（次數、組數或變化式）";
-          break;
-        default:
-          ratePct = 0;
-          basis = "";
-      }
-      const warnings = responses.filter((item) => item.tone === "warn").length + recoveryWarnings;
-      if (ratePct > 0 && warnings >= 2) {
-        ratePct = coachRange ? Math.max(coachRange[0], round1(ratePct / 2)) : round1(ratePct / 2);
-        basis += `；推進後的反應與恢復有 ${warnings} 項警示，減半`;
-      }
-      if (coachRange && ratePct < coachRange[0]) {
-        ratePct = coachRange[0];
-        basis += `；你設的區間下限是 ${coachRange[0] > 0 ? "+" : ""}${coachRange[0]}%`;
+      if (coachRange) {
+        // 有教練區間：在區間裡挑位置（空間大 → 上緣；正常 → 中間；要維持 → 下緣）。
+        const mid = (coachRange[0] + coachRange[1]) / 2;
+        switch (status) {
+          case "room":
+            ratePct = coachRange[1];
+            basis = "頂組低於目標，取你設的區間上緣";
+            break;
+          case "on_track":
+            ratePct = round1(mid);
+            basis = "頂組在目標，取你設的區間中間";
+            break;
+          case "over":
+            ratePct = 0;
+            basis = "頂組超出目標，先維持重量";
+            break;
+          case "fatigue":
+            ratePct = 0;
+            basis = "疲勞訊號，維持重量；若下週仍上升，考慮減量";
+            break;
+          case "stall":
+            ratePct = 0;
+            basis = "停滯，維持重量；考慮換刺激（次數、組數或變化式）";
+            break;
+          default:
+            ratePct = 0;
+            basis = "";
+        }
+        if (ratePct > 0 && warnings >= 2) {
+          ratePct = Math.max(coachRange[0], round1(ratePct / 2));
+          basis += `；推進後的反應與恢復有 ${warnings} 項警示，減半`;
+        }
+        if (ratePct < coachRange[0]) {
+          ratePct = coachRange[0];
+          basis += `；你設的區間下限是 ${coachRange[0] > 0 ? "+" : ""}${coachRange[0]}%`;
+        }
+      } else {
+        // 沒有教練區間：MAV 推進。擴容時重量不動；換重量時加多少用他自己的幅度；沒有他自己的資料就由教練決定。
+        ratePct = mode.ratePct ?? 0;
+        basis = mode.reasons.at(-1) ?? "";
+        if (mode.ratePct === null) basis = "重量先不動；" + basis;
       }
       suggestion = { loadKg: roundPlate(latest.maxKg * (1 + ratePct / 100), loadStepFor(student, lift)), ratePct: round1(ratePct), reps: latest.topReps, targetRpe: latest.topTargetRpe, basis };
     }
 
-    lifts.push({ lift, weeks, trend, coachRange, status, reasons, responses, suggestion });
+    lifts.push({ lift, weeks, trend, coachRange, status, reasons, responses, profile, mode, suggestion });
   }
   return { weekStart: lastWeek, recovery, lifts };
 }
