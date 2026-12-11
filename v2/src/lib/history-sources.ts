@@ -12,6 +12,9 @@ import gibson from "../../data/history/gibson.json";
 import yuanrong from "../../data/history/yuanrong.json";
 import cheuklun from "../../data/history/cheuklun.json";
 import weiyang from "../../data/history/weiyang.json";
+import xinhong from "../../data/history/xinhong.json";
+import xinjia from "../../data/history/xinjia.json";
+import junyang from "../../data/history/junyang.json";
 import shuya from "../../data/history/shuya.json";
 import jianying from "../../data/history/jianying.json";
 import liaofan from "../../data/history/liaofan.json";
@@ -35,6 +38,9 @@ export const HISTORY_SOURCES: HistoryFile[] = ([
   yuanrong,
   cheuklun,
   weiyang,
+  xinhong,
+  xinjia,
+  junyang,
   shuya,
   jianying,
   liaofan,

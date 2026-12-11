@@ -117,9 +117,40 @@ export interface LoadParse {
  * "130/135/140 @4/4-5/5"、"105,100"、"190*6 @6"（190 做 6 組）、"96 2x10 @4 / Amrap x30"、
  * "35kg x2 @6"（兩顆啞鈴，不是兩組）、"60;28"（磅;公斤，取後者）、"50lbs"（換算公斤）、"BW @6"（自重，重量空白）。
  */
+/** 試算表把「7-8-8」自動變成日期「2007-8-8」，還原回每組重量。 */
+const undoDate = (s: string) => s.replace(/^20(0\d|1[0-2])-(\d{1,2})-(\d{1,2})$/, (_, a: string, b: string, c: string) => `${Number(a)}-${b}-${c}`);
+
+/** 「20-22.5-22.5」「25*10-20*10-15」「5-5-Bw」：三個以上用 - 連起來＝每組各一個重量（*N＝那組做 N 下）。 */
+const DASH_PART = String.raw`(?:\d+(?:\.\d+)?|bw)(?:[*x×]\d+)?`;
+const DASH_LIST = new RegExp(`^${DASH_PART}(?:-${DASH_PART}){2,}$`, "i");
+function dashList(tok: string): { load: number | null; reps: number | null }[] | null {
+  if (!DASH_LIST.test(tok)) return null;
+  return tok.split("-").map((part) => {
+    const m = part.match(/^(\d+(?:\.\d+)?|bw)(?:[*x×](\d+))?$/i)!;
+    return { load: /bw/i.test(m[1]) ? null : kg(Number(m[1])), reps: m[2] ? Number(m[2]) : null };
+  });
+}
+
+/** 「1組：Bw、2～3組：25lbs」「2set：20、1set：27」：N組＝做 N 組，a～b組＝第 a 到 b 組。 */
+const SET_SEGMENT = /(\d+)(?:\s*[～~\-–]\s*(\d+))?\s*(?:組|sets?(?![\s\d]*\d))\s*[:：]?\s*([^、，,;；]+)/gi;
+
 export function parseActual(raw: string, prevLoad: number | null): LoadParse {
   const notes: string[] = [];
-  let s = clean(raw).replace(/[（(][^）)]*[）)]?/g, " ").replace(/set\s*[\d,，]+\s*[:：]/gi, " ");
+  let s = undoDate(clean(raw)).replace(/[（(][^）)]*[）)]?/g, " ");
+  let segmented = false;
+  s = s.replace(SET_SEGMENT, (_, a: string, b: string | undefined, val: string) => {
+    segmented = true;
+    const count = b ? Number(b) - Number(a) + 1 : Number(a);
+    return ` ${Array.from({ length: Math.max(1, Math.min(count, 20)) }, () => val.trim()).join(" ")} `;
+  });
+  // 分段寫法只在最後寫一次單位（「1組：25、2組：50lbs」）時，整格都用那個單位
+  const allLbs = segmented && /lbs?|磅/i.test(s) && !/kg|公斤/i.test(s);
+  s = s.replace(/set\s*[\d,，]+\s*[:：]/gi, " ");
+  s = s.replace(/(?:bw|自重)\s*\+\s*(\d+(?:\.\d+)?)\s*(?:kg|公斤)?|(\d+(?:\.\d+)?)\s*(?:kg|公斤)?\s*\+\s*(?:bw|自重)/gi, (_, x: string, y: string) => {
+    const note = `自重加 ${x ?? y} kg（重量只記自重）`;
+    if (!notes.includes(note)) notes.push(note);
+    return " bw ";
+  });
   const rpes: (number | null)[] = [];
   s = s.replace(/@\s*([\d.\s\-~–/]+)/g, (_, list: string) => {
     for (const part of list.split("/")) {
@@ -139,6 +170,15 @@ export function parseActual(raw: string, prevLoad: number | null): LoadParse {
   s = s.replace(/(\d+(?:\.\d+)?)\s*;\s*(\d+(?:\.\d+)?)/g, "$2"); // 磅;公斤
   let last: number | null = prevLoad;
   for (const tok of s.split(/[\s,，、/]+/).filter(Boolean)) {
+    const list = dashList(tok);
+    if (list) {
+      for (const set of list) {
+        loads.push(set.load);
+        reps.push(set.reps);
+        if (set.load !== null) last = set.load;
+      }
+      continue;
+    }
     let m = tok.match(/^(\d+)[x×*](\d+)$/);
     if (m && last !== null && loads.length) {
       // 「96 2x10」：上一個重量做 N 組 M 下
@@ -156,7 +196,7 @@ export function parseActual(raw: string, prevLoad: number | null): LoadParse {
       const a = Number(m[1]);
       const b = m[2] ? Number(m[2]) : a;
       let v = (a + b) / 2;
-      if (m[3] && /lb|磅/i.test(m[3])) v = round25(v * 0.4536);
+      if ((m[3] && /lb|磅/i.test(m[3])) || (!m[3] && allLbs)) v = round25(v * 0.4536);
       const count = m[4] ? Number(m[4]) : 1;
       const w = kg(v);
       for (let i = 0; i < Math.min(count, 20); i += 1) {
@@ -187,7 +227,16 @@ export function parsePlanned(raw: string, prevLoad: number | null): (number | nu
   const out: (number | null)[] = [];
   let last = prevLoad;
   const lbs = /lbs?|磅/i.test(raw);
-  for (const tok of clean(raw).replace(/kg|公斤|lbs?|磅/gi, "").split(/[\s,，、/]+/).filter(Boolean)) {
+  for (const tok of undoDate(clean(raw)).replace(/kg|公斤|lbs?|磅/gi, "").split(/[\s,，、/]+/).filter(Boolean)) {
+    const list = dashList(tok);
+    if (list) {
+      for (const set of list) {
+        const w = set.load === null ? null : kg(lbs ? round25(set.load * 0.4536) : set.load);
+        out.push(w);
+        if (w !== null) last = w;
+      }
+      continue;
+    }
     let m = tok.match(/^[*×x]\s*(\d*\.?\d+)$/) ?? tok.match(/^(0?\.\d+|0)$/);
     let pct: number | null = null;
     if (m) {

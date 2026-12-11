@@ -35,6 +35,9 @@ export const SOURCES: Source[] = [
   { key: "shuya", name: "書亞", spreadsheetId: "10uy3DuavFtXPFEz_9w0zxoVMLAHpRocOr9vBN-GcAkY" },
   { key: "jianying", name: "簡穎", spreadsheetId: "12CCnjkse5XhMTD7YJfTJGyhRXRzpi647cJozjFkJPb0" },
   { key: "liaofan", name: "了帆", spreadsheetId: "1xNvTzHcoDeJD8GwqG_iDSbOn_Z-yowLU", skip: ["總覽", "12週總表"] },
+  { key: "xinhong", name: "信宏", spreadsheetId: "1BNvqa7T7DHt2WKTEVeU-Wu9SterN2tf3" },
+  { key: "xinjia", name: "信嘉", spreadsheetId: "11l83qXCaHGIBpav2115dWEhNc6OoAU9Zt4yHUw3sK0U" },
+  { key: "junyang", name: "俊揚", spreadsheetId: "11ALjzoL5WgU3mHaYLpPOLo6zCRgQQuEcGY_3Ro6fgRA" },
 ];
 
 const keyOnly = process.argv[2];

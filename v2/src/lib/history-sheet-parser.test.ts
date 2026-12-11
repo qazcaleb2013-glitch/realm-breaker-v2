@@ -34,6 +34,31 @@ describe("儲存格解析", () => {
   });
 });
 
+describe("每組不同重量的寫法", () => {
+  it("用 - 連起來的每組重量，*N 是那組做的次數", () => {
+    expect(parseActual("20-22.5-22.5", null).loads).toEqual([20, 22.5, 22.5]);
+    const r = parseActual("25*10-20*10-15", null);
+    expect(r.loads).toEqual([25, 20, 15]);
+    expect(r.reps).toEqual([10, 10, null]);
+    expect(parseActual("5-5-Bw", null).loads).toEqual([5, 5, null]);
+    expect(parseActual("2007-8-8", null).loads).toEqual([7, 8, 8]); // 試算表誤轉成日期
+    expect(parsePlanned("110-115-117.5", null)).toEqual([110, 115, 117.5]);
+    expect(parsePlanned("110-120", null)).toEqual([115]); // 兩個數字還是範圍
+  });
+  it("「N組：重量」分段寫法，單位只寫一次也算", () => {
+    expect(parseActual("1set：92.5、4set：100", null).loads).toEqual([92.5, 100, 100, 100, 100]);
+    expect(parseActual("1組18，2組22.5kg", null).loads).toEqual([18, 22.5, 22.5]);
+    expect(parseActual("1組：Bw、2～3組：25lbs", null).loads).toEqual([null, 12.5, 12.5]);
+    expect(parseActual("1組：25、2組：50lbs", null).loads).toEqual([12.5, 22.5, 22.5]);
+    expect(parseActual("Set1:85 set2,3:90", null).loads).toEqual([85, 90]);
+  });
+  it("自重加負重只記自重，負重寫在備註", () => {
+    const r = parseActual("1set：Bw+15、2set：20+Bw", null);
+    expect(r.loads).toEqual([null, null, null]);
+    expect(r.notes).toEqual(["自重加 15 kg（重量只記自重）", "自重加 20 kg（重量只記自重）"]);
+  });
+});
+
 describe("分頁解析", () => {
   it("舊式：使用重量有填就照實際重量，RPE 欄是目標", () => {
     const rows = [
