@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BREATH_HTML, BREATH_TOC } from "../content/breathing-guide";
 import { GUIDE_HTML, GUIDE_TOC } from "../content/technique-guide";
 import { TECHNIQUE, techLiftFor, techOf } from "./technique";
 
@@ -29,5 +30,13 @@ describe("technique", () => {
     expect(GUIDE_HTML).toContain("提、擰、挺");
     expect(GUIDE_HTML).toContain("握法四步");
     expect(GUIDE_HTML).not.toContain("<h1>");
+  });
+  it("呼吸建設教材完整、章節可跳", () => {
+    expect(BREATH_TOC).toHaveLength(9);
+    for (const t of BREATH_TOC) expect(BREATH_HTML).toContain(`id="${t.id}"`);
+    expect(BREATH_HTML).toContain("筒狀支撐");
+    expect(BREATH_HTML).toContain("咳嗽");
+    expect(BREATH_HTML).toContain("細、慢、勻、長");
+    expect(BREATH_HTML).not.toContain("<h1>");
   });
 });

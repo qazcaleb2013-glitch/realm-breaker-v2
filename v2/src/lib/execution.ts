@@ -4,7 +4,7 @@ import { dayTiming, restStat, type RestStat, type Timing } from "@/lib/session-t
 import type { Database, VideoReview } from "@/lib/types";
 
 export interface ExecSet { id: string; setNo: number; kg: number; reps: number; rpe: number; rir: number | null; mrs: boolean | null; working: boolean; test: boolean; substitute: string | null; note: string; at: string; coachModifiedAt?: string | null }
-export interface ExecVideo { id: string; label: string; note: string; by: "coach" | "student"; createdAt: string; topSet: boolean; review: VideoReview | null }
+export interface ExecVideo { id: string; label: string; note: string; by: "coach" | "student"; createdAt: string; topSet: boolean; review: VideoReview | null; setNo: number | null }
 export interface ExecItem {
   id: string; exercise: string; isMain: boolean;
   /** 課表上排的（白話） */
@@ -28,7 +28,7 @@ export interface ExecDay {
   items: ExecItem[];
 }
 
-const toExecVideo = (db: Database, v: Database["videos"][number]): ExecVideo => ({ id: v.id, label: v.exercise, note: v.note, by: v.uploadedBy === "coach" ? "coach" : "student", createdAt: v.createdAt, topSet: resolveTopSet(db, v), review: v.review ?? null });
+const toExecVideo = (db: Database, v: Database["videos"][number]): ExecVideo => ({ id: v.id, label: v.exercise, note: v.note, by: v.uploadedBy === "coach" ? "coach" : "student", createdAt: v.createdAt, topSet: resolveTopSet(db, v), review: v.review ?? null, setNo: v.setNo ?? null });
 
 /** 沒有綁在某個動作上的影片（教練自己上傳的、或課表已刪除的動作）。 */
 export function looseVideos(db: Database, studentId: string): (ExecVideo & { date: string })[] {

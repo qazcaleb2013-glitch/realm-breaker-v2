@@ -146,3 +146,16 @@ export function Section({ title, hint, defaultOpen = false, children }: { title:
     </details>
   );
 }
+
+/** 收合區：預設收起，畫面只留最常用的，參考資料要看再打開。 */
+export function Fold({ title, sub, children, defaultOpen = false }: { title: string; sub?: string; children: ReactNode; defaultOpen?: boolean }) {
+  return (
+    <details className="group rounded-xl border border-line bg-card" open={defaultOpen}>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3">
+        <span className="min-w-0"><b>{title}</b>{sub && <span className="ml-2 text-xs text-muted">{sub}</span>}</span>
+        <span className="shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden>▾</span>
+      </summary>
+      <div className="space-y-4 border-t border-line p-3">{children}</div>
+    </details>
+  );
+}

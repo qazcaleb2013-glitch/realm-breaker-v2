@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
-import { Btn, Card, ErrorList, inputCls, Skeleton } from "@/components/shell";
+import { Btn, Card, ErrorList, Fold, inputCls, Skeleton } from "@/components/shell";
+import { CoachDashboard } from "@/components/coach-dashboard";
 import { api, ApiError, useRemote } from "@/lib/client";
 import type { Readiness } from "@/lib/types";
 import { ExecutionView } from "@/components/execution-view";
@@ -14,7 +15,6 @@ import { WeightTrend } from "@/components/weight-trend";
 import { InsightsPanel } from "@/components/insights-panel";
 import { SubstitutionsPanel } from "@/components/substitutions-panel";
 import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
-import { TrainingLoadCard } from "@/components/training-load-card";
 import { PersonalModelCard } from "@/components/personal-model-card";
 import { PainView } from "@/components/pain-panel";
 import { ProfileForm } from "@/components/profile-form";
@@ -25,6 +25,7 @@ import { GoalCard } from "@/components/goal-card";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { StudentPassword } from "@/components/password-panels";
+import { DEMO_DATA_ENABLED } from "@/lib/features";
 
 
 /** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
@@ -34,11 +35,12 @@ export default function CoachHomeRoute() {
 
 function CoachHome() {
   const params = useSearchParams();
+  const router = useRouter();
   const fromUrl = params.get("studentId") ?? "";
-  const urlTab = (["exec", "cycle", "sheet", "data"] as const).find((t) => t === params.get("tab")) ?? "exec";
+  const urlTab = (["dash", "exec", "cycle", "sheet", "data"] as const).find((t) => t === params.get("tab")) ?? "dash";
   const { students, reload } = useStudents();
   const [picked, setPicked] = useState(fromUrl);
-  const [tab, setTab] = useState<"exec" | "cycle" | "sheet" | "data">(urlTab);
+  const [tab, setTab] = useState<"dash" | "exec" | "cycle" | "sheet" | "data">(urlTab);
   const [adding, setAdding] = useState(false);
   if (!students) return <Skeleton />;
   const id = picked || students[0]?.id || "";
@@ -58,12 +60,13 @@ function CoachHome() {
           {student.email && <p className="-mt-3 text-xs text-muted">登入帳號：{student.email}</p>}
           {student.email && <StudentPassword key={`pw-${id}`} studentId={id} />}
           <a href={`/api/coach/export?studentId=${id}`} className="-mt-2 inline-block text-sm text-muted underline-offset-2 hover:text-brand hover:underline">匯出訓練紀錄（CSV）</a>
-          <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />
+          {DEMO_DATA_ENABLED && <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />}
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
-            {([["exec", "執行"], ["cycle", "週期"], ["sheet", "總表"], ["data", "數據"]] as const).map(([k, l]) => (
+            {([["dash", "總覽"], ["exec", "執行"], ["cycle", "週期"], ["sheet", "總表"], ["data", "數據"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>
             ))}
           </div>
+          {tab === "dash" && <CoachDashboard key={`dash-${id}`} studentId={id} onPlan={() => router.push(`/coach/plan?studentId=${id}`)} />}
           {tab === "exec" && <ExecutionView key={`ex-${id}`} studentId={id} />}
           {tab === "data" && (
             <>
@@ -78,17 +81,22 @@ function CoachHome() {
             <>
               <CompetitionsPanel key={`comp-${id}`} studentId={id} />
               <GoalCard key={`goal-${id}`} studentId={id} />
-              <BodyweightCard key={`bw-${id}`} studentId={id} />
-              <RpeAccuracyCard key={`ra-${id}`} studentId={id} />
-              <TrainingLoadCard key={`tl-${id}`} studentId={id} />
-              <ScienceCards key={`sci-${id}`} studentId={id} />
-              <Card key={`pf-${id}`}><h2 className="font-bold">基本資料</h2><p className="mb-2 text-xs text-muted">生日、身高、體重（用來算年齡與 BMI）。</p><ProfileForm studentId={id} /></Card>
-              <RecoveryAssessmentCard key={`ra4-${id}`} studentId={id} />
-              <RpeTableCard key={`rpe-${id}`} studentId={id} />
-              <PersonalModelCard key={`pm-${id}`} studentId={id} />
-              <WeightTrend key={`w-${id}`} studentId={id} />
-              <RecordsPanel key={`rec-${id}`} studentId={id} />
               <CycleOverviewView key={`c-${id}`} studentId={id} />
+              <BodyweightCard key={`bw-${id}`} studentId={id} />
+              <Fold title="學員檔案" sub="基本資料、恢復力四元素評估">
+                <Card key={`pf-${id}`}><h2 className="font-bold">基本資料</h2><p className="mb-2 text-xs text-muted">生日、身高、體重（用來算年齡與 BMI）。</p><ProfileForm studentId={id} /></Card>
+                <RecoveryAssessmentCard key={`ra4-${id}`} studentId={id} />
+              </Fold>
+              <Fold title="重量與紀錄" sub="重量走勢、個人紀錄">
+                <WeightTrend key={`w-${id}`} studentId={id} />
+                <RecordsPanel key={`rec-${id}`} studentId={id} />
+              </Fold>
+              <Fold title="模型與科學參考" sub="RPE 準確度、個人 RPE 表、體能模型">
+                <RpeAccuracyCard key={`ra-${id}`} studentId={id} />
+                <RpeTableCard key={`rpe-${id}`} studentId={id} />
+                <PersonalModelCard key={`pm-${id}`} studentId={id} />
+                <ScienceCards key={`sci-${id}`} studentId={id} />
+              </Fold>
             </>
           )}
           {tab === "sheet" && <CycleSheetView key={`t-${id}`} studentId={id} />}
@@ -169,23 +177,53 @@ function Note({ studentId, initial, initialTarget, onSaved }: { studentId: strin
   );
 }
 
+const READINESS_COLS: { key: keyof Readiness; label: string; unit?: string; fmt?: (v: number) => string }[] = [
+  { key: "sleepHours", label: "睡眠", unit: "h" },
+  { key: "hrv", label: "HRV", unit: "ms" },
+  { key: "restingHr", label: "靜態心跳", unit: "bpm" },
+  { key: "soreness", label: "痠痛", unit: "/5" },
+  { key: "stress", label: "壓力", unit: "/5" },
+  { key: "mood", label: "心情", unit: "/5" },
+  { key: "gripKg", label: "握力", unit: "kg" },
+  { key: "bodyweightKg", label: "體重", unit: "kg" },
+  { key: "waistCm", label: "腰圍", unit: "cm" },
+  { key: "steps", label: "步數", fmt: (v) => v.toLocaleString() },
+  { key: "proteinG", label: "蛋白", unit: "g" },
+  { key: "carbsG", label: "碳水", unit: "g" },
+];
+const WEEKDAY = ["日", "一", "二", "三", "四", "五", "六"];
+
+/** 每天狀態明細：日期欄固定在左邊、每欄固定寬度、數字靠右對齊，手機上左右滑動看。沒人填的欄位整欄不顯示。 */
 function ReadinessView({ studentId }: { studentId: string }) {
   const { data } = useRemote(() => api<{ readiness: Readiness[] }>(`/api/coach/readiness?studentId=${studentId}`), studentId);
   const rows = [...(data?.readiness ?? [])].reverse();
+  const cols = READINESS_COLS.filter((c) => rows.some((r) => typeof r[c.key] === "number"));
   return (
     <Card>
-      <h2 className="font-bold">近期狀態</h2>
+      <h2 className="font-bold">每日狀態明細</h2>
+      <p className="text-xs text-muted">比較與趨勢圖在「總覽」分頁。這裡是原始數字，左右滑動看全部欄位。</p>
       {rows.length === 0 ? <p className="mt-2 text-sm text-muted">還沒有紀錄。</p> : (
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>步數</th><th>體重</th><th>腰圍</th><th>蛋白</th><th>碳水</th><th>痠痛</th><th>壓力</th><th>心情</th></tr></thead>
+        <div className="-mx-4 mt-2 overflow-x-auto px-4">
+          <table className="border-separate border-spacing-0 whitespace-nowrap text-xs tabular-nums">
+            <thead className="text-muted">
+              <tr>
+                <th className="sticky left-0 z-10 bg-card py-1.5 pr-3 text-left font-medium">日期</th>
+                {cols.map((c) => <th key={c.key} className="min-w-[3.5rem] px-2 py-1.5 text-right font-medium">{c.label}{c.unit && <span className="block text-[10px] font-normal">{c.unit}</span>}</th>)}
+              </tr>
+            </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t border-line">
-                  <td className="py-1">{r.date.slice(5)}</td><td>{r.sleepHours ?? "－"}</td><td>{r.hrv ?? "－"}</td><td>{r.restingHr ?? "－"}</td>
-                  <td>{r.gripKg ?? "－"}</td><td>{r.steps?.toLocaleString() ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.waistCm ?? "－"}</td><td>{r.proteinG ?? "－"}</td><td>{r.carbsG ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const wd = new Date(`${r.date}T00:00:00Z`).getUTCDay();
+                return (
+                  <tr key={r.id} className={wd === 1 ? "[&>td]:border-t-2 [&>td]:border-t-muted/40" : "[&>td]:border-t [&>td]:border-t-line"}>
+                    <td className="sticky left-0 z-10 bg-card py-1.5 pr-3 text-left">{r.date.slice(5).replace("-", "/")} <span className="text-muted">{WEEKDAY[wd]}</span></td>
+                    {cols.map((c) => {
+                      const v = r[c.key];
+                      return <td key={c.key} className="px-2 py-1.5 text-right">{typeof v === "number" ? (c.fmt ? c.fmt(v) : v) : <span className="text-muted">－</span>}</td>;
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

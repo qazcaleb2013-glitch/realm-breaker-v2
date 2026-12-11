@@ -566,7 +566,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  // A2：重量步進 0.5／1／1.25／2.5 kg 可選，存在手機，預設 2.5
+  // A2：重量步進 0.5／1／1.25／2.5／5 kg 可選，存在手機，預設 2.5
   const [weightStep, setWeightStep] = useState<WeightStep>(() => readWeightStep());
   const changeWeightStep = (st: WeightStep) => { setWeightStep(st); storeWeightStep(st); };
   // S1：重量空白或 <=0、次數／強度超範圍時，記錄按鈕 disabled，欄位旁紅字提示
@@ -636,7 +636,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const setVideoPrompt = (id: string, v: "ask" | "skip") => { try { sessionStorage.setItem(`sl2_vprompt:${id}`, v); } catch { /* 無痕模式 */ } bumpPrompt((n) => n + 1); };
   const techLift = techLiftFor(rx.exercise);
   const [techOpen, setTechOpen] = useState(false);
-  const captureTarget = { prescriptionId: rx.id, exerciseLabel: subName || rx.exercise, defaultTop: isTop };
+  // 影片綁組次：記完一組後問的 → 剛記的那一組；記錄鈕旁的 🎥 → 接下來要記的那一組
+  const lastSetNo = sets.reduce((m, s) => Math.max(m, s.setNo), 0);
+  const captureTarget = { prescriptionId: rx.id, exerciseLabel: subName || rx.exercise, defaultTop: isTop, setNo: askVideo ? Math.max(1, lastSetNo) : lastSetNo + 1 };
   const maybeAskVideo = () => { if (videos.canUpload && videos.here.length === 0 && getVideoPrompt(rx.id) !== "skip") setVideoPrompt(rx.id, "ask"); };
   async function add() {
     if (!canRecord) return; // S1：驗證不過不送出（按鈕平時就 disabled，這是第二道防線）
@@ -997,7 +999,7 @@ function storeWeightStep(step: WeightStep) {
 
 /**
  * 大按鈕步進輸入：中間可以直接打字，下面 −／＋ 一次加減 step。
- * 重量用 stepLoad（A2：0.5／1／1.25／2.5 kg 可選）；error 有值時紅框＋紅字（S1）。
+ * 重量用 stepLoad（A2：0.5／1／1.25／2.5／5 kg 可選）；error 有值時紅框＋紅字（S1）。
  */
 function Stepper({ label, value, onChange, step, decimal = false, placeholder, error, stepOptions, stepValue, onStepChange }: {
   label: string; value: string; onChange: (v: string) => void; step: number; decimal?: boolean; placeholder?: string;

@@ -93,6 +93,8 @@ export interface Video {
   /** 影片測槓速的結果（教練或學員在瀏覽器分析後存的） */
   /** 這支是 Top set 影片（會用來測槓速）；沒有這個欄位的舊影片視為是 */
   topSet?: boolean;
+  /** 這支影片拍的是第幾組（SetLog.setNo）；舊影片沒有，只知道是哪個動作 */
+  setNo?: number | null;
   /** 教練看完影片給的回饋；學員今天頁會跳提醒，看過後記 seenAt */
   review?: VideoReview | null;
   vbt?: { reps: { mcv: number; peak: number; romM: number; startT?: number; endT?: number }[]; lossPct: number | null; best: number | null; plateCm: number; analyzedAt: string } | null;

@@ -40,6 +40,7 @@ export async function POST(req: Request) {
   const video: Video = {
     id: newId("vid"), studentId, prescriptionId, exercise: info.exercise, date: info.date,
     mime: body.mime as string, size: body.size as number, note: str(body.note, 300), topSet: body.topSet !== false,
+    setNo: Number.isInteger(body.setNo) && (body.setNo as number) >= 1 && (body.setNo as number) <= 99 ? (body.setNo as number) : null,
     uploadedBy: user.role, createdAt: new Date().toISOString(), status: "uploading", driveFileId: null,
   };
 

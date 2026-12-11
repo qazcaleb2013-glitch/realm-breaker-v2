@@ -54,7 +54,7 @@ function VideoRow({ v, prefix, onChanged }: { v: ExecVideo; prefix?: string; onC
   return (
     <div className="mt-1">
       <div className="flex flex-wrap items-baseline gap-x-4">
-        <VideoToggle id={v.id} topSet={v.topSet} onChanged={onChanged} label={`▶ ${prefix ?? "影片"}${v.note ? `：${v.note}` : ""}`} />
+        <VideoToggle id={v.id} topSet={v.topSet} onChanged={onChanged} label={`▶ ${prefix ?? (v.setNo ? `第 ${v.setNo} 組影片` : "影片")}${v.note ? `：${v.note}` : ""}`} />
         <a href={`/api/videos/${v.id}?download=1`} className="text-xs text-muted underline-offset-2 hover:text-brand hover:underline">下載</a>
         <button type="button" onClick={() => setConfirmDelete(true)} className="text-xs text-muted hover:text-brand">刪除</button>
         <span className="text-[11px] text-muted">{v.by === "coach" ? "教練上傳" : "學員上傳"}・{(() => { const d = daysUntilPurge(v); return d === null ? "Top set・長期保存" : `${d} 天後自動刪除`; })()}</span>

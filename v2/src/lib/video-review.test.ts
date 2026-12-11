@@ -75,4 +75,24 @@ describe("coachVideoQueue", () => {
     expect(q.map((x) => x.id)).toEqual(["b", "a"]);
     expect(q[1]).toMatchObject({ studentName: "小明", best: "160 kg × 3 @8.5" });
   });
+  it("影片有標組次就顯示那一組的重量；沒標的列出當天所有組", () => {
+    const now = new Date("2026-12-09T12:00:00Z");
+    const d = {
+      students: [{ id: "s1", name: "小明", coachId: "c" }],
+      videos: [
+        vid("tagged", { createdAt: "2026-12-07T10:00:00Z", prescriptionId: "p1", setNo: 2 }),
+        vid("untagged", { createdAt: "2026-12-08T10:00:00Z", prescriptionId: "p1" }),
+        vid("missing", { createdAt: "2026-12-08T11:00:00Z", prescriptionId: "p1", setNo: 9 }),
+      ],
+      sets: [
+        { prescriptionId: "p1", setNo: 1, isWorking: true, loadKg: 90, reps: 5, rpe: 6 },
+        { prescriptionId: "p1", setNo: 2, isWorking: true, loadKg: 95, reps: 7, rpe: 7 },
+      ],
+    } as unknown as Database;
+    const q = coachVideoQueue(d, "c", now);
+    expect(q[0].setLine).toBe("第 2 組　95 kg × 7 @7");
+    expect(q[1].setLine).toBe("");
+    expect(q[1].sets).toEqual(["90 kg × 5 @6", "95 kg × 7 @7"]);
+    expect(q[2].setLine).toBe("");
+  });
 });

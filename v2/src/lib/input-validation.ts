@@ -1,3 +1,4 @@
+import { bumpLoad } from "./load-step";
 /** 共用驗證層（A1）：前端即時驗證與伺服器用同一份規則。
  * 伺服器端 parsePlan / parseReadiness / sets API 的數字範圍見下方常數註解；
  * 新增欄位時先在這裡加規則，再在伺服器端對照，兩邊不要各寫一套。 */
@@ -17,15 +18,15 @@ export const SESSION_MINUTES_CAP = 600;
 /** S6：組間超過這麼久視為中斷，不計入訓練時長。 */
 export const SESSION_BREAK_MINUTES = 15;
 
-/** 重量步進（A2）：不要鎖死 2.5 kg，有些學生每次只能加一點點。
- * 預設 2.5，依學生／動作可選 0.5 / 1 / 1.25。 */
-export const WEIGHT_STEPS = [0.5, 1, 1.25, 2.5] as const;
+/** 重量步進（A2）：不要鎖死 2.5 kg，有些學生每次只能加一點點，也有人想一次加 5。
+ * 預設 2.5，依學生／動作可選 0.5 / 1 / 1.25 / 5。 */
+export const WEIGHT_STEPS = [0.5, 1, 1.25, 2.5, 5] as const;
 export type WeightStep = (typeof WEIGHT_STEPS)[number];
 export const DEFAULT_WEIGHT_STEP: WeightStep = 2.5;
 
+/** ＋／− 一次一個步進，並對齊步進的整數倍（118.75 按 ＋2.5 → 120，不會變 121.25）。 */
 export function stepLoad(kg: number, step: WeightStep, dir: 1 | -1): number {
-  const next = Math.round(((kg || 0) + dir * step) * 100) / 100;
-  return Math.max(0, next);
+  return bumpLoad(kg || 0, dir, step);
 }
 export function roundToStep(kg: number, step: WeightStep): number {
   return Math.round((kg / step) * 100) / 100 * step;
