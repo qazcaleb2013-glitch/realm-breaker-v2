@@ -4,6 +4,7 @@ import { addDays, weekStart } from "@/lib/dates";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { normalizeProgression, roundPlate } from "@/lib/progression";
 import { rpeIsPicked, targetRpeResolver } from "@/lib/rpe-target";
+import { historyRateFor } from "@/lib/history-insights";
 import { loadStepFor } from "@/lib/load-step";
 import type { Database } from "@/lib/types";
 
@@ -284,7 +285,10 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
 
     let suggestion: LiftCurve["suggestion"] = null;
     if (latest) {
-      const personal = trend && trend.ratePct > 0 ? Math.min(CURVE.maxRatePct, trend.ratePct) : null;
+      // 最近幾週估不出正向的個人速率時，用過去週期（含匯入的舊課表）的推進速率當參考
+      const hist = coachRange || (trend && trend.ratePct > 0) ? null : historyRateFor(db, studentId, lift);
+      const personal = trend && trend.ratePct > 0 ? Math.min(CURVE.maxRatePct, trend.ratePct) : hist ? Math.min(CURVE.maxRatePct, hist.ratePct) : null;
+      const personalText = trend && trend.ratePct > 0 ? "照個人推進速率" : hist ? `照歷史推進速率（過去 ${hist.blocks} 個週期的中位數 +${hist.ratePct}%／週）` : null;
       // 有教練區間：在區間裡挑位置（空間大 → 上緣；正常 → 中間；要維持 → 下緣）。沒有就用個人速率／預設。
       const mid = coachRange ? (coachRange[0] + coachRange[1]) / 2 : (personal ?? CURVE.defaultRatePct);
       let ratePct: number;
@@ -292,11 +296,11 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
       switch (status) {
         case "room":
           ratePct = coachRange ? coachRange[1] : Math.min(CURVE.maxRatePct, round1(mid * 1.5));
-          basis = coachRange ? "頂組低於目標，取你設的區間上緣" : "頂組低於目標，用推進速率的 1.5 倍";
+          basis = coachRange ? "頂組低於目標，取你設的區間上緣" : `頂組低於目標，用推進速率的 1.5 倍${hist && !(trend && trend.ratePct > 0) ? "（歷史推進速率）" : ""}`;
           break;
         case "on_track":
           ratePct = round1(mid);
-          basis = coachRange ? "頂組在目標，取你設的區間中間" : personal != null ? "照個人推進速率" : "預設 +2.5%（資料不足以估個人速率）";
+          basis = coachRange ? "頂組在目標，取你設的區間中間" : personalText ?? "預設 +2.5%（資料不足以估個人速率）";
           break;
         case "over":
           ratePct = 0;

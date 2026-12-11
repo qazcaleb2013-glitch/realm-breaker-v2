@@ -9,6 +9,7 @@ import { GoalCard } from "@/components/goal-card";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { WeightTrend } from "@/components/weight-trend";
+import { HistoryInsights } from "@/components/history-insights";
 import { E1rmCard } from "@/components/e1rm-card";
 import { PersonalModelCard } from "@/components/personal-model-card";
 import { RpeTableCard } from "@/components/rpe-table-card";
@@ -62,6 +63,7 @@ export default function Progress() {
       {LEADERBOARD_ENABLED && <Leaderboard />}
       {sci ? <SelfCompareCard data={sci.self} lift={lift} /> : <Skeleton rows={1} />}
       {weeks.length > 0 ? <E1rmCard key={focus} weeks={weeks} lift={lift} /> : <Card className="text-center text-muted">還沒有正式組紀錄。記錄幾組之後，這裡會出現估計 1RM 曲線。</Card>}
+      <HistoryInsights />
 
       <Section title="比賽與狀態" hint={hasMeet ? `比賽倒數 ${sci!.ff.meet!.daysLeft} 天` : "體能－疲勞模型"} defaultOpen={hasMeet}>
         <CompetitionsPanel />
