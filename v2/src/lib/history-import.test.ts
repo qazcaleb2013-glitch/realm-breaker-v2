@@ -90,12 +90,13 @@ describe("applyHistory / removeHistory", () => {
 });
 
 describe("實際資料", () => {
-  it("仲哲、冠霖兩份都能轉換，組數不漏", () => {
+  it("每一份都能轉換，組數不漏、id 不重複", () => {
     for (const f of HISTORY_SOURCES) {
       const b = buildHistory(f, "x", "2026-11-30");
       const raw = f.tabs.reduce((a, t) => a + t.sessions.reduce((c, s) => c + s.exercises.reduce((d, e) => d + e.sets.length, 0), 0), 0);
       expect(b.sets).toHaveLength(raw);
-      expect(b.days.length).toBeGreaterThan(250);
+      expect(b.days.length).toBeGreaterThan(["zhongzhe", "guanlin"].includes(f.key) ? 250 : 0);
+      expect(b.prescriptions.every((p) => p.targetRpe >= 0 && p.targetRpe <= 10)).toBe(true);
       expect(new Set(b.days.map((d) => d.id)).size).toBe(b.days.length);
       expect(b.cycles.every((c) => c.weeks >= 1 && c.weeks <= 26)).toBe(true);
     }

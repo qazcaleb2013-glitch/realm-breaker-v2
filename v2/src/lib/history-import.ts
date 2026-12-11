@@ -12,7 +12,11 @@ import type { Cycle, Database, Day, Prescription, Readiness, SetLog, Student } f
  */
 
 export interface HistorySet { loadKg: number | null; reps: number | null; rpe: number | null }
-export interface HistoryExercise { exercise: string; scheme: string; notes: string[]; sets: HistorySet[] }
+export interface HistoryExercise {
+  exercise: string; scheme: string; notes: string[]; sets: HistorySet[];
+  /** 教練寫的目標 RPE（舊表的 RPE 欄）。學員回報的 RPE 在每組的 rpe。 */
+  targetRpe?: number | null;
+}
 export interface HistorySession { weekIndex: number; weekLabel: string; dayLabel: string; exercises: HistoryExercise[] }
 export interface HistoryTab { tab: string; phase: string | null; sessions: HistorySession[] }
 export interface HistoryBody {
@@ -102,7 +106,7 @@ export function buildHistory(file: HistoryFile, studentId: string, endWeek: stri
       const mrs = ex.scheme === "3mrs";
       const isMain = loads.length > 0 && !mrs;
       const lo = loads.length ? Math.min(...loads) : 0, hi = loads.length ? Math.max(...loads) : 0;
-      const target = rpes.length ? Math.max(...rpes) : 0;
+      const target = ex.targetRpe ?? (rpes.length ? Math.max(...rpes) : 0);
       prescriptions.push({
         id: rxId, dayId, studentId, order: order + 1, exercise: ex.exercise.slice(0, 60), isMain,
         sets: ex.sets.length, reps: ex.sets.find((s) => s.reps)?.reps ?? 0,
