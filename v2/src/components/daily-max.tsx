@@ -15,7 +15,7 @@ export function DailyMax({ prescriptionId, version }: { prescriptionId: string; 
         <span className="tracking-wide text-muted">今日 1RM 預測{m.todaySets ? `・已用今天 ${m.todaySets} 組更新` : ""}</span>
         <span className="font-mono text-sm font-semibold tabular-nums">{m.mean} <span className="text-muted">± {m.sd} kg</span></span>
       </div>
-      {m.kg !== null && <p className="mt-0.5">建議 {m.reps} 下 @RPE {m.rpe}：<b className="font-mono tabular-nums">{m.kg} kg</b><span className="text-muted">　{m.personal ? "依你的個人 RPE 表" : "資料還少，暫用通用表"}・熱身 RPE 6 以上也記錄會更準</span></p>}
+      {m.kg !== null && <p className="mt-0.5">建議 {m.reps} 下 @RPE {m.rpe}：<b className="font-mono tabular-nums">{m.kg} kg</b><span className="text-muted">　{m.personal ? "依你的個人 RPE 表" : "資料還少，先用預設表"}・今天 RPE 8 以上的組會即時更新</span></p>}
     </div>
   );
 }

@@ -57,6 +57,8 @@ interface DayData {
   videos?: Record<string, RxVideos>;
   lastTime?: Record<string, { date: string; label: string; sets: PastSet[] } | null>;
   substitutions?: { id: string; prescriptionId: string; exercise: string }[];
+  /** 教練設的重量級距（每個動作）；null 表示教練沒設 */
+  loadSteps?: Record<string, number> | null;
 }
 
 interface VideoRef { id: string; label: string; note: string; topSet?: boolean }
@@ -149,6 +151,7 @@ export default function StudentToday() {
               videos={data.videos?.[rx.id] ?? { here: [], last: null }}
               lastTime={data.lastTime?.[rx.id] ?? null}
               substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
+              coachStep={data.loadSteps?.[rx.id] ?? null}
               onLogged={(isMain) => {
                 setRest(startRest(isMain));
                 // 這一組是今天最後一組正式組 → 跳出完成畫面
@@ -525,7 +528,7 @@ function SetEditRow({ s, effort, onCancel, onSaved }: { s: SetLog; effort: "rpe"
   );
 }
 
-function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; substitution: { exercise: string } | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
+function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, coachStep, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; substitution: { exercise: string } | null; coachStep: number | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
   // S4 刪除兩段式＋5 秒復原：先在畫面藏起該組，5 秒後才真的送 DELETE；期間可復原
@@ -550,7 +553,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   /** 這一組的目標 RPE：Top set 之後的回拉組用回拉 RPE */
   const targetRpeFor = (x: SetLog) => (isTop && workingSoFar[0]?.id !== x.id ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe);
   const topKgLogged = workingSoFar[0]?.loadKg;
-  const backoffSuggest = isTop && rx.backoffPct ? backoffKg(topKgLogged ?? rx.plannedKg, rx.backoffPct) : null;
+  const backoffSuggest = isTop && rx.backoffPct ? backoffKg(topKgLogged ?? rx.plannedKg, rx.backoffPct, coachStep ?? undefined) : null;
   const isTopNext = isTop && workingSoFar.length === 0;
   // 回拉組的目標 RPE：有另設就用回拉 RPE，否則沿用目標 RPE
   const rpeDefault = isTop && !isTopNext ? String(rx.backoffRpe ?? rx.targetRpe) : String(last?.rpe ?? rx.targetRpe);
@@ -560,14 +563,17 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
   const [load, setLoad] = useState(startKg === null ? "" : String(startKg));
   const [reps, setReps] = useState(String(isTop && isTopNext ? rx.topSetReps ?? rx.reps : isTop ? rx.reps : last?.reps ?? rx.reps));
   const [rpe, setRpe] = useState(rpeDefault);
+  /** 這組的 RPE 學員有沒有自己點過；沒點過（沿用預設）的不拿來學個人 RPE 表 */
+  const [rpePicked, setRpePicked] = useState(false);
+  const pickRpe = (v: string) => { setRpe(v); setRpePicked(true); };
   const [rir, setRir] = useState(String(last?.rir ?? rx.targetRir ?? 2));
   const [mrs, setMrs] = useState<boolean>(last?.mrs ?? true);
   const [working, setWorking] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  // A2：重量步進 0.5／1／1.25／2.5／5 kg 可選，存在手機，預設 2.5
-  const [weightStep, setWeightStep] = useState<WeightStep>(() => readWeightStep());
+  // A2：重量步進 0.5／1／1.25／2.5／5 kg 可選。教練有替這位學員設級距就先用教練的，否則用手機記住的，預設 2.5
+  const [weightStep, setWeightStep] = useState<WeightStep>(() => (coachStep && (WEIGHT_STEPS as readonly number[]).includes(coachStep) ? (coachStep as WeightStep) : readWeightStep()));
   const changeWeightStep = (st: WeightStep) => { setWeightStep(st); storeWeightStep(st); };
   // S1：重量空白或 <=0、次數／強度超範圍時，記錄按鈕 disabled，欄位旁紅字提示
   const loadError = validateLoadKg(load);
@@ -620,7 +626,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
         : { prescriptionId: rx.id, loadKg: prev?.loadKg ?? Number(load), reps: prev?.reps ?? Number(reps), isWorking: true, isTest: false }),
       ...(subName ? { substitute: subName } : {}),
     };
-    const body = effort === "rir" ? { ...base, rir: loggedRir } : effort === "mrs" ? { ...base, mrs: loggedMrs } : { ...base, rpe: loggedRpe };
+    const body = effort === "rir" ? { ...base, rir: loggedRir } : effort === "mrs" ? { ...base, mrs: loggedMrs } : { ...base, rpe: loggedRpe, rpeSource: "default" };
     // S2：記完一組後，強度預設停在上組值
     if (effort === "rir") setRir(String(loggedRir));
     else if (effort === "mrs") setMrs(loggedMrs);
@@ -644,7 +650,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
     if (!canRecord) return; // S1：驗證不過不送出（按鈕平時就 disabled，這是第二道防線）
     setBusy(true); setError("");
     const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking: working, ...(subName ? { substitute: subName } : {}) };
-    const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
+    const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe), rpeSource: rpePicked ? "picked" : "default" };
+    setRpePicked(false);
     // S2：記完一組後，強度預設停在上組值（熱身組不會重掛元件時也適用）
     if (effort === "rir") setRir(String(Number(rir)));
     else if (effort === "mrs") setMrs(mrs);
@@ -818,7 +825,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, o
           error={loadError} stepOptions={WEIGHT_STEPS} stepValue={weightStep} onStepChange={(st) => changeWeightStep(st as WeightStep)} />
         <Stepper label="次數" value={reps} onChange={setReps} step={1} error={repsError} />
       </div>
-      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={setRpe} cols={5}
+      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={pickRpe} cols={5}
         target={isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe}
         targetDefinition={rpeDefinition(isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe)}
         definition={(o) => rpeDefinition(Number(o))} error={effortError} />}

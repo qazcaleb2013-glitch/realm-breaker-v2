@@ -8,6 +8,9 @@ import { adjacentWeekDay, currentDay, dayNoOf, dayStatus, programLabel, sameWeek
 import { todayTaipei } from "@/lib/dates";
 import { latestFixFor } from "@/lib/video-review";
 import { lastVideoFor, resolveTopSet, videoAllowedFor } from "@/lib/videos";
+import { liftOf } from "@/lib/analytics";
+import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
+import { loadStepFor } from "@/lib/load-step";
 
 /**
  * 學員的課：以「天（D1、D2…）」為單位，不給日期。
@@ -29,6 +32,8 @@ export async function GET(req: Request) {
     const prescriptions = db.prescriptions.filter((p) => p.dayId === day.id).sort((a, b) => a.order - b.order);
     const ids = new Set(prescriptions.map((p) => p.id));
     const hit = cycleWeekOf(db.cycles, sid, day.date);
+    const lib = libraryFor(db, sid);
+    const hasSteps = Object.keys(student?.loadSteps ?? {}).length > 0;
     return {
       coachNote: student?.coachNote ?? "",
       day, prescriptions,
@@ -43,6 +48,8 @@ export async function GET(req: Request) {
       prevWeekDayId: adjacentWeekDay(db, sid, day.date, -1)?.id ?? null,
       nextWeekDayId: adjacentWeekDay(db, sid, day.date, 1)?.id ?? null,
       sets: db.sets.filter((s) => ids.has(s.prescriptionId)).sort((a, b) => a.setNo - b.setNo),
+      /** 教練替這位學員設的重量級距（每個動作）；教練沒設就是 null，學員端用自己手機記住的 */
+      loadSteps: hasSteps ? Object.fromEntries(prescriptions.map((p) => [p.id, loadStepFor(student, toCompetitionKg(lib, p.exercise, 1)?.lift ?? liftOf(p.exercise))])) : null,
       adjustments: db.adjustments.filter((a) => ids.has(a.prescriptionId)),
       /** 學員自己設的替代動作（沒器材時用） */
       substitutions: (db.substitutions ?? []).filter((x) => ids.has(x.prescriptionId) && x.studentId === sid),

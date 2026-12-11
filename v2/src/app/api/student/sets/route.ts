@@ -74,6 +74,8 @@ export async function POST(req: Request) {
       // 替代動作：記下實際做的動作名稱（之後就算替代設定被取消，這組紀錄仍保留）
       ...(str(body?.substitute, 40) ? { substitute: str(body?.substitute, 40) } : {}),
       ...(clientId ? { clientId } : {}),
+      // RPE 是學員自己點的，還是沿用預設（同上一組、回拉組照課表、沒動過）。只有自己點的才拿來學個人 RPE 表。
+      ...((rx.effort ?? "rpe") === "rpe" && (body?.rpeSource === "default" || body?.rpeSource === "picked") ? { rpeSource: body.rpeSource as "default" | "picked" } : {}),
     };
     db.sets.push(set);
     return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
@@ -100,6 +102,8 @@ export async function PATCH(req: Request) {
     const eff = readEffort(rx, body);
     if ("error" in eff) return eff;
     set.loadKg = lr.loadKg; set.reps = lr.reps;
+    // 學員回頭改了 RPE，就是自己選的
+    if ((rx.effort ?? "rpe") === "rpe" && eff.rpe !== set.rpe) set.rpeSource = "picked";
     set.rpe = eff.rpe; set.rir = eff.rir; set.mrs = eff.mrs;
     // S3：熱身／正式可以在修改時改（之前寫死不變）
     if (typeof body?.isWorking === "boolean") set.isWorking = body.isWorking;

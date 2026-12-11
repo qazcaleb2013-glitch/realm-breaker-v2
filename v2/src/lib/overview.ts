@@ -6,6 +6,7 @@ import { currentDay, dayStatus, sameWeekDays } from "@/lib/program";
 import { readinessLight, type LightColor } from "@/lib/readiness-light";
 import { addDays } from "@/lib/dates";
 import { persistentPains } from "@/lib/pain";
+import { rpeGapResolver } from "@/lib/rpe-target";
 import type { Database } from "@/lib/types";
 
 export interface StudentOverview {
@@ -41,6 +42,7 @@ const RPE_OVER = 1;
 
 /** 教練的學員總覽：每位學員這週進度、多久沒練、待處理事項。 */
 export function coachOverview(db: Database, coachId: string, today: string): StudentOverview[] {
+  const gapOf = rpeGapResolver(db);
   const rows = db.students.filter((s) => s.coachId === coachId && s.active).map((s): StudentOverview => {
     const cur = currentDay(db, s.id);
     const days = cur ? sameWeekDays(db, s.id, cur.date) : [];
@@ -57,18 +59,18 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
     const weekSets = db.sets.filter((x) => rxById.has(x.prescriptionId));
     const setsPlanned = weekRx.reduce((a, p) => a + p.sets, 0);
     const setsDone = weekRx.reduce((a, p) => a + Math.min(p.sets, weekSets.filter((x) => x.prescriptionId === p.id && x.isWorking).length), 0);
-    const rpeDiffs = weekSets.filter((x) => x.isWorking && (rxById.get(x.prescriptionId)?.effort ?? "rpe") === "rpe")
-      .map((x) => x.rpe - (rxById.get(x.prescriptionId)?.targetRpe ?? x.rpe));
+    const rpeDiffs = weekSets.map((x) => gapOf(rxById.get(x.prescriptionId), x)).filter((d): d is number => d !== null);
     const rpeOver = rpeDiffs.length >= 3 ? Math.round((rpeDiffs.reduce((a, b) => a + b, 0) / rpeDiffs.length) * 10) / 10 : null;
 
     const lib = libraryFor(db, s.id);
     const liftRpe: StudentOverview["liftRpe"] = { squat: null, bench: null, deadlift: null };
     for (const lift of ["squat", "bench", "deadlift"] as const) {
-      const ds = weekSets.filter((x) => {
+      const ds = weekSets.flatMap((x) => {
         const rx = rxById.get(x.prescriptionId);
-        if (!x.isWorking || x.substitute || !rx?.isMain || (rx.effort ?? "rpe") !== "rpe") return false;
-        return (toCompetitionKg(lib, rx.exercise, x.loadKg)?.lift ?? liftOf(rx.exercise)) === lift;
-      }).map((x) => x.rpe - (rxById.get(x.prescriptionId)?.targetRpe ?? x.rpe));
+        const d = gapOf(rx, x);
+        if (d === null || !rx || (toCompetitionKg(lib, rx.exercise, x.loadKg)?.lift ?? liftOf(rx.exercise)) !== lift) return [];
+        return [d];
+      });
       if (ds.length >= 2) liftRpe[lift] = { over: Math.round((ds.reduce((a, b) => a + b, 0) / ds.length) * 10) / 10, sets: ds.length };
     }
 

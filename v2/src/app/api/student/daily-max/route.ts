@@ -4,7 +4,8 @@ import { requireRole } from "@/lib/auth";
 import { todayTaipei } from "@/lib/dates";
 import { readDb } from "@/lib/db";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
-import { loadFor, personalModel } from "@/lib/personal-model";
+import { personalModel } from "@/lib/personal-model";
+import { loadByTable } from "@/lib/rpe-table";
 
 /** 課表上某個主項：今天的 1RM 預測（換回這個動作的公斤數）與建議重量。 */
 export async function GET(req: Request) {
@@ -22,8 +23,9 @@ export async function GET(req: Request) {
     if (!m?.today) return null;
     const reps = rx.scheme === "topset" ? rx.topSetReps ?? rx.reps : rx.reps;
     const r = (x: number) => Math.round(x * ratio * 10) / 10;
-    const one = loadFor(m.pct, m.today.mean * ratio, reps, rx.targetRpe);
-    return { mean: r(m.today.mean), sd: r(m.today.sd), todaySets: m.today.sets.length, reps, rpe: rx.targetRpe, kg: one, personal: m.samples >= 15 };
+    // 換回這個動作的公斤數之後，再取到學員這一項的級距
+    const one = loadByTable(m.grid, m.today.mean * ratio, reps, rx.targetRpe, m.loadStep);
+    return { mean: r(m.today.mean), sd: r(m.today.sd), todaySets: m.today.sets.length, reps, rpe: rx.targetRpe, kg: one, personal: m.source === "coach" || m.samples >= 15, step: m.loadStep };
   });
   return NextResponse.json({ max: out });
 }
