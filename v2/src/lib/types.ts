@@ -42,6 +42,8 @@ export interface Student {
   rpeTables?: Partial<Record<"squat" | "bench" | "deadlift", StoredRpeTable>>;
   /** 這位學員的重量級距（kg）：建議重量、區間都取到這個級距的整數倍；default 是沒另外設的動作用的 */
   loadSteps?: Partial<Record<"default" | "squat" | "bench" | "deadlift", number>>;
+  /** 學員發展檔案：長週期五大區塊路線圖、缺口、口令提綱階段（教練端，只做規劃與提示） */
+  development?: import("@/lib/development").DevelopmentPlan;
 }
 
 export interface StoredRpeTable {
