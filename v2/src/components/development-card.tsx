@@ -7,11 +7,11 @@ import { LIFT_LABEL } from "@/lib/analytics";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
 import {
   BLOCKS, CUE_LABEL, CUE_LIFTS, EMPTY_PLAN, GAPS, GAP_LABEL, standardRoute,
-  type BlockKind, type BlockView, type CueStage, type DevelopmentPlan, type DevelopmentView, type Gap, type Hint, type MacroBlock,
+  type BlockKind, type BlockView, type CueStage, type DevelopmentPlan, type DevelopmentView, type Gap, type Hint, type MacroBlock, type PlanBody,
 } from "@/lib/development";
+import { ReviewCard } from "@/components/review-card";
 import { LVL_LABEL, STAGES, type Assessment, type RecoveryInputs } from "@/lib/recovery-assessment";
 
-type PlanBody = Omit<DevelopmentPlan, "updatedAt">;
 interface RecoveryPayload { inputs: RecoveryInputs | null; updatedAt: string | null; result: Assessment | null }
 
 const TONE: Record<Hint["tone"], string> = {
@@ -38,7 +38,7 @@ const STATE_CLS: Record<BlockView["state"], string> = {
 };
 
 const short = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
-const planOf = (p: DevelopmentPlan | null): PlanBody => (p ? { round: p.round, blocks: p.blocks, gaps: p.gaps, primaryGap: p.primaryGap, cue: p.cue, note: p.note } : { ...EMPTY_PLAN });
+const planOf = (p: DevelopmentPlan | null): PlanBody => { if (!p) return { ...EMPTY_PLAN }; const { updatedAt: _u, ...rest } = p; void _u; return rest; };
 let tmp = 0;
 const tmpId = () => `new-${Date.now()}-${tmp++}`;
 
@@ -191,6 +191,8 @@ export function DevelopmentCard({ studentId }: { studentId: string }) {
         </div>
         <Hints list={view.cueHints} />
       </Card>
+
+      <ReviewCard studentId={studentId} view={view} plan={plan} busy={busy} save={save} />
     </div>
   );
 }

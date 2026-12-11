@@ -1,6 +1,8 @@
 import { LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
 import { addDays, weekStart } from "@/lib/dates";
 import { currentRun, personalProfile } from "@/lib/progression-mode";
+import { rpeAccuracy } from "@/lib/rpe-accuracy";
+import { advise, EMPTY_REVIEW, parseReview, type AdviceResult, type Review } from "@/lib/strategy-advice";
 import type { Database } from "@/lib/types";
 
 /**
@@ -67,10 +69,13 @@ export interface DevelopmentPlan {
   primaryGap: Gap | null;
   cue: Partial<Record<Lift, CueStage>>;
   note: string;
+  /** 開新週期前的檢核與前提（單元七） */
+  review?: Review;
   updatedAt: string;
 }
+export type PlanBody = Omit<DevelopmentPlan, "updatedAt">;
 
-export const EMPTY_PLAN: Omit<DevelopmentPlan, "updatedAt"> = { round: 1, blocks: [], gaps: [], primaryGap: null, cue: {}, note: "" };
+export const EMPTY_PLAN: PlanBody = { round: 1, blocks: [], gaps: [], primaryGap: null, cue: {}, note: "", review: EMPTY_REVIEW };
 
 const weeksBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / (7 * 86400000));
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -121,6 +126,8 @@ export interface DevelopmentView {
   bridge: BridgeCheck | null;
   cueHints: Hint[];
   gapHints: Hint[];
+  advice: AdviceResult;
+  review: Review;
 }
 
 function blockHints(b: MacroBlock, prev: MacroBlock | undefined): Hint[] {
@@ -224,14 +231,24 @@ export function buildDevelopment(db: Database, studentId: string, today: string)
   }
 
   const bridge = current?.kind === 1 ? bridgeCheck(db, studentId, current, today) : null;
-  return { plan, blocks, current, ceilings, bridge, cueHints, gapHints };
+  const review = plan?.review ?? EMPTY_REVIEW;
+  const advice = advise({
+    stage: s?.recoveryAssessment?.inputs.stage ?? null,
+    primaryGap: plan?.primaryGap ?? null,
+    cue: plan?.cue ?? {},
+    blockKind: current?.kind ?? null,
+    volumeToleranceDone: blocks.some((b) => b.kind === 2 && b.done),
+    rpe: rpeAccuracy(db, studentId, today),
+    review,
+  });
+  return { plan, blocks, current, ceilings, bridge, cueHints, gapHints, advice, review };
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 
 /** 驗證教練送來的發展檔案；回傳錯誤訊息或整理好的資料（不含 updatedAt）。 */
-export function parsePlan(raw: unknown, makeId: () => string): { value?: Omit<DevelopmentPlan, "updatedAt">; errors: string[] } {
+export function parsePlan(raw: unknown, makeId: () => string): { value?: PlanBody; errors: string[] } {
   const errors: string[] = [];
   const b = (raw ?? {}) as Record<string, unknown>;
   const round = Number(b.round ?? 1);
@@ -266,5 +283,5 @@ export function parsePlan(raw: unknown, makeId: () => string): { value?: Omit<De
   const rc = (b.cue ?? {}) as Record<string, unknown>;
   for (const l of CUE_LIFTS) if (rc[l] === "cognitive" || rc[l] === "cue" || rc[l] === "auto") cue[l] = rc[l] as CueStage;
   if (errors.length) return { errors };
-  return { value: { round, blocks, gaps, primaryGap, cue, note: text(b.note, 1000) }, errors };
+  return { value: { round, blocks, gaps, primaryGap, cue, note: text(b.note, 1000), review: parseReview(b.review) }, errors };
 }
