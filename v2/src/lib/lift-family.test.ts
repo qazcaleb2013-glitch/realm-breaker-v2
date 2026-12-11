@@ -22,6 +22,14 @@ describe("動作庫換算", () => {
     expect(libraryFor(db, "s").find((e) => e.id === "squat-low")!.ratio).toBe(1); // 比賽動作不受影響
     expect(libraryFor(db, "other").find((e) => e.id === "squat-safety")!.ratio).toBe(0.9);
   });
+  it("名稱比對：只寫「深蹲」「臥推」「硬舉」指的是比賽動作，不會被折算成變化式", () => {
+    const lib = defaultLibrary();
+    expect(findDef(lib, "深蹲")?.id).toBe("squat-low");
+    expect(findDef(lib, "臥推")?.id).toBe("bench-comp");
+    expect(findDef(lib, "硬舉")?.id).toBe("dl-conv");
+    expect(toCompetitionKg(lib, "硬舉", 200)?.kg).toBe(200);
+    expect(findDef(lib, "暫停低槓")?.id).toBe("squat-low");
+  });
   it("名稱比對：完全相同與包含", () => {
     const lib = defaultLibrary();
     expect(findDef(lib, "安全槓深蹲")?.id).toBe("squat-safety");

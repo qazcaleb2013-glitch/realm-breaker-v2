@@ -78,13 +78,18 @@ export function findDef(lib: ExerciseDef[], exercise: string): ExerciseDef | nul
   const names = (e: ExerciseDef) => [e.name, ...(e.aliases ?? [])].map(norm);
   const exact = lib.find((e) => names(e).includes(n));
   if (exact) return exact;
-  // 寬鬆比對：課表名稱包含（或被包含於）某個名字，取最長的那個
+  // 寬鬆比對一：課表名稱包含某個名字（例「暫停低槓」含「低槓」），取最長的那個
   let best: { def: ExerciseDef; len: number } | null = null;
   for (const e of lib) for (const nm of names(e)) {
     if (nm.length < 2) continue;
-    if (n.includes(nm) || nm.includes(n)) if (!best || nm.length > best.len) best = { def: e, len: nm.length };
+    if (n.includes(nm) && (!best || nm.length > best.len)) best = { def: e, len: nm.length };
   }
-  return best?.def ?? null;
+  if (best) return best.def;
+  // 寬鬆比對二：課表只寫了籠統的名字（例「深蹲」「硬舉」），被好幾個動作名稱包含。
+  // 籠統的寫法指的是比賽動作本身，不能挑到最長的變化式（例「安全槓深蹲」「羅馬尼亞硬舉」），否則重量會被折算放大。
+  if (n.length < 2) return null;
+  const generic = lib.filter((e) => names(e).some((nm) => nm.length >= 2 && nm.includes(n)));
+  return generic.find((e) => e.kind === "competition") ?? generic.sort((a, b) => a.name.length - b.name.length)[0] ?? null;
 }
 
 /** 折算成比賽動作的等效重量；不在庫或不追蹤就回 null。 */

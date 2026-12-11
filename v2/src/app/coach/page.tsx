@@ -10,6 +10,7 @@ import type { Readiness } from "@/lib/types";
 import { ExecutionView } from "@/components/execution-view";
 import { CycleOverviewView } from "@/components/cycle-overview";
 import { CycleSheetView } from "@/components/cycle-sheet";
+import { HistoryInsights } from "@/components/history-insights";
 import { ImportedHistory } from "@/components/imported-history";
 import { RecordsPanel } from "@/components/records-panel";
 import { WeightTrend } from "@/components/weight-trend";
@@ -99,7 +100,12 @@ function CoachHome() {
             </>
           )}
           {tab === "sheet" && <CycleSheetView key={`t-${id}`} studentId={id} />}
-          {tab === "hist" && <ImportedHistory key={`h-${id}`} base={`/api/coach/imported-history?studentId=${id}`} emptyText="這位學員還沒有匯入舊課表。到總覽頁的「舊課表匯入」可以把 Google 試算表的舊課表接進來。" />}
+          {tab === "hist" && (
+            <div className="space-y-4">
+              <HistoryInsights key={`hi-${id}`} studentId={id} planning />
+              <ImportedHistory key={`h-${id}`} base={`/api/coach/imported-history?studentId=${id}`} emptyText="這位學員還沒有匯入舊課表。到總覽頁的「舊課表匯入」可以把 Google 試算表的舊課表接進來。" />
+            </div>
+          )}
         </>
       )}
     </div>
