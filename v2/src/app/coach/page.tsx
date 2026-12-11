@@ -10,6 +10,7 @@ import type { Readiness } from "@/lib/types";
 import { ExecutionView } from "@/components/execution-view";
 import { CycleOverviewView } from "@/components/cycle-overview";
 import { CycleSheetView } from "@/components/cycle-sheet";
+import { ImportedHistory } from "@/components/imported-history";
 import { RecordsPanel } from "@/components/records-panel";
 import { WeightTrend } from "@/components/weight-trend";
 import { InsightsPanel } from "@/components/insights-panel";
@@ -37,10 +38,10 @@ function CoachHome() {
   const params = useSearchParams();
   const router = useRouter();
   const fromUrl = params.get("studentId") ?? "";
-  const urlTab = (["dash", "exec", "cycle", "sheet", "data"] as const).find((t) => t === params.get("tab")) ?? "dash";
+  const urlTab = (["dash", "exec", "cycle", "sheet", "hist", "data"] as const).find((t) => t === params.get("tab")) ?? "dash";
   const { students, reload } = useStudents();
   const [picked, setPicked] = useState(fromUrl);
-  const [tab, setTab] = useState<"dash" | "exec" | "cycle" | "sheet" | "data">(urlTab);
+  const [tab, setTab] = useState<"dash" | "exec" | "cycle" | "sheet" | "hist" | "data">(urlTab);
   const [adding, setAdding] = useState(false);
   if (!students) return <Skeleton />;
   const id = picked || students[0]?.id || "";
@@ -60,7 +61,7 @@ function CoachHome() {
           <a href={`/api/coach/export?studentId=${id}`} className="-mt-2 inline-block text-sm text-muted underline-offset-2 hover:text-brand hover:underline">匯出訓練紀錄（CSV）</a>
           {DEMO_DATA_ENABLED && <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />}
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
-            {([["dash", "總覽"], ["exec", "執行"], ["cycle", "週期"], ["sheet", "總表"], ["data", "數據"]] as const).map(([k, l]) => (
+            {([["dash", "總覽"], ["exec", "執行"], ["cycle", "週期"], ["sheet", "總表"], ["hist", "歷史"], ["data", "數據"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>
             ))}
           </div>
@@ -98,6 +99,7 @@ function CoachHome() {
             </>
           )}
           {tab === "sheet" && <CycleSheetView key={`t-${id}`} studentId={id} />}
+          {tab === "hist" && <ImportedHistory key={`h-${id}`} base={`/api/coach/imported-history?studentId=${id}`} emptyText="這位學員還沒有匯入舊課表。到總覽頁的「舊課表匯入」可以把 Google 試算表的舊課表接進來。" />}
         </>
       )}
     </div>

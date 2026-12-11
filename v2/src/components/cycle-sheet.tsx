@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CyclePicker } from "@/components/imported-history";
 import { Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import type { CycleSheet, SheetItem } from "@/lib/cycle-sheet";
@@ -13,7 +14,9 @@ const kg = (n: number) => String(Math.round(n * 100) / 100);
 
 /** 週期總表：週為欄、動作為列。這一頁只讀，要修改請到「排課」。 */
 export function CycleSheetView({ studentId }: { studentId: string }) {
-  const { data, error } = useRemote(() => api<CycleSheet>(`/api/coach/cycle-sheet?studentId=${studentId}`), `sheet|${studentId}`);
+  const [pick, setPick] = useState<string | null>(null);
+  const q = pick ? `&cycleId=${encodeURIComponent(pick)}` : "";
+  const { data, error } = useRemote(() => api<CycleSheet>(`/api/coach/cycle-sheet?studentId=${studentId}${q}`), `sheet|${studentId}|${pick ?? ""}`);
   const [day, setDay] = useState(0);
   const [week, setWeek] = useState<number | null>(null);
   const [mode, setMode] = useState<"kg" | "pct">("kg");
@@ -47,6 +50,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
 
   return (
     <div className="space-y-4">
+      <CyclePicker cycles={data.cycles ?? []} value={cycle?.id ?? null} onChange={(id) => { setPick(id); setWeek(null); setDay(0); }} />
       <Card>
         <p className="text-xs text-muted">{cycle ? "訓練週期" : "最近 8 週（尚未設定週期）"}</p>
         <h2 className="text-lg font-bold">{cycle?.name ?? "課表總表"}</h2>

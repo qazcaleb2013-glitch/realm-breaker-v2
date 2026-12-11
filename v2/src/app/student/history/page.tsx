@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ImportedHistory } from "@/components/imported-history";
 import { ReviewWeek } from "@/components/review-week";
 import { TrainingHeatmap } from "@/components/training-heatmap";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
@@ -34,6 +35,7 @@ export default function HistoryPage() {
           className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-lg disabled:opacity-30">›</button>
       </div>
       <ReviewWeek key={anchor} date={anchor} />
+      <ImportedHistory base="/api/student/imported-history" />
     </div>
   );
 }

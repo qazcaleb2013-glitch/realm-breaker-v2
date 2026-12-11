@@ -1,5 +1,5 @@
 import { liftOf, LIFT_LABEL, type Lift } from "@/lib/analytics";
-import { cycleWeekOf } from "@/lib/cycles";
+import { cycleChoices, cycleWeekOf, pickCycle, type CycleChoice } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
 import type { Database } from "@/lib/types";
 
@@ -25,7 +25,9 @@ export interface WeekSummary {
 }
 export interface SheetWeek { weekNo: number; weekStart: string; days: SheetDay[]; summary: WeekSummary }
 export interface CycleSheet {
-  cycle: { name: string; startWeek: string; weeks: number; currentWeek: number | null } | null;
+  cycle: { id: string; name: string; startWeek: string; weeks: number; currentWeek: number | null } | null;
+  /** 這位學員所有週期（新的在前，含匯入的歷史週期），給畫面切換用 */
+  cycles: CycleChoice[];
   weeks: SheetWeek[];
   /** 第 N 天的列：標題與動作名稱（各週動作的聯集，依第一次出現的順序） */
   rows: { title: string; exercises: { name: string; isMain: boolean }[] }[];
@@ -118,11 +120,10 @@ function weekDays(db: Database, studentId: string, ws: string): SheetDay[] {
     }));
 }
 
-/** 今天所在的週期；沒有就取最近開始的；完全沒有週期就列最近 8 週。 */
-export function buildCycleSheet(db: Database, studentId: string, today: string): CycleSheet {
+/** 指定的週期；沒指定用今天所在的週期；沒有就取最近開始的；完全沒有週期就列最近 8 週。 */
+export function buildCycleSheet(db: Database, studentId: string, today: string, cycleId?: string | null): CycleSheet {
   const hit = cycleWeekOf(db.cycles, studentId, today);
-  const mine = db.cycles.filter((c) => c.studentId === studentId);
-  const cycle = hit?.cycle ?? [...mine].sort((a, b) => b.startWeek.localeCompare(a.startWeek))[0];
+  const cycle = pickCycle(db.cycles, studentId, today, cycleId);
 
   const count = cycle ? cycle.weeks : 8;
   const first = cycle ? cycle.startWeek : addDays(weekStart(today), -7 * 7);
@@ -150,8 +151,8 @@ export function buildCycleSheet(db: Database, studentId: string, today: string):
   });
 
   return {
-    cycle: cycle ? { name: cycle.name, startWeek: cycle.startWeek, weeks: cycle.weeks, currentWeek: hit && hit.cycle.id === cycle.id ? hit.weekNo : null } : null,
-    weeks, rows, liftLabels: LIFT_LABEL,
+    cycle: cycle ? { id: cycle.id, name: cycle.name, startWeek: cycle.startWeek, weeks: cycle.weeks, currentWeek: hit && hit.cycle.id === cycle.id ? hit.weekNo : null } : null,
+    cycles: cycleChoices(db.cycles, studentId), weeks, rows, liftLabels: LIFT_LABEL,
   };
 }
 
