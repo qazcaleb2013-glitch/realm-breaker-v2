@@ -1,6 +1,8 @@
 "use client";
 
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useState } from "react";
+import { CyclePicker } from "@/components/imported-history";
 import { Card, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import type { CycleOverview, LiftWeek } from "@/lib/cycle-overview";
@@ -12,7 +14,9 @@ const v = (n: number | null, unit = "") => (n === null ? "－" : `${n}${unit}`);
 
 /** 中週期逐週數據：計畫與實際並列。只呈現，判讀交給教練。 */
 export function CycleOverviewView({ studentId }: { studentId: string }) {
-  const { data, error } = useRemote(() => api<CycleOverview>(`/api/coach/cycle-overview?studentId=${studentId}`), `co|${studentId}`);
+  const [pick, setPick] = useState<string | null>(null);
+  const q = pick ? `&cycleId=${encodeURIComponent(pick)}` : "";
+  const { data, error } = useRemote(() => api<CycleOverview>(`/api/coach/cycle-overview?studentId=${studentId}${q}`), `co|${studentId}|${pick ?? ""}`);
   if (!data) return (error ? <Card className="text-sm text-muted">{error}</Card> : <Skeleton rows={1} />);
   const { cycle, weeks } = data;
   const chart = weeks.map((w) => ({
@@ -23,6 +27,7 @@ export function CycleOverviewView({ studentId }: { studentId: string }) {
 
   return (
     <div className="space-y-4">
+      <CyclePicker cycles={data.cycles ?? []} value={cycle?.id ?? null} onChange={setPick} />
       <Card>
         {cycle ? (
           <>

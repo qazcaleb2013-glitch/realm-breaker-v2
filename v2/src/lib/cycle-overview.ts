@@ -1,9 +1,9 @@
 import { LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
 import { studentE1rm } from "@/lib/rpe-table";
-import { cycleWeekOf } from "@/lib/cycles";
+import { cycleChoices, cycleWeekOf, pickCycle, type CycleChoice } from "@/lib/cycles";
 import { programLabel } from "@/lib/program";
 import { addDays, weekStart } from "@/lib/dates";
-import type { Cycle, Database } from "@/lib/types";
+import type { Database } from "@/lib/types";
 
 /**
  * 中週期逐週數據：計畫與實際並列，只呈現、不判讀。
@@ -37,7 +37,9 @@ export interface WeekRow {
 }
 
 export interface CycleOverview {
-  cycle: { name: string; startWeek: string; weeks: number; currentWeek: number | null } | null;
+  cycle: { id: string; name: string; startWeek: string; weeks: number; currentWeek: number | null } | null;
+  /** 這位學員所有週期（新的在前，含匯入的歷史週期），給畫面切換用 */
+  cycles: CycleChoice[];
   weeks: WeekRow[];
   liftLabels: Record<Lift, string>;
 }
@@ -87,24 +89,24 @@ export function weekRow(db: Database, studentId: string, ws: string, weekNo: num
 }
 
 /**
- * 以今天所在的週期為準；今天不在任何週期時，取最近開始的週期；
+ * 有指定週期就用指定的；否則以今天所在的週期為準；今天不在任何週期時，取最近開始的週期；
  * 完全沒有週期時，列出最近 6 週。
  */
-export function cycleOverview(db: Database, studentId: string, today: string): CycleOverview {
-  const mine = db.cycles.filter((c) => c.studentId === studentId);
+export function cycleOverview(db: Database, studentId: string, today: string, cycleId?: string | null): CycleOverview {
   const hit = cycleWeekOf(db.cycles, studentId, today);
-  const cycle: Cycle | undefined = hit?.cycle ?? [...mine].sort((a, b) => b.startWeek.localeCompare(a.startWeek))[0];
+  const cycle = pickCycle(db.cycles, studentId, today, cycleId);
+  const cycles = cycleChoices(db.cycles, studentId);
 
   if (!cycle) {
     const start = addDays(weekStart(today), -35);
     return {
-      cycle: null, liftLabels: LIFT_LABEL,
+      cycle: null, cycles, liftLabels: LIFT_LABEL,
       weeks: Array.from({ length: 6 }, (_, i) => weekRow(db, studentId, addDays(start, i * 7), i + 1)),
     };
   }
   return {
-    cycle: { name: cycle.name, startWeek: cycle.startWeek, weeks: cycle.weeks, currentWeek: hit && hit.cycle.id === cycle.id ? hit.weekNo : null },
-    liftLabels: LIFT_LABEL,
+    cycle: { id: cycle.id, name: cycle.name, startWeek: cycle.startWeek, weeks: cycle.weeks, currentWeek: hit && hit.cycle.id === cycle.id ? hit.weekNo : null },
+    cycles, liftLabels: LIFT_LABEL,
     weeks: Array.from({ length: cycle.weeks }, (_, i) => weekRow(db, studentId, addDays(cycle.startWeek, i * 7), i + 1)),
   };
 }

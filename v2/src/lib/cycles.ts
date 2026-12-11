@@ -55,3 +55,20 @@ export function parseCycle(body: Record<string, unknown>): { value?: { name: str
   if (prog.error) return { error: prog.error };
   return { value: { name, startWeek: typeof start === "string" ? weekStart(start) : undefined, weeks, progression: prog.value as Progression } };
 }
+
+export interface CycleChoice { id: string; name: string; startWeek: string; weeks: number }
+
+/** 學員的所有週期，新的在前。 */
+export function cycleChoices(cycles: Cycle[], studentId: string): CycleChoice[] {
+  return cycles.filter((c) => c.studentId === studentId)
+    .sort((a, b) => b.startWeek.localeCompare(a.startWeek) || b.id.localeCompare(a.id))
+    .map((c) => ({ id: c.id, name: c.name, startWeek: c.startWeek, weeks: c.weeks }));
+}
+
+/** 指定 cycleId（且是這位學員的）就用它；否則今天所在的週期；再否則最近開始的週期。 */
+export function pickCycle(cycles: Cycle[], studentId: string, today: string, cycleId?: string | null): Cycle | undefined {
+  const mine = cycles.filter((c) => c.studentId === studentId);
+  const chosen = cycleId ? mine.find((c) => c.id === cycleId) : undefined;
+  if (chosen) return chosen;
+  return cycleWeekOf(cycles, studentId, today)?.cycle ?? [...mine].sort((a, b) => b.startWeek.localeCompare(a.startWeek))[0];
+}

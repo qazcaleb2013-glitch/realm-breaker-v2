@@ -20,6 +20,16 @@ function seed() {
 }
 
 describe("cycleOverview", () => {
+  it("可以指定看過去的週期（例如匯入的歷史週期）；別人的週期不理會", () => {
+    const db = seed();
+    db.cycles.push({ id: "hist-x-cycle-1", studentId: "s", name: "歷史｜A", startWeek: "2026-10-05", weeks: 2 });
+    db.cycles.push({ id: "other", studentId: "s2", name: "別人", startWeek: "2026-01-05", weeks: 2 });
+    const o = cycleOverview(db, "s", "2026-12-02", "hist-x-cycle-1");
+    expect(o.cycle).toMatchObject({ id: "hist-x-cycle-1", name: "歷史｜A", currentWeek: null });
+    expect(o.weeks.map((w) => w.weekStart)).toEqual(["2026-10-05", "2026-10-12"]);
+    expect(o.cycles.map((c) => c.name)).toEqual(["基礎期", "歷史｜A"]);
+    expect(cycleOverview(db, "s", "2026-12-02", "other").cycle?.name).toBe("基礎期");
+  });
   it("用今天所在的週期，列出每一週", () => {
     const o = cycleOverview(seed(), "s", "2026-12-02");
     expect(o.cycle).toMatchObject({ name: "基礎期", weeks: 3, currentWeek: 2 });
