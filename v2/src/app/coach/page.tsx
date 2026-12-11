@@ -54,9 +54,7 @@ function CoachHome() {
       )}
       {student && (
         <>
-          <h1 className="text-xl font-bold">{student.name}
-            <span className="ml-2 text-sm font-normal text-muted">{student.lastActivity ? `最近紀錄 ${student.lastActivity.slice(0, 10)}` : "尚無紀錄"}</span>
-          </h1>
+          <StudentName key={`name-${id}`} studentId={id} name={student.name} lastActivity={student.lastActivity} onSaved={reload} />
           {student.email && <p className="-mt-3 text-xs text-muted">登入帳號：{student.email}</p>}
           {student.email && <StudentPassword key={`pw-${id}`} studentId={id} />}
           <a href={`/api/coach/export?studentId=${id}`} className="-mt-2 inline-block text-sm text-muted underline-offset-2 hover:text-brand hover:underline">匯出訓練紀錄（CSV）</a>
@@ -103,6 +101,45 @@ function CoachHome() {
         </>
       )}
     </div>
+  );
+}
+
+/** 學員名字：教練可以按「改名」直接改，學員端和登入顯示名稱一起更新。 */
+function StudentName({ studentId, name, lastActivity, onSaved }: { studentId: string; name: string; lastActivity: string | null; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(name);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    const next = value.trim();
+    if (!next) { setError("請輸入學員姓名"); return; }
+    if (next === name) { setEditing(false); return; }
+    setBusy(true); setError("");
+    try {
+      await api("/api/coach/students", { method: "PATCH", body: { studentId, name: next } });
+      setEditing(false); onSaved();
+    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
+    finally { setBusy(false); }
+  }
+  if (editing) {
+    return (
+      <div>
+        <div className="flex items-center gap-2">
+          <input className={`${inputCls} max-w-xs text-lg font-bold`} value={value} maxLength={40} autoFocus
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") { setValue(name); setEditing(false); } }} />
+          <Btn onClick={save} disabled={busy}>{busy ? "儲存中…" : "儲存"}</Btn>
+          <Btn variant="ghost" onClick={() => { setValue(name); setEditing(false); setError(""); }}>取消</Btn>
+        </div>
+        <ErrorList message={error} />
+      </div>
+    );
+  }
+  return (
+    <h1 className="text-xl font-bold">{name}
+      <button className="ml-2 text-sm font-normal text-muted underline-offset-2 hover:text-brand hover:underline" onClick={() => { setValue(name); setEditing(true); }}>改名</button>
+      <span className="ml-2 text-sm font-normal text-muted">{lastActivity ? `最近紀錄 ${lastActivity.slice(0, 10)}` : "尚無紀錄"}</span>
+    </h1>
   );
 }
 
