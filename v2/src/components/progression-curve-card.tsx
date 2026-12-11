@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Card } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
-import { MODE_LABEL, profileText } from "@/lib/progression-mode";
+import { MODE_LABEL, profileText, setsText } from "@/lib/progression-mode";
 
 const TONE: Record<CurveStatus, string> = {
   on_track: "bg-emerald-50 text-emerald-700",
@@ -58,7 +58,7 @@ function LiftBlock({ curve }: { curve: LiftCurve }) {
       )}
       {s && curve.mode.kind !== "unknown" && (
         <div className="mt-1.5 rounded-lg bg-sub p-2 text-xs">
-          <p><b>推進模式：{MODE_LABEL[curve.mode.kind]}</b>{curve.mode.sets ? `（每週正式組 ${curve.mode.sets.now} → ${curve.mode.sets.target} 組，重量不動）` : ""}</p>
+          <p><b>推進模式：{MODE_LABEL[curve.mode.kind]}</b>{curve.mode.sets ? `（${setsText(curve.mode)}）` : ""}</p>
           {curve.mode.reasons.map((r) => <p key={r} className="text-muted">· {r}</p>)}
         </div>
       )}

@@ -276,7 +276,27 @@ export function liftBlocks(db: Database, studentId: string, lift: Lift): BlockDe
   return blocksOf(db, studentId, rowsOf(db, studentId).filter((r) => r.lift === lift));
 }
 
-/** 推進模式評估用：某一週這一項的正式組數（含變化式），算法和週期統計一樣，才能拿來比。 */
-export function weeklySetsOf(db: Database, studentId: string, lift: Lift, week: string): number {
-  return rowsOf(db, studentId).filter((r) => r.lift === lift && r.week === week).length;
+/** MAV 推進用：每週這一項「最重那一天」的錨定重量與當天在這個重量做了幾組 */
+export interface AnchorWeek { week: string; anchorKg: number; sets: number; fromHistory: boolean }
+
+/**
+ * MAV 推進用：只看比賽動作本身。每一天的錨定重量＝當天正式組最常用的重量（一樣多取較重的），
+ * 每週取錨定重量最重的那一天，記下那天在這個重量做了幾組（當次的 MAV）。只有一組的那天不算。依時間排序。
+ */
+export function anchorWeeksOf(db: Database, studentId: string, lift: Lift, until?: string): AnchorWeek[] {
+  const rows = rowsOf(db, studentId).filter((r) => r.lift === lift && r.isComp && (!until || r.date <= until));
+  const byDay = new Map<string, Row[]>();
+  for (const r of rows) (byDay.get(r.dayId) ?? byDay.set(r.dayId, []).get(r.dayId)!).push(r);
+  const best = new Map<string, AnchorWeek>();
+  for (const list of byDay.values()) {
+    const count = new Map<number, number>();
+    for (const r of list) count.set(r.compKg, (count.get(r.compKg) ?? 0) + 1);
+    const [anchorKg, sets] = [...count.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
+    // 只有一組的那天（測試單次、單獨的頂組）不是錨定重量的擴容
+    if (sets < 2) continue;
+    const week = list[0].week;
+    const cur = best.get(week);
+    if (!cur || anchorKg > cur.anchorKg || (anchorKg === cur.anchorKg && sets > cur.sets)) best.set(week, { week, anchorKg, sets, fromHistory: list[0].fromHistory });
+  }
+  return [...best.values()].sort((a, b) => a.week.localeCompare(b.week));
 }

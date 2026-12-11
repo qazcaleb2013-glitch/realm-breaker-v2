@@ -1,43 +1,61 @@
 import type { Lift } from "@/lib/analytics";
-import { liftBlocks, type BlockDetail } from "@/lib/history-insights";
+import { anchorWeeksOf, liftBlocks, type AnchorWeek, type BlockDetail } from "@/lib/history-insights";
 import type { CurveStatus } from "@/lib/progression-curve";
 import type { Database } from "@/lib/types";
 
 /**
- * 推進模式評估：不用一般人的固定加重數字，而是用「這位學員自己」過去的週期（含匯入的舊課表）
- * 量出他的恢復輪廓，再配合這個週期 RPE 與相對強度的變化，判斷下週該用哪一種推進：
+ * 推進模式評估（MAV 推進）：不用一般人的固定加重數字。
  *
- * - 單位增益尺度：他過去有進步的週期，頂組每週推進多少（典型／最快）。
- * - 浮動上限：他做得住、而且有進步的每週正式組數；擴容往這個數字靠近，一次加一點。
+ * 方法論（巨熊法／主觀響應式訓練）：同一個重量錨定 RPE，每次練到疲勞停止點就停，
+ * 當次做到的組數就是那天的 MAV；組數一週一週往上擴，擴到頂才換下一個重量，組數回到起點。
+ * 所以預設是「重量不動、擴容」，不是先加重量。
+ *
+ * 擴到多少才換重量、換多少、組數回到哪裡，都用「這位學員自己」過去的紀錄（含匯入的舊課表）量：
+ * - 擴容上限：他過去在同一個重量做到最多幾組才換重量（中位數）。
+ * - 換重量幅度：他過去換重量時加了多少 %（典型＝中位數、最多＝最大值）。
+ * - 起點組數：換到新重量後第一週做幾組（中位數）。
  * - 個人 TTP：他過去的週期通常第幾週到頂（估計 1RM 最高的那週）。
- * - 相對強度：頂組 ÷ 當週估計 1RM。加重後 RPE 不變＝真的變強；RPE 跟著升＝在用掉儲備。
+ * 再配合這個週期的 RPE 與相對強度（頂組 ÷ 當週估計 1RM）判斷能不能換重量。
  *
- * 一次只動一個變數（加重或加組，不同時）。只產生看法，**不會改課表**；教練決定。純函式。
+ * 一次只動一個變數（加組或加重，不同時）。只產生看法，**不會改課表**；教練決定。純函式。
  */
 
 export type ModeKind = "intensity" | "volume" | "hold" | "pivot" | "unknown";
 
 export const MODE_LABEL: Record<ModeKind, string> = {
-  intensity: "強度推進",
+  intensity: "換重量",
   volume: "擴容",
   hold: "穩住",
   pivot: "轉換刺激",
   unknown: "資料不足",
 };
 
+/** 同一個重量：變化在這個 % 以內視為同一個錨定重量 */
+const SAME_KG_PCT = 1;
+/** 兩週之間隔超過幾週就當成不同的週期，不接成同一段擴容 */
+const MAX_GAP_WEEKS = 3;
+
 export interface PersonalProfile {
-  /** 拿來算的週期數 */
-  blocks: number;
-  /** productive：估計 1RM 頂峰比上一個週期高的週期；all：還沒有這種週期，先用所有往上推的週期 */
-  basedOn: "productive" | "all" | "none";
-  /** 頂組每週推進（%／週）：典型＝中位數、最快＝最大值 */
-  span: { typical: number; high: number } | null;
-  /** 每週正式組數（同一項，含變化式）：典型＝中位數、最多＝做得住的最多 */
-  sets: { typical: number; max: number } | null;
-  /** 他過去在週期裡一次加幾組（中位數） */
+  /** 他過去完成過幾次「擴容到頂 → 換重量」 */
+  expansions: number;
+  basedOn: "history" | "none";
+  /** 同一個重量的組數：起點（換重量後第一週）與上限（擴到幾組才換重量） */
+  mav: { start: number; ceiling: number } | null;
+  /** 換重量時加多少（%）：典型＝中位數、最多＝最大值 */
+  weightStep: { typical: number; high: number } | null;
+  /** 同一個重量裡一週加幾組（中位數） */
   setStep: number | null;
   /** 個人 TTP：週期開始後第幾週到頂（中位數） */
   progressWeeks: number | null;
+}
+
+/** 這一項現在在同一個重量上擴容到哪裡 */
+export interface CurrentRun {
+  anchorKg: number;
+  /** 這個重量練了幾週（含上週） */
+  weeks: number;
+  /** 依時間：每週在這個重量做了幾組 */
+  sets: number[];
 }
 
 export interface ModeInput {
@@ -45,10 +63,8 @@ export interface ModeInput {
   profile: PersonalProfile;
   /** 要排的那一週是這個週期的第幾週；沒有週期就 null */
   cycleWeek: number | null;
-  /** 這幾週頂組的推進速度（%／週） */
-  recentRatePct: number | null;
-  /** 上週這一項的正式組數（算法和週期統計一樣） */
-  latestSets: number | null;
+  /** 上週所在的那一段（同一個錨定重量）；上週沒練就 null */
+  run: CurrentRun | null;
   /** 推進後的反應與恢復數據的警示數 */
   warnings: number;
   /** 上週加了重量，估計 1RM 卻沒有跟著上去（相對強度升高＝用掉儲備） */
@@ -60,8 +76,8 @@ export interface ProgressionMode {
   reasons: string[];
   /** 頂組下週推進 %；null＝沒有他自己的資料可比，由教練決定 */
   ratePct: number | null;
-  /** 擴容時的組數建議 */
-  sets: { now: number; target: number; step: number } | null;
+  /** 組數建議（每次，照錨定 RPE 停）：最少 min 組、最多 max 組；max 為 null＝沒有他自己的上限可參考 */
+  sets: { now: number; min: number; max: number | null } | null;
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -73,54 +89,81 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 const weeksBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / (7 * 86400000));
+const pctOf = (to: number, from: number) => ((to - from) / from) * 100;
 
-/** 從週期統計量出個人輪廓（純計算，方便測試）。 */
-export function profileOf(blocks: BlockDetail[]): PersonalProfile {
-  const productive = blocks.filter((b) => b.gainPct !== null && b.gainPct > 1);
-  const upward = blocks.filter((b) => b.ratePct > 0);
-  const basedOn: PersonalProfile["basedOn"] = productive.length ? "productive" : upward.length ? "all" : "none";
-  const use = productive.length ? productive : upward;
-  if (!use.length) return { blocks: 0, basedOn, span: null, sets: null, setStep: null, progressWeeks: null };
+/** 把每週的錨定重量切成一段一段：同一個重量、中間沒有斷太久的週，算同一段擴容。 */
+export function runsOf(weeks: AnchorWeek[]): AnchorWeek[][] {
+  const runs: AnchorWeek[][] = [];
+  for (const w of weeks) {
+    const run = runs.at(-1);
+    const last = run?.at(-1);
+    if (run && last && Math.abs(pctOf(w.anchorKg, last.anchorKg)) <= SAME_KG_PCT && weeksBetween(last.week, w.week) <= MAX_GAP_WEEKS) run.push(w);
+    else runs.push([w]);
+  }
+  return runs;
+}
 
-  const rates = use.map((b) => b.ratePct).filter((x) => x > 0);
-  const spanMid = median(rates);
-  const setsMid = median(use.map((b) => b.setsPerWeek));
-  const steps = use.flatMap((b) => b.series.slice(1).map((w, i) => w.sets - b.series[i].sets).filter((d) => d > 0));
-  const stepMid = median(steps);
-  const peaks = use.map((b) => {
+/** 從錨定重量的紀錄和週期統計量出個人輪廓（純計算，方便測試）。 */
+export function profileOf(weeks: AnchorWeek[], blocks: BlockDetail[]): PersonalProfile {
+  const runs = runsOf(weeks);
+  const ceilings: number[] = [];
+  const starts: number[] = [];
+  const steps: number[] = [];
+  runs.forEach((run, i) => {
+    const next = runs[i + 1];
+    if (!next || weeksBetween(run.at(-1)!.week, next[0].week) > MAX_GAP_WEEKS) return;
+    const up = pctOf(next[0].anchorKg, run[0].anchorKg);
+    if (up <= SAME_KG_PCT) return;
+    ceilings.push(Math.max(...run.map((w) => w.sets)));
+    starts.push(next[0].sets);
+    steps.push(up);
+  });
+  const setSteps = runs.flatMap((run) => run.slice(1).map((w, i) => w.sets - run[i].sets).filter((d) => d > 0));
+  const peaks = blocks.map((b) => {
     const top = b.series.reduce((best, w) => (w.e1rm > best.e1rm ? w : best), b.series[0]);
     return weeksBetween(b.series[0].week, top.week) + 1;
   });
-  const peakMid = median(peaks);
+  const ceiling = median(ceilings);
+  const start = median(starts);
+  const step = median(steps);
+  const setStep = median(setSteps);
+  const peak = median(peaks);
   return {
-    blocks: use.length,
-    basedOn,
-    span: spanMid !== null ? { typical: r1(spanMid), high: r1(Math.max(...rates)) } : null,
-    sets: setsMid !== null ? { typical: Math.round(setsMid), max: Math.round(Math.max(...use.map((b) => b.setsPerWeek))) } : null,
-    setStep: stepMid !== null ? Math.max(1, Math.round(stepMid)) : null,
-    progressWeeks: peakMid !== null ? Math.round(peakMid) : null,
+    expansions: steps.length,
+    basedOn: steps.length ? "history" : "none",
+    mav: ceiling !== null && start !== null ? { start: Math.round(start), ceiling: Math.round(ceiling) } : null,
+    weightStep: step !== null ? { typical: r1(step), high: r1(Math.max(...steps)) } : null,
+    setStep: setStep !== null ? Math.max(1, Math.round(setStep)) : null,
+    progressWeeks: peak !== null ? Math.round(peak) : null,
   };
 }
 
-/** 這位學員這一項的個人輪廓；不算正在進行的這個週期（還沒練完）。 */
-export function personalProfile(db: Database, studentId: string, lift: Lift, excludeCycleId?: string): PersonalProfile {
-  return profileOf(liftBlocks(db, studentId, lift).filter((b) => b.cycleId !== excludeCycleId));
+/** 這位學員這一項的個人輪廓；到頂週數不算正在進行的這個週期（還沒練完）。 */
+export function personalProfile(db: Database, studentId: string, lift: Lift, until: string, excludeCycleId?: string): PersonalProfile {
+  return profileOf(anchorWeeksOf(db, studentId, lift, until), liftBlocks(db, studentId, lift).filter((b) => b.cycleId !== excludeCycleId));
+}
+
+/** 上週所在的那一段擴容（同一個錨定重量）；上週沒練就 null。 */
+export function currentRun(db: Database, studentId: string, lift: Lift, lastWeek: string, until: string): CurrentRun | null {
+  const run = runsOf(anchorWeeksOf(db, studentId, lift, until)).at(-1);
+  if (!run || run.at(-1)!.week !== lastWeek) return null;
+  return { anchorKg: run.at(-1)!.anchorKg, weeks: run.length, sets: run.map((w) => w.sets) };
 }
 
 export function profileText(p: PersonalProfile): string[] {
-  if (p.basedOn === "none") return ["還沒有練滿 3 週的週期可以量他的推進輪廓"];
-  const from = p.basedOn === "productive" ? `他過去 ${p.blocks} 個有進步的週期` : `他過去 ${p.blocks} 個週期（還沒有確認比前一個週期進步的）`;
-  const out = [from];
-  if (p.span) out.push(`頂組每週推進 典型 ${signed(p.span.typical)}%、最快 ${signed(p.span.high)}%`);
-  if (p.sets) out.push(`每週正式組數 典型 ${p.sets.typical} 組、最多做到 ${p.sets.max} 組`);
-  if (p.setStep) out.push(`逐週加組 一次 ${p.setStep} 組`);
+  const out: string[] = [];
+  if (p.basedOn === "none") out.push("還沒有「同一個重量擴容到頂再換重量」的紀錄");
+  else out.push(`他過去 ${p.expansions} 次換重量`);
+  if (p.mav) out.push(`同一個重量從 ${p.mav.start} 組擴到 ${p.mav.ceiling} 組才換`);
+  if (p.weightStep) out.push(`換重量 典型 ${signed(p.weightStep.typical)}%、最多 ${signed(p.weightStep.high)}%`);
+  if (p.setStep) out.push(`一週加 ${p.setStep} 組`);
   if (p.progressWeeks) out.push(`通常第 ${p.progressWeeks} 週到頂`);
   return out;
 }
 
 /** 依這個週期的狀態和他自己的輪廓，決定下週的推進模式。一次只動一個變數。 */
 export function decideMode(x: ModeInput): ProgressionMode {
-  const { status, profile: p, cycleWeek, recentRatePct, latestSets, warnings, reserveUse } = x;
+  const { status, profile: p, cycleWeek, run, warnings, reserveUse } = x;
   const reasons: string[] = [];
   const hold = (why: string): ProgressionMode => ({ kind: "hold", reasons: [...reasons, why], ratePct: 0, sets: null });
   const pivot = (why: string): ProgressionMode => ({ kind: "pivot", reasons: [...reasons, why, "換刺激：次數、變化式或組型擇一，其他先不動"], ratePct: 0, sets: null });
@@ -131,38 +174,46 @@ export function decideMode(x: ModeInput): ProgressionMode {
   if (pastTtp) reasons.push(`下週是這個週期第 ${cycleWeek} 週，他過去通常第 ${p.progressWeeks} 週到頂`);
 
   if (status === "fatigue") return pastTtp ? pivot("已過他平常到頂的週數，又出現疲勞訊號") : hold("重量沒加、RPE 卻升，先讓他吸收");
-  if (status === "over") return hold("頂組超出目標 RPE，相對強度比計畫高，先穩住重量");
-  if (warnings >= 2) return hold(`推進後的反應與恢復有 ${warnings} 項警示，這週不加重也不加量`);
+  if (status === "over") return hold("頂組超出目標 RPE，相對強度比計畫高，重量和組數都先不動");
+  if (warnings >= 2) return hold(`推進後的反應與恢復有 ${warnings} 項警示，這週不加組也不加重`);
+  if (!run) return { kind: "unknown", reasons: [...reasons, "上週沒有在同一個重量做兩組以上，看不出擴容到哪裡；怎麼推由你決定"], ratePct: null, sets: null };
 
-  if (status === "stall") {
-    if (pastTtp) return pivot("最大強度停了，而且已過他平常到頂的週數");
-    if (p.sets && latestSets !== null && latestSets < p.sets.max) {
-      const step = p.setStep ?? 1;
-      const target = Math.min(p.sets.max, latestSets + step);
-      reasons.push(`強度停了但 RPE 沒有超出目標，上週 ${latestSets} 組，他做得住的最多是 ${p.sets.max} 組`);
-      reasons.push(p.setStep ? `照他過去的加組幅度，一次加 ${step} 組` : "他過去沒有逐週加組的紀錄，先加最小的一組");
-      return { kind: "volume", reasons, ratePct: 0, sets: { now: latestSets, target, step } };
-    }
-    if (p.sets && latestSets !== null) return pivot(`組數已到他做得住的最多（${p.sets.max} 組），再加量不一定恢復得了`);
-    return hold("強度停了，沒有他過去的組數可比；要加量還是換刺激由你決定");
+  const now = run.sets.at(-1)!;
+
+  const s = run.sets;
+  if (s.length >= 3 && s[s.length - 1] < s[s.length - 2] && s[s.length - 2] < s[s.length - 3]) {
+    const why = `${run.anchorKg} kg 的組數連續兩週變少（${s.slice(-3).join(" → ")} 組）`;
+    return pastTtp ? pivot(why) : hold(`${why}，先穩住`);
   }
 
-  // room / on_track：強度推進，幅度用他自己的尺度
-  if (!p.span) {
-    if (recentRatePct !== null && recentRatePct > 0) {
-      reasons.push(`沒有過去的週期可比，照這幾週他自己的速度 ${signed(recentRatePct)}%／週`);
-      return { kind: "intensity", reasons, ratePct: r1(recentRatePct), sets: null };
+  const ceiling = p.mav?.ceiling ?? null;
+  if (ceiling === null || now < ceiling) {
+    const flat = s.length >= 3 && s[s.length - 1] <= s[s.length - 3];
+    if (flat) {
+      return pastTtp
+        ? pivot(`${run.anchorKg} kg 的組數兩週沒有長（停在 ${now} 組），也過了他平常到頂的週數`)
+        : hold(`${run.anchorKg} kg 的組數兩週沒有長（停在 ${now} 組）${ceiling !== null ? `，還沒到他過去的 ${ceiling} 組` : ""}，再給一週看看`);
     }
-    return { kind: "unknown", reasons: [...reasons, "沒有他過去的週期可比，這幾週也還看不出速度；下週加多少由你決定"], ratePct: null, sets: null };
+    reasons.push(`${run.anchorKg} kg 練了 ${run.weeks} 週，組數 ${s.join(" → ")}`);
+    reasons.push(ceiling !== null ? `他過去同一個重量擴到 ${ceiling} 組才換重量，重量不動、照錨定 RPE 繼續擴容` : "重量不動、照錨定 RPE 繼續擴容；他還沒有換重量的紀錄，擴到幾組換重量由你決定");
+    return { kind: "volume", reasons, ratePct: 0, sets: { now, min: now, max: ceiling } };
   }
-  if (recentRatePct !== null && recentRatePct > p.span.high && status !== "room") {
-    return hold(`這幾週頂組 ${signed(recentRatePct)}%／週，比他過去有進步時最快的 ${signed(p.span.high)}% 還快，先穩住讓他吸收`);
-  }
+
+  // 組數到了他自己的上限：可以換重量，組數回到他平常的起點
+  reasons.push(`${run.anchorKg} kg 已擴到 ${now} 組，到了他過去換重量的 ${ceiling} 組`);
+  const reset = p.mav ? { now, min: p.mav.start, max: ceiling } : null;
+  if (!p.weightStep) return { kind: "intensity", reasons: [...reasons, "他沒有換重量幅度的紀錄，加多少由你決定"], ratePct: null, sets: reset };
   const useHigh = status === "room" && !reserveUse;
-  const rate = useHigh ? p.span.high : p.span.typical;
-  const from = p.basedOn === "productive" ? "他過去有進步的週期" : "他過去的週期";
-  if (status === "room") reasons.push(reserveUse ? `頂組低於目標 RPE，但上週加重後估計 1RM 沒跟上，照${from}的典型幅度 ${signed(rate)}%／週` : `頂組低於目標 RPE，相對強度還有空間，照${from}最快的幅度 ${signed(rate)}%／週`);
-  else reasons.push(`頂組在目標 RPE，照${from}的典型幅度 ${signed(rate)}%／週`);
-  if (pastTtp) reasons.push("已過他平常到頂的週數，留意下週是否停住");
-  return { kind: "intensity", reasons, ratePct: rate, sets: null };
+  const rate = useHigh ? p.weightStep.high : p.weightStep.typical;
+  if (status === "room") reasons.push(reserveUse ? `頂組低於目標 RPE，但上週加重後估計 1RM 沒跟上，換重量用他的典型幅度 ${signed(rate)}%` : `頂組低於目標 RPE，換重量用他做過最多的幅度 ${signed(rate)}%`);
+  else reasons.push(`換重量用他的典型幅度 ${signed(rate)}%，組數回到 ${p.mav!.start} 組重新擴`);
+  if (pastTtp) reasons.push("已過他平常到頂的週數，留意換重量後是否停住");
+  return { kind: "intensity", reasons, ratePct: rate, sets: reset };
+}
+
+/** 組數建議的一句話 */
+export function setsText(m: ProgressionMode): string | null {
+  if (!m.sets) return null;
+  const { now, min, max } = m.sets;
+  return `${max !== null ? `每次 ${min}～${max} 組` : `每次至少 ${min} 組`}，照錨定 RPE 停（上週 ${now} 組）`;
 }

@@ -27,7 +27,7 @@ import { ConfirmDialog } from "@/components/save-status";
 import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitle, validateRpe } from "@/lib/input-validation";
 import { findDef } from "@/lib/exercise-library";
 import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
-import { MODE_LABEL, profileText, type ModeKind } from "@/lib/progression-mode";
+import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -250,7 +250,7 @@ function ModeLine({ curve }: { curve: LiftCurve }) {
   return (
     <p className="text-xs">
       <b className={MODE_TONE[m.kind]}>{MODE_LABEL[m.kind]}</b>
-      {m.sets ? <span className="tabular-nums">：每週正式組 {m.sets.now} → <b>{m.sets.target}</b> 組，重量不動</span> : null}
+      {m.sets ? <span className="tabular-nums">：{setsText(m)}</span> : null}
       {m.reasons.length ? <span className="text-muted">　{m.reasons.at(-1)}</span> : null}
     </p>
   );
@@ -295,7 +295,7 @@ function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | und
 }
 
 /** 主項編輯框裡的推進策略：把比賽動作的建議重量換算成這個動作（變化式依動作庫比例）。 */
-function InlineStrategy({ item, onApply }: { item: ItemDraft; onApply: (kg: number, rpe: number | null) => void }) {
+function InlineStrategy({ item, onApply, onApplySets }: { item: ItemDraft; onApply: (kg: number, rpe: number | null) => void; onApplySets: (sets: number, maxExtraSets: number) => void }) {
   const { report, lib } = useContext(StrategyCtx);
   const step = useLoadStep(item.exercise);
   if (!report || !item.exercise) return null;
@@ -306,14 +306,21 @@ function InlineStrategy({ item, onApply }: { item: ItemDraft; onApply: (kg: numb
   if (!curve || !s) return null;
   const ratio = def?.track && def.ratio > 0 ? def.ratio : 1;
   const kg = toStep(s.loadKg * ratio, step);
+  const sets = curve.mode.sets;
   return (
     <div className="mt-2 rounded-lg border border-line bg-sub p-2 text-xs">
       <p><span className={STATUS_TONE[curve.status]}>{STATUS_MARK[curve.status]} {CURVE_STATUS_LABEL[curve.status]}</span>　建議 Top set <b className="tabular-nums">{kg} kg × {s.reps}</b>{s.targetRpe != null ? ` @${s.targetRpe}` : ""}
         {ratio !== 1 ? <span className="text-muted">（{LIFT_LABEL[curve.lift]} {s.loadKg} kg × 比例 {ratio}）</span> : null}</p>
       <p className="mt-0.5 text-muted">{s.basis}</p>
-      {curve.mode.sets ? <p className="mt-0.5"><b className={MODE_TONE.volume}>擴容</b>：這一項每週正式組 {curve.mode.sets.now} → {curve.mode.sets.target} 組（組數要在課表裡自己加）</p> : null}
-      <button className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(kg, s.targetRpe)}>
-        套用：區間 {Math.max(0, kg - step)}～{kg} kg{s.targetRpe != null ? `、目標 RPE ${s.targetRpe}` : ""}</button>
+      {curve.mode.sets ? <p className="mt-0.5"><b className={MODE_TONE[curve.mode.kind]}>{MODE_LABEL[curve.mode.kind]}</b>：{setsText(curve.mode)}</p> : null}
+      <div className="mt-1 flex flex-wrap gap-1">
+        <button className="rounded border border-line bg-card px-2 py-1" onClick={() => onApply(kg, s.targetRpe)}>
+          套用：區間 {Math.max(0, kg - step)}～{kg} kg{s.targetRpe != null ? `、目標 RPE ${s.targetRpe}` : ""}</button>
+        {sets && sets.max !== null && item.scheme !== "topset" ? (
+          <button className="rounded border border-line bg-card px-2 py-1" onClick={() => onApplySets(sets.min, sets.max! - sets.min)}>
+            套用組數：最少 {sets.min} 組、可加到 {sets.max} 組</button>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -757,7 +764,8 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
 
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       <input className={`${inputCls} mt-2`} placeholder="熱身說明（選填，學員看得到，例：槓鈴 ×10、40kg ×5、60kg ×3）" value={item.warmup ?? ""} onChange={(e) => set("warmup", e.target.value)} />
-      {item.isMain && <InlineStrategy item={item} onApply={(kg, rpe) => onChange({ ...item, loadMinKg: Math.max(0, kg - step), loadMaxKg: kg, plannedKg: toStep((Math.max(0, kg - step) + kg) / 2, step), ...(rpe != null ? { targetRpe: rpe } : {}) })} />}
+      {item.isMain && <InlineStrategy item={item} onApply={(kg, rpe) => onChange({ ...item, loadMinKg: Math.max(0, kg - step), loadMaxKg: kg, plannedKg: toStep((Math.max(0, kg - step) + kg) / 2, step), ...(rpe != null ? { targetRpe: rpe } : {}) })}
+        onApplySets={(sets, maxExtraSets) => onChange({ ...item, sets, volumeMode: "capacity", maxExtraSets })} />}
       {item.isMain && <RpeSuggest item={item} onApply={(kg) => setRange(Math.max(0, kg - step), kg + step)} />}
       {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">

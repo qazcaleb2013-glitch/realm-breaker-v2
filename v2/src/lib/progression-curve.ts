@@ -4,8 +4,7 @@ import { addDays, weekStart } from "@/lib/dates";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { normalizeProgression, roundPlate } from "@/lib/progression";
 import { rpeIsPicked, targetRpeResolver } from "@/lib/rpe-target";
-import { weeklySetsOf } from "@/lib/history-insights";
-import { decideMode, personalProfile, type PersonalProfile, type ProgressionMode } from "@/lib/progression-mode";
+import { currentRun, decideMode, personalProfile, type PersonalProfile, type ProgressionMode } from "@/lib/progression-mode";
 import { studentE1rm } from "@/lib/rpe-table";
 import { loadStepFor } from "@/lib/load-step";
 import type { Database } from "@/lib/types";
@@ -14,7 +13,8 @@ import type { Database } from "@/lib/types";
  * 推進曲線：用學員「實際選的重量」看每週強度（最大強度＝最重的正式組，平均強度＝正式組平均），
  * 對照教練設的推進區間與學員自己的推進速率，判斷是否在合理的曲線上；
  * 再配合推進之後的反應（頂組 RPE、完成組數、恢復數據、拒絕的調整、備註），給下週的推進建議。
- * 沒有教練區間時，加多少不用固定數字，而是用學員自己過去週期量出的尺度（見 progression-mode）。
+ * 推進預設是 MAV 方式：同一個重量照錨定 RPE 擴容，擴到他自己過去的上限才換重量（見 progression-mode）。
+ * 教練在週期裡明確設了推進區間時，重量照區間。
  *
  * 不用剩餘次數換算 e1RM（教練的 RPE 量表在 8 以下不是用剩餘次數定義的）。
  * 變化式依動作庫比例折回比賽動作的等效重量。
@@ -179,7 +179,8 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
   const rxById = new Map(db.prescriptions.filter((item) => item.studentId === studentId && days.has(item.dayId)).map((item) => [item.id, item]));
   const planCycle = cycleWeekOf(db.cycles, studentId, planWeek);
   const progression = normalizeProgression(planCycle?.cycle.progression);
-  const hasCycle = planCycle != null;
+  // 只有教練在週期裡明確設了推進區間才用；沒設就照 MAV 推進，不套預設的固定 %
+  const hasCycle = planCycle?.cycle.progression != null;
   const est = studentE1rm(db, studentId);
 
   const targetOf = targetRpeResolver(db);
@@ -270,7 +271,8 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
 
       const rpeRise = previous && latest.topRpe != null && previous.topRpe != null ? latest.topRpe - previous.topRpe : null;
       const recent = weeks.slice(-3);
-      const flatRun = recent.length === 3 && recent.every((week, index) => index === 0 || pct(week.maxKg, recent[index - 1].maxKg) <= CURVE.flatPct);
+      // 重量持平但組數在長＝在同一個重量擴容（MAV 推進），不算停滯
+      const flatRun = recent.length === 3 && recent.every((week, index) => index === 0 || pct(week.maxKg, recent[index - 1].maxKg) <= CURVE.flatPct) && recent[2].workingSets <= recent[0].workingSets;
       if (dMax != null && dMax <= CURVE.flatPct && rpeRise != null && rpeRise >= 1) {
         status = "fatigue";
         reasons.push(`重量沒有增加，頂組 RPE 卻比前一週高 ${rpeRise}`);
@@ -278,7 +280,7 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
         status = "over";
       } else if (flatRun && (gap == null || gap >= 0)) {
         status = "stall";
-        reasons.push("最大強度連續 3 週沒有上升");
+        reasons.push("最大強度連續 3 週沒有上升，組數也沒有增加");
       } else if (gap != null && gap <= -CURVE.underRpe) {
         status = "room";
       } else {
@@ -304,14 +306,14 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
       }
     }
 
-    const profile = personalProfile(db, studentId, lift, planCycle?.cycle.id);
+    const until = addDays(lastWeek, 6);
+    const profile = personalProfile(db, studentId, lift, until, planCycle?.cycle.id);
     const warnings = responses.filter((item) => item.tone === "warn").length + recoveryWarnings;
     const mode = decideMode({
       status,
       profile,
       cycleWeek: planCycle?.weekNo ?? null,
-      recentRatePct: trend?.ratePct ?? null,
-      latestSets: latest ? weeklySetsOf(db, studentId, lift, lastWeek) : null,
+      run: latest ? currentRun(db, studentId, lift, lastWeek, until) : null,
       warnings,
       reserveUse,
     });
@@ -357,10 +359,10 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
           basis += `；你設的區間下限是 ${coachRange[0] > 0 ? "+" : ""}${coachRange[0]}%`;
         }
       } else {
-        // 沒有教練區間：加多少用他自己的尺度；沒有他自己的資料就維持，由教練決定。
+        // 沒有教練區間：MAV 推進。擴容時重量不動；換重量時加多少用他自己的幅度；沒有他自己的資料就由教練決定。
         ratePct = mode.ratePct ?? 0;
         basis = mode.reasons.at(-1) ?? "";
-        if (mode.ratePct === null) basis = "維持重量；" + basis;
+        if (mode.ratePct === null) basis = "重量先不動；" + basis;
       }
       suggestion = { loadKg: roundPlate(latest.maxKg * (1 + ratePct / 100), loadStepFor(student, lift)), ratePct: round1(ratePct), reps: latest.topReps, targetRpe: latest.topTargetRpe, basis };
     }

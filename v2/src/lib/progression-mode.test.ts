@@ -1,86 +1,86 @@
 import { describe, expect, it } from "vitest";
-import type { BlockDetail } from "./history-insights";
-import { decideMode, profileOf, profileText, type ModeInput, type PersonalProfile } from "./progression-mode";
+import { addDays } from "./dates";
+import type { AnchorWeek, BlockDetail } from "./history-insights";
+import { decideMode, profileOf, profileText, runsOf, setsText, type ModeInput, type PersonalProfile } from "./progression-mode";
 
-/** 一個週期：每週 sets 組、頂組 topKg、估計 1RM e1rm */
-function block(o: { id: string; gainPct: number | null; ratePct: number; weeks: { sets: number; e1rm: number }[] }): BlockDetail {
-  const series = o.weeks.map((w, i) => ({ week: `2026-0${1 + Math.floor(i / 4)}-${String(5 + (i % 4) * 7).padStart(2, "0")}`, e1rm: w.e1rm, sets: w.sets, topKg: 100 + i }));
-  return {
-    cycleId: o.id, name: o.id, fromHistory: true, startWeek: series[0].week, weeks: series.length, sessionsPerWeek: 2,
-    setsPerWeek: series.reduce((s, w) => s + w.sets, 0) / series.length, topReps: 5, peakE1rm: Math.max(...series.map((w) => w.e1rm)),
-    prevPeakE1rm: null, gainPct: o.gainPct, ratePct: o.ratePct, series,
-  };
+/** 從 2026-01-05 起每週一筆：[錨定重量, 組數]；null＝那週沒練 */
+function weeks(list: ([number, number] | null)[], from = "2026-01-05"): AnchorWeek[] {
+  return list.flatMap((w, i) => (w ? [{ week: addDays(from, i * 7), anchorKg: w[0], sets: w[1], fromHistory: true }] : []));
 }
 
-const PROFILE: PersonalProfile = { blocks: 2, basedOn: "productive", span: { typical: 1.5, high: 2.5 }, sets: { typical: 10, max: 12 }, setStep: 2, progressWeeks: 5 };
-const input = (o: Partial<ModeInput>): ModeInput => ({ status: "on_track", profile: PROFILE, cycleWeek: 3, recentRatePct: 1.5, latestSets: 9, warnings: 0, reserveUse: false, ...o });
+function block(e1rms: number[]): BlockDetail {
+  const series = e1rms.map((e1rm, i) => ({ week: addDays("2026-01-05", i * 7), e1rm, sets: 5, topKg: 100 }));
+  return { cycleId: "b", name: "b", fromHistory: true, startWeek: series[0].week, weeks: series.length, sessionsPerWeek: 2, setsPerWeek: 5, topReps: 5, peakE1rm: Math.max(...e1rms), prevPeakE1rm: null, gainPct: null, ratePct: 0, series };
+}
 
-describe("個人輪廓", () => {
-  it("只用比前一個週期進步的週期：推進幅度、做得住的組數、加組幅度、到頂週數", () => {
-    const p = profileOf([
-      block({ id: "A", gainPct: null, ratePct: 4, weeks: [{ sets: 20, e1rm: 100 }, { sets: 20, e1rm: 101 }, { sets: 20, e1rm: 102 }] }),
-      block({ id: "B", gainPct: 3, ratePct: 1, weeks: [{ sets: 8, e1rm: 100 }, { sets: 10, e1rm: 103 }, { sets: 12, e1rm: 105 }, { sets: 12, e1rm: 104 }] }),
-      block({ id: "C", gainPct: 2, ratePct: 2, weeks: [{ sets: 9, e1rm: 104 }, { sets: 9, e1rm: 106 }, { sets: 11, e1rm: 108 }, { sets: 11, e1rm: 107 }] }),
-      block({ id: "D", gainPct: -1, ratePct: 3, weeks: [{ sets: 4, e1rm: 100 }, { sets: 4, e1rm: 100 }, { sets: 4, e1rm: 100 }] }),
-    ]);
-    expect(p.basedOn).toBe("productive");
-    expect(p.blocks).toBe(2);
-    expect(p.span).toEqual({ typical: 1.5, high: 2 });
-    expect(p.sets).toEqual({ typical: 10, max: 11 });
-    expect(p.setStep).toBe(2);
-    expect(p.progressWeeks).toBe(3);
-    expect(profileText(p).join("、")).toContain("通常第 3 週到頂");
+const PROFILE: PersonalProfile = { expansions: 3, basedOn: "history", mav: { start: 5, ceiling: 8 }, weightStep: { typical: 2.5, high: 4 }, setStep: 1, progressWeeks: 6 };
+const input = (o: Partial<ModeInput>): ModeInput => ({ status: "on_track", profile: PROFILE, cycleWeek: 3, run: { anchorKg: 130, weeks: 2, sets: [5, 6] }, warnings: 0, reserveUse: false, ...o });
+
+describe("個人 MAV 輪廓", () => {
+  it("同一個重量擴到幾組才換、換多少、換完回到幾組，都從他自己的紀錄量", () => {
+    // 130：5→6→8 組，換 133.75（+2.9%）：5→7→8 組，換 137.5（+2.8%）：5 組
+    const w = weeks([[130, 5], [130, 6], [130, 8], [133.75, 5], [133.75, 7], [133.75, 8], [137.5, 5]]);
+    expect(runsOf(w).map((r) => r.length)).toEqual([3, 3, 1]);
+    const p = profileOf(w, [block([100, 103, 106, 105]), block([100, 102, 104, 106, 105])]);
+    expect(p).toMatchObject({ expansions: 2, basedOn: "history", mav: { start: 5, ceiling: 8 }, setStep: 2, progressWeeks: 4 });
+    expect(p.weightStep).toEqual({ typical: 2.8, high: 2.9 });
+    expect(profileText(p).join("、")).toContain("從 5 組擴到 8 組才換");
   });
 
-  it("還沒有比前一個週期進步的週期 → 先用往上推的週期；什麼都沒有就不給尺度", () => {
-    const only = profileOf([block({ id: "A", gainPct: null, ratePct: 2, weeks: [{ sets: 6, e1rm: 100 }, { sets: 6, e1rm: 102 }, { sets: 6, e1rm: 101 }] })]);
-    expect(only.basedOn).toBe("all");
-    expect(only.span?.typical).toBe(2);
-    const none = profileOf([]);
-    expect(none).toMatchObject({ basedOn: "none", span: null, sets: null });
-    expect(profileText(none)[0]).toContain("還沒有");
+  it("斷超過 3 週不接成同一段；重量變輕（換週期）不算換重量", () => {
+    const w = weeks([[130, 5], [130, 6], null, null, null, null, [135, 5], [120, 5], [120, 6]]);
+    const p = profileOf(w, []);
+    expect(p.expansions).toBe(0);
+    expect(p.mav).toBeNull();
+    expect(profileText(p)[0]).toContain("還沒有");
   });
 });
 
-describe("推進模式", () => {
-  it("頂組在目標 → 強度推進，幅度用他自己的典型值；還有空間 → 用他最快的", () => {
-    expect(decideMode(input({}))).toMatchObject({ kind: "intensity", ratePct: 1.5 });
-    expect(decideMode(input({ status: "room" }))).toMatchObject({ kind: "intensity", ratePct: 2.5 });
+describe("推進模式（MAV）", () => {
+  it("組數還沒到他的上限 → 擴容，重量不動，最多到他的上限", () => {
+    const m = decideMode(input({}));
+    expect(m).toMatchObject({ kind: "volume", ratePct: 0, sets: { now: 6, min: 6, max: 8 } });
+    expect(setsText(m)).toBe("每次 6～8 組，照錨定 RPE 停（上週 6 組）");
   });
 
-  it("加重後估計 1RM 沒跟上（相對強度升高）→ 就算還有空間也只用典型幅度", () => {
-    const m = decideMode(input({ status: "room", reserveUse: true }));
-    expect(m.ratePct).toBe(1.5);
-    expect(m.reasons.join()).toContain("1RM 沒跟上");
+  it("頂組低於目標也一樣先擴容，不先加重量", () => {
+    expect(decideMode(input({ status: "room" })).kind).toBe("volume");
   });
 
-  it("這幾週推得比他過去最快的還快 → 穩住", () => {
-    expect(decideMode(input({ recentRatePct: 3.5 }))).toMatchObject({ kind: "hold", ratePct: 0 });
+  it("組數到了他的上限 → 換重量，用他的典型幅度，組數回到起點；還有空間用他做過最多的", () => {
+    const full = { anchorKg: 130, weeks: 4, sets: [5, 6, 7, 8] };
+    expect(decideMode(input({ run: full }))).toMatchObject({ kind: "intensity", ratePct: 2.5, sets: { now: 8, min: 5, max: 8 } });
+    expect(decideMode(input({ status: "room", run: full })).ratePct).toBe(4);
+    expect(decideMode(input({ status: "room", reserveUse: true, run: full })).ratePct).toBe(2.5);
   });
 
-  it("停滯、RPE 沒超出、組數低於他做得住的 → 擴容，照他的加組幅度、不超過最多", () => {
-    expect(decideMode(input({ status: "stall", latestSets: 9 }))).toMatchObject({ kind: "volume", ratePct: 0, sets: { now: 9, target: 11, step: 2 } });
-    expect(decideMode(input({ status: "stall", latestSets: 11 })).sets).toEqual({ now: 11, target: 12, step: 2 });
-  });
-
-  it("停滯而且組數已到他做得住的最多 → 轉換刺激；過了他平常到頂的週數也是", () => {
-    expect(decideMode(input({ status: "stall", latestSets: 12 })).kind).toBe("pivot");
-    const late = decideMode(input({ status: "stall", latestSets: 6, cycleWeek: 7 }));
+  it("組數兩週沒長 → 穩住；過了他平常到頂的週數 → 轉換刺激", () => {
+    const stuck = { anchorKg: 130, weeks: 3, sets: [6, 6, 6] };
+    expect(decideMode(input({ run: stuck })).kind).toBe("hold");
+    const late = decideMode(input({ run: stuck, cycleWeek: 7 }));
     expect(late.kind).toBe("pivot");
-    expect(late.reasons.join()).toContain("通常第 5 週到頂");
+    expect(late.reasons.join()).toContain("通常第 6 週到頂");
   });
 
-  it("超出目標、疲勞或兩項以上警示 → 穩住，不加重也不加量", () => {
+  it("同一個重量組數連續變少 → 穩住", () => {
+    const m = decideMode(input({ run: { anchorKg: 130, weeks: 3, sets: [8, 7, 6] } }));
+    expect(m.kind).toBe("hold");
+    expect(m.reasons.join()).toContain("8 → 7 → 6");
+  });
+
+  it("超出目標、疲勞或兩項以上警示 → 穩住，不加組也不加重", () => {
     expect(decideMode(input({ status: "over" })).kind).toBe("hold");
     expect(decideMode(input({ status: "fatigue" })).kind).toBe("hold");
     expect(decideMode(input({ status: "fatigue", cycleWeek: 8 })).kind).toBe("pivot");
     expect(decideMode(input({ warnings: 2 }))).toMatchObject({ kind: "hold", ratePct: 0 });
   });
 
-  it("沒有他過去的週期：看這幾週自己的速度；也沒有就不給數字", () => {
-    const none: PersonalProfile = { blocks: 0, basedOn: "none", span: null, sets: null, setStep: null, progressWeeks: null };
-    expect(decideMode(input({ profile: none, recentRatePct: 1.2 }))).toMatchObject({ kind: "intensity", ratePct: 1.2 });
-    expect(decideMode(input({ profile: none, recentRatePct: null }))).toMatchObject({ kind: "unknown", ratePct: null });
-    expect(decideMode(input({ profile: none, status: "stall" })).kind).toBe("hold");
+  it("沒有他自己換重量的紀錄 → 擴容沒有上限數字；看不出擴容到哪 → 資料不足", () => {
+    const none: PersonalProfile = { expansions: 0, basedOn: "none", mav: null, weightStep: null, setStep: null, progressWeeks: null };
+    const m = decideMode(input({ profile: none }));
+    expect(m).toMatchObject({ kind: "volume", sets: { now: 6, min: 6, max: null } });
+    expect(m.reasons.join()).toContain("由你決定");
+    expect(decideMode(input({ run: null }))).toMatchObject({ kind: "unknown", ratePct: null });
+    expect(decideMode(input({ status: "no_data" })).kind).toBe("unknown");
   });
 });
