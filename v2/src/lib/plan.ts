@@ -106,7 +106,9 @@ export function applyPlan(
 
   for (const input of days) {
     const old = oldDays.find((d) => d.date === input.date);
+    // 改課只改教練管的欄位；學員已經寫的筆記、完成、沒練、感覺和 session RPE 要留著
     const day: Day = {
+      ...(old ?? {}),
       id: old?.id ?? newId("day"), studentId, date: input.date, title: input.title, weekNo, isD2: input.isD2,
     };
     const oldRx = old ? db.prescriptions.filter((p) => p.dayId === old.id).sort((a, b) => a.order - b.order) : [];

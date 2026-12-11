@@ -109,6 +109,22 @@ describe("applyPlan", () => {
     applyPlan(db, "s1", WEEK, [], 1);
     expect(db.days.map((d) => d.studentId)).toEqual(["s2"]);
   });
+  it("教練改課時，學員寫的筆記、完成、感覺和 session RPE 都留著", () => {
+    const db = emptyDb();
+    applyPlan(db, "s1", WEEK, parsePlan([{ date: WEEK, title: "A", items: [item()] }], WEEK).days, 1);
+    Object.assign(db.days[0], {
+      studentNote: "膝蓋有點緊", completedAt: "2026-11-02T12:00:00.000Z", skipped: false,
+      feeling: 4, sessionRpe: 8, sessionMinutes: 75,
+    });
+    const edited = parsePlan([{ date: WEEK, title: "A 改", items: [item({ sets: 5 })] }], WEEK).days;
+    expect(applyPlan(db, "s1", WEEK, edited, 1)).toEqual([]);
+    expect(db.days).toHaveLength(1);
+    expect(db.days[0]).toMatchObject({
+      title: "A 改", studentNote: "膝蓋有點緊", completedAt: "2026-11-02T12:00:00.000Z", skipped: false,
+      feeling: 4, sessionRpe: 8, sessionMinutes: 75,
+    });
+    expect(db.prescriptions[0].sets).toBe(5);
+  });
 });
 
 describe("Top set ＋ 回拉", () => {

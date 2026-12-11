@@ -25,6 +25,7 @@ import { GoalCard } from "@/components/goal-card";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { StudentPassword } from "@/components/password-panels";
+import { DEMO_DATA_ENABLED } from "@/lib/features";
 
 
 /** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
@@ -58,7 +59,7 @@ function CoachHome() {
           {student.email && <p className="-mt-3 text-xs text-muted">登入帳號：{student.email}</p>}
           {student.email && <StudentPassword key={`pw-${id}`} studentId={id} />}
           <a href={`/api/coach/export?studentId=${id}`} className="-mt-2 inline-block text-sm text-muted underline-offset-2 hover:text-brand hover:underline">匯出訓練紀錄（CSV）</a>
-          <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />
+          {DEMO_DATA_ENABLED && <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />}
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
             {([["exec", "執行"], ["cycle", "週期"], ["sheet", "總表"], ["data", "數據"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>

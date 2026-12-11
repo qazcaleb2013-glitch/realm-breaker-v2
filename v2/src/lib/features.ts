@@ -3,3 +3,10 @@ export const VBT_ENABLED = false;
 
 /** 排行榜：怕造成學生焦慮，先關閉；程式與比賽成績資料都保留，要開再改成 true。 */
 export const LEADERBOARD_ENABLED = false;
+
+/**
+ * 「載入完整示範資料」按鈕：會清掉這位學員原有的課表、紀錄、週期與狀態，正式站不能有。
+ * 預設關閉；本機或測試站要看完整畫面時，把環境變數 NEXT_PUBLIC_DEMO_DATA 設成 "1" 再重新建置。
+ * 前端藏按鈕，後端 /api/coach/demo 也一起擋，避免有人直接打 API。
+ */
+export const DEMO_DATA_ENABLED = process.env.NEXT_PUBLIC_DEMO_DATA === "1";
