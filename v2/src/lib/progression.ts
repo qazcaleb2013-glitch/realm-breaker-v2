@@ -21,7 +21,8 @@ export const DEFAULT_PROGRESSION: Progression = {
 };
 
 const PLATE = 1.25;
-export const roundPlate = (kg: number) => Math.round(kg / PLATE) * PLATE;
+/** 四捨五入到重量級距。沒給級距時用 1.25 kg；有學員設定時傳學員的級距（見 load-step）。 */
+export const roundPlate = (kg: number, step: number = PLATE) => Math.round(Math.round(kg / step) * step * 100) / 100;
 
 /** 舊資料（固定 kg 步進）或格式不對時，退回預設區間。 */
 export function normalizeProgression(raw: unknown): Progression {
@@ -45,22 +46,22 @@ export function stepRangeFor(exercise: string, isMain: boolean, p: Progression):
   return lift ? p.stepRangePct[lift] : null;
 }
 
-/** 把一段重量區間整個乘上 (1 + 百分比)，下限與上限各自四捨五入到 1.25 kg。 */
-export function scaleRange(min: number, max: number, pct: number): { min: number; max: number } {
-  return { min: roundPlate(min * (1 + pct / 100)), max: roundPlate(max * (1 + pct / 100)) };
+/** 把一段重量區間整個乘上 (1 + 百分比)，下限與上限各自四捨五入到級距。 */
+export function scaleRange(min: number, max: number, pct: number, step?: number): { min: number; max: number } {
+  return { min: roundPlate(min * (1 + pct / 100), step), max: roundPlate(max * (1 + pct / 100), step) };
 }
 
-/** 以基準重量（上週平均）和百分比區間算出建議的重量區間，各自四捨五入到 1.25 kg。 */
-export function suggestRange(baseKg: number, pct: [number, number]): { min: number; max: number } {
-  return { min: roundPlate(baseKg * (1 + pct[0] / 100)), max: roundPlate(baseKg * (1 + pct[1] / 100)) };
+/** 以基準重量（上週平均）和百分比區間算出建議的重量區間，各自四捨五入到級距。 */
+export function suggestRange(baseKg: number, pct: [number, number], step?: number): { min: number; max: number } {
+  return { min: roundPlate(baseKg * (1 + pct[0] / 100), step), max: roundPlate(baseKg * (1 + pct[1] / 100), step) };
 }
 
-/** Top set 回拉組的建議重量：Top set 實際重量 × 百分比，四捨五入到 1.25 kg。 */
-export function backoffKg(topKg: number, pct: number): number {
-  return roundPlate(topKg * (pct / 100));
+/** Top set 回拉組的建議重量：Top set 實際重量 × 百分比，四捨五入到級距。 */
+export function backoffKg(topKg: number, pct: number, step?: number): number {
+  return roundPlate(topKg * (pct / 100), step);
 }
 
-/** 區間的中點（四捨五入到 1.25 kg），系統內部當作預設起始重量。 */
-export function midpoint(min: number, max: number): number {
-  return roundPlate((min + max) / 2);
+/** 區間的中點（四捨五入到級距），系統內部當作預設起始重量。 */
+export function midpoint(min: number, max: number, step?: number): number {
+  return roundPlate((min + max) / 2, step);
 }

@@ -58,7 +58,7 @@ describe("推進曲線", () => {
     expect(c.status).toBe("room");
     expect(c.coachRange).toEqual([0, 2.5]);
     expect(c.suggestion?.ratePct).toBe(2.5);
-    expect(c.suggestion?.loadKg).toBe(166.25);
+    expect(c.suggestion?.loadKg).toBe(167.5); // 沒設級距的學員取到 2.5 kg
     expect(c.reasons.join()).toContain("你設的推進區間");
   });
 

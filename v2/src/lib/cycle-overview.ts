@@ -1,4 +1,5 @@
-import { e1rm, LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
+import { LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
+import { studentE1rm } from "@/lib/rpe-table";
 import { cycleWeekOf } from "@/lib/cycles";
 import { programLabel } from "@/lib/program";
 import { addDays, weekStart } from "@/lib/dates";
@@ -55,6 +56,7 @@ export function weekRow(db: Database, studentId: string, ws: string, weekNo: num
   const working = db.sets.filter((s) => rxIds.has(s.prescriptionId) && s.isWorking);
 
   const lifts = {} as Record<Lift, LiftWeek>;
+  const est1rm = studentE1rm(db, studentId);
   for (const lift of LIFTS) {
     const mine = rxs.filter((p) => liftOf(p.exercise) === lift);
     const ids = new Set(mine.map((p) => p.id));
@@ -64,7 +66,7 @@ export function weekRow(db: Database, studentId: string, ws: string, weekNo: num
       actualTopKg: max(sets.map((s) => s.loadKg)),
       targetRpe: avg(mine.map((p) => p.targetRpe)),
       actualRpe: avg(sets.map((s) => s.rpe)),
-      e1rm: max(sets.map((s) => e1rm(s.loadKg, s.reps, s.rpe)).filter((x): x is number => x !== null)),
+      e1rm: max(sets.map((s) => est1rm.byLift(lift, s.loadKg, s.reps, s.rpe)).filter((x): x is number => x !== null)),
       plannedSets: mine.reduce((a, p) => a + p.sets, 0),
       doneSets: sets.length,
     };

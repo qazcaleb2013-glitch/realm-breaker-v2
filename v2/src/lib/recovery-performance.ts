@@ -1,4 +1,5 @@
-import { e1rm } from "@/lib/analytics";
+import { studentE1rm } from "@/lib/rpe-table";
+import { rpeIsPicked, setDateResolver, targetRpeResolver } from "@/lib/rpe-target";
 import { addDays } from "@/lib/dates";
 import type { Database, Readiness } from "@/lib/types";
 
@@ -33,12 +34,15 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export function dayPerformance(db: Database, studentId: string): DayPerf[] {
   const rx = new Map(db.prescriptions.filter((p) => p.studentId === studentId && p.isMain && (p.effort ?? "rpe") === "rpe").map((p) => [p.id, p]));
   const obs: { date: string; exercise: string; est: number; dev: number }[] = [];
+  const est1rm = studentE1rm(db, studentId);
+  const targetOf = targetRpeResolver(db);
+  const dateOf = setDateResolver(db);
   for (const s of db.sets) {
     const p = rx.get(s.prescriptionId);
-    if (!p || s.studentId !== studentId || !s.isWorking || s.substitute || s.reps < 1 || s.reps > 10 || !(s.rpe >= 6 && s.rpe <= 10)) continue;
-    const est = e1rm(s.loadKg, s.reps, s.rpe);
+    if (!p || s.studentId !== studentId || !s.isWorking || s.substitute || !rpeIsPicked(s) || s.reps < 1 || s.reps > 10 || !(s.rpe >= 6 && s.rpe <= 10)) continue;
+    const est = est1rm.forExercise(p.exercise, s.loadKg, s.reps, s.rpe).e1rm;
     if (est === null) continue;
-    obs.push({ date: s.at.slice(0, 10), exercise: p.exercise, est, dev: s.rpe - p.targetRpe });
+    obs.push({ date: dateOf(s), exercise: p.exercise, est, dev: s.rpe - targetOf(p, s) });
   }
   const byDate = new Map<string, { perf: number[]; dev: number[] }>();
   for (const o of obs) {

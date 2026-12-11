@@ -274,6 +274,7 @@ function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | und
 /** 主項編輯框裡的推進策略：把比賽動作的建議重量換算成這個動作（變化式依動作庫比例）。 */
 function InlineStrategy({ item, onApply }: { item: ItemDraft; onApply: (kg: number, rpe: number | null) => void }) {
   const { report, lib } = useContext(StrategyCtx);
+  const step = useLoadStep(item.exercise);
   if (!report || !item.exercise) return null;
   const def = findDef(lib, item.exercise);
   const lift = def?.track ? def.lift : liftOf(item.exercise);
@@ -281,19 +282,29 @@ function InlineStrategy({ item, onApply }: { item: ItemDraft; onApply: (kg: numb
   const s = curve?.suggestion;
   if (!curve || !s) return null;
   const ratio = def?.track && def.ratio > 0 ? def.ratio : 1;
-  const kg = Math.round((s.loadKg * ratio) / 2.5) * 2.5;
+  const kg = toStep(s.loadKg * ratio, step);
   return (
     <div className="mt-2 rounded-lg border border-line bg-sub p-2 text-xs">
       <p><span className={STATUS_TONE[curve.status]}>{STATUS_MARK[curve.status]} {CURVE_STATUS_LABEL[curve.status]}</span>　建議 Top set <b className="tabular-nums">{kg} kg × {s.reps}</b>{s.targetRpe != null ? ` @${s.targetRpe}` : ""}
         {ratio !== 1 ? <span className="text-muted">（{LIFT_LABEL[curve.lift]} {s.loadKg} kg × 比例 {ratio}）</span> : null}</p>
       <p className="mt-0.5 text-muted">{s.basis}</p>
       <button className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(kg, s.targetRpe)}>
-        套用：區間 {Math.max(0, kg - 2.5)}～{kg} kg{s.targetRpe != null ? `、目標 RPE ${s.targetRpe}` : ""}</button>
+        套用：區間 {Math.max(0, kg - step)}～{kg} kg{s.targetRpe != null ? `、目標 RPE ${s.targetRpe}` : ""}</button>
     </div>
   );
 }
 
 const ModelCtx = createContext<PersonalModel | null>(null);
+
+/** 這位學員這個動作的重量級距：三大項（含依動作庫折回的變化式）用那一項設定的，其他用學員的預設。 */
+function useLoadStep(exercise: string): number {
+  const model = useContext(ModelCtx);
+  const { lib } = useContext(StrategyCtx);
+  const def = exercise ? findDef(lib, exercise) : null;
+  const lift = def?.track ? def.lift : liftOf(exercise);
+  return (lift ? model?.lifts.find((l) => l.lift === lift)?.loadStep : null) ?? model?.defaultLoadStep ?? 2.5;
+}
+const toStep = (kg: number, step: number) => Math.round(Math.round(kg / step) * step * 100) / 100;
 
 function PlanEditor({ studentId, week, initial, lib, onSaved, onDirtyChange }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void }) {
   const [days, setDays] = useState<DayDraft[]>(initial);
@@ -546,7 +557,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   const [open, setOpen] = useState(!item.exercise);
   /** C3：這個動作的欄位錯誤（欄位名 → 訊息），即時紅框＋欄位旁小字。 */
   const [errs, setErrs] = useState<Record<string, string>>({});
-  /** C3：setRange 中點四捨五入到 1.25 kg 時的提示。 */
+  /** C3：setRange 中點取到學員重量級距時的提示。 */
   const [roundNote, setRoundNote] = useState<string | null>(null);
   const fieldId = (f: string) => `f-${dayDate}-${itemIdx}-${f}`;
   const fieldKey = (f: string) => `${dayDate}|${itemIdx}|${f}`;
@@ -561,6 +572,8 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
     });
     reportFieldError(fieldKey(f), msg ? `${dayLabel} 第 ${itemIdx + 1} 個動作：${msg}` : "", fieldId(f), msg);
   };
+  /** 這位學員這個動作的重量級距（教練在個人 RPE 表那張卡設定） */
+  const step = useLoadStep(item.exercise);
   if (!open) {
     return (
       <div className="flex items-center gap-2 rounded-lg bg-bg px-3 py-2">
@@ -574,10 +587,10 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   /** 重量區間：教練只設定下限～上限；系統內部用中點當預設起始重量。只有主項才有。 */
   const setRange = (lo: number, hi: number) => {
     const mid = (lo + hi) / 2;
-    const rounded = Math.round(mid / 1.25) * 1.25;
+    const rounded = toStep(mid, step);
     onChange({ ...item, loadMinKg: lo, loadMaxKg: hi, plannedKg: rounded });
-    // C3：中點四捨五入到 1.25 kg 時顯示提示
-    setRoundNote(Math.abs(rounded - mid) > 0.001 ? `中點 ${mid} kg 已四捨五入到最接近的 1.25 kg（${rounded} kg）` : null);
+    // C3：中點取到這位學員的級距時顯示提示
+    setRoundNote(Math.abs(rounded - mid) > 0.001 ? `中點 ${mid} kg 已取到這位學員的級距 ${step} kg（${rounded} kg）` : null);
     // 交叉檢查即時更新：改一端，另一端的「上限不能低於下限」也要跟著變
     setFieldErr("loadMinKg", lo > hi ? "下限不能高於上限" : loadRangeError(String(lo), lo, hi, true));
     setFieldErr("loadMaxKg", hi < lo ? "上限不能低於下限" : loadRangeError(String(hi), hi, lo, false));
@@ -720,8 +733,8 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
 
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       <input className={`${inputCls} mt-2`} placeholder="熱身說明（選填，學員看得到，例：槓鈴 ×10、40kg ×5、60kg ×3）" value={item.warmup ?? ""} onChange={(e) => set("warmup", e.target.value)} />
-      {item.isMain && <InlineStrategy item={item} onApply={(kg, rpe) => onChange({ ...item, loadMinKg: Math.max(0, kg - 2.5), loadMaxKg: kg, plannedKg: Math.round((Math.max(0, kg - 2.5) + kg) / 2 / 1.25) * 1.25, ...(rpe != null ? { targetRpe: rpe } : {}) })} />}
-      {item.isMain && <RpeSuggest item={item} onApply={(kg) => setRange(Math.max(0, kg - 2.5), kg + 2.5)} />}
+      {item.isMain && <InlineStrategy item={item} onApply={(kg, rpe) => onChange({ ...item, loadMinKg: Math.max(0, kg - step), loadMaxKg: kg, plannedKg: toStep((Math.max(0, kg - step) + kg) / 2, step), ...(rpe != null ? { targetRpe: rpe } : {}) })} />}
+      {item.isMain && <RpeSuggest item={item} onApply={(kg) => setRange(Math.max(0, kg - step), kg + step)} />}
       {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
           <p>
@@ -948,13 +961,13 @@ function RpeSuggest({ item, onApply }: { item: ItemDraft; onApply: (kg: number) 
   const reps = item.scheme === "topset" ? item.topSetReps ?? 3 : item.reps;
   const s = m ? prescribeKg(m, reps, item.targetRpe) : null;
   if (!s) return null;
-  const diff = Math.round((s.pct - s.genericPct) * 10) / 10;
+  const diff = Math.round((s.pct - s.defaultPct) * 10) / 10;
   return (
     <div className="mt-2 rounded-lg border border-line p-2 text-xs">
       <p>
-        個人 RPE 表：{reps} 下 @RPE {item.targetRpe} ≈ <b>{s.pct}%</b>（起點表 {s.genericPct}%{Math.abs(diff) >= 0.5 ? `，${diff > 0 ? "高" : "低"} ${Math.abs(diff)}%` : ""}）× 今日 1RM {s.oneRm} ≈ <b>{s.kg} kg</b>
+        個人 RPE 表：{reps} 下 @RPE {item.targetRpe} ≈ <b>{s.pct}%</b>（預設表 {s.defaultPct}%{Math.abs(diff) >= 0.5 ? `，${diff > 0 ? "高" : "低"} ${Math.abs(diff)}%` : ""}）× 今日 1RM {s.oneRm} ≈ <b>{s.kg} kg</b>
       </p>
-      <button type="button" className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(s.kg)}>套用區間 {Math.max(0, s.kg - 2.5)}～{s.kg + 2.5} kg</button>
+      <button type="button" className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(s.kg)}>套用區間 {Math.max(0, s.kg - s.step)}～{s.kg + s.step} kg</button>
     </div>
   );
 }

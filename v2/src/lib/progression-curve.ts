@@ -3,6 +3,8 @@ import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { normalizeProgression, roundPlate } from "@/lib/progression";
+import { rpeIsPicked, targetRpeResolver } from "@/lib/rpe-target";
+import { loadStepFor } from "@/lib/load-step";
 import type { Database } from "@/lib/types";
 
 /**
@@ -170,6 +172,8 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
   const progression = normalizeProgression(cycleWeekOf(db.cycles, studentId, planWeek)?.cycle.progression);
   const hasCycle = cycleWeekOf(db.cycles, studentId, planWeek) != null;
 
+  const targetOf = targetRpeResolver(db);
+  const student = db.students.find((s) => s.id === studentId);
   const setsByLift = new Map<Lift, FlatSet[]>();
   const rxByLift = new Map<Lift, Map<string, string>>(); // lift -> rxId -> week
   for (const set of db.sets) {
@@ -180,10 +184,11 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
     const lift = conv?.lift ?? liftOf(rx.exercise);
     if (!lift) continue;
     const week = weekStart(days.get(rx.dayId)!.date);
-    // Top set 課：第 1 組是 Top set，其餘是回拉組，各有各的目標 RPE。
-    const target = rx.scheme === "topset" && set.setNo > 1 ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe;
+    // Top set 課：第一組正式組是 Top set，其餘是回拉組，各有各的目標 RPE（共用規則，見 rpe-target）。
+    const target = targetOf(rx, set);
     const list = setsByLift.get(lift) ?? [];
-    list.push({ week, rxId: rx.id, kg: conv ? conv.kg : set.loadKg, reps: set.reps, rpe: set.rpe, targetRpe: target });
+    // 沿用預設的 RPE 不算進 RPE 偏差，免得被目標值灌水。
+    list.push({ week, rxId: rx.id, kg: conv ? conv.kg : set.loadKg, reps: set.reps, rpe: rpeIsPicked(set) ? set.rpe : 0, targetRpe: target });
     setsByLift.set(lift, list);
     (rxByLift.get(lift) ?? rxByLift.set(lift, new Map()).get(lift)!).set(rx.id, week);
   }
@@ -318,7 +323,7 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
         ratePct = coachRange[0];
         basis += `；你設的區間下限是 ${coachRange[0] > 0 ? "+" : ""}${coachRange[0]}%`;
       }
-      suggestion = { loadKg: roundPlate(latest.maxKg * (1 + ratePct / 100)), ratePct: round1(ratePct), reps: latest.topReps, targetRpe: latest.topTargetRpe, basis };
+      suggestion = { loadKg: roundPlate(latest.maxKg * (1 + ratePct / 100), loadStepFor(student, lift)), ratePct: round1(ratePct), reps: latest.topReps, targetRpe: latest.topTargetRpe, basis };
     }
 
     lifts.push({ lift, weeks, trend, coachRange, status, reasons, responses, suggestion });

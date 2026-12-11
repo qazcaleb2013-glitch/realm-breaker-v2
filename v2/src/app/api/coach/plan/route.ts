@@ -10,6 +10,8 @@ import { cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
 import { defaultPlanWeek, programLabel } from "@/lib/program";
 import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/lib/progression";
+import { liftOf } from "@/lib/analytics";
+import { loadStepFor } from "@/lib/load-step";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -30,6 +32,7 @@ export async function GET(req: Request) {
       .sort((a, b) => a.date.localeCompare(b.date));
     // 上一週各動作的建議重量，用來算「建議區間」（只在這週屬於某個週期、且不是第 1 週時才有）
     const cycleHit = cycleWeekOf(db.cycles, studentId, week);
+    const student = db.students.find((s) => s.id === studentId);
     const progression = normalizeProgression(cycleHit?.cycle.progression);
     const prevWeek = addDays(week, -7);
     // 基準 = 上週實際正式組的平均重量；沒紀錄就用上週課表區間的中點
@@ -61,7 +64,7 @@ export async function GET(req: Request) {
           const prev = prevBase.get(p.exercise);
           const baseKg = prev ? prev.avg ?? prev.planned : null;
           const hint = range && prev && baseKg
-            ? { basis: prev.avg !== null ? "actual" as const : "plan" as const, baseKg, topKg: prev.top, step: range, suggested: suggestRange(baseKg, range) }
+            ? { basis: prev.avg !== null ? "actual" as const : "plan" as const, baseKg, topKg: prev.top, step: range, suggested: suggestRange(baseKg, range, loadStepFor(student, liftOf(p.exercise))) }
             : null;
           return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
         }),

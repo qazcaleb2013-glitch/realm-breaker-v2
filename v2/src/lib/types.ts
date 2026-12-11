@@ -38,6 +38,16 @@ export interface Student {
   recoveryAssessment?: RecoveryAssessment;
   /** 教練替這位學員調整的 RPE 表起點：RPE 10 做 5 下 = 1RM 的幾 %（0–1）；沒設用三項各自的預設 */
   rpePriors?: Partial<Record<"squat" | "bench" | "deadlift", number>>;
+  /** 這位學員的個人 RPE 表（次數 × RPE → %1RM），教練存的；沒存的項目用起點曲線算出的預設表。教練端和學員端用同一張。 */
+  rpeTables?: Partial<Record<"squat" | "bench" | "deadlift", StoredRpeTable>>;
+  /** 這位學員的重量級距（kg）：建議重量、區間都取到這個級距的整數倍；default 是沒另外設的動作用的 */
+  loadSteps?: Partial<Record<"default" | "squat" | "bench" | "deadlift", number>>;
+}
+
+export interface StoredRpeTable {
+  /** [次數 1..10][RPE 6, 6.5 … 10] → %1RM（0–1） */
+  grid: number[][];
+  updatedAt: string;
 }
 
 export interface StudentProfile {
@@ -172,6 +182,8 @@ export interface SetLog {
   rir?: number | null;
   /** 測試組：只有勾了才會計入最佳紀錄（PR／RM）。 */
   isTest?: boolean;
+  /** RPE 是學員自己點的（picked），還是沿用預設（default：同上一組、回拉組照課表、沒動過的預設值）。舊資料沒有這個欄位。 */
+  rpeSource?: "picked" | "default";
   /** 學員沒有器材時改做的替代動作名稱；有值就不計入原動作的走勢與 PR。 */
   substitute?: string;
   /** 手機端產生的唯一碼；離線補送時用來避免同一組重複記錄。 */

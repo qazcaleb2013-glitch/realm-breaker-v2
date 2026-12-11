@@ -1,4 +1,5 @@
-import { e1rm, LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
+import { LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
+import { studentE1rm } from "@/lib/rpe-table";
 import { addDays } from "@/lib/dates";
 import type { Database, Readiness } from "@/lib/types";
 
@@ -30,13 +31,14 @@ interface Point { date: string; lift: Lift; est: number }
 
 function liftPoints(db: Database, studentId: string): Point[] {
   const out: Point[] = [];
+  const est1rm = studentE1rm(db, studentId);
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking) continue;
     const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
     const day = rx && db.days.find((d) => d.id === rx.dayId);
     const lift = rx ? liftOf(rx.exercise) : null;
     if (!rx || !day || !lift) continue;
-    const est = e1rm(s.loadKg, s.reps, s.rpe);
+    const est = est1rm.byLift(lift, s.loadKg, s.reps, s.rpe);
     if (est !== null) out.push({ date: day.date, lift, est });
   }
   return out;
