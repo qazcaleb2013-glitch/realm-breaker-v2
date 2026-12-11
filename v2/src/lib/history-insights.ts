@@ -64,6 +64,10 @@ export interface LiftInsight {
 }
 export interface HistoryInsights { hasHistory: boolean; lifts: LiftInsight[] }
 
+/** 週期裡每一週這一項的樣子（推進模式評估用） */
+export interface BlockWeek { week: string; e1rm: number; sets: number; topKg: number }
+export type BlockDetail = BlockStat & { series: BlockWeek[] };
+
 interface Row { lift: Lift; isComp: boolean; date: string; week: string; dayId: string; kg: number; compKg: number; reps: number; e1rm: number | null; fromHistory: boolean; exercise: string }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
@@ -128,8 +132,8 @@ function bestsOf(rows: Row[]): LiftBest[] {
   return out;
 }
 
-function blocksOf(db: Database, studentId: string, rows: Row[]): BlockStat[] {
-  const out: BlockStat[] = [];
+function blocksOf(db: Database, studentId: string, rows: Row[]): BlockDetail[] {
+  const out: BlockDetail[] = [];
   for (const c of db.cycles.filter((x) => x.studentId === studentId)) {
     const end = addDays(c.startWeek, c.weeks * 7 - 1);
     const mine = rows.filter((r) => r.date >= c.startWeek && r.date <= end);
@@ -157,6 +161,7 @@ function blocksOf(db: Database, studentId: string, rows: Row[]): BlockStat[] {
       prevPeakE1rm: null,
       gainPct: null,
       ratePct: weeklyRate(weekly.map((w) => ({ x: weeksBetween(weekly[0].week, w.week), y: w.topKg }))) ?? 0,
+      series: weekly.map((w) => ({ week: w.week, e1rm: w.e1rm, sets: w.sets, topKg: w.topKg })),
     });
   }
   out.sort((a, b) => a.startWeek.localeCompare(b.startWeek));
@@ -166,6 +171,12 @@ function blocksOf(db: Database, studentId: string, rows: Row[]): BlockStat[] {
     b.gainPct = pct(b.peakE1rm, out[i - 1].peakE1rm);
   });
   return out;
+}
+
+function withoutSeries(b: BlockDetail): BlockStat {
+  const out: Partial<BlockDetail> = { ...b };
+  delete out.series;
+  return out as BlockStat;
 }
 
 function patternOf(list: BlockStat[]): BlockPattern | null {
@@ -232,7 +243,7 @@ export function historyInsights(db: Database, studentId: string): HistoryInsight
       months.set(m, cur);
     }
     const curve = [...months.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([month, v]) => ({ month, e1rm: r1(v.e1rm), fromHistory: v.hist.every(Boolean) }));
-    const blocks = blocksOf(db, studentId, mine);
+    const blocks: BlockStat[] = blocksOf(db, studentId, mine).map(withoutSeries);
     const productive = patternOf(blocks.filter((b) => b.gainPct !== null && b.gainPct > 1));
     const stalled = patternOf(blocks.filter((b) => b.gainPct !== null && b.gainPct <= 0));
     const rates = blocks.filter((b) => b.weeks >= 4).map((b) => b.ratePct);
@@ -258,4 +269,14 @@ export function historyRateFor(db: Database, studentId: string, lift: Lift): { r
   const x = historyInsights(db, studentId).lifts.find((l) => l.lift === lift);
   if (!x || x.historyRatePct === null) return null;
   return { ratePct: x.historyRatePct, blocks: x.blocks.filter((b) => b.weeks >= 4).length };
+}
+
+/** 推進模式評估用：這一項每個週期（含匯入的舊課表）的統計與每週明細，依時間排序。 */
+export function liftBlocks(db: Database, studentId: string, lift: Lift): BlockDetail[] {
+  return blocksOf(db, studentId, rowsOf(db, studentId).filter((r) => r.lift === lift));
+}
+
+/** 推進模式評估用：某一週這一項的正式組數（含變化式），算法和週期統計一樣，才能拿來比。 */
+export function weeklySetsOf(db: Database, studentId: string, lift: Lift, week: string): number {
+  return rowsOf(db, studentId).filter((r) => r.lift === lift && r.week === week).length;
 }

@@ -80,21 +80,26 @@ describe("historyInsights", () => {
   });
 });
 
-describe("推進曲線用歷史推進速率", () => {
-  it("最近幾週估不出個人速率時，改用舊課表的推進速率", () => {
+describe("推進曲線用他自己過去週期的尺度", () => {
+  it("沒有教練區間：頂組在目標時，照他過去有進步的週期的典型幅度", () => {
     const db = seeded();
     session(db, { id: "web", date: "2026-12-07", exercise: "低槓深蹲", load: 140, reps: 5, sets: 3, rpe: 8 });
-    const rate = historyRateFor(db, "s1", "squat")!;
     const c = buildCurveReport(db, "s1", "2026-12-14").lifts.find((l) => l.lift === "squat")!;
+    const cBlock = squat(db).blocks.find((b) => b.name === "C")!;
     expect(c.status).toBe("on_track");
-    expect(c.trend).toBeNull();
-    expect(c.suggestion?.ratePct).toBe(rate.ratePct);
-    expect(c.suggestion?.basis).toContain("歷史推進速率");
+    expect(c.profile.basedOn).toBe("productive");
+    expect(c.profile.blocks).toBe(1);
+    expect(c.mode.kind).toBe("intensity");
+    expect(c.suggestion?.ratePct).toBe(cBlock.ratePct);
+    expect(c.suggestion?.basis).toContain("他過去有進步的週期");
   });
-  it("沒有舊課表時照舊用預設 +2.5%", () => {
+  it("沒有舊課表、也看不出這幾週的速度：不套一般人的數字，維持重量由教練決定", () => {
     const db = emptyDb();
     session(db, { id: "web", date: "2026-12-07", exercise: "低槓深蹲", load: 140, reps: 5, sets: 3, rpe: 8 });
     const c = buildCurveReport(db, "s1", "2026-12-14").lifts.find((l) => l.lift === "squat")!;
-    expect(c.suggestion?.ratePct).toBe(2.5);
+    expect(c.mode.kind).toBe("unknown");
+    expect(c.mode.ratePct).toBeNull();
+    expect(c.suggestion).toMatchObject({ ratePct: 0, loadKg: 140 });
+    expect(c.suggestion?.basis).toContain("由你決定");
   });
 });

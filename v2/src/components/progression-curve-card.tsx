@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
+import { MODE_LABEL, profileText } from "@/lib/progression-mode";
 
 const TONE: Record<CurveStatus, string> = {
   on_track: "bg-emerald-50 text-emerald-700",
@@ -55,7 +56,14 @@ function LiftBlock({ curve }: { curve: LiftCurve }) {
           <span className="block text-xs font-normal text-muted">{s.basis}</span>
         </p>
       )}
+      {s && curve.mode.kind !== "unknown" && (
+        <div className="mt-1.5 rounded-lg bg-sub p-2 text-xs">
+          <p><b>推進模式：{MODE_LABEL[curve.mode.kind]}</b>{curve.mode.sets ? `（每週正式組 ${curve.mode.sets.now} → ${curve.mode.sets.target} 組，重量不動）` : ""}</p>
+          {curve.mode.reasons.map((r) => <p key={r} className="text-muted">· {r}</p>)}
+        </div>
+      )}
       <ul className="mt-1.5 space-y-0.5 text-xs text-muted">{curve.reasons.map((r) => <li key={r}>· {r}</li>)}</ul>
+      <p className="mt-1 text-[11px] text-muted">他自己的尺度：{profileText(curve.profile).join("・")}</p>
       {curve.responses.length > 0 && (
         <div className="mt-1.5">
           <p className="text-xs text-muted">推進後的反應</p>
@@ -69,13 +77,14 @@ function LiftBlock({ curve }: { curve: LiftCurve }) {
       </button>
       {open && (
         <table className="mt-1 w-full text-xs tabular-nums">
-          <thead className="text-muted"><tr className="text-left"><th className="font-normal">週</th><th className="font-normal">最大強度</th><th className="font-normal">平均</th><th className="font-normal">組數</th></tr></thead>
+          <thead className="text-muted"><tr className="text-left"><th className="font-normal">週</th><th className="font-normal">最大強度</th><th className="font-normal">平均</th><th className="font-normal">相對強度</th><th className="font-normal">組數</th></tr></thead>
           <tbody>
             {curve.weeks.map((w) => (
               <tr key={w.weekStart}>
                 <td>{md(w.weekStart)}</td>
                 <td>{w.maxKg}×{w.topReps}{w.topRpe != null ? ` @${w.topRpe}` : ""}{w.topTargetRpe != null && <span className="text-muted">（目標 {w.topTargetRpe}）</span>}</td>
                 <td>{w.avgKg}</td>
+                <td>{w.relIntensity != null ? `${w.relIntensity}%` : "—"}</td>
                 <td>{w.workingSets}{w.prescribedSets ? `／${w.prescribedSets}` : ""}</td>
               </tr>
             ))}

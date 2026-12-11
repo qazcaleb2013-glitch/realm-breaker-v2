@@ -26,7 +26,8 @@ import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
 import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitle, validateRpe } from "@/lib/input-validation";
 import { findDef } from "@/lib/exercise-library";
-import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus } from "@/lib/progression-curve";
+import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
+import { MODE_LABEL, profileText, type ModeKind } from "@/lib/progression-mode";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -240,7 +241,27 @@ const STATUS_TONE: Record<CurveStatus, string> = {
   on_track: "text-ok", room: "text-ok", over: "text-warn", fatigue: "text-brand", stall: "text-warn", no_data: "text-muted",
 };
 
-/** 排課最上方：三個主項各一行，狀態＋下週頂組建議，一眼看完。 */
+const MODE_TONE: Record<ModeKind, string> = { intensity: "text-ok", volume: "text-ok", hold: "text-warn", pivot: "text-brand", unknown: "text-muted" };
+
+/** 推進模式一行：模式＋擴容的組數（一次只動一個變數）。 */
+function ModeLine({ curve }: { curve: LiftCurve }) {
+  const m = curve.mode;
+  if (m.kind === "unknown" && !m.reasons.length) return null;
+  return (
+    <p className="text-xs">
+      <b className={MODE_TONE[m.kind]}>{MODE_LABEL[m.kind]}</b>
+      {m.sets ? <span className="tabular-nums">：每週正式組 {m.sets.now} → <b>{m.sets.target}</b> 組，重量不動</span> : null}
+      {m.reasons.length ? <span className="text-muted">　{m.reasons.at(-1)}</span> : null}
+    </p>
+  );
+}
+
+/** 他自己的推進輪廓（過去的週期），收在一行小字。 */
+function ProfileLine({ curve }: { curve: LiftCurve }) {
+  return <p className="text-[11px] text-muted">依據：{profileText(curve.profile).join("・")}</p>;
+}
+
+/** 排課最上方：三個主項各一行，狀態＋推進模式＋下週頂組建議，一眼看完。 */
 function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | undefined; weekLabel: string }) {
   if (!report || !report.lifts.length) return null;
   const warn = report.recovery.filter((r) => r.tone === "warn");
@@ -261,7 +282,9 @@ function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | und
               <p className="tabular-nums">Top set <b>{l.suggestion.loadKg} kg × {l.suggestion.reps}</b>{l.suggestion.targetRpe != null ? ` @${l.suggestion.targetRpe}` : ""}
                 <span className="ml-1 text-xs text-muted">（{l.suggestion.ratePct > 0 ? "+" : ""}{l.suggestion.ratePct}%）</span></p>
             ) : <p className="text-xs text-muted">上週沒有紀錄，沒有建議。</p>}
+            {l.suggestion && <ModeLine curve={l} />}
             {l.responses[0] && <p className="text-xs text-muted">{l.responses[0].text}</p>}
+            {l.suggestion && <ProfileLine curve={l} />}
           </li>
         ))}
       </ul>
@@ -288,6 +311,7 @@ function InlineStrategy({ item, onApply }: { item: ItemDraft; onApply: (kg: numb
       <p><span className={STATUS_TONE[curve.status]}>{STATUS_MARK[curve.status]} {CURVE_STATUS_LABEL[curve.status]}</span>　建議 Top set <b className="tabular-nums">{kg} kg × {s.reps}</b>{s.targetRpe != null ? ` @${s.targetRpe}` : ""}
         {ratio !== 1 ? <span className="text-muted">（{LIFT_LABEL[curve.lift]} {s.loadKg} kg × 比例 {ratio}）</span> : null}</p>
       <p className="mt-0.5 text-muted">{s.basis}</p>
+      {curve.mode.sets ? <p className="mt-0.5"><b className={MODE_TONE.volume}>擴容</b>：這一項每週正式組 {curve.mode.sets.now} → {curve.mode.sets.target} 組（組數要在課表裡自己加）</p> : null}
       <button className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(kg, s.targetRpe)}>
         套用：區間 {Math.max(0, kg - step)}～{kg} kg{s.targetRpe != null ? `、目標 RPE ${s.targetRpe}` : ""}</button>
     </div>
