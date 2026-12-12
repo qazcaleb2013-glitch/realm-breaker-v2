@@ -17,7 +17,7 @@ import { ProgressionCurveCard } from "@/components/progression-curve-card";
 import { DeloadCard } from "@/components/deload-card";
 import { SheetImport } from "@/components/sheet-import";
 import { CycleChart } from "@/components/cycle-chart";
-import { addDays } from "@/lib/dates";
+import { addDays, todayTaipei } from "@/lib/dates";
 import { dayNoOf } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
@@ -188,7 +188,10 @@ function PlanPage() {
           <Btn variant="ghost" disabled={cycle.weekNo >= cycle.weeks} onClick={() => requestWeek(addDays(cur, 7))}>下一週 ›</Btn>
         </div>
       )}
-      {data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
+      {data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} onChanged={(w) => { setWeek(w ?? null); reload(); }} />}
+      {cycle && (cycle.weekNo >= cycle.weeks || todayTaipei() > addDays(cycle.startWeek, cycle.weeks * 7 - 1)) && (
+        <CycleCard key={`${studentId}|next|${cycle.id}`} studentId={studentId} cycle={null} afterName={cycle.name} onChanged={(w) => { setWeek(w ?? null); reload(); }} />
+      )}
       {cycle && cur && <StrategyPanel key={`sp-${studentId}-${cur}`} report={curve} weekLabel={`W${cycle.weekNo}`} />}
       {cycle && cur && cycle.weekNo < cycle.weeks && <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />}
       <StrategyCtx.Provider value={{ report: curve ?? null, lib }}>
@@ -842,7 +845,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
 }
 
 /** 訓練週期：顯示這週在第幾週，可新增、改長度、改名稱、刪除。 */
-function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: CycleInfo | null; onChanged: () => void }) {
+function CycleCard({ studentId, cycle, onChanged, afterName }: { studentId: string; cycle: CycleInfo | null; onChanged: (startWeek?: string) => void; afterName?: string }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(cycle?.name ?? "");
   const [weeks, setWeeks] = useState(String(cycle?.weeks ?? 4));
@@ -895,7 +898,10 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
     };
     try {
       if (cycle) await api("/api/coach/cycles", { method: "PUT", body: { id: cycle.id, ...body } });
-      else await api("/api/coach/cycles", { body });
+      else {
+        const created = await api<{ cycle?: { startWeek?: string } }>("/api/coach/cycles", { body });
+        setEditing(false); onChanged(created.cycle?.startWeek); return;
+      }
       setEditing(false); onChanged();
     } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
   }
@@ -916,10 +922,10 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
             <p className="font-bold">{cycle.name}　第 {cycle.weekNo} / {cycle.weeks} 週</p>
             <p className="text-xs text-muted">共 {cycle.weeks} 週，目前看的是第 {cycle.weekNo} 週</p>
           </div>
-        ) : <p className="text-sm text-muted">這位學員還沒有訓練週期。</p>}
+        ) : <p className="text-sm text-muted">{afterName ? `「${afterName}」已經排到最後一週。要接著排下一個週期嗎？` : "這位學員還沒有訓練週期。"}</p>}
         {cycle
           ? <button className="shrink-0 text-xs text-muted underline-offset-2 hover:underline" onClick={() => setEditing(true)}>週期設定</button>
-          : <Btn variant="ghost" onClick={() => setEditing(true)}>＋ 新增週期</Btn>}
+          : <Btn variant="ghost" onClick={() => setEditing(true)}>{afterName ? "＋ 新增下一個週期" : "＋ 新增週期"}</Btn>}
       </Card>
     );
   }

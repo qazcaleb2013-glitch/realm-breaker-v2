@@ -79,8 +79,13 @@ export function adjacentWeekDay(db: Database, studentId: string, date: string, d
  */
 export function defaultPlanWeek(db: Database, studentId: string, today: string): string {
   const cur = currentDay(db, studentId);
-  if (cur) return weekStart(cur.date);
   const latest = [...db.cycles].filter((c) => c.studentId === studentId).sort((a, b) => b.startWeek.localeCompare(a.startWeek))[0];
+  if (cur) {
+    const w = weekStart(cur.date);
+    // 舊週期的課都做完了（目前這天只是最後一天），而且已經開了更新的週期：停在新週期第 1 週，才排得下一週。
+    if (latest && latest.startWeek > w && dayStatus(db, cur).status !== "todo") return latest.startWeek;
+    return w;
+  }
   return latest ? latest.startWeek : weekStart(today);
 }
 
