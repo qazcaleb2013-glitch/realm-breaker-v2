@@ -85,7 +85,7 @@ export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: bo
   return (
     <div>
       <div className="relative">
-        <video ref={ref} className="mt-2 w-full rounded-lg bg-black" src={`/api/videos/${id}`} controls playsInline preload="auto"
+        <video ref={ref} className="mt-2 w-full rounded-lg bg-black" src={`/api/videos/${id}`} controls playsInline preload="metadata"
           onLoadedData={() => setReady(true)} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} />
         {!ready && <p className="pointer-events-none absolute inset-x-0 top-1/2 mt-1 -translate-y-1/2 text-center text-xs text-white/80">影片載入中…</p>}
         {VBT_ENABLED && showReps && now >= 0 && (
