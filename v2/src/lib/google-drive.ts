@@ -84,13 +84,23 @@ export async function readJson<T>(name: string): Promise<T | null> {
   return (await res.json()) as T;
 }
 
-export async function writeJson(name: string, data: unknown): Promise<void> {
+/** 檔案目前的版本號（只讀一小段中繼資料，比下載整份 JSON 快很多）。查不到回傳 null。 */
+export async function jsonVersion(name: string): Promise<string | null> {
+  const id = jsonIds.get(name);
+  if (!id) return null;
+  try {
+    const r = (await (await call(`${API}/files/${id}?fields=version`)).json()) as { version?: string };
+    return r.version ?? null;
+  } catch { return null; }
+}
+
+export async function writeJson(name: string, data: unknown): Promise<string | null> {
   const body = JSON.stringify(data);
   const id = jsonIds.get(name) ?? (await findFile(name));
   if (id) {
     jsonIds.set(name, id);
-    await call(`${UPLOAD}/files/${id}?uploadType=media`, { method: "PATCH", headers: { "content-type": "application/json" }, body });
-    return;
+    const r = await call(`${UPLOAD}/files/${id}?uploadType=media&fields=version`, { method: "PATCH", headers: { "content-type": "application/json" }, body });
+    return ((await r.json().catch(() => ({}))) as { version?: string }).version ?? null;
   }
   const boundary = `rb${crypto.randomUUID()}`;
   const meta = JSON.stringify({ name, parents: [await folderId()], mimeType: "application/json" });
@@ -99,6 +109,7 @@ export async function writeJson(name: string, data: unknown): Promise<void> {
     method: "POST", headers: { "content-type": `multipart/related; boundary=${boundary}` }, body: multipart,
   })).json()) as { id: string };
   jsonIds.set(name, created.id);
+  return null;
 }
 
 /**

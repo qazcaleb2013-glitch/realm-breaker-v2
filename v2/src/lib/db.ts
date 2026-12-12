@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { driveConfigured, readJson, writeJson } from "@/lib/google-drive";
+import { driveConfigured, jsonVersion, readJson, writeJson } from "@/lib/google-drive";
 import { createSeed, ensureAccounts } from "@/lib/seed";
 import type { Database } from "@/lib/types";
 
@@ -35,22 +35,34 @@ async function rawLoad(): Promise<Database | null> {
   }
 }
 
-async function rawSave(db: Database): Promise<void> {
+async function rawSave(db: Database): Promise<string | null> {
   if (storageMode() === "drive") return writeJson(DRIVE_FILE, db);
   mkdirSync(dataDir, { recursive: true });
   const tmp = `${dbPath}.${process.pid}.tmp`;
   writeFileSync(tmp, JSON.stringify(db, null, 2));
   renameSync(tmp, dbPath); // 原子替換，寫到一半當機不會留下壞檔
+  return null;
 }
 
 // 每個伺服器實例只做一次帳號檢查與密碼同步，避免每次請求都跑 bcrypt。
 let accountsChecked = false;
 // 雲端硬碟讀取較慢：唯讀請求共用 2 秒內的快取；寫入一律重新讀取最新版。
-let cache: { db: Database; at: number } | null = null;
+// 超過 2 秒後不直接重下載整份 JSON，先問雲端硬碟「版本號有沒有變」（很小的請求），沒變就沿用。
+let cache: { db: Database; at: number; version: string | null } | null = null;
 const CACHE_MS = 2000;
+const REVALIDATE_MAX_MS = 10 * 60_000;
 
 async function load(fresh: boolean): Promise<Database> {
   if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return structuredClone(cache.db);
+  // 先讀版本號再下載內容：內容只會比版本號新不會舊，最壞只是多下載一次。
+  let version: string | null = null;
+  if (storageMode() === "drive") {
+    version = await jsonVersion(DRIVE_FILE);
+    if (!fresh && cache && version && cache.version === version && Date.now() - cache.at < REVALIDATE_MAX_MS) {
+      cache.at = Date.now();
+      return structuredClone(cache.db);
+    }
+  }
   let db = await rawLoad();
   let dirty = false;
   if (!db) {
@@ -62,8 +74,8 @@ async function load(fresh: boolean): Promise<Database> {
     accountsChecked = true;
     if (ensureAccounts(db, { syncPasswords: true })) dirty = true;
   }
-  if (dirty) await rawSave(db);
-  cache = { db: structuredClone(db), at: Date.now() };
+  if (dirty) version = (await rawSave(db)) ?? version;
+  cache = { db: structuredClone(db), at: Date.now(), version };
   return db;
 }
 
@@ -81,8 +93,8 @@ export function mutateDb<T>(fn: (db: Database) => T): Promise<T> {
   const run = queue.catch(() => undefined).then(async () => {
     const db = await load(true);
     const result = fn(db);
-    await rawSave(db);
-    cache = { db: structuredClone(db), at: Date.now() };
+    const saved = await rawSave(db);
+    cache = { db: structuredClone(db), at: Date.now(), version: saved };
     return result;
   });
   queue = run;
