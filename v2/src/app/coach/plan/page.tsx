@@ -499,7 +499,7 @@ function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirt
         <Card key={d.date} id={`day-${d.date}`} className={titleErrors[d.date] ? "ring-2 ring-brand/60" : ""}>
           <div className="flex items-center gap-2">
             <b className="shrink-0">D{i + 1}</b>
-            <input id={`title-${d.date}`} className={`${inputCls} ${titleErrors[d.date] ? "border-brand ring-1 ring-brand" : ""}`} placeholder="標題（選填，例：上肢技術）" aria-label={`D${i + 1} 標題`} aria-invalid={!!titleErrors[d.date]} value={d.title}
+            <input id={`title-${d.date}`} className={`${inputCls} ${titleErrors[d.date] ? "border-brand ring-1 ring-brand" : ""}`} placeholder="標題（選填，自己打）" aria-label={`D${i + 1} 標題`} aria-invalid={!!titleErrors[d.date]} value={d.title}
               onChange={(e) => {
                 const t = e.target.value;
                 update(i, (x) => ({ ...x, title: t }));
@@ -507,12 +507,10 @@ function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirt
                 if (msg) setTitleErrors((p) => ({ ...p, [d.date]: msg }));
                 else setTitleErrors((p) => { const n = { ...p }; delete n[d.date]; return n; });
               }} />
-            {/* 技術日：勾了代表技術日，主項 RPE ≥ 8 會觸發進階上限（見 lib/rules.ts，底層欄位 isD2 不變） */}
-            <label className="flex shrink-0 items-center gap-1 text-xs text-muted" title="技術日：這天的主項有正式組 RPE ≥ 8 時，週進階上限截斷為 +2.5%（技術日保護）。"><input type="checkbox" checked={d.isD2} onChange={(e) => update(i, (x) => ({ ...x, isD2: e.target.checked }))} />技術日</label>
+            {/* isD2 底層欄位保留既有值、UI 不顯示；新訓練日預設一般日 */}
             <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={() => deleteDay(i, d)}>刪除這天</button>
           </div>
           {titleErrors[d.date] && <p className="mt-1 text-[11px] text-brand">{titleErrors[d.date]}</p>}
-          <p className="mt-1 text-[11px] text-muted">技術日：這天的主項有正式組 RPE ≥ 8 時，週進階上限截斷為 +2.5%（技術日保護）。沒勾就是一般訓練日。</p>
           <div className="mt-3 space-y-3">
             {d.items.map((it, j) => (
               <ItemEditor key={j} item={it} dayDate={d.date} dayLabel={`D${i + 1}`} itemIdx={j} reportFieldError={reportFieldError}
