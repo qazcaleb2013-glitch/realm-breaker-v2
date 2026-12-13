@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useConnection, warmOfflinePages } from "@/lib/offline-cache";
 import { useOutbox } from "@/lib/outbox";
 import { usePendingSets } from "@/lib/set-queue";
-import { discardQueuedVideo, retryQueuedVideo, useVideoQueue } from "@/lib/video-queue";
+import { discardQueuedVideo, etaLabel, queueSummary, retryQueuedVideo, useUploadRateBps, useVideoQueue } from "@/lib/video-queue";
 
 /** 註冊 service worker（只在正式環境）。 */
 export function RegisterSw() {
@@ -36,10 +36,19 @@ const mb = (n: number) => `${Math.max(1, Math.round(n / 1048576))}MB`;
 /** 存在手機、還沒上傳的影片：顯示進度，失敗的可以重試或刪除。 */
 export function VideoQueueList() {
   const videos = useVideoQueue();
+  const rateBps = useUploadRateBps();
   const { offline } = useConnection();
   if (videos.length === 0) return null;
+  const sum = queueSummary(videos, rateBps);
   return (
     <div role="status" className="mb-3 space-y-1.5 rounded-lg bg-brand-soft/40 px-3 py-2 text-xs">
+      {sum.total > 0 && (
+        <p className="font-semibold">
+          影片上傳{sum.currentIndex > 0 ? `：第 ${sum.currentIndex}/${sum.total} 支` : `：共 ${sum.total} 支`}
+          ・共 {mb(sum.totalBytes)}，還剩 {mb(sum.remainingBytes)}
+          {sum.etaSec !== null ? `・預估還要${etaLabel(sum.etaSec)}` : ""}
+        </p>
+      )}
       {videos.map((v) => (
         <div key={v.id} className="flex items-center justify-between gap-2">
           <p className="min-w-0 flex-1">

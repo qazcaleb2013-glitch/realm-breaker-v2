@@ -86,6 +86,7 @@ export function TrimSheet({ file, target, onClose, onDone }: { file: File; targe
       const r = await sendVideo(file, canTrim && !whole ? range : null, meta, target.exerciseLabel, { onPack: setPack, onPct: setPct });
       haptic("success");
       if (r.queued) setDone(`${r.info ? `${r.info}。` : ""}目前沒有穩定的網路：影片（${r.sizeMb}MB）已存在手機，連上網路後會自動上傳。請先別關掉 App，也不要登出。`);
+      else if (r.info.includes("沒壓縮到")) { onDone(); setDone(`${r.info}。已上傳完成。`); }
       else { onDone(); onClose(); }
     } catch (e) {
       setPack(null); setPct(null);

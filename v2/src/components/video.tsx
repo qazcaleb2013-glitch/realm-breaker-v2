@@ -32,7 +32,7 @@ export function VideoUploader(props: { exerciseLabel?: string; studentId?: strin
       setMsg("上傳中…");
       try {
         const r = await sendVideo(f, null, { studentId: props.studentId, prescriptionId: props.prescriptionId, exercise, note, topSet: top }, props.exerciseLabel ?? exercise, { onPack: (p) => p !== null && setMsg(`處理中 ${p}%`), onPct: (p) => p !== null && setMsg(`上傳中 ${p}%`) });
-        setMsg(r.queued ? "目前沒有網路，影片已存在手機，連線後自動上傳" : "");
+        setMsg(r.queued ? `${r.info ? `${r.info}。` : ""}目前沒有網路，影片已存在手機，連線後自動上傳` : r.info);
         setNote(""); setExercise(""); props.onDone();
       } catch (e) { setMsg(e instanceof Error ? e.message : "上傳失敗，請再試一次"); }
     } else setFile(f);

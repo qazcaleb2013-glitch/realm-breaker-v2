@@ -19,6 +19,8 @@ export interface QueuedVideo {
   pct: number;
   attempts: number;
   error?: string;
+  /** 這支目前已送出的 bytes（估算，依進度百分比），給整體進度用 */
+  sentBytes?: number;
 }
 interface Record_ extends QueuedVideo { blob: Blob; mime: string; meta: VideoMeta; orphanId?: string }
 
@@ -86,6 +88,54 @@ export function useVideoQueue(): QueuedVideo[] {
 }
 export function videoQueueCount(): number { return mirror.length; }
 
+/** 實測上傳速率（bytes/秒，EMA 平滑）；還沒量到回 0。 */
+let rateBps = 0;
+let rateSample: { at: number; bytes: number } | null = null;
+export function useUploadRateBps(): number {
+  return useSyncExternalStore(subscribe, () => rateBps, () => 0);
+}
+function noteProgressBytes(totalSentBytes: number) {
+  const now = Date.now();
+  if (rateSample && now > rateSample.at && totalSentBytes > rateSample.bytes) {
+    const inst = ((totalSentBytes - rateSample.bytes) / (now - rateSample.at)) * 1000;
+    rateBps = rateBps ? rateBps * 0.7 + inst * 0.3 : inst;
+  }
+  rateSample = { at: now, bytes: totalSentBytes };
+}
+
+export interface QueueSummary {
+  total: number;
+  /** 正在傳的是第幾支（1 起算），沒在傳回 0 */
+  currentIndex: number;
+  totalBytes: number;
+  remainingBytes: number;
+  /** 依實測速率估的剩餘秒數，量不到速率回 null */
+  etaSec: number | null;
+}
+
+/** 整體進度：共幾支、總大小、還剩多少、預估多久。 */
+export function queueSummary(videos: QueuedVideo[], bps: number): QueueSummary {
+  const active = videos.filter((v) => v.state !== "failed");
+  const totalBytes = active.reduce((a, v) => a + v.size, 0);
+  const sent = active.reduce((a, v) => a + Math.min(v.size, v.sentBytes ?? 0), 0);
+  const remainingBytes = Math.max(0, totalBytes - sent);
+  const uploadingIdx = active.findIndex((v) => v.state === "uploading");
+  return {
+    total: active.length,
+    currentIndex: uploadingIdx >= 0 ? uploadingIdx + 1 : 0,
+    totalBytes,
+    remainingBytes,
+    etaSec: bps > 0 && remainingBytes > 0 ? Math.ceil(remainingBytes / bps) : null,
+  };
+}
+
+export function etaLabel(sec: number | null): string {
+  if (sec === null) return "";
+  if (sec < 60) return `約 ${Math.max(1, sec)} 秒`;
+  const m = Math.round(sec / 60);
+  return m < 60 ? `約 ${m} 分鐘` : `約 ${Math.floor(m / 60)} 小時 ${m % 60} 分`;
+}
+
 /** 存進手機等上傳。空間不足或不能用時丟出錯誤（影片沒有被保存）。 */
 export async function queueVideo(file: Blob, meta: VideoMeta, label?: string): Promise<void> {
   if (!hasIdb()) throw new Error("這支手機的瀏覽器不能暫存影片，請連上網路後再上傳");
@@ -135,7 +185,7 @@ export function flushVideos(): Promise<number> {
         if (typeof navigator !== "undefined" && navigator.onLine === false) break;
         const rec = await getRecord(item.id).catch(() => undefined);
         if (!rec) { setMirror(mirror.filter((v) => v.id !== item.id)); continue; }
-        patch(item.id, { state: "uploading", pct: 0 });
+        patch(item.id, { state: "uploading", pct: 0, sentBytes: 0 }); rateSample = null;
         try {
           // 上次中斷留下的半成品紀錄，順手清掉（失敗就算了）
           if (rec.orphanId) {
@@ -143,7 +193,14 @@ export function flushVideos(): Promise<number> {
             rec.orphanId = undefined;
           }
           let last = -1;
-          await uploadVideoFile(rec.blob, rec.mime, rec.meta, (pct) => { if (pct !== last) { last = pct; patch(item.id, { pct }); } }, (id) => { rec.orphanId = id; });
+          await uploadVideoFile(rec.blob, rec.mime, rec.meta, (pct) => {
+            if (pct !== last) {
+              last = pct;
+              const sentBytes = Math.round((rec.size * pct) / 100);
+              patch(item.id, { pct, sentBytes });
+              noteProgressBytes(mirror.reduce((a, v) => a + (v.id === item.id ? sentBytes : Math.min(v.size, v.sentBytes ?? 0)), 0));
+            }
+          }, (id) => { rec.orphanId = id; });
           await deleteRecord(item.id).catch(() => undefined);
           setMirror(mirror.filter((v) => v.id !== item.id));
           sent += 1;

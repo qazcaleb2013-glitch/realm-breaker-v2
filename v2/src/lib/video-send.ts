@@ -24,11 +24,12 @@ export async function sendVideo(original: File, range: TrimRange | null, meta: V
     if (!r) throw new Error("剪輯失敗，請先用手機相簿的「編輯」剪短再選");
     file = r.file;
     info = `已剪成 ${Math.round(range.end - range.start)} 秒的新影片（${mb(original.size)}MB → ${mb(file.size)}MB）`;
-  } else if (original.size >= SKIP_UNDER_BYTES && compressSupported()) {
+  } else if (original.size >= SKIP_UNDER_BYTES) {
     cb.onPack(0);
     const r = await compressVideo(original, (p) => cb.onPack(p));
     cb.onPack(null);
     if (r && r.file.size < original.size) { file = r.file; info = `已壓縮 ${mb(original.size)}MB → ${mb(file.size)}MB`; }
+    else info = `這支沒壓縮到，檔案較大（${mb(original.size)}MB），上傳會比較久，請保持 App 開著`;
   }
   const mime = guessMime(file);
   let queued = typeof navigator !== "undefined" && navigator.onLine === false;
