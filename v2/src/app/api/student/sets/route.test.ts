@@ -85,3 +85,42 @@ describe("PATCH /api/student/sets 編輯改 0", () => {
     expect(hoisted.db.sets[0].loadKg).toBe(100);
   });
 });
+
+describe("POST /api/student/sets 補登插入", () => {
+  const mainRx = () => rx({ isMain: true, exercise: "深蹲", effort: "rpe", targetRir: undefined });
+  const existing = () => [
+    setLog({ id: "s2", setNo: 2, loadKg: 100, reps: 3, rpe: 8, rir: null }),
+    setLog({ id: "s3", setNo: 3, loadKg: 100, reps: 3, rpe: 8.5, rir: null }),
+  ];
+
+  it("誤刪第 1 組後補登第 1 組，後面組號遞補重排", async () => {
+    hoisted.db = fakeDb([mainRx()], existing());
+    const res = await POST(req("POST", { prescriptionId: "rx1", loadKg: 105, reps: 3, rpe: 8, insertAtSetNo: 1 }));
+    expect(res.status).toBe(200);
+    const ordered = [...hoisted.db.sets].sort((a, b) => a.setNo - b.setNo);
+    expect(ordered.map((s) => [s.setNo, s.loadKg])).toEqual([[1, 105], [2, 100], [3, 100]]);
+  });
+
+  it("插入中間位置，後續組號 +1", async () => {
+    hoisted.db = fakeDb([mainRx()], existing());
+    const res = await POST(req("POST", { prescriptionId: "rx1", loadKg: 102.5, reps: 3, rpe: 8, insertAtSetNo: 3 }));
+    expect(res.status).toBe(200);
+    const ordered = [...hoisted.db.sets].sort((a, b) => a.setNo - b.setNo);
+    expect(ordered.map((s) => s.loadKg)).toEqual([100, 100, 102.5]);
+    expect(ordered.map((s) => s.setNo)).toEqual([1, 2, 3]);
+  });
+
+  it("補登位置超出範圍擋下，不寫入", async () => {
+    hoisted.db = fakeDb([mainRx()], existing());
+    const res = await POST(req("POST", { prescriptionId: "rx1", loadKg: 105, reps: 3, rpe: 8, insertAtSetNo: 9 }));
+    expect(res.status).toBe(400);
+    expect(hoisted.db.sets).toHaveLength(2);
+  });
+
+  it("補登主項 0 kg 擋下；別人的動作找不到", async () => {
+    hoisted.db = fakeDb([mainRx()], existing());
+    expect((await POST(req("POST", { prescriptionId: "rx1", loadKg: 0, reps: 3, rpe: 8, insertAtSetNo: 1 }))).status).toBe(400);
+    hoisted.db = fakeDb([rx({ studentId: "other" })], []);
+    expect((await POST(req("POST", { prescriptionId: "rx1", loadKg: 10, reps: 8, rir: 2, insertAtSetNo: 1 }))).status).toBe(404);
+  });
+});

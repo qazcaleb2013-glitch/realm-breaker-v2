@@ -12,7 +12,7 @@ vi.mock("@/lib/db", () => ({
 }));
 vi.mock("@/lib/service", () => ({ syncAdjustments: vi.fn(() => []) }));
 
-import { PATCH } from "./route";
+import { PATCH, POST } from "./route";
 
 function rx(partial: Partial<Prescription>): Prescription {
   return {
@@ -56,5 +56,25 @@ describe("PATCH /api/coach/sets 重量 0", () => {
     const res = await PATCH(req({ id: "set1", loadKg: 0, reps: 5, rpe: 8 }));
     expect(res.status).toBe(400);
     expect(hoisted.db.sets[0].loadKg).toBe(100);
+  });
+});
+
+describe("POST /api/coach/sets 教練補登", () => {
+  it("補登第 1 組，後面遞補重排", async () => {
+    hoisted.db = fakeDb(
+      [rx({ isMain: true, exercise: "深蹲", effort: "rpe", targetRir: undefined })],
+      [setLog({ id: "s2", setNo: 2, loadKg: 100, reps: 3, rpe: 8, rir: null })],
+    );
+    const res = await POST(new Request("http://x/api/coach/sets", { method: "POST", body: JSON.stringify({ prescriptionId: "rx1", loadKg: 105, reps: 3, rpe: 8, insertAtSetNo: 1 }) }));
+    expect(res.status).toBe(200);
+    const ordered = [...hoisted.db.sets].sort((a, b) => a.setNo - b.setNo);
+    expect(ordered.map((s) => [s.setNo, s.loadKg])).toEqual([[1, 105], [2, 100]]);
+  });
+
+  it("不是自己學員的動作不能補登", async () => {
+    hoisted.db = fakeDb([rx({ studentId: "other" })], []);
+    const res = await POST(new Request("http://x/api/coach/sets", { method: "POST", body: JSON.stringify({ prescriptionId: "rx1", loadKg: 10, reps: 8, rir: 2, insertAtSetNo: 1 }) }));
+    expect(res.status).toBe(404);
+    expect(hoisted.db.sets).toHaveLength(0);
   });
 });

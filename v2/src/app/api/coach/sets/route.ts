@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { mutateDb, newId } from "@/lib/db";
 import { fail, jsonBody, num, str } from "@/lib/http";
 import { validatePrescriptionLoadKg } from "@/lib/input-validation";
+import { insertSetAt, readInsertAt } from "@/lib/set-insert";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
@@ -49,6 +50,42 @@ function recordPr(db: Parameters<typeof trainingPr>[0], set: SetLog, rx: Prescri
   const ev: PrEvent = { id: newId("pr"), at: new Date().toISOString(), ...hit };
   db.prs.push(ev);
   return ev;
+}
+
+/** 教練補登一組：指定插入位置，後面組號自動遞補。只能補自己學員的動作。 */
+export async function POST(req: Request) {
+  const gate = await requireRole("coach");
+  if (gate.error) return gate.error;
+  const coachId = gate.user.profileId;
+  const body = await jsonBody(req);
+  const prescriptionId = str(body?.prescriptionId, 100);
+  const lr = readLoadReps(body);
+  if ("error" in lr) return fail(lr.error);
+  const insertAt = readInsertAt(body);
+  if (insertAt === null) return fail("請指定補登位置（第幾組）");
+
+  const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null } | null => {
+    const rx = db.prescriptions.find((p) => p.id === prescriptionId);
+    const student = rx && db.students.find((x) => x.id === rx.studentId && x.coachId === coachId);
+    if (!rx || !student) return null;
+    const loadError = validatePrescriptionLoadKg(lr.loadKg, rx.isMain);
+    if (loadError) return { error: loadError };
+    const eff = readEffort(rx, body);
+    if ("error" in eff) return eff;
+    const set: SetLog = {
+      id: newId("set"), prescriptionId: rx.id, studentId: rx.studentId,
+      setNo: insertAt, isWorking: body?.isWorking !== false, isTest: body?.isTest === true,
+      loadKg: lr.loadKg, reps: lr.reps, rpe: eff.rpe, rir: eff.rir, mrs: eff.mrs,
+      note: str(body?.note, 500), at: new Date().toISOString(),
+      coachModifiedAt: new Date().toISOString(),
+    };
+    const err = insertSetAt(db, set, insertAt);
+    if (err) return { error: err };
+    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
+  });
+  if (!result) return fail("找不到這個動作", 404);
+  if ("error" in result) return fail(result.error);
+  return NextResponse.json(result);
 }
 
 export async function PATCH(req: Request) {

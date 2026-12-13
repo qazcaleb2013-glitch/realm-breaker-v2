@@ -535,11 +535,86 @@ function SetEditRow({ s, effort, isMain, onCancel, onSaved }: { s: SetLog; effor
   );
 }
 
+/** 補登一組：誤刪／漏記時指定插入位置（例如補第 1 組），後面組號自動遞補。 */
+function InsertSetRow({ rx, sets, effort, onCancel, onSaved }: { rx: Prescription; sets: SetLog[]; effort: "rpe" | "rir" | "mrs"; onCancel: () => void; onSaved: () => Promise<void> }) {
+  const sorted = [...sets].sort((a, b) => a.setNo - b.setNo);
+  const [pos, setPos] = useState(sorted.length && sorted[0].setNo > 1 ? 1 : sorted.length + 1);
+  const neighbor = sorted[pos - 1] ?? sorted[sorted.length - 1];
+  const [load, setLoad] = useState(neighbor ? String(neighbor.loadKg) : "");
+  const [reps, setReps] = useState(neighbor ? String(neighbor.reps) : String(rx.reps));
+  const [rpe, setRpe] = useState(neighbor ? String(neighbor.rpe) : String(rx.targetRpe));
+  const [rir, setRir] = useState(String(neighbor?.rir ?? rx.targetRir ?? 2));
+  const [mrs, setMrs] = useState<boolean>(neighbor?.mrs ?? true);
+  const [isWorking, setIsWorking] = useState(true);
+  const [weightStep, setWeightStep] = useState<WeightStep>(() => readWeightStep());
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const loadError = validateLoadKg(load, { allowZero: !rx.isMain });
+  const repsError = validateReps(reps);
+  const effortError = effort === "rir" ? validateRir(rir) : effort === "mrs" ? undefined : validateRpe(rpe);
+  const canSave = !loadError && !repsError && !effortError;
+  async function save() {
+    setTried(true);
+    if (!canSave) return;
+    setBusy(true); setError("");
+    const base = { prescriptionId: rx.id, loadKg: Number(load), reps: Number(reps), isWorking, insertAtSetNo: pos };
+    const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe), rpeSource: "picked" };
+    try {
+      await api("/api/student/sets", { body, timeoutMs: 15000 });
+      await onSaved();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "補登失敗，請再按一次。");
+    }
+    setBusy(false);
+  }
+  return (
+    <div className="rounded-lg border-2 border-brand/40 bg-bg p-3">
+      <p className="mb-2 text-sm font-bold">補登一組（誤刪／漏記）</p>
+      <p className="mb-1 text-xs text-muted">補在哪個位置？後面的組號會自動往後遞補</p>
+      <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="補登位置">
+        {Array.from({ length: sorted.length + 1 }, (_, i) => i + 1).map((n) => (
+          <button key={n} type="button" onClick={() => setPos(n)} aria-pressed={pos === n}
+            className={`min-h-11 rounded-lg border px-3 text-sm font-bold ${pos === n ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>第 {n} 組</button>
+        ))}
+      </div>
+      <div className="mb-2 grid grid-cols-2 gap-2" role="group" aria-label="這一組是正式組還是熱身組">
+        {([[true, "正式組"], [false, "熱身組"]] as const).map(([v, label]) => (
+          <button key={label} type="button" onClick={() => setIsWorking(v)} aria-pressed={isWorking === v}
+            className={`min-h-11 rounded-lg border text-sm font-bold ${isWorking === v ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{label}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Stepper label="重量 kg" value={load} onChange={setLoad} step={weightStep} decimal placeholder={rx.isMain ? "自己選" : "自體重填 0"}
+          error={tried ? loadError : undefined} stepOptions={WEIGHT_STEPS} stepValue={weightStep} onStepChange={(st) => { setWeightStep(st as WeightStep); storeWeightStep(st as WeightStep); }} />
+        <Stepper label="次數" value={reps} onChange={setReps} step={1} error={tried ? repsError : undefined} />
+      </div>
+      {effort === "rpe" && <ChipPicker label="RPE（點一下）" options={RPE_OPTIONS} value={rpe} onChange={setRpe} cols={5}
+        definition={(o) => rpeDefinition(Number(o))} error={tried ? effortError : undefined} />}
+      {effort === "rir" && <ChipPicker label="RIR（還能做幾下）" options={RIR_OPTIONS} value={rir} onChange={setRir} cols={6} error={tried ? effortError : undefined} />}
+      {effort === "mrs" && (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
+            <button key={l} type="button" onClick={() => setMrs(v)} aria-pressed={mrs === v}
+              className={`h-11 rounded-lg border text-sm font-medium ${mrs === v ? "border-transparent btn-primary text-white" : "border-line bg-card"}`}>{l}</button>
+          ))}
+        </div>
+      )}
+      {error && <p className="mt-2 text-sm text-brand" role="alert">{error}</p>}
+      <div className="mt-3 flex items-center gap-2">
+        <button type="button" onClick={save} disabled={busy || (tried && !canSave)} className="min-h-12 flex-1 rounded-lg bg-brand px-3 text-base font-bold text-white disabled:opacity-50">{busy ? "補登中…" : `補登為第 ${pos} 組`}</button>
+        <button type="button" onClick={onCancel} className="min-h-12 rounded-lg border border-line px-4 text-sm">取消</button>
+      </div>
+    </div>
+  );
+}
+
 function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, coachStep, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; substitution: { exercise: string } | null; coachStep: number | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
-  // S4 刪除兩段式＋5 秒復原：先在畫面藏起該組，5 秒後才真的送 DELETE；期間可復原
+  // S4 刪除兩段式＋10 秒復原：先在畫面藏起該組，10 秒後才真的送 DELETE；期間可復原
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [insertOpen, setInsertOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; setNo: number; left: number } | null>(null);
   const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (deleteTimer.current) clearTimeout(deleteTimer.current); }, []);
@@ -693,11 +768,11 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
       } else setError(e instanceof ApiError ? e.message : "儲存失敗");
     }
   }
-  /** S4：點刪除 → 行內問「確定刪除？」→ 確定後先藏起該組，5 秒內可復原，時間到才真的送 DELETE。 */
+  /** S4：點刪除 → 行內問「確定刪除？」→ 確定後先藏起該組，10 秒內可復原，時間到才真的送 DELETE。 */
   const startDelete = (s: SetLog) => {
     setConfirmDeleteId(null);
-    setPendingDelete({ id: s.id, setNo: s.setNo, left: 5 });
-    deleteTimer.current = setTimeout(() => { void fireDelete(s.id); }, 5000);
+    setPendingDelete({ id: s.id, setNo: s.setNo, left: 10 });
+    deleteTimer.current = setTimeout(() => { void fireDelete(s.id); }, 10000);
   };
   const fireDelete = async (id: string) => {
     deleteTimer.current = null;
@@ -793,8 +868,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
                   {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
                   {s.isWorking && effort !== "mrs" && <RpeOverTag rpe={s.rpe} target={targetRpeFor(s)} />}
                 </span>
-                <span className="flex shrink-0 items-center gap-3">
-                  <button onClick={() => setEditingId(s.id)} className="text-xs text-muted hover:text-brand" aria-label={`修改第 ${s.setNo} 組`}>修改</button>
+                <span className="flex shrink-0 items-center gap-2">
+                  <button onClick={() => setEditingId(s.id)} className="min-h-11 rounded-lg border border-brand/50 bg-card px-3.5 text-sm font-bold text-brand" aria-label={`修改第 ${s.setNo} 組`}>✏️ 修改</button>
                   {confirmDeleteId === s.id ? (
                     <span className="flex items-center gap-2">
                       <span className="text-xs text-brand">確定刪除？</span>
@@ -802,7 +877,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
                       <button onClick={() => setConfirmDeleteId(null)} className="text-xs text-muted">取消</button>
                     </span>
                   ) : (
-                    <button onClick={() => setConfirmDeleteId(s.id)} disabled={pendingDelete !== null} className="text-xs text-muted hover:text-brand disabled:opacity-30" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
+                    <button onClick={() => setConfirmDeleteId(s.id)} disabled={pendingDelete !== null} className="min-h-11 rounded-lg border border-line bg-card px-3 text-sm text-muted disabled:opacity-30" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
                   )}
                 </span>
               </li>
@@ -817,10 +892,22 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
           ))}
         </ol>
       )}
+      {visibleSets.length > 0 && !insertOpen && (
+        <button type="button" onClick={() => setInsertOpen(true)}
+          className="mt-2 w-full rounded-lg border-2 border-dashed border-brand/50 bg-card py-2.5 text-sm font-bold text-brand">
+          ＋ 補登一組（誤刪／漏記，補在任意位置）
+        </button>
+      )}
+      {insertOpen && (
+        <div className="mt-2">
+          <InsertSetRow rx={rx} sets={visibleSets} effort={effort} onCancel={() => setInsertOpen(false)}
+            onSaved={async () => { setInsertOpen(false); await reload(); }} />
+        </div>
+      )}
       {pendingDelete && (
-        <div className="mt-2 flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm" role="status">
-          <span>已刪除第 {pendingDelete.setNo} 組</span>
-          <button type="button" onClick={undoDelete} className="shrink-0 rounded-lg border border-line bg-card px-3 py-1.5 text-sm font-bold text-brand">復原（{pendingDelete.left} 秒）</button>
+        <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-100 px-3 py-3 text-base font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-100" role="alert">
+          <span>⚠️ 已刪除第 {pendingDelete.setNo} 組</span>
+          <button type="button" onClick={undoDelete} className="min-h-12 shrink-0 rounded-lg bg-brand px-5 text-base font-bold text-white">復原（{pendingDelete.left} 秒）</button>
         </div>
       )}
 

@@ -194,12 +194,102 @@ function SetEditForm({ s, effort, isMain, onCancel, onSaved }: { s: ExecSet; eff
   );
 }
 
+/** 教練補登一組：指定插入位置，後面組號自動遞補。 */
+function InsertSetForm({ it, effort, onCancel, onSaved }: { it: ExecItem; effort: "rpe" | "rir" | "mrs"; onCancel: () => void; onSaved: () => void }) {
+  const sorted = [...it.sets].sort((a, b) => a.setNo - b.setNo);
+  const [pos, setPos] = useState(sorted.length && sorted[0].setNo > 1 ? 1 : sorted.length + 1);
+  const neighbor = sorted[pos - 1] ?? sorted[sorted.length - 1];
+  const [load, setLoad] = useState(neighbor ? String(neighbor.kg) : "");
+  const [reps, setReps] = useState(neighbor ? String(neighbor.reps) : String(it.planned.reps));
+  const [rpe, setRpe] = useState(neighbor ? String(neighbor.rpe) : String(it.planned.targetRpe));
+  const [rir, setRir] = useState(String(neighbor?.rir ?? it.planned.targetRir ?? 2));
+  const [mrs, setMrs] = useState<boolean>(neighbor?.mrs ?? true);
+  const [isWorking, setIsWorking] = useState(true);
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function save() {
+    const next: FieldErrors = {
+      load: validateLoadKg(load, { allowZero: !it.isMain }),
+      reps: validateReps(reps),
+      effort: effort === "rpe" ? validateRpe(rpe) : effort === "rir" ? validateRir(rir) : undefined,
+    };
+    setErrors(next);
+    if (next.load || next.reps || next.effort) return;
+    setBusy(true); setError("");
+    const base = { prescriptionId: it.id, loadKg: Number(load), reps: Number(reps), isWorking, insertAtSetNo: pos };
+    const body = effort === "rir" ? { ...base, rir: Number(rir) } : effort === "mrs" ? { ...base, mrs } : { ...base, rpe: Number(rpe) };
+    try {
+      await api("/api/coach/sets", { method: "POST", body, timeoutMs: 15000 });
+      onSaved();
+    } catch (e) {
+      setError(coachBlockedMessage(e) ?? (e instanceof ApiError ? e.message : "補登失敗，請再試一次"));
+    }
+    setBusy(false);
+  }
+  const chip = (on: boolean) => `min-h-11 rounded-lg border px-3 text-sm font-bold ${on ? "border-brand bg-brand text-white" : "border-line bg-card"}`;
+  return (
+    <div className="rounded-lg border-2 border-brand/40 bg-bg p-3 font-sans">
+      <p className="mb-2 text-sm font-bold">補登一組（誤刪／漏記）</p>
+      <p className="mb-1 text-xs text-muted">補在哪個位置？後面的組號會自動往後遞補</p>
+      <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="補登位置">
+        {Array.from({ length: sorted.length + 1 }, (_, i) => i + 1).map((n) => (
+          <button key={n} type="button" onClick={() => setPos(n)} aria-pressed={pos === n} className={chip(pos === n)}>第 {n} 組</button>
+        ))}
+      </div>
+      <div className="mb-2 grid grid-cols-2 gap-2" role="group" aria-label="正式組還是熱身組">
+        {([[true, "正式組"], [false, "熱身組"]] as const).map(([v, label]) => (
+          <button key={label} type="button" onClick={() => setIsWorking(v)} aria-pressed={isWorking === v} className={chip(isWorking === v)}>{label}</button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="block text-xs text-muted">重量 kg
+            <input className="mt-1 w-full rounded-lg border border-line bg-card px-2 py-2 text-sm" inputMode="decimal" value={load} onChange={(e) => setLoad(e.target.value)} placeholder={it.isMain ? "" : "自體重填 0"} />
+          </label>
+          {errors.load && <p className="mt-0.5 text-xs text-brand">{errors.load}</p>}
+        </div>
+        <div>
+          <label className="block text-xs text-muted">次數
+            <input className="mt-1 w-full rounded-lg border border-line bg-card px-2 py-2 text-sm" inputMode="numeric" value={reps} onChange={(e) => setReps(e.target.value)} />
+          </label>
+          {errors.reps && <p className="mt-0.5 text-xs text-brand">{errors.reps}</p>}
+        </div>
+      </div>
+      {effort === "rpe" && (
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="RPE">
+          {RPE_OPTIONS.map((o) => <button key={o} type="button" onClick={() => setRpe(o)} className={chip(rpe === o)}>{o}</button>)}
+        </div>
+      )}
+      {effort === "rir" && (
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="RIR">
+          {RIR_OPTIONS.map((o) => <button key={o} type="button" onClick={() => setRir(o)} className={chip(rir === o)}>{o}</button>)}
+        </div>
+      )}
+      {effort === "mrs" && (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
+            <button key={l} type="button" onClick={() => setMrs(v)} className={chip(mrs === v)}>{l}</button>
+          ))}
+        </div>
+      )}
+      {errors.effort && <p className="mt-1 text-xs text-brand">{errors.effort}</p>}
+      {error && <p className="mt-2 text-sm text-brand" role="alert">{error}</p>}
+      <div className="mt-3 flex items-center gap-2">
+        <button type="button" onClick={() => void save()} disabled={busy} className="min-h-12 flex-1 rounded-lg bg-brand px-3 text-base font-bold text-white disabled:opacity-50">{busy ? "補登中…" : `補登為第 ${pos} 組`}</button>
+        <button type="button" onClick={onCancel} className="min-h-12 rounded-lg border border-line px-4 text-sm">取消</button>
+      </div>
+    </div>
+  );
+}
+
 function ItemRow({ it, onChanged }: { it: ExecItem; onChanged: () => void }) {
   const eff = (["rpe", "rir", "mrs"].includes(it.planned.effort) ? it.planned.effort : "rpe") as "rpe" | "rir" | "mrs";
   const need = it.planned.sets;
   const short = it.done < need;
   const range = it.planned.loadMax > it.planned.loadMin ? `　區間 ${kg(it.planned.loadMin)}–${kg(it.planned.loadMax)} kg` : "";
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [insertOpen, setInsertOpen] = useState(false);
   const [deleteSet, setDeleteSet] = useState<ExecSet | null>(null);
   const [delError, setDelError] = useState("");
   const [delBusy, setDelBusy] = useState(false);
@@ -243,14 +333,25 @@ function ItemRow({ it, onChanged }: { it: ExecItem; onChanged: () => void }) {
                   <span className="text-[11px] text-muted">{clock(s.at)}{s.test ? "・測試組" : ""}{s.substitute ? `・替代：${s.substitute}` : ""}{s.coachModifiedAt ? "・教練改過" : ""}</span>
                   {s.note && <span className="w-full pl-8 font-sans text-xs text-muted">📝 {s.note}</span>}
                   <span className="flex gap-3 font-sans">
-                    <button type="button" onClick={() => { setDelError(""); setEditingId(s.id); }} className="text-xs text-muted hover:text-brand" aria-label={`修改第 ${s.setNo} 組`}>修改</button>
-                    <button type="button" onClick={() => { setDelError(""); setDeleteSet(s); }} disabled={delBusy} className="text-xs text-muted hover:text-brand disabled:opacity-50" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
+                    <button type="button" onClick={() => { setDelError(""); setEditingId(s.id); }} className="min-h-11 rounded-lg border border-brand/50 bg-card px-3.5 text-sm font-bold text-brand" aria-label={`修改第 ${s.setNo} 組`}>✏️ 修改</button>
+                    <button type="button" onClick={() => { setDelError(""); setDeleteSet(s); }} disabled={delBusy} className="min-h-11 rounded-lg border border-line bg-card px-3 text-sm text-muted disabled:opacity-50" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
                   </span>
                 </li>
               );
             })}
           </ul>
         )}
+      {it.sets.length > 0 && !insertOpen && (
+        <button type="button" onClick={() => setInsertOpen(true)}
+          className="mt-2 w-full rounded-lg border-2 border-dashed border-brand/50 bg-card py-2.5 text-sm font-bold text-brand">
+          ＋ 補登一組（誤刪／漏記，補在任意位置）
+        </button>
+      )}
+      {insertOpen && (
+        <div className="mt-2">
+          <InsertSetForm it={it} effort={eff} onCancel={() => setInsertOpen(false)} onSaved={() => { setInsertOpen(false); onChanged(); }} />
+        </div>
+      )}
       {delError && <p className="mt-1 text-xs text-brand">{delError}</p>}
       {it.rest && (
         <p className={`mt-1 text-xs ${it.rest.long ? "font-medium text-warn" : "text-muted"}`}>

@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { mutateDb, newId } from "@/lib/db";
 import { fail, jsonBody, num, str } from "@/lib/http";
 import { validatePrescriptionLoadKg } from "@/lib/input-validation";
+import { insertSetAt, readInsertAt } from "@/lib/set-insert";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
@@ -73,9 +74,10 @@ export async function POST(req: Request) {
     const eff = readEffort(rx, body);
     if ("error" in eff) return eff;
     const mine = db.sets.filter((s) => s.prescriptionId === rx.id);
+    const insertAt = readInsertAt(body);
     const set: SetLog = {
       id: newId("set"), prescriptionId: rx.id, studentId: sid,
-      setNo: mine.length ? Math.max(...mine.map((s) => s.setNo)) + 1 : 1,
+      setNo: insertAt ?? (mine.length ? Math.max(...mine.map((s) => s.setNo)) + 1 : 1),
       isWorking: body?.isWorking !== false, isTest: body?.isTest === true, loadKg: lr.loadKg, reps: lr.reps,
       rpe: eff.rpe, rir: eff.rir, mrs: eff.mrs, note: str(body?.note, 500),
       at: new Date().toISOString(),
@@ -85,7 +87,10 @@ export async function POST(req: Request) {
       // RPE 是學員自己點的，還是沿用預設（同上一組、回拉組照課表、沒動過）。只有自己點的才拿來學個人 RPE 表。
       ...((rx.effort ?? "rpe") === "rpe" && (body?.rpeSource === "default" || body?.rpeSource === "picked") ? { rpeSource: body.rpeSource as "default" | "picked" } : {}),
     };
-    db.sets.push(set);
+    if (insertAt !== null) {
+      const err = insertSetAt(db, set, insertAt);
+      if (err) return { error: err };
+    } else db.sets.push(set);
     return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
   });
   if (!result) return fail("找不到這個動作", 404);
