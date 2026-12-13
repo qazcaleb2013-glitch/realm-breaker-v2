@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { cycleWeekOf } from "@/lib/cycles";
+import { copyWeekForward } from "@/lib/cycle-actions";
 import { mutateDb } from "@/lib/db";
-import { addDays, isDateKey, weekStart } from "@/lib/dates";
+import { isDateKey, weekStart } from "@/lib/dates";
 import { fail, jsonBody, str } from "@/lib/http";
-import { applyPlan, type PlanDayInput } from "@/lib/plan";
-import type { Prescription } from "@/lib/types";
 
 /**
  * 複製上一週：target 這一週是空的時，把上一週的課原樣複製過來。
@@ -25,31 +24,7 @@ export async function POST(req: Request) {
     const hit = cycleWeekOf(db.cycles, sid, target);
     if (!hit) return { error: "這一週不在任何訓練週期內", status: 400 };
     if (hit.weekNo === 1) return { error: "週期第 1 週沒有上一週可以複製，請直接排課或載入示範課表", status: 400 };
-
-    const inWeek = (d: string, ws: string) => d >= ws && d <= addDays(ws, 6);
-    if (db.days.some((d) => d.studentId === sid && inWeek(d.date, target))) return { error: "這一週已經有課表，不會覆蓋", status: 409 };
-
-    const source = addDays(target, -7);
-    const sourceDays = db.days.filter((d) => d.studentId === sid && inWeek(d.date, source)).sort((a, b) => a.date.localeCompare(b.date));
-    if (sourceDays.length === 0) return { error: "上一週沒有課表可以複製", status: 400 };
-
-    const rxOf = (dayId: string): Prescription[] => db.prescriptions.filter((p) => p.dayId === dayId).sort((a, b) => a.order - b.order);
-    const days: PlanDayInput[] = sourceDays.map((sd) => ({
-      date: addDays(sd.date, 7), title: sd.title, isD2: sd.isD2,
-      items: rxOf(sd.id).map((rx) => ({
-        exercise: rx.exercise, isMain: rx.isMain, sets: rx.sets, reps: rx.reps, targetRpe: rx.targetRpe,
-        effort: rx.effort ?? "rpe", ...(rx.targetRir !== undefined ? { targetRir: rx.targetRir } : {}),
-        loadMinKg: rx.loadMinKg, loadMaxKg: rx.loadMaxKg, plannedKg: rx.plannedKg,
-        volumeMode: rx.volumeMode, maxExtraSets: rx.maxExtraSets, note: rx.note,
-        scheme: rx.scheme ?? "straight",
-        warmup: rx.warmup ?? "",
-        ...(rx.scheme === "topset" ? { topSetReps: rx.topSetReps, backoffPct: rx.backoffPct, backoffRpe: rx.backoffRpe ?? rx.targetRpe } : {}),
-      })),
-    }));
-
-    const errors = applyPlan(db, sid, target, days, hit.weekNo);
-    if (errors.length) return { error: errors.join("；"), status: 400 };
-    return { saved: days.length };
+    return copyWeekForward(db, sid, target, hit.weekNo);
   });
 
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status ?? 400 });

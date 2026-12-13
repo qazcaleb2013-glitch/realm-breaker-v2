@@ -4,6 +4,29 @@ import { DEFAULT_PROGRESSION, PCT_LIMIT, type Progression } from "@/lib/progress
 
 export const MAX_CYCLE_WEEKS = 26;
 
+/** 正在看的是不是週期最後一週（顯示「已是最後一週＋延長」提示的條件）。 */
+export function isLastCycleWeek(weekNo: number, weeks: number): boolean {
+  return weeks >= 1 && weekNo >= weeks;
+}
+
+export interface NewCyclePrefill {
+  name: string;
+  weeks: number;
+  progression?: Progression;
+}
+
+/** 開新週期表單預填：沿用目前週期的名稱（加註新週期）、總週數與推進區間，教練可改。 */
+export function newCyclePrefill(
+  cycle: { name: string; weeks: number; progression?: Progression } | null,
+): NewCyclePrefill {
+  if (!cycle) return { name: "", weeks: 4 };
+  return {
+    name: cycle.name ? `${cycle.name}（新週期）` : "",
+    weeks: cycle.weeks,
+    progression: cycle.progression,
+  };
+}
+
 export function cycleEnd(c: Cycle): string {
   return addDays(c.startWeek, c.weeks * 7 - 1);
 }

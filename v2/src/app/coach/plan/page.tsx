@@ -11,7 +11,7 @@ import { api, ApiError, useRemote } from "@/lib/client";
 import { VideoToggle } from "@/components/video";
 import { RecoveryCard } from "@/components/insights-panel";
 import { CompetitionBanner } from "@/components/competitions-panel";
-import { MAX_CYCLE_WEEKS } from "@/lib/cycles";
+import { isLastCycleWeek, MAX_CYCLE_WEEKS, newCyclePrefill } from "@/lib/cycles";
 import { RpeAccuracyCard } from "@/components/rpe-accuracy-card";
 import { ProgressionCurveCard } from "@/components/progression-curve-card";
 import { DeloadCard } from "@/components/deload-card";
@@ -145,7 +145,11 @@ function PlanPage() {
   );
   /** C4：PlanEditor 回報有沒有未儲存變更；切換學員／週之前先攔截。 */
   const [unsaved, setUnsaved] = useState(false);
-  const [pendingSwitch, setPendingSwitch] = useState<{ studentId?: string; week?: string } | null>(null);
+  const [pendingSwitch, setPendingSwitch] = useState<{ studentId?: string; week?: string; action?: "extend" | "newCycle" } | null>(null);
+  /** 頂部「＋ 開新週期」表單開關；延長一週的進行中與錯誤狀態。 */
+  const [creatingCycle, setCreatingCycle] = useState(false);
+  const [extending, setExtending] = useState(false);
+  const [extendError, setExtendError] = useState("");
 
   const curWeek = week ?? data?.week ?? "";
   const { data: curve } = useRemote(
@@ -165,6 +169,29 @@ function PlanPage() {
     if (unsaved) setPendingSwitch({ week: w });
     else setWeek(w);
   };
+  /** 開新週期／延長一週都會離開目前這週：有未儲存草稿先攔截（C4），不要洗掉。 */
+  const requestNewCycle = () => {
+    if (unsaved) setPendingSwitch({ action: "newCycle" });
+    else setCreatingCycle(true);
+  };
+  const doExtend = async () => {
+    if (!cycle || !cur || extending) return;
+    setExtending(true); setExtendError("");
+    try {
+      const r = await api<{ week: string }>("/api/coach/cycles/extend", {
+        body: { studentId, cycleId: cycle.id, week: cur },
+      });
+      setWeek(r.week);
+      reload();
+    } catch (e) {
+      setExtendError(e instanceof ApiError ? e.message : "延長失敗，請再試一次");
+    }
+    setExtending(false);
+  };
+  const requestExtend = () => {
+    if (unsaved) setPendingSwitch({ action: "extend" });
+    else void doExtend();
+  };
 
   return (
     <div className="space-y-4 pb-6">
@@ -178,8 +205,35 @@ function PlanPage() {
             <b className="text-lg">W{cycle.weekNo}</b><span className="text-sm text-muted"> / {cycle.weeks}</span>
             <p className="text-xs text-muted">{cycle.name}</p>
           </div>
-          <Btn variant="ghost" disabled={cycle.weekNo >= cycle.weeks} onClick={() => requestWeek(addDays(cur, 7))}>下一週 ›</Btn>
+          <Btn variant="ghost" disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)} onClick={() => requestWeek(addDays(cur, 7))}>下一週 ›</Btn>
         </div>
+      )}
+      {/* 開新週期入口固定在頂部，任何時候都看得到；按鈕列獨立一排，手機不擠壓週次導覽 */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Btn onClick={requestNewCycle}>＋ 開新週期</Btn>
+        {cycle && isLastCycleWeek(cycle.weekNo, cycle.weeks) && (
+          <>
+            <span className="text-sm text-muted">已是最後一週</span>
+            <Btn variant="ghost" disabled={extending} onClick={requestExtend}>
+              {extending ? "延長中…" : "延長一週（複製本週課表）"}
+            </Btn>
+          </>
+        )}
+      </div>
+      {extendError && <p role="alert" className="text-sm text-brand">{extendError}</p>}
+      {creatingCycle && (
+        <CycleCard
+          key={`new-${studentId}|${cycle?.id ?? "none"}`}
+          studentId={studentId}
+          cycle={cycle}
+          create
+          onCancel={() => setCreatingCycle(false)}
+          onChanged={(startWeek) => {
+            setCreatingCycle(false);
+            if (startWeek) setWeek(startWeek);
+            reload();
+          }}
+        />
       )}
       {data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
       {cycle && cur && <StrategyPanel key={`sp-${studentId}-${cur}`} report={curve} weekLabel={`W${cycle.weekNo}`} />}
@@ -218,7 +272,9 @@ function PlanPage() {
           const p = pendingSwitch;
           setPendingSwitch(null); setUnsaved(false);
           if (!p) return;
-          if (p.studentId) pick(p.studentId);
+          if (p.action === "extend") void doExtend();
+          else if (p.action === "newCycle") setCreatingCycle(true);
+          else if (p.studentId) pick(p.studentId);
           else if (p.week !== undefined) setWeek(p.week);
         }}
         onCancel={() => setPendingSwitch(null)}
@@ -840,12 +896,21 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
   );
 }
 
-/** 訓練週期：顯示這週在第幾週，可新增、改長度、改名稱、刪除。 */
-function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: CycleInfo | null; onChanged: () => void }) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(cycle?.name ?? "");
-  const [weeks, setWeeks] = useState(String(cycle?.weeks ?? 4));
-  const prog = cycle?.progression?.stepRangePct ? cycle.progression : DEFAULT_PROG;
+/**
+ * 訓練週期：顯示這週在第幾週，可新增、改長度、改名稱、刪除。
+ * create = 從頂部「＋ 開新週期」開啟：預填目前週期設定，儲存一律新增，
+ * 起始週由伺服器自動接在既有週期後面，存好切到新週期 W1（onChanged 帶 startWeek）。
+ */
+function CycleCard({ studentId, cycle, onChanged, create = false, onCancel }: {
+  studentId: string; cycle: CycleInfo | null; onChanged: (startWeek?: string) => void;
+  create?: boolean; onCancel?: () => void;
+}) {
+  const prefill = create ? newCyclePrefill(cycle) : null;
+  const [editing, setEditing] = useState(create);
+  const [name, setName] = useState(prefill ? prefill.name : cycle?.name ?? "");
+  const [weeks, setWeeks] = useState(String(prefill ? prefill.weeks : cycle?.weeks ?? 4));
+  const progSource = prefill ? prefill.progression : cycle?.progression;
+  const prog = progSource?.stepRangePct ? progSource : DEFAULT_PROG;
   const [r, setR] = useState({
     squatLo: String(prog.stepRangePct.squat[0]), squatHi: String(prog.stepRangePct.squat[1]),
     benchLo: String(prog.stepRangePct.bench[0]), benchHi: String(prog.stepRangePct.bench[1]),
@@ -893,9 +958,13 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
       } },
     };
     try {
-      if (cycle) await api("/api/coach/cycles", { method: "PUT", body: { id: cycle.id, ...body } });
-      else await api("/api/coach/cycles", { body });
-      setEditing(false); onChanged();
+      if (cycle && !create) {
+        await api("/api/coach/cycles", { method: "PUT", body: { id: cycle.id, ...body } });
+        setEditing(false); onChanged();
+      } else {
+        const r = await api<{ cycle: { startWeek: string } }>("/api/coach/cycles", { body });
+        setEditing(false); onChanged(r.cycle.startWeek);
+      }
     } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗"); }
   }
   /** C9：刪除週期改用頁面內確認框（ConfirmDialog，要輸入週期名稱才會刪），不再用 window.prompt。 */
@@ -924,7 +993,8 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
   }
   return (
     <Card>
-      <h2 className="font-bold">{cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
+      <h2 className="font-bold">{create ? "開新週期" : cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
+      {create && cycle && <p className="mt-1 text-xs text-muted">已預填「{cycle.name}」的設定，名稱、總週數、推進區間都可改；新週期會接在目前週期後面，儲存後直接切到新週期 W1 排課。</p>}
       <p className="mt-3 text-sm font-semibold">每週調整區間（相對上週實際平均重量的 %）</p>
       <p className="text-xs text-muted">只有你看得到，可以填負數（減載）。複製上一週後，蹲、臥、硬主項旁邊會顯示「上週實際平均重量 ×（1 + 這個百分比）」當建議區間，要調多少由你決定。學員只看到你設的重量區間，區間內自己選。</p>
       <div className="mt-2 space-y-2">
@@ -962,9 +1032,9 @@ function CycleCard({ studentId, cycle, onChanged }: { studentId: string; cycle: 
           </div>
         </label>
       </div>
-      <div className="mt-3 flex gap-2"><Btn onClick={save}>儲存</Btn><Btn variant="ghost" onClick={() => setEditing(false)}>取消</Btn></div>
+      <div className="mt-3 flex gap-2"><Btn onClick={save}>{create ? "建立新週期" : "儲存"}</Btn><Btn variant="ghost" onClick={() => { setEditing(false); onCancel?.(); }}>取消</Btn></div>
       <ErrorList message={error} />
-      {cycle && (
+      {cycle && !create && (
         <div className="mt-6 border-t border-line pt-3">
           <button className="text-xs text-muted underline-offset-2 hover:text-brand hover:underline" onClick={() => setConfirmDelete(true)}>刪除這個週期…</button>
           <ConfirmDialog

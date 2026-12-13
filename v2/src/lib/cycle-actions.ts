@@ -1,0 +1,82 @@
+import { cycleEnd, MAX_CYCLE_WEEKS } from "@/lib/cycles";
+import { addDays, weekStart } from "@/lib/dates";
+import { applyPlan, type PlanDayInput } from "@/lib/plan";
+import type { Database, Prescription } from "@/lib/types";
+
+export interface CopyWeekResult { error?: string; status?: number; saved?: number }
+
+const inWeek = (d: string, ws: string) => d >= ws && d <= addDays(ws, 6);
+
+/**
+ * 複製上一週到 target 這一週（target 必須是空的）：訓練日與動作原樣複製，
+ * 重量、組數、次數、RPE、強度區間全部維持，不替教練加重。
+ * 「複製上一週」與「延長一週」共用這一份，不要各寫一份。
+ */
+export function copyWeekForward(db: Database, studentId: string, target: string, weekNo: number): CopyWeekResult {
+  if (db.days.some((d) => d.studentId === studentId && inWeek(d.date, target))) {
+    return { error: "這一週已經有課表，不會覆蓋", status: 409 };
+  }
+  const source = addDays(target, -7);
+  const sourceDays = db.days
+    .filter((d) => d.studentId === studentId && inWeek(d.date, source))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (sourceDays.length === 0) return { error: "上一週沒有課表可以複製", status: 400 };
+
+  const rxOf = (dayId: string): Prescription[] =>
+    db.prescriptions.filter((p) => p.dayId === dayId).sort((a, b) => a.order - b.order);
+  const days: PlanDayInput[] = sourceDays.map((sd) => ({
+    date: addDays(sd.date, 7), title: sd.title, isD2: sd.isD2,
+    items: rxOf(sd.id).map((rx) => ({
+      exercise: rx.exercise, isMain: rx.isMain, sets: rx.sets, reps: rx.reps, targetRpe: rx.targetRpe,
+      effort: rx.effort ?? "rpe", ...(rx.targetRir !== undefined ? { targetRir: rx.targetRir } : {}),
+      loadMinKg: rx.loadMinKg, loadMaxKg: rx.loadMaxKg, plannedKg: rx.plannedKg,
+      volumeMode: rx.volumeMode, maxExtraSets: rx.maxExtraSets, note: rx.note,
+      scheme: rx.scheme ?? "straight",
+      warmup: rx.warmup ?? "",
+      ...(rx.scheme === "topset" ? { topSetReps: rx.topSetReps, backoffPct: rx.backoffPct, backoffRpe: rx.backoffRpe ?? rx.targetRpe } : {}),
+    })),
+  }));
+
+  const errors = applyPlan(db, studentId, target, days, weekNo);
+  if (errors.length) return { error: errors.join("；"), status: 400 };
+  return { saved: days.length };
+}
+
+export interface ExtendCycleResult extends CopyWeekResult { week?: string; weeks?: number }
+
+/**
+ * 延長一週：總週數 +1，並把最後一週的課表複製到新的一週，跳過去可直接改。
+ * week 是教練正在看的最後一週起始日；本週沒課表也照樣延長（新週是空的，可從頭排）。
+ */
+export function extendCycle(
+  db: Database, coachId: string, studentId: string, cycleId: string, week: string,
+): ExtendCycleResult {
+  if (!db.students.some((s) => s.id === studentId && s.coachId === coachId)) {
+    return { error: "找不到學員", status: 404 };
+  }
+  const cycle = db.cycles.find((c) => c.id === cycleId && c.studentId === studentId);
+  if (!cycle) return { error: "找不到週期", status: 404 };
+  if (cycle.weeks >= MAX_CYCLE_WEEKS) {
+    return { error: `週期已達上限 ${MAX_CYCLE_WEEKS} 週，請開新週期`, status: 400 };
+  }
+  const lastWeek = addDays(cycle.startWeek, (cycle.weeks - 1) * 7);
+  if (weekStart(week) !== lastWeek) return { error: "只有在週期最後一週才能延長", status: 400 };
+
+  const target = addDays(lastWeek, 7);
+  const overlap = db.cycles.some(
+    (c) => c.id !== cycle.id && c.studentId === studentId && target >= c.startWeek && target <= cycleEnd(c),
+  );
+  if (overlap) return { error: "下一週已經是另一個週期，請直接開新週期或切到那個週期排課", status: 409 };
+
+  const hasSource = db.days.some((d) => d.studentId === studentId && inWeek(d.date, lastWeek));
+  let saved = 0;
+  if (hasSource) {
+    const copied = copyWeekForward(db, studentId, target, cycle.weeks + 1);
+    if (copied.error) return copied;
+    saved = copied.saved ?? 0;
+  } else if (db.days.some((d) => d.studentId === studentId && inWeek(d.date, target))) {
+    return { error: "這一週已經有課表，不會覆蓋", status: 409 };
+  }
+  cycle.weeks += 1;
+  return { saved, week: target, weeks: cycle.weeks };
+}
