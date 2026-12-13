@@ -34,6 +34,7 @@ import { SaveStatus, type SaveState } from "@/components/save-status";
 import { sendOrQueue } from "@/lib/outbox";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import { missingSetNos } from "@/lib/set-insert";
+import { buildSetPlan } from "@/lib/set-plan";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import { uploadedVideoLabel } from "@/lib/uploaded-video-label";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
@@ -830,6 +831,21 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
         {rx.volumeMode === "capacity" && rx.maxExtraSets > 0 ? `　可加 ${rx.maxExtraSets} 組` : ""}
         {unlimited ? "　無限加組（GTG）" : ""}
       </p>
+      {/* 本動作計畫一覽：一次看到每一組重量，不用做完一組才知道下一組 */}
+      <div className="mt-2 rounded-lg bg-bg px-3 py-2">
+        <p className="text-xs font-semibold text-muted">本動作計畫</p>
+        <ul className="mt-1 space-y-0.5">
+          {buildSetPlan(rx, visibleSets, coachStep).map((row) => (
+            <li key={row.setNo}
+              className={`flex min-w-0 items-baseline gap-2 rounded px-1.5 py-0.5 text-sm ${row.status === "current" ? "bg-brand-soft font-semibold" : row.status === "done" ? "text-muted" : ""}`}>
+              <span className="w-14 shrink-0">{row.status === "done" ? "✓ " : ""}第 {row.setNo} 組</span>
+              <span className="min-w-0 flex-1 truncate tabular-nums">{row.loadLabel}</span>
+              <span className="shrink-0 tabular-nums">{row.repsLabel}</span>
+              <span className="shrink-0 text-xs text-muted">{row.effortLabel}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
       {subName && <p className="mt-0.5 text-xs text-brand">替代動作（課表原本是：{rx.exercise}）</p>}
       {rx.isMain && !subName && (rx.effort ?? "rpe") === "rpe" && <DailyMax prescriptionId={rx.id} version={sets.length} />}
       <div className="mt-2">
