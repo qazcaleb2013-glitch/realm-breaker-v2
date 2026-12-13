@@ -67,7 +67,17 @@ describe("POST /api/student/sets 重量 0", () => {
   });
 });
 
-describe("PATCH /api/student/sets 編輯改 0", () => {
+describe("PATCH /api/student/sets 編輯已完成組", () => {
+  it("重量、次數、RPE、熱身／正式都可修改並儲存", async () => {
+    hoisted.db = fakeDb(
+      [rx({ isMain: true, exercise: "深蹲", effort: "rpe" })],
+      [setLog({ setNo: 2, loadKg: 88.75, reps: 8, rpe: 6, rir: null })],
+    );
+    const res = await PATCH(req("PATCH", { id: "set1", loadKg: 105, reps: 6, rpe: 7.5, isWorking: false }));
+    expect(res.status).toBe(200);
+    expect(hoisted.db.sets[0]).toMatchObject({ setNo: 2, loadKg: 105, reps: 6, rpe: 7.5, isWorking: false });
+  });
+
   it("輔助項已記錄組可改成 0 kg", async () => {
     hoisted.db = fakeDb([rx({})], [setLog({})]);
     const res = await PATCH(req("PATCH", { id: "set1", loadKg: 0, reps: 8, rir: 2 }));

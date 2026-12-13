@@ -8,7 +8,7 @@ import { sendVideo } from "@/lib/video-send";
 import { queueVideo } from "@/lib/video-queue";
 import { syncAll } from "@/lib/sync";
 import { clampRange, defaultRange, isWhole, secLabel, TRIM_MAX_SEC, TRIM_SUGGEST_SEC, TRIM_TAIL_SEC, trimLevel } from "@/lib/video-trim";
-import type { VideoMeta } from "@/lib/video-upload";
+import { captureVideoMeta, type VideoMeta } from "@/lib/video-upload";
 
 export interface CaptureTarget {
   prescriptionId?: string;
@@ -81,7 +81,7 @@ export function TrimSheet({ file, target, onClose, onDone }: { file: File; targe
   async function confirm() {
     setError("");
     ref.current?.pause();
-    const meta: VideoMeta = { studentId: target.studentId, prescriptionId: target.prescriptionId, exercise: target.exercise ?? "", note: target.showMeta === false ? target.note ?? "" : note, topSet: top };
+    const meta: VideoMeta = captureVideoMeta(target, { note: target.showMeta === false ? target.note ?? "" : note, topSet: top });
     try {
       const r = await sendVideo(file, canTrim && !whole ? range : null, meta, target.exerciseLabel, { onPack: setPack, onPct: setPct });
       haptic("success");
@@ -172,7 +172,7 @@ const MAX_BYTES = 300 * 1024 * 1024;
 async function uploadDirect(file: File, p: { target: CaptureTarget; onDone: () => void; onSkip?: () => void; onError: (msg: string) => void }) {
   if (!file.type.startsWith("video/") && !/\.(mp4|mov|m4v|webm|3gp)$/i.test(file.name)) { p.onError("只能上傳影片檔"); return; }
   if (file.size > MAX_BYTES) { p.onError(`這支影片 ${Math.round(file.size / 1048576)}MB，超過 300MB 的上限。請把相機畫質調低，或錄短一點再傳。`); return; }
-  const meta: VideoMeta = { prescriptionId: p.target.prescriptionId, exercise: "", note: "", topSet: p.target.defaultTop ?? false, setNo: p.target.setNo ?? null };
+  const meta: VideoMeta = captureVideoMeta(p.target);
   try {
     await queueVideo(file, meta, p.target.exerciseLabel);
     haptic("success");
@@ -200,10 +200,22 @@ function pickVideo(capture: boolean, p: { target: CaptureTarget; onDone: () => v
  * 學員的錄影入口。variant：
  * - icon：記錄鈕左邊的 🎥（手機會跳出「拍攝影片／照片圖庫」）
  * - prompt：記完一組後的「要傳這組的影片嗎？」
+ * - set：已完成組每一行的大按鈕，綁定該組 setNo；已上傳仍可再傳一支
  */
-export function VideoCapture({ target, variant, onDone, onSkip }: { target: CaptureTarget; variant: "icon" | "prompt"; onDone: () => void; onSkip?: () => void }) {
+export function VideoCapture({ target, variant, uploadedCount = 0, onDone, onSkip }: { target: CaptureTarget; variant: "icon" | "prompt" | "set"; uploadedCount?: number; onDone: () => void; onSkip?: () => void }) {
   const [error, setError] = useState("");
   const open = (capture: boolean) => { setError(""); pickVideo(capture, { target, onDone, onSkip, onError: setError }); };
+  if (variant === "set") {
+    return (
+      <span className="min-w-0">
+        <button type="button" onClick={() => open(false)} aria-label={`上傳第 ${target.setNo ?? ""} 組影片`}
+          className="flex min-h-11 w-full items-center justify-center rounded-lg border border-brand/50 bg-card px-3 text-sm font-bold text-brand">
+          {uploadedCount > 0 ? `🎥 已上傳 ${uploadedCount} 支・再傳一支` : "🎥 上傳影片"}
+        </button>
+        {error && <span className="mt-1 block text-[11px] leading-tight text-brand">{error}</span>}
+      </span>
+    );
+  }
   if (variant === "icon") {
     return (
       <span className="shrink-0">

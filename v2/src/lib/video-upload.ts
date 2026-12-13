@@ -12,6 +12,27 @@ export interface VideoMeta {
   setNo?: number | null;
 }
 
+/** 上傳入口的目標組別；已完成組補傳影片時，setNo 必須原樣帶進影片紀錄。 */
+export interface CaptureMetaTarget {
+  studentId?: string;
+  prescriptionId?: string;
+  exercise?: string;
+  defaultTop?: boolean;
+  setNo?: number | null;
+}
+
+/** 統一組裝影片 meta，避免直接上傳與剪輯上傳有一條路漏掉組號。 */
+export function captureVideoMeta(target: CaptureMetaTarget, overrides: { note?: string; topSet?: boolean } = {}): VideoMeta {
+  return {
+    studentId: target.studentId,
+    prescriptionId: target.prescriptionId,
+    exercise: target.exercise ?? "",
+    note: overrides.note ?? "",
+    topSet: overrides.topSet ?? target.defaultTop ?? false,
+    setNo: target.setNo ?? null,
+  };
+}
+
 /** 雲端硬碟（或本機儲存）回了錯誤狀態碼；和「網路中斷」區分，才不會無限重試。 */
 export class UploadHttpError extends Error {
   constructor(message: string, public status: number) { super(message); }

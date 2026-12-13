@@ -33,6 +33,7 @@ import {
 import { SaveStatus, type SaveState } from "@/components/save-status";
 import { sendOrQueue } from "@/lib/outbox";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
+import { missingSetNos } from "@/lib/set-insert";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import { uploadedVideoLabel } from "@/lib/uploaded-video-label";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
@@ -457,8 +458,9 @@ function SetSlots({ need, done, pending }: { need: number; done: number; pending
 
 /** 修改已記錄的一組：重量、次數、強度（依這個動作用 RPE／RIR／MRS）、熱身／正式（S3）。
  * 全部用 Stepper＋ChipPicker，不用自由文字輸入（S1）；送出前用同一套驗證。
- * 修改走離線佇列 sendOrQueue（S4）：沒網路先存手機、連上自動補送；失敗顯示 SaveStatus 的 error＋重試。 */
-function SetEditRow({ s, effort, isMain, onCancel, onSaved }: { s: SetLog; effort: "rpe" | "rir" | "mrs"; isMain: boolean; onCancel: () => void; onSaved: () => Promise<void> }) {
+ * 修改走離線佇列 sendOrQueue（S4）：沒網路先存手機、連上自動補送；失敗顯示 SaveStatus 的 error＋重試。
+ * 刪除刻意只放在編輯區最下方，避免訓練中在已完成組列表手滑點到；仍需兩段確認＋10 秒復原。 */
+function SetEditRow({ s, effort, isMain, deleteDisabled, onCancel, onSaved, onDelete }: { s: SetLog; effort: "rpe" | "rir" | "mrs"; isMain: boolean; deleteDisabled: boolean; onCancel: () => void; onSaved: () => Promise<void>; onDelete: () => void }) {
   const [load, setLoad] = useState(String(s.loadKg));
   const [reps, setReps] = useState(String(s.reps));
   const [rpe, setRpe] = useState(String(s.rpe));
@@ -468,6 +470,7 @@ function SetEditRow({ s, effort, isMain, onCancel, onSaved }: { s: SetLog; effor
   const [weightStep, setWeightStep] = useState<WeightStep>(() => readWeightStep());
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
   // 輔助項可改成 0 kg（自體重無負重）；空白仍擋，主項維持 >0
   const loadError = validateLoadKg(load, { allowZero: !isMain });
@@ -531,14 +534,34 @@ function SetEditRow({ s, effort, isMain, onCancel, onSaved }: { s: SetLog; effor
           {saveState.kind === "queued" && <p className="mt-1 text-xs text-muted">修改已存在手機，連上網路後自動上傳；可以先關掉，之後會自己同步。</p>}
         </div>
       )}
+      <div className="mt-5 border-t border-line pt-3">
+        {confirmDelete ? (
+          <div className="rounded-lg border border-red-300 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/40" role="alert">
+            <p className="text-sm font-bold text-red-700 dark:text-red-300">確定刪除第 {s.setNo} 組？</p>
+            <p className="mt-1 text-xs text-muted">按下後有 10 秒可以復原，時間到才真的刪除。</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={onDelete} disabled={deleteDisabled} className="min-h-11 flex-1 rounded-lg bg-red-600 px-3 text-sm font-bold text-white disabled:opacity-50" aria-label={`確定刪除第 ${s.setNo} 組`}>確定刪除</button>
+              <button type="button" onClick={() => setConfirmDelete(false)} className="min-h-11 rounded-lg border border-line bg-card px-4 text-sm">取消</button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setConfirmDelete(true)} disabled={deleteDisabled || busy}
+            className="min-h-11 w-full rounded-lg px-3 text-left text-sm font-bold text-red-600 disabled:opacity-50 dark:text-red-400" aria-label={`刪除第 ${s.setNo} 組`}>
+            刪除這一組
+          </button>
+        )}
+      </div>
     </div>
   );
 }
 
 /** 補登一組：誤刪／漏記時指定插入位置（例如補第 1 組），後面組號自動遞補。 */
-function InsertSetRow({ rx, sets, effort, onCancel, onSaved }: { rx: Prescription; sets: SetLog[]; effort: "rpe" | "rir" | "mrs"; onCancel: () => void; onSaved: () => Promise<void> }) {
+function InsertSetRow({ rx, sets, effort, initialPos, onCancel, onSaved }: { rx: Prescription; sets: SetLog[]; effort: "rpe" | "rir" | "mrs"; initialPos?: number; onCancel: () => void; onSaved: () => Promise<void> }) {
   const sorted = [...sets].sort((a, b) => a.setNo - b.setNo);
-  const [pos, setPos] = useState(sorted.length && sorted[0].setNo > 1 ? 1 : sorted.length + 1);
+  const [pos, setPos] = useState(() => {
+    const fallback = missingSetNos(sorted.map((s) => s.setNo))[0] ?? sorted.length + 1;
+    return Math.min(Math.max(initialPos ?? fallback, 1), sorted.length + 1);
+  });
   const neighbor = sorted[pos - 1] ?? sorted[sorted.length - 1];
   const [load, setLoad] = useState(neighbor ? String(neighbor.loadKg) : "");
   const [reps, setReps] = useState(neighbor ? String(neighbor.reps) : String(rx.reps));
@@ -613,8 +636,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
   // S4 刪除兩段式＋10 秒復原：先在畫面藏起該組，10 秒後才真的送 DELETE；期間可復原
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [insertOpen, setInsertOpen] = useState(false);
+  const [insertPos, setInsertPos] = useState<number | undefined>(undefined);
   const [pendingDelete, setPendingDelete] = useState<{ id: string; setNo: number; left: number } | null>(null);
   const deleteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (deleteTimer.current) clearTimeout(deleteTimer.current); }, []);
@@ -626,6 +649,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
   }, [pendingDelete?.id]);
   /** 待刪除倒數中的組先不顯示、不計入下一組的預設值 */
   const visibleSets = pendingDelete ? sets.filter((s) => s.id !== pendingDelete.id) : sets;
+  // 待刪除倒數期間不提示缺組，避免和復原橫幅同時出現；倒數結束後若組號真的不連續才提示補登。
+  const missingNos = pendingDelete ? [] : missingSetNos(visibleSets.map((s) => s.setNo));
+  const openInsert = (pos?: number) => { setInsertPos(pos); setInsertOpen(true); };
   const last = visibleSets[visibleSets.length - 1];
   const lastPast = lastTime?.sets[lastTime.sets.length - 1];
   // 重量預設值：這堂最後一組 → 上次最後一組 → 主項的區間中點（輔助項沒有建議重量，留空由學員填）
@@ -768,9 +794,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
       } else setError(e instanceof ApiError ? e.message : "儲存失敗");
     }
   }
-  /** S4：點刪除 → 行內問「確定刪除？」→ 確定後先藏起該組，10 秒內可復原，時間到才真的送 DELETE。 */
+  /** S4：刪除只從編輯區最下方進入，兩段確認後先藏起該組，10 秒內可復原，時間到才真的送 DELETE。 */
   const startDelete = (s: SetLog) => {
-    setConfirmDeleteId(null);
+    setEditingId(null);
     setPendingDelete({ id: s.id, setNo: s.setNo, left: 10 });
     deleteTimer.current = setTimeout(() => { void fireDelete(s.id); }, 10000);
   };
@@ -854,32 +880,40 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
         </div>
       )}
 
+      {missingNos.length > 0 && !insertOpen && (
+        <button type="button" onClick={() => openInsert(missingNos[0])}
+          className="mt-3 flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border-2 border-amber-400 bg-amber-100 px-3 py-2.5 text-left text-sm font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          <span>⚠️ 第 {missingNos.join("、")} 組不見了？</span>
+          <span className="shrink-0 text-brand">點補登一組補回來</span>
+        </button>
+      )}
       {(sets.length > 0 || pending.length > 0) && (
         <ol className="mt-3 divide-y divide-line text-sm">
           {visibleSets.map((s) => (
             editingId === s.id ? (
               <li key={s.id} className="py-2">
-                <SetEditRow s={s} effort={effort} isMain={rx.isMain} onCancel={() => setEditingId(null)} onSaved={async () => { setEditingId(null); await reload(); }} />
+                <SetEditRow s={s} effort={effort} isMain={rx.isMain} deleteDisabled={pendingDelete !== null}
+                  onCancel={() => setEditingId(null)}
+                  onSaved={async () => { setEditingId(null); await reload(); }}
+                  onDelete={() => startDelete(s)} />
               </li>
             ) : (
-              <li key={s.id} className="flex items-center justify-between py-1.5">
-                <span>
-                  {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}{s.isTest && <em className="ml-1 text-brand">測試</em>}{s.substitute && <em className="ml-1 text-brand">替代：{s.substitute}</em>}
-                  {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
-                  {s.isWorking && effort !== "mrs" && <RpeOverTag rpe={s.rpe} target={targetRpeFor(s)} />}
-                </span>
-                <span className="flex shrink-0 items-center gap-2">
+              <li key={s.id} className="py-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    {s.setNo}. {kg(s.loadKg)} kg × {s.reps}　{effortLabel(effort, s)}{!s.isWorking && <em className="ml-1 text-muted">熱身</em>}{s.isTest && <em className="ml-1 text-brand">測試</em>}{s.substitute && <em className="ml-1 text-brand">替代：{s.substitute}</em>}
+                    {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+                    {s.isWorking && effort !== "mrs" && <RpeOverTag rpe={s.rpe} target={targetRpeFor(s)} />}
+                  </span>
+                </div>
+                <div className={`mt-2 grid gap-2 ${videos.canUpload ? "grid-cols-2" : "grid-cols-1"}`}>
                   <button onClick={() => setEditingId(s.id)} className="min-h-11 rounded-lg border border-brand/50 bg-card px-3.5 text-sm font-bold text-brand" aria-label={`修改第 ${s.setNo} 組`}>✏️ 修改</button>
-                  {confirmDeleteId === s.id ? (
-                    <span className="flex items-center gap-2">
-                      <span className="text-xs text-brand">確定刪除？</span>
-                      <button onClick={() => startDelete(s)} className="text-xs font-bold text-brand" aria-label={`確定刪除第 ${s.setNo} 組`}>確定刪除</button>
-                      <button onClick={() => setConfirmDeleteId(null)} className="text-xs text-muted">取消</button>
-                    </span>
-                  ) : (
-                    <button onClick={() => setConfirmDeleteId(s.id)} disabled={pendingDelete !== null} className="min-h-11 rounded-lg border border-line bg-card px-3 text-sm text-muted disabled:opacity-30" aria-label={`刪除第 ${s.setNo} 組`}>刪除</button>
+                  {videos.canUpload && (
+                    <VideoCapture variant="set" onDone={reload}
+                      uploadedCount={videos.here.filter((v) => v.setNo === s.setNo).length}
+                      target={{ prescriptionId: rx.id, exerciseLabel: `${subName || rx.exercise} 第 ${s.setNo} 組`, defaultTop: isTop && s.isWorking && s.setNo === 1, setNo: s.setNo }} />
                   )}
-                </span>
+                </div>
               </li>
             )
           ))}
@@ -893,14 +927,14 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
         </ol>
       )}
       {visibleSets.length > 0 && !insertOpen && (
-        <button type="button" onClick={() => setInsertOpen(true)}
+        <button type="button" onClick={() => openInsert(missingNos[0])}
           className="mt-2 w-full rounded-lg border-2 border-dashed border-brand/50 bg-card py-2.5 text-sm font-bold text-brand">
           ＋ 補登一組（誤刪／漏記，補在任意位置）
         </button>
       )}
       {insertOpen && (
         <div className="mt-2">
-          <InsertSetRow rx={rx} sets={visibleSets} effort={effort} onCancel={() => setInsertOpen(false)}
+          <InsertSetRow rx={rx} sets={visibleSets} effort={effort} initialPos={insertPos} onCancel={() => setInsertOpen(false)}
             onSaved={async () => { setInsertOpen(false); await reload(); }} />
         </div>
       )}

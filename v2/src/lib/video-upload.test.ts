@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chunkRanges, parseResumeOffset, putWithProgress, uploadResumable, UploadHttpError, UploadNetworkError } from "./video-upload";
+import { captureVideoMeta, chunkRanges, parseResumeOffset, putWithProgress, uploadResumable, UploadHttpError, UploadNetworkError } from "./video-upload";
 
 interface FakeResponse {
   status: number;
@@ -56,6 +56,26 @@ function stubXhr(responses: FakeResponse[]) {
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("captureVideoMeta 影片綁組號", () => {
+  it("已完成第 2 組補傳影片，meta 保留 prescriptionId 與 setNo=2", () => {
+    expect(captureVideoMeta({ prescriptionId: "rx-squat", setNo: 2 })).toEqual({
+      studentId: undefined,
+      prescriptionId: "rx-squat",
+      exercise: "",
+      note: "",
+      topSet: false,
+      setNo: 2,
+    });
+  });
+
+  it("剪輯上傳覆寫備註與 Top set 時仍保留組號", () => {
+    expect(captureVideoMeta(
+      { prescriptionId: "rx-squat", setNo: 1, defaultTop: true },
+      { note: "頂組 105kg", topSet: true },
+    )).toMatchObject({ prescriptionId: "rx-squat", setNo: 1, note: "頂組 105kg", topSet: true });
+  });
+});
 
 describe("chunkRanges", () => {
   it("10MB 以 8MB 切成兩段", () => {

@@ -21,6 +21,18 @@ export function insertSetAt(db: Database, set: SetLog, insertAt: number): string
   return null;
 }
 
+/**
+ * 找出已記錄組號中缺少的號碼（由 1 到目前最大組號）。
+ * 例如誤刪第 1 組後只剩 [2, 3]，回傳 [1]，學生端可直接提示補登。
+ * 重複、非正整數的舊資料不算缺口，避免畫面誤報。
+ */
+export function missingSetNos(setNos: readonly number[]): number[] {
+  const present = new Set(setNos.filter((n) => Number.isInteger(n) && n > 0));
+  if (present.size === 0) return [];
+  const max = Math.max(...present);
+  return Array.from({ length: max }, (_, i) => i + 1).filter((n) => !present.has(n));
+}
+
 /** 讀 body 的 insertAtSetNo：沒給回 null（一般往後加），給了但不合法回 NaN 交給 insertSetAt 擋。 */
 export function readInsertAt(body: Record<string, unknown> | null): number | null {
   const v = body?.insertAtSetNo;
