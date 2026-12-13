@@ -53,14 +53,29 @@ export function rpeDefinition(rpe: number): string {
 }
 export const MRS_EXPLAIN = "做到技術力竭：動作一變形就停，不是做到完全推不動。";
 
-/** 重量：空白不准（S1），Number("") 會變 0 kg 存進去是髒資料的來源。 */
-export function validateLoadKg(raw: string | number | null | undefined): string | undefined {
-  if (raw === "" || raw === null || raw === undefined) return "請填重量，空白不能記成 0 kg";
+/**
+ * 重量：空白不准（S1），Number("") 會變 0 kg 存進去是髒資料的來源。
+ * 輔助項（allowZero）自體重無負重時重量本來就是 0（例如引體向上），
+ * 明確輸入 0 可以記；空白（含純空格）仍擋下，不會自動變 0。
+ * 主項維持 >0，避免誤記。
+ */
+export function validateLoadKg(
+  raw: string | number | null | undefined,
+  opts?: { allowZero?: boolean },
+): string | undefined {
+  if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === ""))
+    return "請填重量，空白不能記成 0 kg";
   const n = typeof raw === "string" ? Number(raw) : raw;
   if (!Number.isFinite(n)) return "重量需要是數字";
-  if (n <= LOAD_KG.min) return "重量要大於 0 kg";
+  if (n < LOAD_KG.min) return "重量不能小於 0 kg";
+  if (n === 0 && !opts?.allowZero) return "主項重量要大於 0 kg（輔助項自體重才填 0）";
   if (n > LOAD_KG.max) return `重量不能超過 ${LOAD_KG.max} kg`;
   return undefined;
+}
+
+/** 伺服器端同一套規則：輔助項（非主項）可記 0 kg，主項必須 >0。 */
+export function validatePrescriptionLoadKg(loadKg: number, isMain: boolean): string | undefined {
+  return validateLoadKg(loadKg, { allowZero: !isMain });
 }
 export function validateReps(raw: string | number | null | undefined): string | undefined {
   if (raw === "" || raw === null || raw === undefined) return "請填次數";

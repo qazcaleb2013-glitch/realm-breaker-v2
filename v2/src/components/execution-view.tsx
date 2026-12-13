@@ -81,7 +81,7 @@ function VideoRow({ v, prefix, onChanged }: { v: ExecVideo; prefix?: string; onC
  * 改用輕量編輯列：輸入框＋小步進（stepLoad，支援 0.5／1／1.25 kg），
  * 強度用點選晶片；驗證走共用 input-validation，錯誤顯示在各欄位旁邊。
  */
-function SetEditForm({ s, effort, onCancel, onSaved }: { s: ExecSet; effort: "rpe" | "rir" | "mrs"; onCancel: () => void; onSaved: () => void }) {
+function SetEditForm({ s, effort, isMain, onCancel, onSaved }: { s: ExecSet; effort: "rpe" | "rir" | "mrs"; isMain: boolean; onCancel: () => void; onSaved: () => void }) {
   const [load, setLoad] = useState(String(s.kg));
   const [reps, setReps] = useState(String(s.reps));
   const [rpe, setRpe] = useState(String(s.rpe));
@@ -95,7 +95,8 @@ function SetEditForm({ s, effort, onCancel, onSaved }: { s: ExecSet; effort: "rp
 
   function validate(): boolean {
     const next: FieldErrors = {
-      load: validateLoadKg(load),
+      // 輔助項可改成 0 kg（自體重無負重）；空白仍擋，主項維持 >0
+      load: validateLoadKg(load, { allowZero: !isMain }),
       reps: validateReps(reps),
       effort: effort === "rpe" ? validateRpe(rpe) : effort === "rir" ? validateRir(rir) : undefined,
     };
@@ -230,7 +231,7 @@ function ItemRow({ it, onChanged }: { it: ExecItem; onChanged: () => void }) {
               if (editingId === s.id) {
                 return (
                   <li key={s.id} className="py-1 font-sans">
-                    <SetEditForm s={s} effort={eff} onCancel={() => setEditingId(null)} onSaved={() => { setEditingId(null); onChanged(); }} />
+                    <SetEditForm s={s} effort={eff} isMain={it.isMain} onCancel={() => setEditingId(null)} onSaved={() => { setEditingId(null); onChanged(); }} />
                   </li>
                 );
               }

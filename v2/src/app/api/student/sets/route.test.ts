@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Database, Prescription, SetLog } from "@/lib/types";
+
+const hoisted = vi.hoisted(() => ({ db: null as unknown as Database }));
+
+vi.mock("@/lib/auth", () => ({
+  requireRole: vi.fn(async () => ({ user: { profileId: "stu1" } })),
+}));
+vi.mock("@/lib/db", () => ({
+  mutateDb: vi.fn(async (fn: (db: Database) => unknown) => fn(hoisted.db)),
+  newId: (prefix: string) => `${prefix}_test`,
+}));
+vi.mock("@/lib/service", () => ({ syncAdjustments: vi.fn(() => []) }));
+
+import { PATCH, POST } from "./route";
+
+function rx(partial: Partial<Prescription>): Prescription {
+  return {
+    id: "rx1", dayId: "day1", studentId: "stu1", order: 1, exercise: "引體向上",
+    isMain: false, sets: 3, reps: 8, targetRpe: 8, effort: "rir", targetRir: 2,
+    loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, volumeMode: "capacity",
+    maxExtraSets: 1, note: "", scheme: "straight", ...partial,
+  };
+}
+
+function setLog(partial: Partial<SetLog>): SetLog {
+  return {
+    id: "set1", prescriptionId: "rx1", studentId: "stu1", setNo: 1,
+    isWorking: true, loadKg: 10, reps: 8, rpe: 8, rir: 2, mrs: null,
+    note: "", at: "2026-12-13T00:00:00.000Z", ...partial,
+  };
+}
+
+function fakeDb(prescriptions: Prescription[], sets: SetLog[] = []): Database {
+  return {
+    users: [], coaches: [], students: [], days: [], prescriptions, sets,
+    adjustments: [], readiness: [], threads: [], cycles: [], videos: [], prs: [],
+  } as unknown as Database;
+}
+
+const req = (method: string, body: Record<string, unknown>) =>
+  new Request("http://x/api/student/sets", { method, body: JSON.stringify(body) });
+
+describe("POST /api/student/sets 重量 0", () => {
+  beforeEach(() => { hoisted.db = fakeDb([rx({})]); });
+
+  it("輔助項明確輸入 0 kg 可以記錄（自體重引體無負重）", async () => {
+    const res = await POST(req("POST", { prescriptionId: "rx1", loadKg: 0, reps: 8, rir: 2 }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.set.loadKg).toBe(0);
+    expect(hoisted.db.sets).toHaveLength(1);
+  });
+
+  it("主項 0 kg 擋下，不寫入", async () => {
+    hoisted.db = fakeDb([rx({ isMain: true, exercise: "深蹲", effort: "rpe" })]);
+    const res = await POST(req("POST", { prescriptionId: "rx1", loadKg: 0, reps: 5, rpe: 8 }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("大於 0");
+    expect(hoisted.db.sets).toHaveLength(0);
+  });
+
+  it("空白（缺 loadKg）擋下，不會記成 0", async () => {
+    const res = await POST(req("POST", { prescriptionId: "rx1", reps: 8, rir: 2 }));
+    expect(res.status).toBe(400);
+    expect(hoisted.db.sets).toHaveLength(0);
+  });
+});
+
+describe("PATCH /api/student/sets 編輯改 0", () => {
+  it("輔助項已記錄組可改成 0 kg", async () => {
+    hoisted.db = fakeDb([rx({})], [setLog({})]);
+    const res = await PATCH(req("PATCH", { id: "set1", loadKg: 0, reps: 8, rir: 2 }));
+    expect(res.status).toBe(200);
+    expect(hoisted.db.sets[0].loadKg).toBe(0);
+  });
+
+  it("主項已記錄組改成 0 kg 擋下，原重量不變", async () => {
+    hoisted.db = fakeDb(
+      [rx({ isMain: true, exercise: "深蹲", effort: "rpe" })],
+      [setLog({ loadKg: 100, reps: 5, rpe: 8, rir: null })],
+    );
+    const res = await PATCH(req("PATCH", { id: "set1", loadKg: 0, reps: 5, rpe: 8 }));
+    expect(res.status).toBe(400);
+    expect(hoisted.db.sets[0].loadKg).toBe(100);
+  });
+});

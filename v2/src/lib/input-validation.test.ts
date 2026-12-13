@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MRS_EXPLAIN, WEIGHT_STEPS, roundToStep, rpeDefinition, stepLoad, validateCyclePct, validateLoadKg, validateManualMinutes,
-  validatePlanTitle, validateReps, validateRir, validateRpe,
+  validatePlanTitle, validatePrescriptionLoadKg, validateReps, validateRir, validateRpe,
 } from "./input-validation";
 
 describe("validateLoadKg", () => {
@@ -10,10 +10,27 @@ describe("validateLoadKg", () => {
     expect(validateLoadKg(null)).toContain("請填重量");
     expect(validateLoadKg(undefined)).toContain("請填重量");
   });
-  it("0 與負數不行，超過 700 不行", () => {
+  it("主項（預設）0 與負數不行，超過 700 不行", () => {
     expect(validateLoadKg(0)).toContain("大於 0");
-    expect(validateLoadKg(-5)).toContain("大於 0");
+    expect(validateLoadKg("0")).toContain("大於 0");
+    expect(validateLoadKg(-5)).toContain("不能小於 0");
     expect(validateLoadKg(701)).toContain("700");
+  });
+  it("輔助項明確輸入 0 可以（自體重無負重），空白仍擋下", () => {
+    expect(validateLoadKg(0, { allowZero: true })).toBeUndefined();
+    expect(validateLoadKg("0", { allowZero: true })).toBeUndefined();
+    expect(validateLoadKg("0.0", { allowZero: true })).toBeUndefined();
+    expect(validateLoadKg("", { allowZero: true })).toContain("請填重量");
+    expect(validateLoadKg("   ", { allowZero: true })).toContain("請填重量");
+    expect(validateLoadKg(null, { allowZero: true })).toContain("請填重量");
+    expect(validateLoadKg(-1, { allowZero: true })).toContain("不能小於 0");
+    expect(validateLoadKg(701, { allowZero: true })).toContain("700");
+  });
+  it("伺服器端依 isMain 判斷：輔助項 0 通過、主項 0 擋下", () => {
+    expect(validatePrescriptionLoadKg(0, false)).toBeUndefined();
+    expect(validatePrescriptionLoadKg(0, true)).toContain("大於 0");
+    expect(validatePrescriptionLoadKg(100, true)).toBeUndefined();
+    expect(validatePrescriptionLoadKg(-5, false)).toContain("不能小於 0");
   });
   it("字串數字也接受，正常重量通過", () => {
     expect(validateLoadKg("100")).toBeUndefined();
