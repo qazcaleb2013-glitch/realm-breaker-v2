@@ -100,6 +100,8 @@ export interface Video {
   status: "uploading" | "ready";
   /** 雲端硬碟檔案 ID；本機開發時為 null */
   driveFileId: string | null;
+  /** 已設為「知道連結的任何人可檢視」（教練端 Drive 嵌入播放需要）；舊影片沒有此欄位，教練第一次開啟時補設 */
+  driveShared?: boolean;
   /** 影片測槓速的結果（教練或學員在瀏覽器分析後存的） */
   /** 這支是 Top set 影片（會用來測槓速）；沒有這個欄位的舊影片視為是 */
   topSet?: boolean;

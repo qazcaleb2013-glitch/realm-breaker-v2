@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { mutateDb, readDb, storageMode } from "@/lib/db";
-import { fileMeta } from "@/lib/google-drive";
+import { fileMeta, shareAnyoneWithLink } from "@/lib/google-drive";
 import { fail, jsonBody, str } from "@/lib/http";
 import { canAccessStudent, readLocal } from "@/lib/videos";
 
@@ -30,12 +30,20 @@ export async function POST(req: Request) {
     size = bytes.length;
   }
 
+  // 上傳完成就設好「知道連結可檢視」，教練端才能用 Drive 播放器嵌入（流量不經 Vercel）。
+  // 設失敗不擋上傳：教練第一次開啟影片時 embed 端點會補設。
+  let shared = false;
+  if (storageMode() === "drive" && driveFileId) {
+    try { await shareAnyoneWithLink(driveFileId); shared = true; } catch { /* 之後補設 */ }
+  }
+
   await mutateDb((db) => {
     const v = db.videos.find((x) => x.id === id);
     if (!v) return;
     v.status = "ready";
     v.size = size;
     v.driveFileId = storageMode() === "drive" ? driveFileId : null;
+    if (shared) v.driveShared = true;
   });
   return NextResponse.json({ ok: true });
 }

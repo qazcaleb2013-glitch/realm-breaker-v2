@@ -7,7 +7,6 @@ import type { PrEvent } from "@/lib/pr";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
-import { VideoToggle } from "@/components/video";
 import { VideoCapture } from "@/components/video-capture";
 import { EDGE_PX } from "@/components/student-drawer";
 import { TechniqueSheet } from "@/components/technique-view";
@@ -35,6 +34,7 @@ import { SaveStatus, type SaveState } from "@/components/save-status";
 import { sendOrQueue } from "@/lib/outbox";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
+import { uploadedVideoLabel } from "@/lib/uploaded-video-label";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
 type DayStatus = "done" | "skipped" | "todo";
@@ -61,7 +61,7 @@ interface DayData {
   loadSteps?: Record<string, number> | null;
 }
 
-interface VideoRef { id: string; label: string; note: string; topSet?: boolean }
+interface VideoRef { id: string; label: string; note: string; topSet?: boolean; exercise?: string; setNo?: number | null; createdAt?: string; size?: number }
 interface RxVideos { here: VideoRef[]; last: VideoRef | null; canUpload?: boolean; tip?: FeedbackItem | null }
 
 const getVideoPrompt = (id: string) => { try { return sessionStorage.getItem(`sl2_vprompt:${id}`); } catch { return null; } };
@@ -863,9 +863,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
 
       {(videos.last || videos.here.length > 0) && (
-        <div className="mt-3 border-t border-line pt-3">
-          {videos.here.map((v, i) => <VideoToggle key={v.id} id={v.id} topSet={v.topSet} label={`▶ 這堂的影片 ${i + 1}${v.note ? `：${v.note}` : ""}`} />)}
-          {videos.last && <VideoToggle id={videos.last.id} topSet={videos.last.topSet} label={`▶ 上一次訓練影片（${videos.last.label}）`} />}
+        <div className="mt-3 border-t border-line pt-3 text-sm text-muted">
+          {videos.here.map((v) => <p key={v.id}>🎥 已上傳：{uploadedVideoLabel(v) || "這堂的影片"}{v.note ? `（${v.note}）` : ""}，教練會看；原檔在你的手機裡</p>)}
+          {videos.last && <p>🎥 上一次訓練影片已上傳：{uploadedVideoLabel(videos.last) || videos.last.label}</p>}
         </div>
       )}
     </Card>
