@@ -139,11 +139,15 @@ export default function StudentToday() {
         <Card className="text-center text-muted">教練還沒有排課。</Card>
       ) : (
         <>
+          <ExerciseNav data={data} currentRxId={currentRxId} />
+          <div className="relative space-y-4 before:absolute before:bottom-4 before:left-[11px] before:top-4 before:w-0.5 before:bg-line" aria-label="訓練時間軸">
           {(data.prescriptions ?? []).map((rx) => {
             const working = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking);
             const isDone = working.length >= rx.sets;
             const isCurrent = rx.id === currentRxId;
             return (
+            <div key={`tl-${rx.id}`} className="relative pl-8">
+            <span aria-hidden="true" className={`absolute left-0 top-4 z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 text-[11px] font-bold ${isDone ? "border-ok bg-ok text-white" : isCurrent ? "border-brand bg-card text-brand ring-4 ring-brand/20" : "border-line bg-card text-muted"}`}>{isDone ? "✓" : (data.prescriptions ?? []).indexOf(rx) + 1}</span>
             <CollapsibleExercise key={`c-${rx.id}-${isDone}`} rx={rx} done={isDone} working={working} current={isCurrent}>
             <ExerciseCard key={`${rx.id}-${(data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length}`} rx={rx}
               sets={(data.sets ?? []).filter((s) => s.prescriptionId === rx.id)}
@@ -159,8 +163,10 @@ export default function StudentToday() {
               }}
               reload={reload} />
             </CollapsibleExercise>
+            </div>
             );
           })}
+          </div>
           <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
           <PainReportCard />
           <DayStatusButtons key={`st-${day.id}`} dayId={day.id} status={data.status?.status ?? "todo"} onDone={(next) => { if (next) setDayId(null); void reload(); }} />
@@ -818,16 +824,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
         </div>
       )}
 
-      {adjustments.map((a) => (
-        <div key={a.id} className="mt-3 rounded-lg bg-bg p-3 text-sm">
-          {a.draft.suggestedLoadKg !== null && <p className="font-bold">建議 {kg(a.draft.suggestedLoadKg)} kg</p>}
-          <p>{a.draft.explanation}</p>
-          <p className="mt-1 text-xs text-muted">{a.draft.ruleId}</p>
-          {a.coachReply && <p className="mt-1 text-muted">教練：{a.coachReply}</p>}
-        </div>
-      ))}
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <p className="mt-4 flex items-center gap-2 text-sm font-bold"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-brand ring-4 ring-brand/20" />{working ? `第 ${done + optimistic + pending.length + 1} 組` : "熱身組"}<span className="font-normal text-muted">現在輸入這一組</span></p>
+      <div className="mt-2 grid grid-cols-2 gap-2">
         <Stepper label="重量 kg" value={load} onChange={setLoad} step={weightStep} decimal placeholder={rx.isMain ? "自己選" : "自體重填 0"}
           error={loadError} stepOptions={WEIGHT_STEPS} stepValue={weightStep} onStepChange={(st) => changeWeightStep(st as WeightStep)} />
         <Stepper label="次數" value={reps} onChange={setReps} step={1} error={repsError} />
@@ -864,13 +863,78 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
       </div>
       <div className="mt-2 flex gap-2">
         {videos.canUpload && <VideoCapture variant="icon" target={captureTarget} onDone={reload} />}
-        <Btn onClick={add} disabled={busy || !canRecord} className="min-h-12 flex-1 px-6 text-base font-bold">{busy ? (optimistic > 0 ? "✓ 已記錄" : "儲存中…") : working ? `記錄第 ${done + optimistic + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
+        <Btn onClick={add} disabled={busy || !canRecord} className="min-h-14 flex-1 px-6 text-lg font-bold">{busy ? (optimistic > 0 ? "✓ 已記錄" : "儲存中…") : working ? `記錄第 ${done + optimistic + pending.length + 1} 組` : "記錄這一組（熱身）"}</Btn>
       </div>
       {askVideo && videos.canUpload && <VideoCapture variant="prompt" target={captureTarget} onDone={reload} onSkip={() => setVideoPrompt(rx.id, "skip")} />}
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
+      {!unlimited && need - done - optimistic > 1 && (
+        <ol className="mt-3 space-y-1 text-sm text-muted" aria-label="待做組數">
+          {Array.from({ length: need - done - optimistic - 1 }, (_, i) => (
+            <li key={i} className="flex items-center gap-2"><span aria-hidden="true" className="ml-0.5 h-2 w-2 rounded-full border border-line bg-card" />第 {done + optimistic + i + 2} 組<span className="text-xs">待做</span></li>
+          ))}
+        </ol>
+      )}
+      {adjustments.length > 0 && <SuggestionLine a={adjustments[adjustments.length - 1]} />}
 
       {(videos.last || videos.here.length > 0) && <UploadedVideos videos={videos} />}
     </Card>
+  );
+}
+
+/** 06 左右分欄吸收版：常駐動作導覽。手機頂部橫向捲動，點按捲到該動作；狀態與組數即時更新。 */
+function ExerciseNav({ data, currentRxId }: { data: DayData; currentRxId: string | null }) {
+  const rxs = data.prescriptions ?? [];
+  if (rxs.length === 0) return null;
+  const total = rxs.reduce((n, rx) => n + rx.sets, 0);
+  const doneTotal = rxs.reduce((n, rx) => n + Math.min(rx.sets, (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length), 0);
+  return (
+    <div className="sticky top-2 z-10 -mx-1 rounded-2xl border border-line bg-card/95 px-2 py-2 shadow-sm backdrop-blur">
+      <div className="flex items-center justify-between px-1 text-xs text-muted">
+        <span className="font-semibold text-ink">動作導覽</span>
+        <span className="tabular-nums">整堂 {doneTotal}/{total} 組</span>
+      </div>
+      <div data-noswipe className="mt-1.5 flex gap-2 overflow-x-auto pb-0.5" role="navigation" aria-label="動作導覽">
+        {rxs.map((rx, i) => {
+          const d = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length;
+          const isDone = d >= rx.sets;
+          const isCurrent = rx.id === currentRxId;
+          return (
+            <button key={rx.id} type="button" aria-current={isCurrent ? "true" : undefined}
+              onClick={() => document.getElementById(`rx-${rx.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className={`min-h-11 shrink-0 rounded-xl border px-3 py-1.5 text-left ${isCurrent ? "border-brand bg-brand-soft" : "border-line bg-card"} ${isDone ? "opacity-60" : ""}`}>
+              <span className="block max-w-32 truncate text-sm font-bold">{isDone ? "✓ " : `${i + 1}. `}{rx.exercise}</span>
+              <span className="block text-xs tabular-nums text-muted">{Math.min(d, rx.sets)}/{rx.sets} 組{isCurrent ? "・進行中" : isDone ? "・完成" : ""}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** 調整建議：一行結論，點開看原因。規則代碼不顯示給學生；只呈現最新一條，避免矛盾卡片。 */
+function SuggestionLine({ a }: { a: Adjustment }) {
+  const [open, setOpen] = useState(false);
+  const clean = a.draft.explanation.replace(/\s*[（(]R-[A-Z0-9-]+[）)]/g, "").trim();
+  const first = clean.split("。")[0];
+  const conclusion = a.draft.suggestedLoadKg !== null && !clean.includes("停止")
+    ? `建議 ${kg(a.draft.suggestedLoadKg)} kg`
+    : first ? `${first}。` : "教練系統有新的調整建議";
+  return (
+    <div className="mt-3 rounded-lg bg-bg text-sm">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-between gap-2 px-3 py-2 text-left">
+        <span className="min-w-0"><span aria-hidden="true">💡 </span><b>{conclusion}</b></span>
+        <span className="shrink-0 text-xs font-semibold text-brand">{open ? "收起 ▲" : "原因 ▼"}</span>
+      </button>
+      {open && (
+        <div className="space-y-1 px-3 pb-3 text-muted">
+          {a.draft.suggestedLoadKg !== null && <p>建議重量 <b className="text-ink">{kg(a.draft.suggestedLoadKg)} kg</b></p>}
+          <p>{clean}</p>
+          {a.coachReply && <p>教練：{a.coachReply}</p>}
+        </div>
+      )}
+    </div>
   );
 }
 
