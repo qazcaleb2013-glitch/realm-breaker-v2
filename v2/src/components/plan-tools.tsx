@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Btn, Card } from "@/components/shell";
 import { findDef, type ExerciseDef } from "@/lib/exercise-library";
-import { dayNoOf } from "@/lib/program";
 import { adjustRange, type AdjustOp } from "@/lib/weight-adjust";
 import type { PlanItemInput } from "@/lib/plan";
 
@@ -24,10 +23,10 @@ export function WeekGlance({ days, lib }: { days: Day[]; lib: ExerciseDef[] }) {
     <Card>
       <h2 className="font-bold">整週一覽</h2>
       <div className="mt-2 grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}>
-        {days.map((d) => (
+        {days.map((d, di) => (
           <button key={d.date} onClick={() => document.getElementById(`day-${d.date}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
             className="min-w-0 rounded-lg border border-line bg-bg p-1.5 text-left text-[11px] leading-tight">
-            <b className="block text-xs">D{dayNoOf(d.date)}</b>
+            <b className="block text-xs">D{di + 1}</b>
             {d.items.map((it, i) => (
               <span key={i} className={`mt-1 block truncate rounded px-1 py-0.5 ${it.isMain ? "border-l-2 border-brand bg-card font-semibold" : "text-muted"}`}>
                 {it.exercise || "（未命名）"}
@@ -61,7 +60,7 @@ export function WeightAdjust({ days, original, onChange, onSave }: {
 }) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
-  const rows = days.flatMap((d) => d.items.map((it, i) => ({ d, it, i, id: `${d.date}#${i}` }))).filter((r) => r.it.isMain && !r.it.logged);
+  const rows = days.flatMap((d, di) => d.items.map((it, i) => ({ d, di, it, i, id: `${d.date}#${i}` }))).filter((r) => r.it.isMain && !r.it.logged);
   const orig = (date: string, i: number) => original.find((d) => d.date === date)?.items[i];
   const changed = rows.filter((r) => { const o = orig(r.d.date, r.i); return o && (o.loadMinKg !== r.it.loadMinKg || o.loadMaxKg !== r.it.loadMaxKg); });
   const apply = (r: (typeof rows)[number], op: AdjustOp) => onChange(r.d.date, r.i, adjustRange(r.it.loadMinKg, r.it.loadMaxKg, op));
@@ -93,7 +92,7 @@ export function WeightAdjust({ days, original, onChange, onSave }: {
           return (
             <li key={r.id} className="flex items-center gap-2 py-2 text-sm">
               <input type="checkbox" aria-label={`勾選 ${r.it.exercise}`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} />
-              <span className="min-w-0 flex-1 truncate">D{dayNoOf(r.d.date)} {r.it.exercise}{r.it.scheme === "topset" ? " Top" : ""}</span>
+              <span className="min-w-0 flex-1 truncate">D{r.di + 1} {r.it.exercise}{r.it.scheme === "topset" ? " Top" : ""}</span>
               <span className="shrink-0 text-xs">{was !== now && <span className="text-muted">{was} → </span>}<b className={was !== now ? "text-brand" : ""}>{now}</b></span>
               <button aria-label="減 2.5 kg" className="h-7 w-7 shrink-0 rounded-full border border-line" onClick={() => apply(r, { kind: "kg", value: -2.5 })}>−</button>
               <button aria-label="加 2.5 kg" className="h-7 w-7 shrink-0 rounded-full border border-line" onClick={() => apply(r, { kind: "kg", value: 2.5 })}>＋</button>

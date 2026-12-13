@@ -107,9 +107,9 @@ export function validateManualMinutes(raw: string | number | null | undefined): 
     return `時長需在 ${MANUAL_MINUTES.min}–${MANUAL_MINUTES.max} 分鐘`;
   return undefined;
 }
-/** C2：排課標題必填。 */
+/** 排課標題選填（編號 D 幾由系統自動排，標題只是自訂名稱）；只擋太長。 */
 export function validatePlanTitle(title: string): string | undefined {
-  if (!title.trim()) return "請填標題，空白會讓課表認不出那天練什麼";
+  if (title.trim().length > 40) return "標題太長（最多 40 字）";
   return undefined;
 }
 /** C9：週期百分比即時限制。 */

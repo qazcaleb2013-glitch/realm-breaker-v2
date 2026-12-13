@@ -1233,7 +1233,7 @@ function TodayHero({ data, currentRxId }: { data: DayData; currentRxId: string |
         <p className="text-xs text-muted">
           {data.cycle ? `${data.cycle.name}・第 ${data.cycle.weekNo} / ${data.cycle.weeks} 週・` : ""}D{data.dayNo}{data.isCurrent ? "" : "（不是現在這一天）"}
         </p>
-        <h1 className="text-2xl font-bold">{day.title || `D${data.dayNo}`}</h1>
+        <h1 className="text-2xl font-bold">D{data.dayNo}{day.title && !/^D(AY)?\s*\d+$/i.test(day.title.trim()) ? `・${day.title}` : ""}</h1>
         <p className="mt-0.5 text-sm text-muted">{rxs.length} 個動作・{segs.length} 組正式組
           {status === "done" && data.status?.doneOn ? `・✓ ${data.status.doneOn.slice(5).replace("-", "/")} 完成` : ""}
           {status === "skipped" ? "・這天沒練" : ""}

@@ -29,9 +29,8 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
     if (weekStart(o.date) !== week) { errors.push(`${label}：${o.date} 不在這一週`); return; }
     if (seen.has(o.date)) { errors.push(`${label}：${o.date} 重複`); return; }
     seen.add(o.date);
-    // C2：標題必填，空標題也要擋下來（錯誤帶天數），不要等存進去才發現認不出那天練什麼
+    // 標題選填：D 幾由該週訓練日順序自動編號，標題只是教練自訂名稱，空白沒關係
     const title = typeof o.title === "string" ? o.title.trim() : "";
-    if (!title) errors.push(`${label}：請填標題，空白會讓課表認不出那天練什麼`);
     if (!Array.isArray(o.items) || o.items.length === 0) { errors.push(`${label}：至少要有一個動作`); return; }
     const items: PlanItemInput[] = [];
     o.items.forEach((it, j) => {

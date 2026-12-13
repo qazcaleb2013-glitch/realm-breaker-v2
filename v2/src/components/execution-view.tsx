@@ -280,7 +280,7 @@ function DayCard({ d, open, onToggle, onChanged }: { d: ExecDay; open: boolean; 
     <Card className="!p-0">
       <button type="button" onClick={onToggle} className="block w-full px-4 py-3 text-left">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="font-bold">{d.title || "（沒有標題）"}<span className="ml-2 text-xs font-normal text-muted">第 {d.weekNo} 週・{d.date.slice(5)}</span></span>
+          <span className="font-bold">D{d.dayNo}{d.title ? `・${d.title}` : ""}<span className="ml-2 text-xs font-normal text-muted">第 {d.weekNo} 週・{d.date.slice(5)}</span></span>
           <span className={`shrink-0 text-xs font-medium ${tone}`}>{label}</span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line"><div className={`h-full ${d.status === "done" ? "bg-ok" : "bg-brand"}`} style={{ width: `${pct}%` }} /></div>

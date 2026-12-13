@@ -41,7 +41,7 @@ export function parseSheet(text: string, week: string): { days: PlanDayInput[]; 
       if (hi < lo) return void errors.push(`${where}：重量區間下限大於上限`);
       item = { ...item, loadMinKg: lo, loadMaxKg: hi, plannedKg: (lo + hi) / 2 };
     } else if (w) return void errors.push(`${where}：重量看不懂（「${w}」），輔助項請留空`);
-    const day = map.get(dayNo) ?? { date: addDays(week, dayNo - 1), title: `DAY ${dayNo}`, isD2: false, items: [] };
+    const day = map.get(dayNo) ?? { date: addDays(week, dayNo - 1), title: "", isD2: false, items: [] };
     day.items.push(item);
     map.set(dayNo, day);
   });

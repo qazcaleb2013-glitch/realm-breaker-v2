@@ -18,7 +18,7 @@ import { DeloadCard } from "@/components/deload-card";
 import { SheetImport } from "@/components/sheet-import";
 import { CycleChart } from "@/components/cycle-chart";
 import { addDays } from "@/lib/dates";
-import { dayNoOf } from "@/lib/program";
+import { displayDayTitle } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
 import type { ExerciseDef } from "@/lib/exercise-library";
@@ -118,13 +118,6 @@ function IntInput({ value, onCommit, id, error, validate, onError }: {
       {error && <span className="mt-0.5 block text-[11px] text-brand">{error}</span>}
     </span>
   );
-}
-
-/** C2：新增天時的預設標題（依星期幾，教練可再改）。 */
-const DEFAULT_DAY_TITLES = ["下肢", "上肢", "硬舉", "下肢 容量", "上肢 容量", "全身", "恢復"] as const;
-function defaultDayTitle(date: string): string {
-  const dow = new Date(`${date}T00:00:00`).getDay(); // 0 是週日
-  return DEFAULT_DAY_TITLES[(dow + 6) % 7]; // 週一對到「下肢」
 }
 
 const blank = (): PlanItemInput => ({
@@ -337,7 +330,9 @@ function useLoadStep(exercise: string): number {
 }
 const toStep = (kg: number, step: number) => Math.round(Math.round(kg / step) * step * 100) / 100;
 
-function PlanEditor({ studentId, week, initial, lib, onSaved, onDirtyChange }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void }) {
+function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirtyChange }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void }) {
+  // 舊資料標題若只是「D2」這種編號，載入時清掉：編號由順序自動排，標題只留自訂名稱
+  const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title) })));
   const [days, setDays] = useState<DayDraft[]>(initial);
   const [error, setError] = useState<{ message: string; details: string[] }>({ message: "", details: [] });
   const [saved, setSaved] = useState("");
@@ -447,7 +442,7 @@ function PlanEditor({ studentId, week, initial, lib, onSaved, onDirtyChange }: {
         return [...b, d].sort((a, c) => a.date.localeCompare(c.date));
       });
       setTitleErrors((p) => { const n = { ...p }; delete n[d.date]; return n; });
-      setDayMsg({ date: d.date, ok: true, text: `D${dayNoOf(d.date)} 已儲存`, details: [] });
+      setDayMsg({ date: d.date, ok: true, text: `D${days.findIndex((x) => x.date === d.date) + 1} 已儲存`, details: [] });
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
       setDayMsg({ date: d.date, ok: false, text: err?.message ?? "儲存失敗", details: err?.details ?? [] });
@@ -503,8 +498,8 @@ function PlanEditor({ studentId, week, initial, lib, onSaved, onDirtyChange }: {
       {days.map((d, i) => (
         <Card key={d.date} id={`day-${d.date}`} className={titleErrors[d.date] ? "ring-2 ring-brand/60" : ""}>
           <div className="flex items-center gap-2">
-            <b className="shrink-0">D{dayNoOf(d.date)}</b>
-            <input id={`title-${d.date}`} className={`${inputCls} ${titleErrors[d.date] ? "border-brand ring-1 ring-brand" : ""}`} placeholder="標題（必填，例：下肢）" aria-label={`D${dayNoOf(d.date)} 標題`} aria-invalid={!!titleErrors[d.date]} value={d.title}
+            <b className="shrink-0">D{i + 1}</b>
+            <input id={`title-${d.date}`} className={`${inputCls} ${titleErrors[d.date] ? "border-brand ring-1 ring-brand" : ""}`} placeholder="標題（選填，例：上肢技術）" aria-label={`D${i + 1} 標題`} aria-invalid={!!titleErrors[d.date]} value={d.title}
               onChange={(e) => {
                 const t = e.target.value;
                 update(i, (x) => ({ ...x, title: t }));
@@ -512,15 +507,15 @@ function PlanEditor({ studentId, week, initial, lib, onSaved, onDirtyChange }: {
                 if (msg) setTitleErrors((p) => ({ ...p, [d.date]: msg }));
                 else setTitleErrors((p) => { const n = { ...p }; delete n[d.date]; return n; });
               }} />
-            {/* C1：D2 改名「D2 訓練日（技術日）」；勾了代表技術日，主項 RPE ≥ 8 會觸發進階上限（見 lib/rules.ts R-D2CAP） */}
-            <label className="flex shrink-0 items-center gap-1 text-xs text-muted" title="D2 日：這天的主項有正式組 RPE ≥ 8 時，週進階上限截斷為 +2.5%（技術日保護）。"><input type="checkbox" checked={d.isD2} onChange={(e) => update(i, (x) => ({ ...x, isD2: e.target.checked }))} />D2 訓練日（技術日）</label>
+            {/* 技術日：勾了代表技術日，主項 RPE ≥ 8 會觸發進階上限（見 lib/rules.ts，底層欄位 isD2 不變） */}
+            <label className="flex shrink-0 items-center gap-1 text-xs text-muted" title="技術日：這天的主項有正式組 RPE ≥ 8 時，週進階上限截斷為 +2.5%（技術日保護）。"><input type="checkbox" checked={d.isD2} onChange={(e) => update(i, (x) => ({ ...x, isD2: e.target.checked }))} />技術日</label>
             <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={() => deleteDay(i, d)}>刪除這天</button>
           </div>
           {titleErrors[d.date] && <p className="mt-1 text-[11px] text-brand">{titleErrors[d.date]}</p>}
-          <p className="mt-1 text-[11px] text-muted">D2 訓練日（技術日）：這天的主項有正式組 RPE ≥ 8 時，週進階上限截斷為 +2.5%（技術日保護）。沒勾就是一般訓練日。</p>
+          <p className="mt-1 text-[11px] text-muted">技術日：這天的主項有正式組 RPE ≥ 8 時，週進階上限截斷為 +2.5%（技術日保護）。沒勾就是一般訓練日。</p>
           <div className="mt-3 space-y-3">
             {d.items.map((it, j) => (
-              <ItemEditor key={j} item={it} dayDate={d.date} dayLabel={`D${dayNoOf(d.date)}`} itemIdx={j} reportFieldError={reportFieldError}
+              <ItemEditor key={j} item={it} dayDate={d.date} dayLabel={`D${i + 1}`} itemIdx={j} reportFieldError={reportFieldError}
                 onChange={(next) => update(i, (x) => ({ ...x, items: x.items.map((y, n) => (n === j ? next : y)) }))}
                 onRemove={() => { clearFieldErrors(d.date, j); update(i, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) })); }} />
             ))}
@@ -537,7 +532,7 @@ function PlanEditor({ studentId, week, initial, lib, onSaved, onDirtyChange }: {
           )}
         </Card>
       ))}
-      <AddDay week={week} existing={days.map((d) => d.date)} onAdd={(date) => setDays([...days, { date, title: defaultDayTitle(date), isD2: false, items: [blank()] }].sort((a, b) => a.date.localeCompare(b.date)))} />
+      <AddDay week={week} existing={days.map((d) => d.date)} onAdd={(date) => setDays([...days, { date, title: "", isD2: false, items: [blank()] }].sort((a, b) => a.date.localeCompare(b.date)))} />
       <ErrorList message={error.message} details={error.details} />
       <div className="flex items-center gap-3">
         <Btn variant="ghost" onClick={requestPublish}>發布本週課表</Btn>
@@ -559,12 +554,18 @@ function PlanEditor({ studentId, week, initial, lib, onSaved, onDirtyChange }: {
   );
 }
 
+/**
+ * 新增訓練日：只有一個按鈕，append 到最後自動編號 D(n+1)，不預排固定槽位。
+ * 錨點日期取最後一天之後第一個空位；最後一天已是週日時才用週內最早的空位。
+ */
 function AddDay({ week, existing, onAdd }: { week: string; existing: string[]; onAdd: (date: string) => void }) {
   const free = Array.from({ length: 7 }, (_, n) => addDays(week, n)).filter((d) => !existing.includes(d));
-  if (free.length === 0) return null;
+  if (free.length === 0) return <p className="text-sm text-muted">這一週已經有 7 個訓練日，排滿了。</p>;
+  const last = [...existing].sort().pop();
+  const date = (last ? free.find((d) => d > last) : undefined) ?? free[0];
   return (
     <div className="flex flex-wrap gap-2">
-      {free.map((d) => <Btn key={d} variant="ghost" onClick={() => onAdd(d)}>＋ D{dayNoOf(d)}</Btn>)}
+      <Btn variant="ghost" onClick={() => onAdd(date)}>＋ 新增訓練日（D{existing.length + 1}）</Btn>
     </div>
   );
 }
@@ -822,7 +823,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
           <Btn onClick={copyForward} disabled={busy} className="mt-2">{busy ? "複製中…" : "複製上一週"}</Btn>
         </div>
       )}
-      <p className="mt-1 text-sm text-muted">可以按下面的按鈕放入一份示範課表（週一、三、五），放進去之後每個欄位都能改。也可以用下面的「＋」自己從頭排。</p>
+      <p className="mt-1 text-sm text-muted">可以按下面的按鈕放入一份示範課表（週一、三、五），放進去之後每個欄位都能改。也可以用下面的「＋ 新增訓練日」自己從頭排，幾天訓練日就是 D1、D2…依序編號。</p>
       <div className="mt-3 flex items-center gap-3">
         <Btn onClick={load} disabled={busy}>{busy ? "載入中…" : "載入示範課表"}</Btn>
       </div>
@@ -832,7 +833,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
         try {
           // 先放一個占位動作，課表才會通過驗證；之後直接改名即可
           const placeholder = { ...blank(), exercise: "新動作" };
-          await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [{ date, title: defaultDayTitle(date), isD2: false, items: [placeholder] }] } });
+          await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [{ date, title: "", isD2: false, items: [placeholder] }] } });
           onLoaded();
         } catch (e) { setError({ message: e instanceof ApiError ? e.message : "新增失敗", details: e instanceof ApiError ? e.details : [] }); }
         setBusy(false);

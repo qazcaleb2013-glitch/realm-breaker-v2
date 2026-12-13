@@ -1,4 +1,4 @@
-import { dayNoOf, programLabel, sameWeekDays, dayStatus } from "@/lib/program";
+import { displayDayTitle, programLabel, sameWeekDays, dayStatus } from "@/lib/program";
 import { addDays } from "@/lib/dates";
 import { dayTiming } from "@/lib/session-timing";
 import type { Database } from "@/lib/types";
@@ -78,7 +78,7 @@ export function daySummary(db: Database, studentId: string, dayId: string): DayS
     minutesHasBreak: timing?.hasBreak ?? false,
     minutesCapped: timing?.capped ?? false,
     records: [...best].map(([exercise, v]) => ({ exercise, ...v })),
-    week: { done, total: week.length, next: next ? `D${dayNoOf(next.date)}${next.title ? ` ${next.title}` : ""}` : null },
+    week: { done, total: week.length, next: next ? `D${week.indexOf(next) + 1}${displayDayTitle(next.title) ? ` ${displayDayTitle(next.title)}` : ""}` : null },
     feeling: day.feeling ?? null,
     sessionRpe: day.sessionRpe ?? null,
     sessionMinutes: day.sessionMinutes ?? null,

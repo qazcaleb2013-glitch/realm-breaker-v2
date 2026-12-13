@@ -1,5 +1,5 @@
 import { resolveTopSet } from "@/lib/videos";
-import { dayStatus, sortedDays } from "@/lib/program";
+import { dayStatus, displayDayTitle, sortedDays, trainingDayNo } from "@/lib/program";
 import { dayTiming, restStat, type RestStat, type Timing } from "@/lib/session-timing";
 import type { Database, VideoReview } from "@/lib/types";
 
@@ -18,7 +18,7 @@ export interface ExecItem {
   rest: RestStat | null;
 }
 export interface ExecDay {
-  id: string; date: string; title: string; weekNo: number;
+  id: string; date: string; title: string; weekNo: number; dayNo: number;
   status: "todo" | "done" | "skipped"; doneOn: string | null;
   feeling: number | null; sessionRpe: number | null; sessionMinutes: number | null;
   studentNote: string;
@@ -56,7 +56,7 @@ export function studentExecution(db: Database, studentId: string): ExecDay[] {
       };
     });
     return {
-      id: day.id, date: day.date, title: day.title, weekNo: day.weekNo, status, doneOn,
+      id: day.id, date: day.date, title: displayDayTitle(day.title), weekNo: day.weekNo, dayNo: trainingDayNo(db, studentId, day.date), status, doneOn,
       feeling: day.feeling ?? null, sessionRpe: day.sessionRpe ?? null, sessionMinutes: day.sessionMinutes ?? null,
       studentNote: day.studentNote ?? "",
       setsPlanned: items.reduce((a, i) => a + i.planned.sets, 0),

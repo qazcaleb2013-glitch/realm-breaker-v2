@@ -21,8 +21,8 @@ describe("parsePlan", () => {
       { date: "2026-11-03", items: [item()] },
       { date: "2026-12-25", items: [item()] },
     ], WEEK);
-    // 第 1 天：缺標題＋組數＋重量區間；第 2 天：日期重複；第 3 天：不在本週
-    expect(r.errors).toHaveLength(5);
+    // 第 1 天：組數＋重量區間（標題選填不算錯）；第 2 天：日期重複；第 3 天：不在本週
+    expect(r.errors).toHaveLength(4);
   });
   it("建議重量要在區間內", () => {
     const r = parsePlan([{ date: WEEK, title: "t", items: [item({ plannedKg: 200 })] }], WEEK);
@@ -31,21 +31,20 @@ describe("parsePlan", () => {
   });
 });
 
-describe("C2：標題必填", () => {
-  it("空標題列為錯誤，訊息帶天數", () => {
+describe("標題選填（編號自動排）", () => {
+  it("空標題可以存", () => {
     const r = parsePlan([{ date: WEEK, items: [item()] }], WEEK);
-    expect(r.errors).toHaveLength(1);
-    expect(r.errors[0]).toMatch(/第 1 天/);
-    expect(r.errors[0]).toMatch(/請填標題/);
+    expect(r.errors).toEqual([]);
+    expect(r.days[0].title).toBe("");
   });
-  it("只有空白的標題也算空", () => {
+  it("只有空白的標題存成空字串", () => {
     const r = parsePlan([{ date: WEEK, title: "   ", items: [item()] }], WEEK);
-    expect(r.errors).toHaveLength(1);
-    expect(r.errors[0]).toMatch(/請填標題/);
+    expect(r.errors).toEqual([]);
+    expect(r.days[0].title).toBe("");
   });
-  it("標題錯誤不擋動作驗證，錯誤會一起列出", () => {
+  it("動作驗證照常擋", () => {
     const r = parsePlan([{ date: WEEK, items: [item({ sets: 0 })] }], WEEK);
-    expect(r.errors).toHaveLength(2);
+    expect(r.errors).toHaveLength(1);
   });
   it("有標題就通過", () => {
     const r = parsePlan([{ date: WEEK, title: "下肢", items: [item()] }], WEEK);

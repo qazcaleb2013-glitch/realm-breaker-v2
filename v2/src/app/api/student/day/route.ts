@@ -4,7 +4,7 @@ import { cycleWeekOf } from "@/lib/cycles";
 import { readDb } from "@/lib/db";
 import { fail } from "@/lib/http";
 import { lastTimeFor } from "@/lib/last-time";
-import { adjacentWeekDay, currentDay, dayNoOf, dayStatus, programLabel, sameWeekDays } from "@/lib/program";
+import { adjacentWeekDay, currentDay, dayStatus, programLabel, sameWeekDays, trainingDayNo } from "@/lib/program";
 import { todayTaipei } from "@/lib/dates";
 import { latestFixFor } from "@/lib/video-review";
 import { lastVideoFor, resolveTopSet, videoAllowedFor } from "@/lib/videos";
@@ -40,11 +40,11 @@ export async function GET(req: Request) {
       /** 內部排序用的錨點，只拿來呼叫回顧上週，不要顯示 */
       date: day.date,
       label: programLabel(db, sid, day.date),
-      dayNo: dayNoOf(day.date),
+      dayNo: trainingDayNo(db, sid, day.date),
       isCurrent: current?.id === day.id,
       status: dayStatus(db, day),
       cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
-      weekDays: sameWeekDays(db, sid, day.date).map((d) => ({ id: d.id, dayNo: dayNoOf(d.date), title: d.title, ...dayStatus(db, d) })),
+      weekDays: sameWeekDays(db, sid, day.date).map((d, i) => ({ id: d.id, date: d.date, dayNo: i + 1, title: d.title, ...dayStatus(db, d) })),
       prevWeekDayId: adjacentWeekDay(db, sid, day.date, -1)?.id ?? null,
       nextWeekDayId: adjacentWeekDay(db, sid, day.date, 1)?.id ?? null,
       sets: db.sets.filter((s) => ids.has(s.prescriptionId)).sort((a, b) => a.setNo - b.setNo),

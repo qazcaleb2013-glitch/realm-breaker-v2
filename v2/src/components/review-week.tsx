@@ -11,20 +11,17 @@ import type { ReviewDay } from "@/lib/last-time";
 /** 跳轉查表用：只需要日期、那週的 D 幾、上一週、課表動作。 */
 interface DayLookup {
   date: string;
-  weekDays?: { id: string; dayNo: number }[];
+  weekDays?: { id: string; date: string; dayNo: number }[];
   prevWeekDayId?: string | null;
   prescriptions?: { id: string; exercise: string }[];
 }
-const dayNoOf = (date: string) =>
-  Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${weekStart(date)}T00:00:00Z`)) / 86400000) + 1;
-
 /** S7：用現有 /api/student/day 從「目前那天」往前翻週，找到目標日期的 dayId。 */
 async function resolveDayId(date: string): Promise<string | null> {
   const targetWeek = weekStart(date);
   let cur = await api<DayLookup>("/api/student/day");
   for (let i = 0; i < 60; i++) {
     const w = weekStart(cur.date);
-    if (w === targetWeek) return (cur.weekDays ?? []).find((d) => d.dayNo === dayNoOf(date))?.id ?? null;
+    if (w === targetWeek) return (cur.weekDays ?? []).find((d) => d.date === date)?.id ?? null;
     if (w < targetWeek || !cur.prevWeekDayId) return null;
     cur = await api<DayLookup>(`/api/student/day?dayId=${cur.prevWeekDayId}`);
   }

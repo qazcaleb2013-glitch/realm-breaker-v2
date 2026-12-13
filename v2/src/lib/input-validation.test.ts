@@ -95,9 +95,10 @@ describe("validateManualMinutes / validatePlanTitle / validateCyclePct", () => {
     expect(validateManualMinutes(601)).toContain("1–600");
     expect(validateManualMinutes(90)).toBeUndefined();
   });
-  it("排課標題空白不行", () => {
-    expect(validatePlanTitle("   ")).toContain("請填標題");
-    expect(validatePlanTitle("D1 深蹲日")).toBeUndefined();
+  it("排課標題選填，空白可以、太長不行", () => {
+    expect(validatePlanTitle("   ")).toBeUndefined();
+    expect(validatePlanTitle("上肢技術")).toBeUndefined();
+    expect(validatePlanTitle("x".repeat(41))).toContain("太長");
   });
   it("週期百分比限制在 ±20%", () => {
     expect(validateCyclePct("")).toContain("請填");

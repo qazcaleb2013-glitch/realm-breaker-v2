@@ -3,19 +3,36 @@ import { addDays, weekStart } from "@/lib/dates";
 import type { Database, Day } from "@/lib/types";
 
 /**
- * 課表以「第幾週 × 第幾天（D1、D2…）」呈現，不給學員和教練看日期。
- * Day.date 只是內部排序用的錨點（週期開始日 + 週數 + 第幾天），不是真的訓練日期；
+ * 課表以「第幾週 × 第幾個訓練日（D1、D2…）」呈現，不給學員和教練看日期。
+ * Day.date 只是內部排序用的錨點，不是真的訓練日期，也不綁星期幾；
+ * D 幾 = 該週訓練日依錨點先後排的第幾個（幾天訓練日就是 D1..D幾，刪天自動遞補、不留洞）。
+ * 編號是顯示層衍生值，不存進資料：既有課表與已記錄組數（以 dayId 關聯）不受影響。
  * 學員實際做的日期記在每一組的時間（SetLog.at）和完成時間（completedAt）。
  */
-export function dayNoOf(date: string): number {
-  const diff = (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${weekStart(date)}T00:00:00Z`)) / 86400000;
-  return Math.round(diff) + 1;
+
+/** 在一串同週錨點日期裡，date 是第幾個訓練日（1 起算）；不在串裡就排在它該插入的位置。 */
+export function dayNoAmong(dates: string[], date: string): number {
+  const sorted = [...new Set(dates)].sort();
+  const i = sorted.indexOf(date);
+  return i >= 0 ? i + 1 : sorted.filter((d) => d < date).length + 1;
+}
+
+/** 這位學員在 date 所在週的第幾個訓練日（D 幾）。 */
+export function trainingDayNo(db: Database, studentId: string, date: string): number {
+  return dayNoAmong(sameWeekDays(db, studentId, date).map((d) => d.date), date);
+}
+
+/** 標題只是教練自訂名稱；舊資料把「D2」「DAY 2」填進標題的，顯示時當作沒填，避免跟自動編號打架。 */
+export function displayDayTitle(title: string | null | undefined): string {
+  const t = (title ?? "").trim();
+  return /^D(AY)?\s*\d+$/i.test(t) ? "" : t;
 }
 
 /** 「W6 D2」；不在任何週期內就只有「D2」。 */
 export function programLabel(db: Database, studentId: string, date: string): string {
   const hit = cycleWeekOf(db.cycles, studentId, date);
-  return hit ? `W${hit.weekNo} D${dayNoOf(date)}` : `D${dayNoOf(date)}`;
+  const d = trainingDayNo(db, studentId, date);
+  return hit ? `W${hit.weekNo} D${d}` : `D${d}`;
 }
 
 export type DayStatus = "done" | "skipped" | "todo";

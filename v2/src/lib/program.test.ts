@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjacentWeekDay, currentDay, dayNoOf, dayStatus, defaultPlanWeek, nextCycleStart, programLabel, sameWeekDays } from "./program";
+import { adjacentWeekDay, currentDay, dayNoAmong, dayStatus, defaultPlanWeek, displayDayTitle, nextCycleStart, programLabel, sameWeekDays, trainingDayNo } from "./program";
 import type { Database } from "./types";
 
 const empty = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
@@ -17,12 +17,30 @@ const log = (db: Database, dayId: string, n: number, working = true, at = "2026-
   for (let i = 0; i < n; i++) db.sets.push({ id: `${dayId}-${db.sets.length}`, prescriptionId: `${dayId}-rx`, studentId: "s", setNo: i + 1, isWorking: working, loadKg: 100, reps: 5, rpe: 8, note: "", at });
 };
 
-describe("標籤", () => {
-  it("W 與 D：錨點日期的星期幾就是第幾天", () => {
-    expect(dayNoOf("2026-11-23")).toBe(1);
-    expect(dayNoOf("2026-11-27")).toBe(5);
+describe("標籤：幾天訓練日就是 D1..D幾，依順序自動編號", () => {
+  it("W 與 D：該週第幾個訓練日，不綁星期幾", () => {
     expect(programLabel(seed(), "s", "2026-12-01")).toBe("W2 D2");
-    expect(programLabel(seed(), "s", "2027-06-01")).toBe("D2"); // 不在週期內
+    expect(programLabel(seed(), "s", "2027-06-01")).toBe("D1"); // 不在週期內、該週沒有訓練日
+  });
+  it("錨點有洞也不留洞：週一、週三、週五三天就是 D1、D2、D3", () => {
+    const db = empty();
+    const day = (id: string, date: string) => db.days.push({ id, studentId: "s", date, title: "", weekNo: 1, isD2: false });
+    day("a", "2026-11-23"); day("b", "2026-11-25"); day("c", "2026-11-27");
+    expect(["2026-11-23", "2026-11-25", "2026-11-27"].map((d) => trainingDayNo(db, "s", d))).toEqual([1, 2, 3]);
+    // 刪掉中間那天，後面自動遞補：原 D3 變 D2
+    db.days = db.days.filter((d) => d.id !== "b");
+    expect(trainingDayNo(db, "s", "2026-11-27")).toBe(2);
+    expect(programLabel(db, "s", "2026-11-27")).toBe("D2");
+  });
+  it("dayNoAmong：草稿清單同樣依順序，新增 append 是 D(n+1)", () => {
+    expect(dayNoAmong(["2026-11-23", "2026-11-25"], "2026-11-25")).toBe(2);
+    expect(dayNoAmong(["2026-11-23", "2026-11-25", "2026-11-26"], "2026-11-26")).toBe(3);
+  });
+  it("標題不影響編號；舊標題只是 D 幾時顯示為沒填", () => {
+    expect(displayDayTitle("D2")).toBe("");
+    expect(displayDayTitle("DAY 3")).toBe("");
+    expect(displayDayTitle("上肢技術")).toBe("上肢技術");
+    expect(displayDayTitle("")).toBe("");
   });
 });
 
