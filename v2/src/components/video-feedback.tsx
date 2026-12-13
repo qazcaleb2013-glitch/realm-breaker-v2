@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { Card } from "@/components/shell";
-import { VideoToggle } from "@/components/video";
 import { SaveStatus, type SaveState } from "@/components/save-status";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { sendOrQueue } from "@/lib/outbox";
@@ -52,7 +51,7 @@ export function VideoFeedbackCard() {
         {items.map((it) => (
           <li key={it.videoId} className="px-4 py-3">
             <div className="flex items-baseline justify-between gap-2">
-              <p className="font-semibold">{it.exercise || "影片"}<span className="ml-2 text-xs font-normal text-muted">{md(it.date)} 的影片</span></p>
+              <p className="font-semibold">{it.exercise || "影片"}{it.setNo ? ` 第${it.setNo}組` : ""}<span className="ml-2 text-xs font-normal text-muted">{md(it.date)} 的影片</span></p>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${it.verdict === "good" ? "bg-ok/15 text-ok" : "bg-warn/15 text-warn"}`}>
                 {it.verdict === "good" ? "✓ 動作 OK" : "⚠ 需要修正"}
               </span>
@@ -60,7 +59,7 @@ export function VideoFeedbackCard() {
             <IssueChips issues={it.issues} />
             {it.comment && <p className="mt-1.5 text-sm">{it.coachName}：{it.comment}</p>}
             <div className="mt-2 flex items-center justify-between gap-3">
-              <VideoToggle id={it.videoId} label="▶ 再看一次影片" />
+              <span className="text-xs text-muted">原檔在你的手機裡，對照教練回饋看</span>
               <button type="button" onClick={() => seen([it.videoId])} className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-bg">知道了</button>
             </div>
           </li>

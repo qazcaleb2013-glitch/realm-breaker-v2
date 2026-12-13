@@ -58,7 +58,12 @@ export function VideoUploader(props: { exerciseLabel?: string; studentId?: strin
 interface SavedRep { mcv: number; peak: number; romM: number; startT?: number; endT?: number }
 interface SavedVbt { reps: SavedRep[]; lossPct: number | null; best: number | null }
 
-/** 影片播放。下面一顆「每一下槓速」按鈕，直接列出每一下的速度，播放時畫面上會即時顯示。學員與教練都看得到。 */
+/**
+ * 教練端影片播放：Google Drive 播放器嵌入（iframe），流量由 Google 送，不經 Vercel。
+ * 學員端不使用這個元件（學員只需要上傳，原檔在自己手機裡）。
+ * 本機開發沒有 Drive 時，embed 端點回 previewUrl: null，退回本機串流 <video>。
+ * Drive 播放器無法讀目前播放秒數，所以槓速每一下清單不再同步跳播（清單本身保留）。
+ */
 export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: boolean; onChanged?: () => void }) {
   const [top, setTop] = useState(topSet !== false);
   const wanted = top; // 不是 Top set 的影片不強調槓速，要測再按小字
@@ -71,30 +76,39 @@ export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: bo
   const [vbt, setVbt] = useState(false);
   const [saved, setSaved] = useState<SavedVbt | null | undefined>(undefined);
   const [showReps, setShowReps] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [t, setT] = useState(0);
-  const ref = useRef<HTMLVideoElement>(null);
+  const [embed, setEmbed] = useState<{ previewUrl: string | null; downloadUrl: string | null } | "loading" | "error">("loading");
 
   const loadSaved = () => api<{ vbt: SavedVbt | null }>(`/api/videos/${id}/vbt`).then((r) => setSaved(r.vbt)).catch(() => setSaved(null));
   useEffect(() => { if (VBT_ENABLED) void loadSaved(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+  useEffect(() => {
+    let alive = true;
+    api<{ previewUrl: string | null; downloadUrl: string | null }>(`/api/videos/${id}/embed`)
+      .then((r) => { if (alive) setEmbed(r); })
+      .catch(() => { if (alive) setEmbed("error"); });
+    return () => { alive = false; };
+  }, [id]);
 
   const reps = saved?.reps ?? [];
-  const now = reps.findIndex((r) => r.startT !== undefined && r.endT !== undefined && t >= r.startT - 0.15 && t <= r.endT + 0.4);
   const best = saved?.best ?? 0;
   return (
     <div>
-      <div className="relative">
-        <video ref={ref} className="mt-2 w-full rounded-lg bg-black" src={`/api/videos/${id}`} controls playsInline preload="metadata"
-          onLoadedData={() => setReady(true)} onTimeUpdate={(e) => setT(e.currentTarget.currentTime)} />
-        {!ready && <p className="pointer-events-none absolute inset-x-0 top-1/2 mt-1 -translate-y-1/2 text-center text-xs text-white/80">影片載入中…</p>}
-        {VBT_ENABLED && showReps && now >= 0 && (
-          <div className="pointer-events-none absolute left-2 top-4 rounded-md bg-black/70 px-2 py-1 text-white">
-            <p className="text-[10px] opacity-80">第 {now + 1} 下</p>
-            <p className="text-lg font-bold leading-tight">{reps[now].mcv.toFixed(2)} <span className="text-[10px] font-normal">m/s</span></p>
-          </div>
-        )}
-      </div>
+      {embed === "loading" && (
+        <div className="mt-2 flex aspect-[9/16] max-h-[70dvh] w-full items-center justify-center rounded-lg bg-black text-xs text-white/80">影片載入中…</div>
+      )}
+      {embed === "error" && <p className="mt-2 text-sm text-brand">影片載入失敗，請重新整理再試一次</p>}
+      {embed !== "loading" && embed !== "error" && embed.previewUrl && (
+        <iframe
+          src={embed.previewUrl}
+          title="訓練影片（Google Drive 播放器）"
+          className="mt-2 aspect-[9/16] max-h-[70dvh] w-full rounded-lg bg-black"
+          allow="autoplay; fullscreen"
+          allowFullScreen
+        />
+      )}
+      {embed !== "loading" && embed !== "error" && !embed.previewUrl && (
+        <video className="mt-2 aspect-[9/16] max-h-[70dvh] w-full rounded-lg bg-black object-contain" src={`/api/videos/${id}?purpose=vbt`} controls playsInline preload="metadata" />
+      )}
       {VBT_ENABLED && (<>
       <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
         {saved && reps.length > 0 && (
@@ -110,7 +124,7 @@ export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: bo
       <button type="button" onClick={toggleTop} className="mt-1 text-[11px] text-muted underline">
         {top ? "Top set・長期保存（點一下取消）" : "非 Top set・2 個月後自動刪除（點一下改成 Top set）"}
       </button>
-      {VBT_ENABLED && wanted && (saved === null || (saved && reps.length === 0)) ? <p className="mt-1 text-[11px] text-muted">這支影片還沒測過槓速。按「測槓速」分析一次，之後每一下的速度就會直接顯示。</p> : null}
+      {VBT_ENABLED && wanted && (saved === null || (saved && reps.length === 0)) ? <p className="mt-1 text-[11px] text-muted">這支影片還沒測過槓速。按「測槓速」分析一次（會下載原檔分析，偶爾使用），之後每一下的速度就會直接顯示。</p> : null}
       {VBT_ENABLED && showReps && reps.length > 0 && (
         <div className="mt-2 rounded-lg bg-bg p-2 text-sm">
           <ul className="divide-y divide-line">
@@ -118,9 +132,7 @@ export function VideoPlayer({ id, topSet, onChanged }: { id: string; topSet?: bo
               const slow = best > 0 && (best - r.mcv) / best >= 0.2;
               return (
                 <li key={i} className="flex items-baseline justify-between gap-2 py-1">
-                  <button type="button" className="text-left" onClick={() => { if (r.startT !== undefined && ref.current) { ref.current.currentTime = Math.max(0, r.startT - 0.3); void ref.current.play(); } }}>
-                    第 {i + 1} 下{r.startT !== undefined ? " ▶" : ""}
-                  </button>
+                  <span>第 {i + 1} 下</span>
                   <span className={`font-mono tabular-nums ${slow ? "font-semibold text-warn" : ""}`}>
                     {r.mcv.toFixed(2)} m/s <span className="text-[11px] font-normal text-muted">峰值 {r.peak.toFixed(2)}・行程 {Math.round(r.romM * 100)} cm</span>
                   </span>

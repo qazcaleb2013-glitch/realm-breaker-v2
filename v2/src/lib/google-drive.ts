@@ -158,6 +158,19 @@ export async function deleteFile(id: string): Promise<void> {
   await call(`${API}/files/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
 }
 
+/**
+ * 把檔案設為「知道連結的任何人可檢視」，教練端才能用 Drive 播放器嵌入播放。
+ * 連結是長隨機 ID、猜不到也搜尋不到，但拿到連結的人都能看——這是 RB 已接受的取捨。
+ * 只應由 server 端在確認影片屬於該教練學員後呼叫；drive.file 範圍只碰得到 App 自己建的檔案。
+ */
+export async function shareAnyoneWithLink(id: string): Promise<void> {
+  await call(`${API}/files/${encodeURIComponent(id)}/permissions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ role: "reader", type: "anyone" }),
+  });
+}
+
 /** 下載檔名：支援中文，ASCII 後備名稱避免舊瀏覽器出錯。 */
 export function contentDisposition(filename: string): string {
   const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");

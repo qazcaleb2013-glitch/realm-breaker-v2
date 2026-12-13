@@ -27,6 +27,8 @@ export function parseReview(body: unknown): { verdict: VideoReview["verdict"]; i
 export interface FeedbackItem {
   videoId: string;
   exercise: string;
+  /** 這支拍的是第幾組；舊影片沒有，顯示時略過（與學員端「已上傳」辨識文字一致） */
+  setNo: number | null;
   date: string;
   note: string;
   verdict: VideoReview["verdict"];
@@ -37,7 +39,7 @@ export interface FeedbackItem {
 }
 
 const toItem = (v: Video & { review: VideoReview }): FeedbackItem => ({
-  videoId: v.id, exercise: v.exercise, date: v.date, note: v.note,
+  videoId: v.id, exercise: v.exercise, setNo: v.setNo ?? null, date: v.date, note: v.note,
   verdict: v.review.verdict, issues: v.review.issues, comment: v.review.comment, coachName: v.review.coachName, at: v.review.at,
 });
 const reviewed = (v: Video): v is Video & { review: VideoReview } => !!v.review && v.status === "ready";

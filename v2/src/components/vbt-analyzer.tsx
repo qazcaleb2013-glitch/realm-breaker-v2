@@ -42,7 +42,8 @@ export function VbtAnalyzer({ videoId, onSaved }: { videoId: string; onSaved?: (
     let url: string | null = null;
     (async () => {
       try {
-        const res = await fetch(`/api/videos/${videoId}`, { signal: ctrl.signal });
+        // 測槓速需要原檔逐幀分析：教練明確點分析才抓（purpose=vbt），不自動預載。
+        const res = await fetch(`/api/videos/${videoId}?purpose=vbt`, { signal: ctrl.signal });
         if (!res.ok || !res.body) throw new Error("影片讀取失敗");
         const total = Number(res.headers.get("content-length")) || 0;
         const reader = res.body.getReader();
