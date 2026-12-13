@@ -452,7 +452,7 @@ function SetSlots({ need, done, pending }: { need: number; done: number; pending
 /** 修改已記錄的一組：重量、次數、強度（依這個動作用 RPE／RIR／MRS）、熱身／正式（S3）。
  * 全部用 Stepper＋ChipPicker，不用自由文字輸入（S1）；送出前用同一套驗證。
  * 修改走離線佇列 sendOrQueue（S4）：沒網路先存手機、連上自動補送；失敗顯示 SaveStatus 的 error＋重試。 */
-function SetEditRow({ s, effort, onCancel, onSaved }: { s: SetLog; effort: "rpe" | "rir" | "mrs"; onCancel: () => void; onSaved: () => Promise<void> }) {
+function SetEditRow({ s, effort, isMain, onCancel, onSaved }: { s: SetLog; effort: "rpe" | "rir" | "mrs"; isMain: boolean; onCancel: () => void; onSaved: () => Promise<void> }) {
   const [load, setLoad] = useState(String(s.loadKg));
   const [reps, setReps] = useState(String(s.reps));
   const [rpe, setRpe] = useState(String(s.rpe));
@@ -463,7 +463,8 @@ function SetEditRow({ s, effort, onCancel, onSaved }: { s: SetLog; effort: "rpe"
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>({ kind: "idle" });
-  const loadError = validateLoadKg(load);
+  // 輔助項可改成 0 kg（自體重無負重）；空白仍擋，主項維持 >0
+  const loadError = validateLoadKg(load, { allowZero: !isMain });
   const repsError = validateReps(reps);
   const effortError = effort === "rir" ? validateRir(rir) : effort === "mrs" ? undefined : validateRpe(rpe);
   const canSave = !loadError && !repsError && !effortError;
@@ -575,8 +576,9 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
   // A2：重量步進 0.5／1／1.25／2.5／5 kg 可選。教練有替這位學員設級距就先用教練的，否則用手機記住的，預設 2.5
   const [weightStep, setWeightStep] = useState<WeightStep>(() => (coachStep && (WEIGHT_STEPS as readonly number[]).includes(coachStep) ? (coachStep as WeightStep) : readWeightStep()));
   const changeWeightStep = (st: WeightStep) => { setWeightStep(st); storeWeightStep(st); };
-  // S1：重量空白或 <=0、次數／強度超範圍時，記錄按鈕 disabled，欄位旁紅字提示
-  const loadError = validateLoadKg(load);
+  // S1：重量空白、主項 <=0、次數／強度超範圍時，記錄按鈕 disabled，欄位旁紅字提示。
+  // 輔助項明確輸入 0 kg 可以記（自體重無負重），空白不會自動變 0。
+  const loadError = validateLoadKg(load, { allowZero: !rx.isMain });
   const repsError = validateReps(reps);
   const effortError = effort === "rir" ? validateRir(rir) : effort === "mrs" ? undefined : validateRpe(rpe);
   const canRecord = !loadError && !repsError && !effortError;
@@ -616,6 +618,10 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
     // Top set 之後的加組一律是回拉：重量 = Top 實際重量 × 百分比，次數與回拉 RPE 照課表
     const backoff = isTop && workingSoFar.length >= 1;
     if (!prev && !(load && reps)) return void setError("先填重量與次數");
+    // 同上一組也不能繞過重量驗證：輔助項上一組 0 kg 可沿用，主項 0 kg 擋下
+    const quickLoadKg = backoff ? backoffSuggest ?? Number(load) : prev?.loadKg ?? Number(load);
+    const quickLoadError = validateLoadKg(quickLoadKg, { allowZero: !rx.isMain });
+    if (quickLoadError) return void setError(quickLoadError);
     setBusy(true); setError("");
     const loggedRpe = backoff ? Number(rx.backoffRpe ?? rx.targetRpe) : prev?.rpe ?? Number(rpe);
     const loggedRir = prev?.rir ?? Number(rir);
@@ -749,7 +755,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
             const n = done + optimistic + pending.filter((x) => x.body.isWorking !== false).length;
             const t = prev[n] ?? prev[prev.length - 1];
             if (!t || !working) return null;
-            const same = Number(load) === t.loadKg && Number(reps) === t.reps;
+            // 空白不是 0：上次是 0 kg 時，空白仍要能按「照上次」帶入明確的 0
+            const same = load.trim() !== "" && Number(load) === t.loadKg && Number(reps) === t.reps;
             return (
               <button type="button" disabled={same}
                 onClick={() => {
@@ -771,7 +778,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
           {visibleSets.map((s) => (
             editingId === s.id ? (
               <li key={s.id} className="py-2">
-                <SetEditRow s={s} effort={effort} onCancel={() => setEditingId(null)} onSaved={async () => { setEditingId(null); await reload(); }} />
+                <SetEditRow s={s} effort={effort} isMain={rx.isMain} onCancel={() => setEditingId(null)} onSaved={async () => { setEditingId(null); await reload(); }} />
               </li>
             ) : (
               <li key={s.id} className="flex items-center justify-between py-1.5">
@@ -821,7 +828,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
       ))}
 
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <Stepper label="重量 kg" value={load} onChange={setLoad} step={weightStep} decimal placeholder="自己選"
+        <Stepper label="重量 kg" value={load} onChange={setLoad} step={weightStep} decimal placeholder={rx.isMain ? "自己選" : "自體重填 0"}
           error={loadError} stepOptions={WEIGHT_STEPS} stepValue={weightStep} onStepChange={(st) => changeWeightStep(st as WeightStep)} />
         <Stepper label="次數" value={reps} onChange={setReps} step={1} error={repsError} />
       </div>
@@ -862,13 +869,40 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
       {askVideo && videos.canUpload && <VideoCapture variant="prompt" target={captureTarget} onDone={reload} onSkip={() => setVideoPrompt(rx.id, "skip")} />}
       {error && <div className="mt-2"><ErrorList message={error} /></div>}
 
-      {(videos.last || videos.here.length > 0) && (
-        <div className="mt-3 border-t border-line pt-3 text-sm text-muted">
-          {videos.here.map((v) => <p key={v.id}>🎥 已上傳：{uploadedVideoLabel(v) || "這堂的影片"}{v.note ? `（${v.note}）` : ""}，教練會看；原檔在你的手機裡</p>)}
-          {videos.last && <p>🎥 上一次訓練影片已上傳：{uploadedVideoLabel(videos.last) || videos.last.label}</p>}
+      {(videos.last || videos.here.length > 0) && <UploadedVideos videos={videos} />}
+    </Card>
+  );
+}
+
+/**
+ * 已上傳影片：預設收合為一行摘要，不占輸入課表的畫面；點開才看逐支明細。
+ * 「教練會看；原檔在你的手機裡」只在明細區出現一次，不逐支重複。
+ * 上一次訓練影片一併收進明細，摘要只計這堂已上傳的支數。
+ */
+function UploadedVideos({ videos }: { videos: RxVideos }) {
+  const [open, setOpen] = useState(false);
+  const summary = videos.here.length > 0
+    ? `🎥 已上傳 ${videos.here.length} 支影片（教練會看）`
+    : "🎥 上一次訓練影片已上傳（教練會看）";
+  return (
+    <div className="mt-3 border-t border-line pt-2 text-sm text-muted">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-1 py-2 text-left">
+        <span className="min-w-0 break-words">{summary}</span>
+        <span className="shrink-0 text-xs font-semibold text-brand">{open ? "收起 ▲" : "展開 ▼"}</span>
+      </button>
+      {open && (
+        <div className="space-y-1 px-1 pb-1">
+          {videos.here.map((v) => (
+            <p key={v.id} className="break-words">🎥 已上傳：{uploadedVideoLabel(v) || "這堂的影片"}{v.note ? `（${v.note}）` : ""}</p>
+          ))}
+          {videos.last && (
+            <p className="break-words">🎥 上一次訓練影片已上傳：{uploadedVideoLabel(videos.last) || videos.last.label}</p>
+          )}
+          <p className="text-xs">教練會看；原檔在你的手機裡</p>
         </div>
       )}
-    </Card>
+    </div>
   );
 }
 

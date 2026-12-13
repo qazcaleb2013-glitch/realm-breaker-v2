@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { mutateDb, newId } from "@/lib/db";
 import { fail, jsonBody, num, str } from "@/lib/http";
+import { validatePrescriptionLoadKg } from "@/lib/input-validation";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
@@ -24,6 +25,11 @@ function readEffort(rx: Prescription, body: Record<string, unknown> | null): { e
   return { rpe: v, rir: null, mrs: null };
 }
 
+/**
+ * 先讀重量／次數的基本格式；0 kg 是否可記要等找到 prescription 才知道：
+ * 輔助項（非主項）自體重無負重可記 0，主項必須 >0（見 validatePrescriptionLoadKg）。
+ * 缺欄位（null）一律擋下，不會把空白記成 0。
+ */
 function readLoadReps(body: Record<string, unknown> | null): { error: string } | { loadKg: number; reps: number } {
   const loadKg = num(body?.loadKg);
   const reps = num(body?.reps);
@@ -58,6 +64,8 @@ export async function POST(req: Request) {
   const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null } | null => {
     const rx = db.prescriptions.find((p) => p.id === prescriptionId && p.studentId === sid);
     if (!rx) return null;
+    const loadError = validatePrescriptionLoadKg(lr.loadKg, rx.isMain);
+    if (loadError) return { error: loadError };
     if (clientId) {
       const dup = db.sets.find((s) => s.studentId === sid && s.clientId === clientId);
       if (dup) return { set: dup, adjustments: [] };
@@ -99,6 +107,8 @@ export async function PATCH(req: Request) {
     const set = db.sets.find((s) => s.id === id && s.studentId === sid);
     const rx = set && db.prescriptions.find((p) => p.id === set.prescriptionId);
     if (!set || !rx) return null;
+    const loadError = validatePrescriptionLoadKg(lr.loadKg, rx.isMain);
+    if (loadError) return { error: loadError };
     const eff = readEffort(rx, body);
     if ("error" in eff) return eff;
     set.loadKg = lr.loadKg; set.reps = lr.reps;

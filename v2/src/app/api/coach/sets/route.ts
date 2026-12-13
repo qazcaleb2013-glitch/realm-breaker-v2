@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { mutateDb, newId } from "@/lib/db";
 import { fail, jsonBody, num, str } from "@/lib/http";
+import { validatePrescriptionLoadKg } from "@/lib/input-validation";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
@@ -10,7 +11,7 @@ import type { Adjustment, Prescription, SetLog } from "@/lib/types";
  * C5：教練修改／刪除自己學員已記錄的一組。
  * 學生端 /api/student/sets 只接受 student 角色，教練呼叫會回 403，
  * 所以這裡另開教練路由：requireRole("coach")＋該組學員的 coachId 必須是本人。
- * 驗證規則與學生端同一套（重量 0–700、次數 1–100、RPE 1–10／0.5、RIR 0–10）。
+ * 驗證規則與學生端同一套（輔助項重量可為 0、主項 >0 且 ≤700、次數 1–100、RPE 1–10／0.5、RIR 0–10）。
  * 修改後寫入 coachModifiedAt 作為「教練修改」持久化註記。
  */
 
@@ -31,11 +32,12 @@ function readEffort(rx: Prescription, body: Record<string, unknown> | null): { e
   return { rpe: v, rir: null, mrs: null };
 }
 
+/** 0 kg 是否可記等找到 prescription 才判斷：輔助項可為 0，主項必須 >0。 */
 function readLoadReps(body: Record<string, unknown> | null): { error: string } | { loadKg: number; reps: number } {
   const loadKg = num(body?.loadKg);
   const reps = num(body?.reps);
   if (loadKg === null || reps === null) return { error: "請填重量與次數" };
-  if (loadKg <= 0 || loadKg > 700) return { error: "重量需大於 0 kg、不能超過 700 kg" };
+  if (loadKg < 0 || loadKg > 700) return { error: "重量需在 0–700 kg" };
   if (!Number.isInteger(reps) || reps < 1 || reps > 100) return { error: "次數需是 1–100 的整數" };
   return { loadKg, reps };
 }
@@ -63,6 +65,8 @@ export async function PATCH(req: Request) {
     const rx = set && db.prescriptions.find((p) => p.id === set.prescriptionId);
     const student = set && db.students.find((x) => x.id === set.studentId && x.coachId === coachId);
     if (!set || !rx || !student) return null;
+    const loadError = validatePrescriptionLoadKg(lr.loadKg, rx.isMain);
+    if (loadError) return { error: loadError };
     const eff = readEffort(rx, body);
     if ("error" in eff) return eff;
     set.loadKg = lr.loadKg; set.reps = lr.reps;

@@ -160,7 +160,8 @@ function evaluateOvershoot(
 ): AdjustmentDraft | null {
   if (!input.prescription.isMainLift) return null;
   const first = workingSets(input.sets)[0];
-  if (!first || !(first.rpe > input.prescription.targetRpe)) return null;
+  // 0 kg（自體重輔助項）算百分比建議沒有意義，不產生建議重量
+  if (!first || !(first.loadKg > 0) || !(first.rpe > input.prescription.targetRpe)) return null;
   const reduced = applyPercentKg(first.loadKg, -3);
   const suggested = roundToPlateKg(reduced, increment);
   return {
@@ -191,7 +192,8 @@ function evaluateUndershoot(
 ): AdjustmentDraft | null {
   const rx = input.prescription;
   const first = workingSets(input.sets)[0];
-  if (!first || !(first.rpe <= rx.targetRpe - 1)) return null;
+  // 0 kg（自體重輔助項，例如無負重引體）+3% 仍是 0，不產生誤導的建議重量
+  if (!first || !(first.loadKg > 0) || !(first.rpe <= rx.targetRpe - 1)) return null;
   const increased = applyPercentKg(first.loadKg, 3);
   const suggested = clampToRangeMaxKg(increased, rx.loadRangeMaxKg, increment);
   const capped = suggested < roundToPlateKg(increased, increment);
@@ -345,6 +347,8 @@ function evaluateProgression(
   const atRangeMax = last.loadKg >= rx.loadRangeMaxKg;
   const didExtraSets = working.length > rx.defaultSets;
   const baseLoad = Math.max(...working.map((set) => set.loadKg));
+  // 全部 0 kg（自體重輔助項）：百分比進階算不出建議重量，不產生建議（停止／加組規則照常）
+  if (!(baseLoad > 0)) return null;
 
   let rawRuleId: RuleId = "R-B-PLUS2.5";
   let rawDelta: 0 | 2.5 | 5 = 2.5;

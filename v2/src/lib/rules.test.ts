@@ -713,3 +713,17 @@ describe("下一組建議重量", () => {
     expect(recommendedNextSetLoad(input, evaluateSession(input))).toBe(105);
   });
 });
+
+describe("輔助項 0 kg（自體重無負重）", () => {
+  it("不產生百分比建議重量（+3%／進階都算不出來），也不除以零", () => {
+    const events = run({
+      prescription: { isMainLift: false, exercise: "引體向上", defaultSets: 3, reps: 8, loadRangeMinKg: 0, loadRangeMaxKg: 0, plannedLoadKg: 0, targetRpe: 8 },
+      sets: straight(3, 0, 8, 6),
+    });
+    expect(byId(events, "R-SD-UNDERSHOOT")).toBeUndefined();
+    expect(byId(events, "R-B-PLUS2.5")).toBeUndefined();
+    expect(byId(events, "R-B-PLUS5")).toBeUndefined();
+    expect(byId(events, "R-B-HOLD")).toBeUndefined();
+    expect(events.every((e) => e.suggestedLoadKg === null || e.suggestedLoadKg > 0)).toBe(true);
+  });
+});
