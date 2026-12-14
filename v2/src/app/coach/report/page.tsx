@@ -9,6 +9,28 @@ import type { WeeklyReport } from "@/lib/weekly-report";
 
 const md = (d: string) => d.slice(5).replace("-", "/");
 
+/** 把本週統整存到雲端硬碟（每週六晚上也會自動存一次，給每週六的自動整理讀）。 */
+function SaveDigest() {
+  const [state, setState] = useState<"idle" | "busy" | "done" | "fail">("idle");
+  const save = async () => {
+    setState("busy");
+    try {
+      await api("/api/coach/weekly-digest", { method: "POST", timeoutMs: 60_000 });
+      setState("done");
+    } catch {
+      setState("fail");
+    }
+  };
+  return (
+    <Card className="flex items-center justify-between gap-3 text-sm">
+      <p className="text-muted">
+        {state === "done" ? "✓ 本週統整已存到雲端硬碟" : state === "fail" ? "存檔失敗，請再試一次" : "本週統整每週六晚上 8 點自動存到雲端硬碟"}
+      </p>
+      <Btn variant="ghost" onClick={save} disabled={state === "busy"}>{state === "busy" ? "存檔中…" : "現在存一份"}</Btn>
+    </Card>
+  );
+}
+
 export default function ReportPage() {
   const [week, setWeek] = useState<string | null>(null);
   const { data } = useRemote(() => api<WeeklyReport>(`/api/coach/weekly-report${week ? `?week=${week}` : ""}`), `report|${week ?? "last"}`);
@@ -25,6 +47,7 @@ export default function ReportPage() {
         <div className="text-center"><h1 className="text-xl font-bold">每週報告</h1><p className="text-sm text-muted">{md(data.week)}–{md(data.end)}</p></div>
         <Btn variant="ghost" onClick={() => setWeek(addDays(data.week, 7))}>›</Btn>
       </div>
+      <SaveDigest />
       <Card className="space-y-2 text-sm">
         <p>✅ 完成全部：{full.length ? full.map((r) => r.name).join("、") : "－"}</p>
         <p>⚠️ 沒練完：{behind.length ? behind.map((r) => `${r.name}（${r.days.done}/${r.days.total} 天）`).join("、") : "－"}</p>

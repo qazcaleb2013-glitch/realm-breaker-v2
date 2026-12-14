@@ -95,16 +95,22 @@ export async function jsonVersion(name: string): Promise<string | null> {
 }
 
 export async function writeJson(name: string, data: unknown): Promise<string | null> {
-  const body = JSON.stringify(data);
+  return writeText(name, JSON.stringify(data), "application/json");
+}
+
+/** 寫一個文字檔（例如 Markdown）到 App 的資料夾；同名檔存在就覆寫內容。回傳新版本號。 */
+export async function writeText(name: string, body: string, mime = "text/plain"): Promise<string | null> {
+  // JSON（db.json）照原本的標頭送，不改既有寫入行為；其他文字檔標明 UTF-8
+  const type = mime === "application/json" ? mime : `${mime}; charset=UTF-8`;
   const id = jsonIds.get(name) ?? (await findFile(name));
   if (id) {
     jsonIds.set(name, id);
-    const r = await call(`${UPLOAD}/files/${id}?uploadType=media&fields=version`, { method: "PATCH", headers: { "content-type": "application/json" }, body });
+    const r = await call(`${UPLOAD}/files/${id}?uploadType=media&fields=version`, { method: "PATCH", headers: { "content-type": type }, body });
     return ((await r.json().catch(() => ({}))) as { version?: string }).version ?? null;
   }
   const boundary = `rb${crypto.randomUUID()}`;
-  const meta = JSON.stringify({ name, parents: [await folderId()], mimeType: "application/json" });
-  const multipart = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
+  const meta = JSON.stringify({ name, parents: [await folderId()], mimeType: mime });
+  const multipart = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: ${type}\r\n\r\n${body}\r\n--${boundary}--`;
   const created = (await (await call(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
     method: "POST", headers: { "content-type": `multipart/related; boundary=${boundary}` }, body: multipart,
   })).json()) as { id: string };
