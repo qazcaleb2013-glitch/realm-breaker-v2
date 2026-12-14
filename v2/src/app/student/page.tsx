@@ -37,6 +37,7 @@ import { missingSetNos } from "@/lib/set-insert";
 import { buildSetPlan } from "@/lib/set-plan";
 import type { PastSet, ReviewDay } from "@/lib/last-time";
 import { uploadedVideoLabel } from "@/lib/uploaded-video-label";
+import { VIDEO_ENABLED } from "@/lib/features";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 
 type DayStatus = "done" | "skipped" | "todo";
@@ -127,7 +128,7 @@ export default function StudentToday() {
     <div className="space-y-4 pb-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {day && <TodayHero data={data} currentRxId={currentRxId} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
-      <VideoFeedbackCard />
+      {VIDEO_ENABLED && <VideoFeedbackCard />}
       <CompetitionBanner />
       <ReadinessStatusCard />
       <ReadinessLightCard />
@@ -154,7 +155,7 @@ export default function StudentToday() {
             <ExerciseCard key={`${rx.id}-${(data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length}`} rx={rx}
               sets={(data.sets ?? []).filter((s) => s.prescriptionId === rx.id)}
               adjustments={(data.adjustments ?? []).filter((a) => a.prescriptionId === rx.id)}
-              videos={data.videos?.[rx.id] ?? { here: [], last: null }}
+              videos={VIDEO_ENABLED ? (data.videos?.[rx.id] ?? { here: [], last: null }) : { here: [], last: null }}
               lastTime={data.lastTime?.[rx.id] ?? null}
               substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
               coachStep={data.loadSteps?.[rx.id] ?? null}
@@ -1013,7 +1014,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
       )}
       {adjustments.length > 0 && <SuggestionLine a={adjustments[adjustments.length - 1]} />}
 
-      {(videos.last || videos.here.length > 0) && <UploadedVideos videos={videos} />}
+      {VIDEO_ENABLED && (videos.last || videos.here.length > 0) && <UploadedVideos videos={videos} />}
     </Card>
   );
 }

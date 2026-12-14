@@ -6,9 +6,11 @@ import { fail, jsonBody } from "@/lib/http";
 import { pushToUser } from "@/lib/push-server";
 import { parseReview } from "@/lib/video-review";
 import { canAccessStudent } from "@/lib/videos";
+import { VIDEO_DISABLED_MESSAGE, VIDEO_ENABLED } from "@/lib/features";
 
 /** 教練看完影片給回饋：動作 OK／需要修正（問題＋說明）。學員今天頁會跳提醒，有開通知的話也推播。 */
 export async function POST(req: Request, ctx: RouteContext<"/api/videos/[id]/review">) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const gate = await requireRole("coach");
   if (gate.error) return gate.error;
   const { id } = await ctx.params;
@@ -39,6 +41,7 @@ export async function POST(req: Request, ctx: RouteContext<"/api/videos/[id]/rev
 
 /** 收回回饋。 */
 export async function DELETE(_req: Request, ctx: RouteContext<"/api/videos/[id]/review">) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const gate = await requireRole("coach");
   if (gate.error) return gate.error;
   const { id } = await ctx.params;

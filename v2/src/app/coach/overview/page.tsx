@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { isUnseen, markAlertsSeen, readSeen } from "@/lib/coach-alerts";
-import { LEADERBOARD_ENABLED } from "@/lib/features";
+import { LEADERBOARD_ENABLED, VIDEO_ENABLED } from "@/lib/features";
 import { Card, Skeleton } from "@/components/shell";
 import { CoachInbox } from "@/components/coach-inbox";
 import { VideoQueueCard } from "@/components/video-feedback";
@@ -30,7 +30,7 @@ export default function CoachOverview() {
         </div>
         <p className="text-sm text-muted">{data.students.length === 0 ? "還沒有學員。" : attention > 0 ? `${attention} 位需要你注意` : "目前一切正常"}</p>
       </div>
-      <VideoQueueCard />
+      {VIDEO_ENABLED && <VideoQueueCard />}
       <CoachInbox />
       <RiskRadar />
       {data.students.map((s) => (

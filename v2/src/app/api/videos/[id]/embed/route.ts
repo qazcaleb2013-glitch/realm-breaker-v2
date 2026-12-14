@@ -5,6 +5,7 @@ import { driveDownloadUrl, drivePreviewUrl, isDriveFileId } from "@/lib/drive-em
 import { shareAnyoneWithLink } from "@/lib/google-drive";
 import { fail } from "@/lib/http";
 import { canAccessStudent } from "@/lib/videos";
+import { VIDEO_DISABLED_MESSAGE, VIDEO_ENABLED } from "@/lib/features";
 
 /**
  * 教練端嵌入播放資訊：回傳 Drive preview / 下載網址，播放流量由 Google 送，不經 Vercel。
@@ -14,6 +15,7 @@ import { canAccessStudent } from "@/lib/videos";
  * 本機開發（沒有 Drive）回 previewUrl: null，前端退回本機串流播放。
  */
 export async function GET(_req: Request, ctx: RouteContext<"/api/videos/[id]/embed">) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const gate = await requireRole("coach");
   if (gate.error) return gate.error;
   const { id } = await ctx.params;

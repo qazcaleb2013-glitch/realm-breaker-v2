@@ -7,6 +7,7 @@ import { VideoPlayer } from "@/components/video";
 import { ReviewPanel } from "@/components/video-feedback";
 import { api, useRemote } from "@/lib/client";
 import type { QueueVideo } from "@/lib/video-review";
+import { VIDEO_ENABLED } from "@/lib/features";
 
 const md = (d: string) => d.slice(5).replace("-", "/");
 
@@ -23,8 +24,18 @@ function writeSkipped(ids: string[]) {
   try { localStorage.setItem(SKIPPED_KEY, JSON.stringify(ids)); } catch { /* 無痕模式 */ }
 }
 
-/** 教練：待回饋影片，一支接一支看。送出或略過就跳下一支。 */
 export default function VideoQueuePage() {
+  if (!VIDEO_ENABLED) return (
+    <div className="space-y-3 py-10 text-center">
+      <p className="text-muted">影片系統目前關閉中。</p>
+      <Link href="/coach/overview" className="text-sm text-brand underline">← 回總覽</Link>
+    </div>
+  );
+  return <VideoQueuePageInner />;
+}
+
+/** 教練：待回饋影片，一支接一支看。送出或略過就跳下一支。 */
+function VideoQueuePageInner() {
   const { data, error, reload } = useRemote(() => api<{ items: QueueVideo[] }>("/api/coach/video-queue"), "coach-video-queue");
   const [handled, setHandled] = useState<string[]>([]);
   // 重整頁面：把之前略過的（且還在佇列裡的）接回來，不回到第一支。

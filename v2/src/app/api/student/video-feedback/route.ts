@@ -3,9 +3,11 @@ import { requireRole } from "@/lib/auth";
 import { mutateDb, readDb } from "@/lib/db";
 import { fail, jsonBody } from "@/lib/http";
 import { markFeedbackSeen, unseenFeedback } from "@/lib/video-review";
+import { VIDEO_DISABLED_MESSAGE, VIDEO_ENABLED } from "@/lib/features";
 
 /** 學員：教練還沒看過的影片回饋。 */
 export async function GET() {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const gate = await requireRole("student");
   if (gate.error) return gate.error;
   const sid = gate.user.profileId;
@@ -15,6 +17,7 @@ export async function GET() {
 
 /** 學員按「知道了」。body: { ids: string[] } */
 export async function POST(req: Request) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const gate = await requireRole("student");
   if (gate.error) return gate.error;
   const sid = gate.user.profileId;

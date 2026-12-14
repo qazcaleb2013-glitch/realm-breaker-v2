@@ -11,6 +11,7 @@ import { lastVideoFor, resolveTopSet, videoAllowedFor } from "@/lib/videos";
 import { liftOf } from "@/lib/analytics";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { loadStepFor } from "@/lib/load-step";
+import { VIDEO_ENABLED } from "@/lib/features";
 
 /**
  * 學員的課：以「天（D1、D2…）」為單位，不給日期。
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
       /** 每個動作「上一次」做的重量與次數（同動作、課表順序更前、有記錄的最近一天） */
       lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, lastTimeFor(db, sid, p.exercise, day.date)])),
       /** 每個動作：這堂已上傳的影片、上一次訓練的影片、最近一次教練看影片說要修正的地方（tip） */
-      videos: Object.fromEntries(prescriptions.map((p) => {
+      videos: !VIDEO_ENABLED ? {} : Object.fromEntries(prescriptions.map((p) => {
         const ref = (v: (typeof db.videos)[number]) => ({ id: v.id, label: programLabel(db, sid, v.date), note: v.note, topSet: resolveTopSet(db, v), exercise: v.exercise, setNo: v.setNo ?? null, createdAt: v.createdAt, size: v.size });
         const here = db.videos.filter((v) => v.prescriptionId === p.id && v.status === "ready").map(ref);
         const last = lastVideoFor(db, sid, p.exercise, day.date);

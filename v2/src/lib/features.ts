@@ -1,3 +1,13 @@
+/**
+ * 影片系統總開關（上傳、播放、教練回饋、VBT）：先關閉，只留純課表紀錄。
+ * 程式、既有影片資料與 Drive 檔案都保留不刪；手機佇列裡未傳完的影片也保留、關閉期間不主動上傳。
+ * 要重開把這裡改成 true 重新部署即可，入口與 API 會一起回來。
+ */
+export const VIDEO_ENABLED = false;
+
+/** 影片關閉時 API 統一回的訊息。 */
+export const VIDEO_DISABLED_MESSAGE = "影片系統目前關閉中";
+
 /** 功能開關。VBT（影片測槓速）還不夠成熟，先關閉；程式與已存的資料都保留，修好後把這裡改成 true 即可重新開啟。 */
 export const VBT_ENABLED = false;
 

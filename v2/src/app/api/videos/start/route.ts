@@ -7,12 +7,14 @@ import { startResumableUpload } from "@/lib/google-drive";
 import { fail, jsonBody, str } from "@/lib/http";
 import { canAccessStudent, videoAllowedFor, videoRejectReason } from "@/lib/videos";
 import type { Video } from "@/lib/types";
+import { VIDEO_DISABLED_MESSAGE, VIDEO_ENABLED } from "@/lib/features";
 
 /**
  * 開始上傳影片：建立紀錄，回傳上傳網址。
  * 雲端硬碟模式下，手機直接把檔案傳到 Google；本機開發則傳到 /api/videos/[id]/local。
  */
 export async function POST(req: Request) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const body = (await jsonBody(req)) ?? {};

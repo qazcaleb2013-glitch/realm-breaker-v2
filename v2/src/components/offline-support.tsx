@@ -5,6 +5,7 @@ import { useConnection, warmOfflinePages } from "@/lib/offline-cache";
 import { useOutbox } from "@/lib/outbox";
 import { usePendingSets } from "@/lib/set-queue";
 import { discardQueuedVideo, etaLabel, queueSummary, retryQueuedVideo, useUploadRateBps, useVideoQueue } from "@/lib/video-queue";
+import { VIDEO_ENABLED } from "@/lib/features";
 
 /** 註冊 service worker（只在正式環境）。 */
 export function RegisterSw() {
@@ -38,7 +39,8 @@ export function VideoQueueList() {
   const videos = useVideoQueue();
   const rateBps = useUploadRateBps();
   const { offline } = useConnection();
-  if (videos.length === 0) return null;
+  // 影片系統關閉期間不顯示佇列橫幅；佇列資料保留不刪，重開後繼續上傳
+  if (!VIDEO_ENABLED || videos.length === 0) return null;
   const sum = queueSummary(videos, rateBps);
   return (
     <div role="status" className="mb-3 space-y-1.5 rounded-lg bg-brand-soft/40 px-3 py-2 text-xs">

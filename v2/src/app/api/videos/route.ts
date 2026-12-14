@@ -4,9 +4,11 @@ import { readDb } from "@/lib/db";
 import { fail } from "@/lib/http";
 import { canAccessStudent } from "@/lib/videos";
 import { programLabel } from "@/lib/program";
+import { VIDEO_DISABLED_MESSAGE, VIDEO_ENABLED } from "@/lib/features";
 
 /** 影片列表（新的在前）。教練帶 ?studentId=。 */
 export async function GET(req: Request) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const sid = user.role === "student" ? user.profileId : new URL(req.url).searchParams.get("studentId") ?? "";

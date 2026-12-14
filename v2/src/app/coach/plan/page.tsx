@@ -28,6 +28,7 @@ import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitl
 import { findDef } from "@/lib/exercise-library";
 import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
 import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
+import { VIDEO_ENABLED } from "@/lib/features";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[] }
@@ -834,7 +835,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
           </div>
         </div>
       )}
-      {item.lastVideo && <div className="mt-2"><VideoToggle id={item.lastVideo.id} label={`▶ 上一次訓練影片（${item.lastVideo.label}）`} /></div>}
+      {VIDEO_ENABLED && item.lastVideo && <div className="mt-2"><VideoToggle id={item.lastVideo.id} label={`▶ 上一次訓練影片（${item.lastVideo.label}）`} /></div>}
       <div className="mt-3 flex justify-end">
         <button className="text-xs text-brand" onClick={() => { if (item.exercise) setOpen(false); }} disabled={!item.exercise}
           title={item.exercise ? "" : "先填動作名稱"}>收起 ▲</button>

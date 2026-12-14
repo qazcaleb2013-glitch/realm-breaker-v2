@@ -6,6 +6,7 @@ import { deleteFile, shareAnyoneWithLink, streamFile } from "@/lib/google-drive"
 import { fail, jsonBody } from "@/lib/http";
 import { canAccessStudent, downloadName, rangeResponse, readLocal } from "@/lib/videos";
 import { contentDisposition } from "@/lib/google-drive";
+import { VIDEO_DISABLED_MESSAGE, VIDEO_ENABLED } from "@/lib/features";
 
 /**
  * 影片原檔存取（教練專用）。一般播放走 Drive 嵌入（/api/videos/[id]/embed），流量不經 Vercel；
@@ -16,6 +17,7 @@ import { contentDisposition } from "@/lib/google-drive";
  * 本機開發（沒有 Drive）時教練退回本機檔案串流，讓開發環境還能播。
  */
 export async function GET(req: Request, ctx: RouteContext<"/api/videos/[id]">) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const user = await currentUser();
   if (!user) return new Response("請先登入", { status: 401 });
   if (user.role !== "coach") return new Response("學員不需要在網站看影片，原檔在你的手機裡", { status: 403 });
@@ -57,6 +59,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/videos/[id]">) {
 
 /** 刪除影片：上傳者本人或教練。 */
 export async function DELETE(_req: Request, ctx: RouteContext<"/api/videos/[id]">) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const { id } = await ctx.params;
@@ -74,6 +77,7 @@ export async function DELETE(_req: Request, ctx: RouteContext<"/api/videos/[id]"
 
 /** 改這支影片是不是 Top set（Top set 長期保存、會測槓速；其他的 2 個月後自動刪除）。上傳者本人或教練。 */
 export async function PATCH(req: Request, ctx: RouteContext<"/api/videos/[id]">) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const { id } = await ctx.params;

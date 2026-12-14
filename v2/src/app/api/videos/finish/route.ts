@@ -4,9 +4,11 @@ import { mutateDb, readDb, storageMode } from "@/lib/db";
 import { fileMeta, shareAnyoneWithLink } from "@/lib/google-drive";
 import { fail, jsonBody, str } from "@/lib/http";
 import { canAccessStudent, readLocal } from "@/lib/videos";
+import { VIDEO_DISABLED_MESSAGE, VIDEO_ENABLED } from "@/lib/features";
 
 /** 上傳完成：確認檔案真的在雲端硬碟（或本機），把影片標成可播放。 */
 export async function POST(req: Request) {
+  if (!VIDEO_ENABLED) return fail(VIDEO_DISABLED_MESSAGE, 403);
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const body = (await jsonBody(req)) ?? {};

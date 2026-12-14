@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { mutateDb, storageMode } from "@/lib/db";
 import { deleteFile } from "@/lib/google-drive";
 import { expiredVideos } from "@/lib/video-retention";
+import { VIDEO_ENABLED } from "@/lib/features";
 import { resolveTopSet } from "@/lib/videos";
 import { unlinkSync } from "node:fs";
 import path from "node:path";
@@ -15,6 +16,8 @@ export async function GET(req: Request) {
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return new Response("Unauthorized", { status: 401 });
   }
+  // 影片系統關閉期間不清除任何既有影片（資料與 Drive 檔案保留，重開後再依保留期處理）
+  if (!VIDEO_ENABLED) return NextResponse.json({ disabled: true, deleted: 0, driveFilesRemoved: 0 });
   const expired = await mutateDb((db) => {
     // 舊影片沒有標記時，依它綁的動作判斷是不是 Top set；非 Top set 且超過 60 天才刪
     const resolved = db.videos.map((v) => ({ v, topSet: resolveTopSet(db, v), createdAt: v.createdAt }));

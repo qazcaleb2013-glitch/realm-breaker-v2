@@ -7,6 +7,7 @@ import { ReviewPanel } from "@/components/video-feedback";
 import { ConfirmDialog, SaveStatus, type SaveState } from "@/components/save-status";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { daysUntilPurge } from "@/lib/video-retention";
+import { VIDEO_ENABLED } from "@/lib/features";
 import { mmss } from "@/lib/session-timing";
 import { effortLabel, targetLabel } from "@/lib/effort";
 import {
@@ -360,7 +361,7 @@ function ItemRow({ it, onChanged }: { it: ExecItem; onChanged: () => void }) {
       )}
       {it.planned.note && <p className="mt-1 text-xs text-muted">教練備註：{it.planned.note}</p>}
       {it.openAdjustments > 0 && <p className="mt-1 text-xs text-brand">{it.openAdjustments} 筆調整待你回覆</p>}
-      {it.videos.map((v) => <VideoRow key={v.id} v={v} onChanged={onChanged} />)}
+      {VIDEO_ENABLED && it.videos.map((v) => <VideoRow key={v.id} v={v} onChanged={onChanged} />)}
       <ConfirmDialog
         open={deleteSet !== null}
         title={deleteSet ? `刪除第 ${deleteSet.setNo} 組？` : ""}
@@ -422,6 +423,7 @@ export function ExecutionView({ studentId }: { studentId: string }) {
     <div className="space-y-2">
       <p className="px-1 text-xs text-muted">共 {data.days.length} 天課，{done} 天已完成・點一天看每組實際做了什麼（紅字＝RPE 比目標高）</p>
       {days.map((d) => <DayCard key={d.id} d={d} open={open === d.id} onToggle={() => setOpenId(open === d.id ? null : d.id)} onChanged={reload} />)}
+      {VIDEO_ENABLED && (
       <Card>
         <h2 className="font-bold">教練上傳影片</h2>
         <p className="text-xs text-muted">傳給學員看的示範或回饋影片。</p>
@@ -433,6 +435,7 @@ export function ExecutionView({ studentId }: { studentId: string }) {
           </div>
         )}
       </Card>
+      )}
     </div>
   );
 }

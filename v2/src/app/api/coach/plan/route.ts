@@ -12,6 +12,7 @@ import { defaultPlanWeek, programLabel } from "@/lib/program";
 import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/lib/progression";
 import { liftOf } from "@/lib/analytics";
 import { loadStepFor } from "@/lib/load-step";
+import { VIDEO_ENABLED } from "@/lib/features";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -66,7 +67,7 @@ export async function GET(req: Request) {
           const hint = range && prev && baseKg
             ? { basis: prev.avg !== null ? "actual" as const : "plan" as const, baseKg, topKg: prev.top, step: range, suggested: suggestRange(baseKg, range, loadStepFor(student, liftOf(p.exercise))) }
             : null;
-          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
+          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: VIDEO_ENABLED && last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
         }),
     }));
   });

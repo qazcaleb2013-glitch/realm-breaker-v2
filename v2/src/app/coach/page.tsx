@@ -27,7 +27,7 @@ import { GoalCard } from "@/components/goal-card";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { StudentPassword } from "@/components/password-panels";
-import { DEMO_DATA_ENABLED } from "@/lib/features";
+import { DEMO_DATA_ENABLED, VIDEO_ENABLED } from "@/lib/features";
 
 
 /** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
@@ -159,10 +159,10 @@ function StorageBanner() {
       <b>資料還沒有長期保存。</b>
       {data.oauthClient ? (
         <>
-          <p className="mt-1">連接你的 Google 雲端硬碟後，學員、紀錄和影片才會長期保存。</p>
+          <p className="mt-1">連接你的 Google 雲端硬碟後，學員與紀錄{VIDEO_ENABLED ? "和影片" : ""}才會長期保存。</p>
           <a href="/api/drive/connect" className="mt-2 inline-block rounded-lg bg-brand px-4 py-2 font-medium text-white">連接雲端硬碟</a>
         </>
-      ) : <p className="mt-1">還沒設定 Google 授權（GOOGLE_CLIENT_ID／GOOGLE_CLIENT_SECRET）。設定前，新增的資料可能會消失，影片也無法上傳。</p>}
+      ) : <p className="mt-1">還沒設定 Google 授權（GOOGLE_CLIENT_ID／GOOGLE_CLIENT_SECRET）。設定前，新增的資料可能會消失{VIDEO_ENABLED ? "，影片也無法上傳" : ""}。</p>}
     </Card>
   );
 }
