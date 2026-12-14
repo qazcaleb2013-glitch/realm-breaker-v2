@@ -6,7 +6,7 @@ import { fail, jsonBody, str } from "@/lib/http";
 import { applyPlan, parsePlan } from "@/lib/plan";
 import { sampleDays } from "@/lib/seed";
 import { templateDays } from "@/lib/templates";
-import { cycleWeekOf } from "@/lib/cycles";
+import { cycleChoices, cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
 import { defaultPlanWeek, programLabel } from "@/lib/program";
 import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/lib/progression";
@@ -71,11 +71,15 @@ export async function GET(req: Request) {
         }),
     }));
   });
-  const cycle = await readDb((db) => {
+  const { cycle, cycles } = await readDb((db) => {
     const hit = cycleWeekOf(db.cycles, studentId, week);
-    return hit ? { ...hit.cycle, weekNo: hit.weekNo } : null;
+    return {
+      cycle: hit ? { ...hit.cycle, weekNo: hit.weekNo } : null,
+      // 這位學員所有週期（新的在前），排課頁用來在週期之間切換
+      cycles: cycleChoices(db.cycles, studentId),
+    };
   });
-  return NextResponse.json({ week, days: data, cycle });
+  return NextResponse.json({ week, days: data, cycle, cycles });
 }
 
 export async function PUT(req: Request) {

@@ -141,7 +141,7 @@ function PlanPage() {
   const [week, setWeek] = useState<string | null>(null);
   const studentId = picked || students?.[0]?.id || "";
   const { data, error, reload } = useRemote(
-    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null })),
+    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null; cycles?: { id: string; name: string; startWeek: string; weeks: number }[] }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null })),
     `${studentId}|${week ?? "auto"}`,
   );
   /** C4：PlanEditor 回報有沒有未儲存變更；切換學員／週之前先攔截。 */
@@ -207,6 +207,18 @@ function PlanPage() {
             <p className="text-xs text-muted">{cycle.name}</p>
           </div>
           <Btn variant="ghost" disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)} onClick={() => requestWeek(addDays(cur, 7))}>下一週 ›</Btn>
+        </div>
+      )}
+      {/* 這位學員有多個週期時，可直接切換（舊週期的課有紀錄，匯入／覆蓋會被擋；要排新週期請先切過去） */}
+      {(data?.cycles?.length ?? 0) > 1 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">切換週期</span>
+          {data!.cycles!.map((c) => (
+            <button key={c.id} type="button" onClick={() => requestWeek(c.startWeek)}
+              className={`rounded-full border px-3 py-1 ${cycle?.id === c.id ? "border-brand bg-brand-soft font-semibold text-brand" : "border-line text-muted"}`}>
+              {c.name}
+            </button>
+          ))}
         </div>
       )}
       {/* 開新週期入口固定在頂部，任何時候都看得到；按鈕列獨立一排，手機不擠壓週次導覽 */}
