@@ -176,3 +176,23 @@ export function contentDisposition(filename: string): string {
   const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
+
+export interface DriveRevision { id: string; modifiedTime: string; size?: string }
+
+/** 某個 JSON 檔（例如 db.json）的歷史版本，新的在前。 */
+export async function listJsonRevisions(name: string, max = 100): Promise<DriveRevision[]> {
+  const id = jsonIds.get(name) ?? (await findFile(name));
+  if (!id) return [];
+  jsonIds.set(name, id);
+  const r = (await (await call(`${API}/files/${id}/revisions?fields=revisions(id,modifiedTime,size)&pageSize=200`)).json()) as { revisions?: DriveRevision[] };
+  return (r.revisions ?? []).sort((a, b) => b.modifiedTime.localeCompare(a.modifiedTime)).slice(0, max);
+}
+
+/** 讀某個歷史版本的內容。 */
+export async function readJsonRevision<T>(name: string, revisionId: string): Promise<T | null> {
+  const id = jsonIds.get(name) ?? (await findFile(name));
+  if (!id) return null;
+  jsonIds.set(name, id);
+  const res = await call(`${API}/files/${id}/revisions/${encodeURIComponent(revisionId)}?alt=media`);
+  return (await res.json()) as T;
+}
