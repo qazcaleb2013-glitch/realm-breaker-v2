@@ -95,22 +95,16 @@ export async function jsonVersion(name: string): Promise<string | null> {
 }
 
 export async function writeJson(name: string, data: unknown): Promise<string | null> {
-  return writeText(name, JSON.stringify(data), "application/json");
-}
-
-/** 寫一個文字檔（例如 Markdown）到 App 的資料夾；同名檔存在就覆寫內容。回傳新版本號。 */
-export async function writeText(name: string, body: string, mime = "text/plain"): Promise<string | null> {
-  // JSON（db.json）照原本的標頭送，不改既有寫入行為；其他文字檔標明 UTF-8
-  const type = mime === "application/json" ? mime : `${mime}; charset=UTF-8`;
+  const body = JSON.stringify(data);
   const id = jsonIds.get(name) ?? (await findFile(name));
   if (id) {
     jsonIds.set(name, id);
-    const r = await call(`${UPLOAD}/files/${id}?uploadType=media&fields=version`, { method: "PATCH", headers: { "content-type": type }, body });
+    const r = await call(`${UPLOAD}/files/${id}?uploadType=media&fields=version`, { method: "PATCH", headers: { "content-type": "application/json" }, body });
     return ((await r.json().catch(() => ({}))) as { version?: string }).version ?? null;
   }
   const boundary = `rb${crypto.randomUUID()}`;
-  const meta = JSON.stringify({ name, parents: [await folderId()], mimeType: mime });
-  const multipart = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: ${type}\r\n\r\n${body}\r\n--${boundary}--`;
+  const meta = JSON.stringify({ name, parents: [await folderId()], mimeType: "application/json" });
+  const multipart = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: application/json\r\n\r\n${body}\r\n--${boundary}--`;
   const created = (await (await call(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
     method: "POST", headers: { "content-type": `multipart/related; boundary=${boundary}` }, body: multipart,
   })).json()) as { id: string };
@@ -201,4 +195,41 @@ export async function readJsonRevision<T>(name: string, revisionId: string): Pro
   jsonIds.set(name, id);
   const res = await call(`${API}/files/${id}/revisions/${encodeURIComponent(revisionId)}?alt=media`);
   return (await res.json()) as T;
+}
+
+/**
+ * 另一個資料夾（放在「我的雲端硬碟」最上層，App 自己建立）。
+ * 和 App 的主資料夾分開：主資料夾為了嵌入影片設成知道連結的人可看，這裡不分享，只有擁有者看得到。
+ */
+const privateFolders = new Map<string, string>();
+async function privateFolderId(folderName: string): Promise<string> {
+  const known = privateFolders.get(folderName);
+  if (known) return known;
+  const query = `mimeType='application/vnd.google-apps.folder' and name='${q(folderName)}' and 'root' in parents and trashed=false`;
+  const found = (await (await call(`${API}/files?q=${encodeURIComponent(query)}&fields=files(id)&spaces=drive`)).json()) as { files: { id: string }[] };
+  const id = found.files[0]?.id ?? ((await (await call(`${API}/files?fields=id`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: folderName, mimeType: "application/vnd.google-apps.folder", parents: ["root"] }),
+  })).json()) as { id: string }).id;
+  privateFolders.set(folderName, id);
+  return id;
+}
+
+/** 寫一個文字檔到上面那種不分享的資料夾；同名檔存在就覆寫內容。回傳檔案 id。 */
+export async function writePrivateText(folderName: string, name: string, body: string, mime = "text/plain"): Promise<string> {
+  const parent = await privateFolderId(folderName);
+  const query = `name='${q(name)}' and '${parent}' in parents and trashed=false`;
+  const existing = ((await (await call(`${API}/files?q=${encodeURIComponent(query)}&fields=files(id)&orderBy=modifiedTime desc`)).json()) as { files: { id: string }[] }).files[0]?.id;
+  const type = `${mime}; charset=UTF-8`;
+  if (existing) {
+    await call(`${UPLOAD}/files/${existing}?uploadType=media`, { method: "PATCH", headers: { "content-type": type }, body });
+    return existing;
+  }
+  const boundary = `rb${crypto.randomUUID()}`;
+  const meta = JSON.stringify({ name, parents: [parent], mimeType: mime });
+  const multipart = `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: ${type}\r\n\r\n${body}\r\n--${boundary}--`;
+  return ((await (await call(`${UPLOAD}/files?uploadType=multipart&fields=id`, {
+    method: "POST", headers: { "content-type": `multipart/related; boundary=${boundary}` }, body: multipart,
+  })).json()) as { id: string }).id;
 }

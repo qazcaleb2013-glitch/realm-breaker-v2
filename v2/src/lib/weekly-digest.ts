@@ -316,7 +316,10 @@ export function digestMarkdown(d: WeeklyDigest): string {
   return out.join("\n");
 }
 
-/** 雲端硬碟上的檔名（放在 App 的資料夾「Realm Breaker 訓練紀錄」裡）。 */
+/** 雲端硬碟上的資料夾（我的雲端硬碟最上層，不分享）。 */
+export const DIGEST_FOLDER = "Realm Breaker 每週統整";
+
+/** 雲端硬碟上的檔名。 */
 export const DIGEST_FILES = {
   latestMd: "weekly-digest-latest.md",
   latestJson: "weekly-digest-latest.json",
