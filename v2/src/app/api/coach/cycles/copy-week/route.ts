@@ -3,6 +3,8 @@ import { requireRole } from "@/lib/auth";
 import { cycleWeekOf } from "@/lib/cycles";
 import { mutateDb } from "@/lib/db";
 import { addDays, isDateKey, weekStart } from "@/lib/dates";
+
+const diffDays = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 import { fail, jsonBody, str } from "@/lib/http";
 import { applyPlan, type PlanDayInput } from "@/lib/plan";
 import type { Prescription } from "@/lib/types";
@@ -24,18 +26,21 @@ export async function POST(req: Request) {
     if (!db.students.some((s) => s.id === sid && s.coachId === gate.user.profileId)) return { error: "找不到學員", status: 404 };
     const hit = cycleWeekOf(db.cycles, sid, target);
     if (!hit) return { error: "這一週不在任何訓練週期內", status: 400 };
-    if (hit.weekNo === 1) return { error: "週期第 1 週沒有上一週可以複製，請直接排課或載入示範課表", status: 400 };
 
     const inWeek = (d: string, ws: string) => d >= ws && d <= addDays(ws, 6);
     if (db.days.some((d) => d.studentId === sid && inWeek(d.date, target))) return { error: "這一週已經有課表，不會覆蓋", status: 409 };
 
-    const source = addDays(target, -7);
+    // 週期第 1 週：上一週屬於舊週期，找最近一週有課的（最多往前 8 週）當來源，方便直接把舊週期最後一週帶進新週期。
+    let source = addDays(target, -7);
+    if (hit.weekNo === 1) {
+      for (let i = 0; i < 8 && !db.days.some((d) => d.studentId === sid && inWeek(d.date, source)); i++) source = addDays(source, -7);
+    }
     const sourceDays = db.days.filter((d) => d.studentId === sid && inWeek(d.date, source)).sort((a, b) => a.date.localeCompare(b.date));
     if (sourceDays.length === 0) return { error: "上一週沒有課表可以複製", status: 400 };
 
     const rxOf = (dayId: string): Prescription[] => db.prescriptions.filter((p) => p.dayId === dayId).sort((a, b) => a.order - b.order);
     const days: PlanDayInput[] = sourceDays.map((sd) => ({
-      date: addDays(sd.date, 7), title: sd.title, isD2: sd.isD2,
+      date: addDays(sd.date, diffDays(source, target)), title: sd.title, isD2: sd.isD2,
       items: rxOf(sd.id).map((rx) => ({
         exercise: rx.exercise, isMain: rx.isMain, sets: rx.sets, reps: rx.reps, targetRpe: rx.targetRpe,
         effort: rx.effort ?? "rpe", ...(rx.targetRir !== undefined ? { targetRir: rx.targetRir } : {}),
