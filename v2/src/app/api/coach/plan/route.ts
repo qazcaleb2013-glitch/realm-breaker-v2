@@ -98,6 +98,6 @@ export async function PUT(req: Request) {
   const partial = body?.partial === true;
   const deleteDates = Array.isArray(body?.deleteDates) ? (body.deleteDates as unknown[]).filter(isDateKey).map(String) : [];
   const blockers = await mutateDb((db) => applyPlan(db, studentId, week, days, weekNo, { partial, deleteDates }));
-  if (blockers.length) return NextResponse.json({ error: "有已記錄的動作不能改，沒有儲存", errors: blockers }, { status: 409 });
+  if (blockers.length) return NextResponse.json({ error: "這天有學員已記錄的動作，不能改，沒有儲存。要排新的課請換到本週或開新週期", errors: blockers }, { status: 409 });
   return NextResponse.json({ ok: true, saved: days.length });
 }

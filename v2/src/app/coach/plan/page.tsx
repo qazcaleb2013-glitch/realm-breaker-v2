@@ -17,7 +17,8 @@ import { ProgressionCurveCard } from "@/components/progression-curve-card";
 import { DeloadCard } from "@/components/deload-card";
 import { SheetImport } from "@/components/sheet-import";
 import { CycleChart } from "@/components/cycle-chart";
-import { addDays } from "@/lib/dates";
+import { addDays, todayTaipei } from "@/lib/dates";
+import { cycleOptionLabel, cycleStartChoices, fmtDate, PLAN_WEEK_KEY, readStoredWeek, startWeekWarnings, weekRange, writeStoredWeek, type CycleRef, type StoredWeeks } from "@/lib/plan-nav";
 import { displayDayTitle } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
@@ -137,9 +138,16 @@ function PlanPage() {
   const [lib, setLib] = useState<ExerciseDef[]>([]);
   useEffect(() => { api<{ library: ExerciseDef[] }>("/api/coach/library").then((r) => setLib(r.library)).catch(() => undefined); }, []);
   const [picked, setPicked] = useState(fromUrl);
-  // null = 讓伺服器挑「學員目前做到的那一週」
-  const [week, setWeek] = useState<string | null>(null);
+  // 每位學員各自記住正在看的週；null = 讓伺服器挑「學員目前做到的那一週」。
+  // 也存在手機裡 12 小時，切換學員或重新整理後回到同一週，不會跳回舊週期像課表不見了。
+  const [weekMap, setWeekMap] = useState<Record<string, string | null>>({});
   const studentId = picked || students?.[0]?.id || "";
+  const week = studentId in weekMap ? weekMap[studentId] : loadStoredWeek(studentId);
+  const setWeek = (w: string | null) => {
+    setWeekMap((m) => ({ ...m, [studentId]: w }));
+    saveStoredWeek(studentId, w);
+  };
+  const today = todayTaipei();
   const { data, error, reload } = useRemote(
     () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null })),
     `${studentId}|${week ?? "auto"}`,
@@ -151,6 +159,18 @@ function PlanPage() {
   const [creatingCycle, setCreatingCycle] = useState(false);
   const [extending, setExtending] = useState(false);
   const [extendError, setExtendError] = useState("");
+  /** 這位學員的所有週期：給「跳到週期」選單和開新週期的起點提醒用。 */
+  const [cycleVer, setCycleVer] = useState(0);
+  const { data: cycleList } = useRemote(
+    () => (studentId ? api<{ cycles: CycleRef[] }>(`/api/coach/cycles?studentId=${studentId}`).then((r) => r.cycles) : Promise.resolve([] as CycleRef[])),
+    `cycles|${studentId}|${data?.cycle?.id ?? ""}|${cycleVer}`,
+  );
+  // 記住的週已經不在任何週期裡（週期被刪或改了）：改回自動挑週，不要停在空白頁
+  const staleWeek = !!(data && !data.cycle && week && cycleList && cycleList.length > 0);
+  if (staleWeek) {
+    setWeekMap((m) => ({ ...m, [studentId]: null }));
+    saveStoredWeek(studentId, null);
+  }
 
   const curWeek = week ?? data?.week ?? "";
   const { data: curve } = useRemote(
@@ -161,7 +181,7 @@ function PlanPage() {
   if (!studentId) return <Card className="text-center text-muted">目前沒有學員。</Card>;
   const cur = curWeek;
   const cycle = data?.cycle ?? null;
-  const pick = (id: string) => { setPicked(id); setWeek(null); };
+  const pick = (id: string) => { setPicked(id); };
   const requestPick = (id: string) => {
     if (unsaved && id !== studentId) setPendingSwitch({ studentId: id });
     else pick(id);
@@ -205,9 +225,19 @@ function PlanPage() {
           <div className="text-center">
             <b className="text-lg">W{cycle.weekNo}</b><span className="text-sm text-muted"> / {cycle.weeks}</span>
             <p className="text-xs text-muted">{cycle.name}</p>
+            {cur && <p className="text-xs text-muted">{weekRange(cur, today)}</p>}
           </div>
           <Btn variant="ghost" disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)} onClick={() => requestWeek(addDays(cur, 7))}>下一週 ›</Btn>
         </div>
+      )}
+      {cycleList && cycleList.length > 1 && (
+        <label className="block text-xs text-muted">跳到週期
+          <select className={`${inputCls} mt-1`} value={cycle?.id ?? ""}
+            onChange={(e) => { const t = cycleList.find((c) => c.id === e.target.value); if (t) requestWeek(t.startWeek); }}>
+            {!cycle && <option value="">（這週不在任何週期裡）</option>}
+            {[...cycleList].reverse().map((c) => <option key={c.id} value={c.id}>{cycleOptionLabel(c, today)}</option>)}
+          </select>
+        </label>
       )}
       {/* 開新週期入口固定在頂部，任何時候都看得到；按鈕列獨立一排，手機不擠壓週次導覽 */}
       <div className="flex flex-wrap items-center gap-2">
@@ -227,16 +257,18 @@ function PlanPage() {
           key={`new-${studentId}|${cycle?.id ?? "none"}`}
           studentId={studentId}
           cycle={cycle}
+          cycles={cycleList ?? []}
           create
           onCancel={() => setCreatingCycle(false)}
           onChanged={(startWeek) => {
             setCreatingCycle(false);
             if (startWeek) setWeek(startWeek);
+            setCycleVer((v) => v + 1);
             reload();
           }}
         />
       )}
-      {data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />}
+      {data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} cycles={cycleList ?? []} onChanged={(startWeek) => { setWeek(startWeek ?? null); setCycleVer((v) => v + 1); reload(); }} />}
       {cycle && cur && <StrategyPanel key={`sp-${studentId}-${cur}`} report={curve} weekLabel={`W${cycle.weekNo}`} />}
       {cycle && cur && cycle.weekNo < cycle.weeks && <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />}
       <StrategyCtx.Provider value={{ report: curve ?? null, lib }}>
@@ -258,7 +290,7 @@ function PlanPage() {
       )}
       {cycle && data && (
         <Fold title="⚙️ 週期設定與匯入" sub="週期長度、推進區間、從試算表匯入">
-          <CycleCard key={`${studentId}|${cycle.id}|${cycle.weeks}`} studentId={studentId} cycle={cycle} onChanged={() => { setWeek(null); reload(); }} />
+          <CycleCard key={`${studentId}|${cycle.id}|${cycle.weeks}`} studentId={studentId} cycle={cycle} cycles={cycleList ?? []} onChanged={() => { setWeek(null); setCycleVer((v) => v + 1); reload(); }} />
           {cur && <SheetImport key={`si-${studentId}-${cur}`} studentId={studentId} week={cur} weekLabel={`W${cycle.weekNo}`} onDone={reload} />}
         </Fold>
       )}
@@ -899,14 +931,20 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
 
 /**
  * 訓練週期：顯示這週在第幾週，可新增、改長度、改名稱、刪除。
- * create = 從頂部「＋ 開新週期」開啟：預填目前週期設定，儲存一律新增，
- * 起始週由伺服器自動接在既有週期後面，存好切到新週期 W1（onChanged 帶 startWeek）。
+ * create = 從頂部「＋ 開新週期」開啟：預填目前週期設定，儲存一律新增。
+ * 新增時教練自己選開始週（本週、接在最後週期後、或指定日期），離今天太遠或和既有週期重疊會提醒，
+ * 存好切到新週期 W1（onChanged 帶 startWeek）。
  */
-function CycleCard({ studentId, cycle, onChanged, create = false, onCancel }: {
-  studentId: string; cycle: CycleInfo | null; onChanged: (startWeek?: string) => void;
+function CycleCard({ studentId, cycle, cycles = [], onChanged, create = false, onCancel }: {
+  studentId: string; cycle: CycleInfo | null; cycles?: CycleRef[]; onChanged: (startWeek?: string) => void;
   create?: boolean; onCancel?: () => void;
 }) {
   const prefill = create ? newCyclePrefill(cycle) : null;
+  const adding = create || !cycle;
+  const today = todayTaipei();
+  const choices = cycleStartChoices(cycles, today);
+  // 預設從本週開始：教練按「開新週期」多半是要排眼前這週，接到幾個月後會像課表不見了
+  const [start, setStart] = useState(choices.thisWeek);
   const [editing, setEditing] = useState(create);
   const [name, setName] = useState(prefill ? prefill.name : cycle?.name ?? "");
   const [weeks, setWeeks] = useState(String(prefill ? prefill.weeks : cycle?.weeks ?? 4));
@@ -952,6 +990,7 @@ function CycleCard({ studentId, cycle, onChanged, create = false, onCancel }: {
     }
     const body = {
       studentId, name, weeks: Number(weeks),
+      ...(adding && /^\d{4}-\d{2}-\d{2}$/.test(start) ? { startWeek: start } : {}),
       progression: { stepRangePct: {
         squat: [Number(r.squatLo), Number(r.squatHi)],
         bench: [Number(r.benchLo), Number(r.benchHi)],
@@ -995,7 +1034,22 @@ function CycleCard({ studentId, cycle, onChanged, create = false, onCancel }: {
   return (
     <Card>
       <h2 className="font-bold">{create ? "開新週期" : cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
-      {create && cycle && <p className="mt-1 text-xs text-muted">已預填「{cycle.name}」的設定，名稱、總週數、推進區間都可改；新週期會接在目前週期後面，儲存後直接切到新週期 W1 排課。</p>}
+      {create && cycle && <p className="mt-1 text-xs text-muted">已預填「{cycle.name}」的設定，名稱、總週數、推進區間都可改；儲存後直接切到新週期 W1 排課。</p>}
+      {adding && (
+        <div className="mt-3 space-y-2">
+          <p className="text-sm font-semibold">從哪一週開始</p>
+          <div className="flex flex-wrap gap-2">
+            <Btn variant={start === choices.thisWeek ? undefined : "ghost"} onClick={() => setStart(choices.thisWeek)}>本週（{fmtDate(choices.thisWeek, today)} 起）</Btn>
+            {choices.afterLast !== choices.thisWeek && (
+              <Btn variant={start === choices.afterLast ? undefined : "ghost"} onClick={() => setStart(choices.afterLast)}>接在最後一個週期後（{fmtDate(choices.afterLast, today)} 起）</Btn>
+            )}
+          </div>
+          <label className="block text-xs text-muted">或指定日期（會對齊到那週的週一）
+            <input type="date" className={`${inputCls} mt-1`} value={start} onChange={(e) => setStart(e.target.value)} />
+          </label>
+          {start && startWeekWarnings(start, Number(weeks) || 1, cycles, today).map((w) => <p key={w} role="alert" className="text-xs text-warn">{w}</p>)}
+        </div>
+      )}
       <p className="mt-3 text-sm font-semibold">每週調整區間（相對上週實際平均重量的 %）</p>
       <p className="text-xs text-muted">只有你看得到，可以填負數（減載）。複製上一週後，蹲、臥、硬主項旁邊會顯示「上週實際平均重量 ×（1 + 這個百分比）」當建議區間，要調多少由你決定。學員只看到你設的重量區間，區間內自己選。</p>
       <div className="mt-2 space-y-2">
@@ -1072,4 +1126,20 @@ function RpeSuggest({ item, onApply }: { item: ItemDraft; onApply: (kg: number) 
       <button type="button" className="mt-1 rounded border border-line bg-card px-2 py-1" onClick={() => onApply(s.kg)}>套用區間 {Math.max(0, s.kg - s.step)}～{s.kg + s.step} kg</button>
     </div>
   );
+}
+
+/** 讀手機裡記住的「上次看的週」；伺服器端沒有 localStorage 就當沒有。 */
+function loadStoredWeek(studentId: string): string | null {
+  if (typeof window === "undefined" || !studentId) return null;
+  try {
+    return readStoredWeek(JSON.parse(window.localStorage.getItem(PLAN_WEEK_KEY) ?? "null") as StoredWeeks | null, studentId, Date.now());
+  } catch { return null; }
+}
+
+function saveStoredWeek(studentId: string, week: string | null): void {
+  if (typeof window === "undefined" || !studentId) return;
+  try {
+    const prev = JSON.parse(window.localStorage.getItem(PLAN_WEEK_KEY) ?? "null") as StoredWeeks | null;
+    window.localStorage.setItem(PLAN_WEEK_KEY, JSON.stringify(writeStoredWeek(prev, studentId, week, Date.now())));
+  } catch { /* 存不了就算了，只是少了記住週的方便 */ }
 }

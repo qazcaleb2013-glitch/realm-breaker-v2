@@ -107,6 +107,11 @@ export function defaultPlanWeek(db: Database, studentId: string, today: string):
       const tw = weekStart(today);
       return cycleWeekOf(db.cycles, studentId, tw) ? tw : latest.startWeek;
     }
+    // 目前這天所在的週期已經整個過去（例如匯入的歷史課沒標完成）：停在今天這週。
+    // 否則會打開幾個月前、動作都已記錄的舊週，改了也存不進去，看起來像排好的課不見了。
+    const tw = weekStart(today);
+    const hit = cycleWeekOf(db.cycles, studentId, w);
+    if (w < tw && hit && addDays(hit.cycle.startWeek, hit.cycle.weeks * 7) <= tw) return tw;
     return w;
   }
   return latest ? latest.startWeek : weekStart(today);

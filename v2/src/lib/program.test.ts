@@ -108,6 +108,12 @@ describe("排課的預設週與新週期起點", () => {
     expect(defaultPlanWeek(db, "s", "2027-01-12")).toBe("2027-01-11");
     expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe("2027-01-04");
   });
+  it("目前這天所在的週期早就結束（例如匯入的歷史課沒標完成）：停在今天這週，不打開幾個月前的舊週", () => {
+    const db = seed(); // 週期 11/23 起 4 週，11/23 那天沒做 → 目前這天是 11/23
+    expect(defaultPlanWeek(db, "s", "2027-02-10")).toBe("2027-02-08");
+    // 今天還在週期裡：照舊停在目前那天
+    expect(defaultPlanWeek(db, "s", "2026-12-16")).toBe("2026-11-23");
+  });
   it("舊週期的課全做完、又開了新週期：停在新週期第 1 週", () => {
     const db = seed();
     for (const d of db.days) d.completedAt = "2026-12-05T00:00:00.000Z";
