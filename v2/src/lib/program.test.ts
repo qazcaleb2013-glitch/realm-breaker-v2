@@ -100,6 +100,14 @@ describe("排課的預設週與新週期起點", () => {
     log(db, "w1d1", 2); log(db, "w1d2", 2); log(db, "w1d3", 2);
     expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe("2026-11-30");
   });
+  it("目前這天落在任何週期之外：改停在今天所在的週期，不要停在沒有週期的舊週", () => {
+    const db = seed();
+    const old = db.cycles[0];
+    // 把週期整個移到未來，原本的課（現在是未完成）就落在週期之外
+    db.cycles = [{ ...old, startWeek: "2027-01-04", weeks: 4 }];
+    expect(defaultPlanWeek(db, "s", "2027-01-12")).toBe("2027-01-11");
+    expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe("2027-01-04");
+  });
   it("舊週期的課全做完、又開了新週期：停在新週期第 1 週", () => {
     const db = seed();
     for (const d of db.days) d.completedAt = "2026-12-05T00:00:00.000Z";

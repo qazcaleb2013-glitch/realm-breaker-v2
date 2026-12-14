@@ -101,6 +101,12 @@ export function defaultPlanWeek(db: Database, studentId: string, today: string):
     const w = weekStart(cur.date);
     // 舊週期的課都做完（目前這天只是最後一天）又開了更新的週期：停在新週期第 1 週，才排得下一週。
     if (latest && latest.startWeek > w && dayStatus(db, cur).status !== "todo") return latest.startWeek;
+    // 目前這天落在任何週期之外（舊的未完成課、週期刪掉後留下的課）：排課頁會顯示「沒有週期」、連週次導覽都沒有，
+    // 新排的課像是消失了。改停在今天所在的週期（沒有就最近的週期第 1 週）。
+    if (latest && !cycleWeekOf(db.cycles, studentId, w)) {
+      const tw = weekStart(today);
+      return cycleWeekOf(db.cycles, studentId, tw) ? tw : latest.startWeek;
+    }
     return w;
   }
   return latest ? latest.startWeek : weekStart(today);
