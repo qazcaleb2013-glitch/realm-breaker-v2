@@ -82,6 +82,63 @@ export default function RecoverPage() {
         </Card>
       )}
       {msg && <p className="rounded-lg bg-bg p-3 text-sm">{msg}</p>}
+      {studentId && <MoveWeeks key={studentId} studentId={studentId} />}
     </div>
+  );
+}
+
+interface CycleRow { id: string; name: string; startWeek: string; end: string; weeks: number; days: number; weeksWithDays: string[] }
+
+/** 課表被排到很後面的週期時，把那幾週搬回來；搬完後可刪掉沒有課表的空週期。 */
+function MoveWeeks({ studentId }: { studentId: string }) {
+  const { data, error, reload } = useRemote(() => api<{ cycles: CycleRow[] }>(`/api/coach/recover/move?studentId=${studentId}`), `move|${studentId}`);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [weeks, setWeeks] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  async function move() {
+    if (!confirm(`把 ${from} 起的 ${weeks} 週課表搬到 ${to} 那週？目標週原本沒練過的課會被換掉。`)) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await api<{ moved: number; replaced: number }>("/api/coach/recover/move", { body: { studentId, action: "move", from, to, weeks }, timeoutMs: 60000 });
+      setMsg(`已搬 ${r.moved} 天${r.replaced ? `，換掉原本的 ${r.replaced} 天` : ""}。`); reload();
+    } catch (e) { setMsg(e instanceof ApiError ? e.message : "搬移失敗"); }
+    setBusy(false);
+  }
+  async function removeEmpty(ids: string[]) {
+    if (!confirm(`刪掉 ${ids.length} 個沒有課表的週期？`)) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await api<{ removed: string[]; kept: string[] }>("/api/coach/recover/move", { body: { studentId, action: "removeEmpty", cycleIds: ids }, timeoutMs: 60000 });
+      setMsg(`已刪 ${r.removed.length} 個空週期${r.kept.length ? `；${r.kept.join("、")} 還有課表，沒刪` : ""}。`); reload();
+    } catch (e) { setMsg(e instanceof ApiError ? e.message : "刪除失敗"); }
+    setBusy(false);
+  }
+  const empty = data?.cycles.filter((c) => c.days === 0) ?? [];
+
+  return (
+    <Card>
+      <p className="text-sm font-semibold">課表排到後面的週期了？搬回來</p>
+      {error && <p className="mt-2 text-sm text-brand">{error}</p>}
+      {!data ? <Skeleton /> : (
+        <>
+          <ul className="mt-2 space-y-1 text-sm">
+            {data.cycles.map((c) => (
+              <li key={c.id}>「{c.name}」{c.startWeek} 起 {c.weeks} 週：{c.days ? `${c.days} 天課（${c.weeksWithDays.join("、")} 那週）` : "沒有課表"}</li>
+            ))}
+          </ul>
+          <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
+            <label>從這週（週一）<input type="date" className="w-full rounded border border-line p-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label>搬到這週（週一）<input type="date" className="w-full rounded border border-line p-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label>週數<input type="number" min={1} max={52} className="w-full rounded border border-line p-1" value={weeks} onChange={(e) => setWeeks(Number(e.target.value) || 1)} /></label>
+          </div>
+          <Btn className="mt-2 w-full" disabled={busy || !from || !to} onClick={move}>搬過去</Btn>
+          {empty.length > 0 && <Btn className="mt-2 w-full" disabled={busy} onClick={() => removeEmpty(empty.map((c) => c.id))}>刪掉 {empty.length} 個沒有課表的週期</Btn>}
+        </>
+      )}
+      {msg && <p className="mt-2 rounded-lg bg-bg p-3 text-sm">{msg}</p>}
+    </Card>
   );
 }
