@@ -91,11 +91,20 @@ export async function readDb<T>(fn: (db: Database) => T): Promise<T> {
 /** 讀寫。fn 正常結束才寫入；丟出例外則不寫。 */
 export function mutateDb<T>(fn: (db: Database) => T): Promise<T> {
   const run = queue.catch(() => undefined).then(async () => {
-    const db = await load(true);
-    const result = fn(db);
-    const saved = await rawSave(db);
-    cache = { db: structuredClone(db), at: Date.now(), version: saved };
-    return result;
+    // 佇列只管同一台伺服器；多台伺服器同時寫會互相蓋掉對方（整份 JSON 一起覆寫）。
+    // 存檔前再問一次雲端硬碟的版本號，若期間被別台改過就重新讀取、重新套用，最多重試 4 次。
+    for (let attempt = 0; ; attempt++) {
+      const db = await load(true);
+      const base = cache?.version ?? null;
+      const result = fn(db);
+      if (storageMode() === "drive" && base && attempt < 4) {
+        const now = await jsonVersion(DRIVE_FILE);
+        if (now && now !== base) continue;
+      }
+      const saved = await rawSave(db);
+      cache = { db: structuredClone(db), at: Date.now(), version: saved };
+      return result;
+    }
   });
   queue = run;
   return run;
