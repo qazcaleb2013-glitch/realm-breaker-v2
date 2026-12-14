@@ -23,7 +23,6 @@ export async function POST(req: Request) {
     if (!db.students.some((s) => s.id === sid && s.coachId === gate.user.profileId)) return { error: "找不到學員", status: 404 };
     const hit = cycleWeekOf(db.cycles, sid, target);
     if (!hit) return { error: "這一週不在任何訓練週期內", status: 400 };
-    if (hit.weekNo === 1) return { error: "週期第 1 週沒有上一週可以複製，請直接排課或載入示範課表", status: 400 };
     return copyWeekForward(db, sid, target, hit.weekNo);
   });
 

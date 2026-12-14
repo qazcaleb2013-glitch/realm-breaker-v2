@@ -16,7 +16,12 @@ export function copyWeekForward(db: Database, studentId: string, target: string,
   if (db.days.some((d) => d.studentId === studentId && inWeek(d.date, target))) {
     return { error: "這一週已經有課表，不會覆蓋", status: 409 };
   }
-  const source = addDays(target, -7);
+  // 週期第 1 週：上一週屬於舊週期，往前找最近一週有課的（最多 8 週）當來源，把舊週期最後一週帶進新週期。
+  let source = addDays(target, -7);
+  if (weekNo === 1) {
+    for (let i = 0; i < 8 && !db.days.some((d) => d.studentId === studentId && inWeek(d.date, source)); i++) source = addDays(source, -7);
+  }
+  const shift = Math.round((Date.parse(`${target}T00:00:00Z`) - Date.parse(`${source}T00:00:00Z`)) / 86400000);
   const sourceDays = db.days
     .filter((d) => d.studentId === studentId && inWeek(d.date, source))
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -25,7 +30,7 @@ export function copyWeekForward(db: Database, studentId: string, target: string,
   const rxOf = (dayId: string): Prescription[] =>
     db.prescriptions.filter((p) => p.dayId === dayId).sort((a, b) => a.order - b.order);
   const days: PlanDayInput[] = sourceDays.map((sd) => ({
-    date: addDays(sd.date, 7), title: sd.title, isD2: sd.isD2,
+    date: addDays(sd.date, shift), title: sd.title, isD2: sd.isD2,
     items: rxOf(sd.id).map((rx) => ({
       exercise: rx.exercise, isMain: rx.isMain, sets: rx.sets, reps: rx.reps, targetRpe: rx.targetRpe,
       effort: rx.effort ?? "rpe", ...(rx.targetRir !== undefined ? { targetRir: rx.targetRir } : {}),

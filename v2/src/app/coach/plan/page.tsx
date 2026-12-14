@@ -857,7 +857,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
     }
     setBusy(false);
   }
-  const canCopy = !!cycle && cycle.weekNo > 1;
+  const canCopy = !!cycle;
   async function copyForward() {
     setBusy(true); setError({ message: "", details: [] });
     try {
@@ -873,7 +873,7 @@ function EmptyWeek({ studentId, week, cycle, onLoaded }: { studentId: string; we
       <h2 className="font-bold">這一週還沒有課表</h2>
       {canCopy && (
         <div className="mt-2 rounded-lg bg-brand-soft p-3 text-sm">
-          <p className="font-semibold text-brand">第 {cycle!.weekNo} 週：複製上一週</p>
+          <p className="font-semibold text-brand">第 {cycle!.weekNo} 週：複製{cycle!.weekNo === 1 ? "舊週期最後一週" : "上一週"}</p>
           <p className="mt-1 text-muted">把上一週的課原樣複製過來，重量區間不會自動變。蹲、臥、硬主項旁邊會顯示「上週實際平均重量 × 你設定的百分比」算出的建議區間，要不要套用由你決定。</p>
           <Btn onClick={copyForward} disabled={busy} className="mt-2">{busy ? "複製中…" : "複製上一週"}</Btn>
         </div>

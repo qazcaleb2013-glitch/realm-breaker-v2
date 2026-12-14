@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { addDays } from "./dates";
 import { adjacentWeekDay, currentDay, dayNoAmong, dayStatus, defaultPlanWeek, displayDayTitle, nextCycleStart, programLabel, sameWeekDays, trainingDayNo } from "./program";
 import type { Database } from "./types";
 
@@ -98,6 +99,13 @@ describe("排課的預設週與新週期起點", () => {
     expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe("2026-11-23");
     log(db, "w1d1", 2); log(db, "w1d2", 2); log(db, "w1d3", 2);
     expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe("2026-11-30");
+  });
+  it("舊週期的課全做完、又開了新週期：停在新週期第 1 週", () => {
+    const db = seed();
+    for (const d of db.days) d.completedAt = "2026-12-05T00:00:00.000Z";
+    const old = db.cycles[0];
+    db.cycles.push({ ...old, id: "cyc-new", name: "新週期", startWeek: addDays(old.startWeek, old.weeks * 7) });
+    expect(defaultPlanWeek(db, "s", "2026-12-20")).toBe(addDays(old.startWeek, old.weeks * 7));
   });
   it("沒有課就用最近週期的第 1 週，再沒有就是今天所在的週", () => {
     const db = seed(); db.days = []; db.prescriptions = [];
