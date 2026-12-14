@@ -117,7 +117,12 @@ export function defaultPlanWeek(db: Database, studentId: string, today: string):
   return latest ? latest.startWeek : weekStart(today);
 }
 
-/** 新週期的起點：今天所在的週，但不能和這位學員已有的週期重疊（接在最後一個週期後面）。 */
+/** 沒指定開始週時，新週期從今天所在的這一週開始（和開新週期表單的預設「本週」一樣）。 */
+export function defaultCycleStart(today: string): string {
+  return weekStart(today);
+}
+
+/** 「接在最後一個週期後」選項的起點：最後一個週期結束後的那一週（只在教練明確選這個時才用）。 */
 export function nextCycleStart(db: Database, studentId: string, today: string): string {
   const thisMonday = weekStart(today);
   let start = thisMonday;

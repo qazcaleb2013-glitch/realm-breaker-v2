@@ -18,7 +18,7 @@ import { DeloadCard } from "@/components/deload-card";
 import { SheetImport } from "@/components/sheet-import";
 import { CycleChart } from "@/components/cycle-chart";
 import { addDays, todayTaipei } from "@/lib/dates";
-import { cycleOptionLabel, cycleStartChoices, fmtDate, PLAN_WEEK_KEY, readStoredWeek, startWeekWarnings, weekRange, writeStoredWeek, type CycleRef, type StoredWeeks } from "@/lib/plan-nav";
+import { cycleOptionLabel, cycleStartChoices, fmtDate, PLAN_WEEK_KEY, publishNotice, readStoredWeek, startWeekWarnings, weekRange, writeStoredWeek, type CycleRef, type StoredWeeks } from "@/lib/plan-nav";
 import { displayDayTitle } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
@@ -154,6 +154,8 @@ function PlanPage() {
   );
   /** C4：PlanEditor 回報有沒有未儲存變更；切換學員／週之前先攔截。 */
   const [unsaved, setUnsaved] = useState(false);
+  /** 發布成功的提示（學員＋週）；換學員或換週就不顯示。 */
+  const [published, setPublished] = useState<{ key: string; text: string } | null>(null);
   const [pendingSwitch, setPendingSwitch] = useState<{ studentId?: string; week?: string; action?: "extend" | "newCycle" } | null>(null);
   /** 頂部「＋ 開新週期」表單開關；延長一週的進行中與錯誤狀態。 */
   const [creatingCycle, setCreatingCycle] = useState(false);
@@ -277,9 +279,16 @@ function PlanPage() {
         ) : data.days.length === 0 ? (
           <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
         ) : (
-          <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} lib={lib} onSaved={reload} onDirtyChange={setUnsaved} />
+          <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} initial={data.days} lib={lib} onSaved={(text) => { setPublished({ key: `${studentId}|${cur}`, text }); reload(); }} onDirtyChange={setUnsaved} />
         )}
       </StrategyCtx.Provider>
+      {/* 發布成功提示放在編輯區外面：存完重新讀課表時編輯區會重畫，提示不會跟著消失。 */}
+      {published && published.key === `${studentId}|${cur}` && (
+        <div role="status" className="flex items-start justify-between gap-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+          <span>✓ {published.text}</span>
+          <button type="button" className="shrink-0 text-xs underline underline-offset-2" onClick={() => setPublished(null)}>知道了</button>
+        </div>
+      )}
       {cycle && (
         <Fold title="📊 排課參考數據" sub="恢復、RPE 準確度、推進曲線、週期圖">
           <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
@@ -419,7 +428,7 @@ function useLoadStep(exercise: string): number {
 }
 const toStep = (kg: number, step: number) => Math.round(Math.round(kg / step) * step * 100) / 100;
 
-function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirtyChange }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: () => void; onDirtyChange?: (dirty: boolean) => void }) {
+function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirtyChange }: { studentId: string; week: string; initial: DayDraft[]; lib: ExerciseDef[]; onSaved: (notice: string) => void; onDirtyChange?: (dirty: boolean) => void }) {
   // 舊資料標題若只是「D2」這種編號，載入時清掉：編號由順序自動排，標題只留自訂名稱
   const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title) })));
   const [days, setDays] = useState<DayDraft[]>(initial);
@@ -438,6 +447,7 @@ function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirt
   const [fieldErrors, setFieldErrors] = useState<Record<string, { label: string; fieldId: string }>>({});
   /** C4：發布本週課表前的確認框。 */
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const update = (i: number, fn: (d: DayDraft) => DayDraft) => setDays((ds) => ds.map((d, n) => (n === i ? fn(d) : d)));
 
   const scrollToId = (id: string) => {
@@ -480,14 +490,20 @@ function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirt
     return first;
   };
 
-  /** 整週儲存（會移除本週沒列出的天） */
-  async function save() {
+  /** 整週儲存（會移除本週沒列出的天）。成功回傳 true；失敗把原因顯示在按鈕上方並回傳 false。 */
+  async function save(): Promise<boolean> {
     setSaved(""); setError({ message: "", details: [] });
     try {
-      await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days } });
-      setSaved("已儲存"); onSaved();
+      await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days }, timeoutMs: 20000 });
+      setSaved("已發布");
+      // 發布成功的提示交給外層顯示：存完會重新讀課表，這個編輯區可能整個重畫，自己的提示會跟著消失。
+      onSaved(publishNotice(week, days.length, todayTaipei()));
+      return true;
     } catch (e) {
-      if (e instanceof ApiError) setError({ message: e.message, details: e.details });
+      // 以前只處理伺服器回的錯誤；網路斷掉或逾時什麼都不顯示，看起來像按了沒反應。
+      if (e instanceof ApiError) setError({ message: `發布失敗：${e.message}`, details: e.details });
+      else setError({ message: "發布失敗：連不上伺服器或等太久，請確認網路後再按一次「發布本週課表」。", details: [] });
+      return false;
     }
   }
   /** C4：整週儲存改成「發布本週課表」，先擋標題與欄位錯誤，再用確認框說明會移除沒列出的天。 */
@@ -502,8 +518,12 @@ function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirt
   }
   async function publish() {
     setConfirmPublish(false);
-    await save();
-    setBaseline(days);
+    setPublishing(true);
+    const ok = await save();
+    setPublishing(false);
+    // 只有真的發布成功才清掉「未儲存變更」提示；失敗時要留著，不然看起來像存好了。
+    if (ok) setBaseline(days);
+    else document.getElementById("publish-error")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
   /** 只儲存這一天，其他天不動、不用整週一起存。 */
   async function saveDay(d: DayDraft) {
@@ -620,9 +640,9 @@ function PlanEditor({ studentId, week, initial: rawInitial, lib, onSaved, onDirt
         </Card>
       ))}
       <AddDay week={week} existing={days.map((d) => d.date)} onAdd={(date) => setDays([...days, { date, title: "", isD2: false, items: [blank()] }].sort((a, b) => a.date.localeCompare(b.date)))} />
-      <ErrorList message={error.message} details={error.details} />
+      <div id="publish-error"><ErrorList message={error.message} details={error.details} /></div>
       <div className="flex items-center gap-3">
-        <Btn variant="ghost" onClick={requestPublish}>發布本週課表</Btn>
+        <Btn variant="ghost" disabled={publishing} onClick={requestPublish}>{publishing ? "發布中…" : "發布本週課表"}</Btn>
         <Btn variant="ghost" onClick={copyLast}>複製上一週</Btn>
         <span className="text-sm text-ok">{saved}</span>
       </div>

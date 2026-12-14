@@ -49,6 +49,11 @@ export function weekRange(week: string, today: string): string {
   return `${fmtDate(week, today)}–${endTxt}`;
 }
 
+/** 發布本週課表成功後顯示的提示：哪一週、幾天，學員端已經看得到。 */
+export function publishNotice(week: string, dayCount: number, today: string): string {
+  return `已發布 ${weekRange(week, today)} 的課表，共 ${dayCount} 天，學員那邊已經看得到。`;
+}
+
 /** 週期下拉選單的文字：名稱、開始日、總週數。 */
 export function cycleOptionLabel(c: CycleRef, today: string): string {
   return `${c.name}（${fmtDate(c.startWeek, today)} 起，${c.weeks} 週）`;
