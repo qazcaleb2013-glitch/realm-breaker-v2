@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { adjacentWeekDay, currentDay, dayNoAmong, dayStatus, defaultPlanWeek, displayDayTitle, nextCycleStart, programLabel, sameWeekDays, trainingDayNo } from "./program";
+import { adjacentWeekDay, currentDay, dayNoAmong, dayStatus, defaultCycleStart, defaultPlanWeek, displayDayTitle, nextCycleStart, programLabel, sameWeekDays, trainingDayNo } from "./program";
 import type { Database } from "./types";
 
 const empty = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
@@ -132,5 +132,10 @@ describe("排課的預設週與新週期起點", () => {
     expect(nextCycleStart(db, "s", "2026-11-25")).toBe("2026-12-21");
     expect(nextCycleStart(db, "s", "2027-02-10")).toBe("2027-02-08"); // 今天已經超過，就用今天所在的週
     expect(nextCycleStart(db, "other", "2026-11-25")).toBe("2026-11-23");
+  });
+  it("開新週期沒指定起點時，預設從今天所在的週開始，不會跳到後面的週期之後", () => {
+    expect(defaultCycleStart("2026-12-14")).toBe("2026-12-14");
+    expect(defaultCycleStart("2026-12-17")).toBe("2026-12-14");
+    expect(defaultCycleStart("2026-12-20")).toBe("2026-12-14");
   });
 });

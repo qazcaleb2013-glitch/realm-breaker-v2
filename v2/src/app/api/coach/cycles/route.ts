@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { parseCycle } from "@/lib/cycles";
 import { mutateDb, newId, readDb } from "@/lib/db";
 import { todayTaipei } from "@/lib/dates";
-import { nextCycleStart } from "@/lib/program";
+import { defaultCycleStart } from "@/lib/program";
 import { fail, jsonBody, str } from "@/lib/http";
 import type { Database } from "@/lib/types";
 
@@ -19,7 +19,10 @@ export async function GET(req: Request) {
   return rows ? NextResponse.json({ cycles: rows }) : fail("找不到學員", 404);
 }
 
-/** 新增週期 */
+/**
+ * 新增週期。沒指定開始週時從「本週」開始，不再自動接在最後一個週期後面：
+ * 以前預設接在後面，學員有幾個沒刪的舊週期，新週期就會落在幾個月後，排好的課跟著跑到那一週，像是不見了。
+ */
 export async function POST(req: Request) {
   const gate = await requireRole("coach");
   if (gate.error) return gate.error;
@@ -29,7 +32,7 @@ export async function POST(req: Request) {
   if (!value) return fail(error ?? "格式錯誤");
   const cycle = await mutateDb((db) => {
     if (!own(db, gate.user.profileId, sid)) return null;
-    const c = { id: newId("cyc"), studentId: sid, ...value, startWeek: value.startWeek ?? nextCycleStart(db, sid, todayTaipei()) };
+    const c = { id: newId("cyc"), studentId: sid, ...value, startWeek: value.startWeek ?? defaultCycleStart(todayTaipei()) };
     db.cycles.push(c);
     return c;
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleOptionLabel, cycleStartChoices, fmtDate, readStoredWeek, startWeekWarnings, weekRange, writeStoredWeek } from "./plan-nav";
+import { cycleOptionLabel, cycleStartChoices, fmtDate, publishNotice, readStoredWeek, startWeekWarnings, weekRange, writeStoredWeek } from "./plan-nav";
 
 const c = (id: string, startWeek: string, weeks: number, name = id) => ({ id, name, startWeek, weeks });
 
@@ -33,6 +33,13 @@ describe("日期顯示", () => {
     expect(weekRange("2026-12-28", "2026-12-14")).toBe("12/28–2027/1/3");
     expect(weekRange("2027-03-08", "2026-12-14")).toBe("2027/3/8–3/14");
     expect(cycleOptionLabel(c("x", "2027-03-08", 12, "高容量耐受"), "2026-12-14")).toBe("高容量耐受（2027/3/8 起，12 週）");
+  });
+});
+
+describe("發布成功的提示", () => {
+  it("寫出哪一週、幾天，跨年要寫年份", () => {
+    expect(publishNotice("2026-12-14", 5, "2026-12-14")).toBe("已發布 12/14–12/20 的課表，共 5 天，學員那邊已經看得到。");
+    expect(publishNotice("2027-03-08", 4, "2026-12-14")).toBe("已發布 2027/3/8–3/14 的課表，共 4 天，學員那邊已經看得到。");
   });
 });
 
