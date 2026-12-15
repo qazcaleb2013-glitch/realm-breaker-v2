@@ -139,3 +139,26 @@ describe("推進曲線", () => {
     expect(squat(empty).suggestion).toBeNull();
   });
 });
+
+describe("降組調強度", () => {
+  it("上週整體比目標輕兩格 → 預設照舊擴容，另外給降組調強度：用他的 RPE 表換算重量、少組數", () => {
+    const db = emptyDb();
+    addSession(db, "2026-11-30", { load: 150, rpe: 6.5, sets: 4, rxSets: 4 });
+    addSession(db, "2026-12-07", { load: 150, rpe: 6.5, sets: 5, rxSets: 5 });
+    // 讓 5 組都是同一個重量、同一個 RPE（太輕鬆）
+    db.sets.forEach((set) => { set.loadKg = 150; set.rpe = 6; });
+    const c = squat(db);
+    expect(c.status).toBe("room");
+    expect(c.mode.kind).toBe("volume");
+    expect(c.suggestion?.loadKg).toBe(150);
+    expect(c.concentrate).toMatchObject({ loadKg: 157.5, sets: { now: 5, to: 4, drop: 1 } });
+    expect(c.concentrate?.reasons[1]).toContain("RPE 表換算");
+  });
+
+  it("頂組在目標附近就不給", () => {
+    const db = emptyDb();
+    addSession(db, "2026-11-30", { load: 150, rpe: 8 });
+    addSession(db, "2026-12-07", { load: 152.5, rpe: 8 });
+    expect(squat(db).concentrate).toBeNull();
+  });
+});

@@ -4,8 +4,8 @@ import { addDays, weekStart } from "@/lib/dates";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { normalizeProgression, roundPlate } from "@/lib/progression";
 import { rpeIsPicked, targetRpeResolver } from "@/lib/rpe-target";
-import { currentRun, decideMode, personalProfile, type PersonalProfile, type ProgressionMode } from "@/lib/progression-mode";
-import { studentE1rm } from "@/lib/rpe-table";
+import { currentRun, decideConcentrate, decideMode, personalProfile, type Concentrate, type PersonalProfile, type ProgressionMode } from "@/lib/progression-mode";
+import { loadByTable, studentE1rm, tableFor } from "@/lib/rpe-table";
 import { loadStepFor } from "@/lib/load-step";
 import type { Database } from "@/lib/types";
 
@@ -88,6 +88,8 @@ export interface LiftCurve {
   profile: PersonalProfile;
   /** 下週的推進模式（強度推進／擴容／穩住／轉換刺激） */
   mode: ProgressionMode;
+  /** 太輕鬆時的另一個選項：降組調強度（不是太輕鬆就 null） */
+  concentrate: Concentrate | null;
   /** 下週頂組建議；沒有上週紀錄就是 null */
   suggestion: { loadKg: number; ratePct: number; reps: number; targetRpe: number | null; basis: string } | null;
 }
@@ -309,14 +311,29 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
     const until = addDays(lastWeek, 6);
     const profile = personalProfile(db, studentId, lift, until, planCycle?.cycle.id);
     const warnings = responses.filter((item) => item.tone === "warn").length + recoveryWarnings;
+    const run = latest ? currentRun(db, studentId, lift, lastWeek, until) : null;
     const mode = decideMode({
       status,
       profile,
       cycleWeek: planCycle?.weekNo ?? null,
-      run: latest ? currentRun(db, studentId, lift, lastWeek, until) : null,
+      run,
       warnings,
       reserveUse,
     });
+    const step = loadStepFor(student, lift);
+    const concentrate = latest && latest.topRpe != null && latest.topTargetRpe != null
+      ? decideConcentrate({
+        status,
+        mode,
+        profile,
+        warnings,
+        top: { kg: latest.maxKg, reps: latest.topReps, rpe: latest.topRpe, targetRpe: latest.topTargetRpe },
+        avgRpeGap: latest.avgRpeGap,
+        nowSets: run?.sets.at(-1) ?? null,
+        rpeTargetKg: latest.topE1rm ? loadByTable(tableFor(student, lift).grid, latest.topE1rm, latest.topReps, latest.topTargetRpe, step) : null,
+        step,
+      })
+      : null;
 
     let suggestion: LiftCurve["suggestion"] = null;
     if (latest) {
@@ -364,10 +381,10 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
         basis = mode.reasons.at(-1) ?? "";
         if (mode.ratePct === null) basis = "重量先不動；" + basis;
       }
-      suggestion = { loadKg: roundPlate(latest.maxKg * (1 + ratePct / 100), loadStepFor(student, lift)), ratePct: round1(ratePct), reps: latest.topReps, targetRpe: latest.topTargetRpe, basis };
+      suggestion = { loadKg: roundPlate(latest.maxKg * (1 + ratePct / 100), step), ratePct: round1(ratePct), reps: latest.topReps, targetRpe: latest.topTargetRpe, basis };
     }
 
-    lifts.push({ lift, weeks, trend, coachRange, status, reasons, responses, profile, mode, suggestion });
+    lifts.push({ lift, weeks, trend, coachRange, status, reasons, responses, profile, mode, concentrate, suggestion });
   }
   return { weekStart: lastWeek, recovery, lifts };
 }

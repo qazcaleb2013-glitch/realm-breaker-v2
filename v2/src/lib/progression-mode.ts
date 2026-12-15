@@ -217,3 +217,98 @@ export function setsText(m: ProgressionMode): string | null {
   const { now, min, max } = m.sets;
   return `${max !== null ? `每次 ${min}～${max} 組` : `每次至少 ${min} 組`}，照錨定 RPE 停（上週 ${now} 組）`;
 }
+
+/**
+ * 降組調強度（太輕鬆時的另一個選項）：正式組整體都比目標 RPE 低一格以上，
+ * 不一定要照 MAV 繼續擴容，也可以把組數降下來、重量調到符合目標 RPE 的位置。
+ * 這是「另外一個選項」，預設的推進模式照舊；教練按套用才會改課表。
+ *
+ * 不用固定數值：
+ * - 調多少：用這位學員自己的 RPE 表，從上週頂組（重量×次數@RPE）換算「同次數打到目標 RPE」的重量；
+ *   有他換重量的紀錄時，不超過他做過最多的幅度。換算不了就用他的典型換重量幅度；都沒有就加一個級距。
+ * - 降幾組：回到他換重量後平常的起點組數；沒有紀錄就少他平常一週加的組數（沒有就 1 組），至少留 2 組。
+ */
+export interface Concentrate {
+  /** 下週頂組建議（比賽動作公斤） */
+  loadKg: number;
+  ratePct: number;
+  /** 組數：上週同一個重量做幾組（不知道就 null）→ 建議幾組；drop＝少幾組（0＝組數已經很少，只調強度） */
+  sets: { now: number | null; to: number | null; drop: number };
+  reasons: string[];
+}
+
+export interface ConcentrateInput {
+  status: CurveStatus;
+  mode: ProgressionMode;
+  profile: PersonalProfile;
+  warnings: number;
+  /** 上週頂組：重量、次數、RPE、目標 RPE */
+  top: { kg: number; reps: number; rpe: number; targetRpe: number };
+  /** 上週正式組平均（RPE − 目標）；沒有資料就 null */
+  avgRpeGap: number | null;
+  /** 上週同一個重量做了幾組（每次）；看不出來就 null */
+  nowSets: number | null;
+  /** 用他自己的 RPE 表換算：同次數打到目標 RPE 的重量；換算不了就 null */
+  rpeTargetKg: number | null;
+  /** 這位學員這一項的重量級距 */
+  step: number;
+}
+
+/** 太輕鬆的門檻：頂組與正式組平均都比目標低這麼多以上 */
+export const TOO_EASY_RPE = 1;
+/** 至少留幾組 */
+const MIN_SETS = 2;
+
+export function decideConcentrate(x: ConcentrateInput): Concentrate | null {
+  const { status, mode, profile: p, warnings, top, avgRpeGap, nowSets, rpeTargetKg, step } = x;
+  if (status !== "room") return null; // 只有頂組低於目標（而且沒有疲勞、停滯訊號）才算太輕鬆
+  if (avgRpeGap !== null && avgRpeGap > -TOO_EASY_RPE) return null; // 只有頂組輕、後面的組不輕 → 照擴容
+  if (warnings >= 2) return null;
+  if (mode.kind === "intensity") return null; // 已經是換重量＋組數回起點，就是同一件事
+  if (!(top.kg > 0)) return null;
+
+  const reasons: string[] = [];
+  const gap = r1(top.rpe - top.targetRpe);
+  reasons.push(`上週頂組 ${top.kg}×${top.reps} @${top.rpe}，比目標 @${top.targetRpe} 低 ${Math.abs(gap)}${avgRpeGap !== null ? `；正式組平均也低 ${Math.abs(avgRpeGap)}` : ""}，整體太輕鬆`);
+
+  let rate: number | null = null;
+  if (rpeTargetKg !== null && rpeTargetKg > top.kg) {
+    rate = pctOf(rpeTargetKg, top.kg);
+    reasons.push(`用他自己的 RPE 表換算：${top.reps} 下 @${top.targetRpe} 約 ${rpeTargetKg} kg`);
+    if (p.weightStep && rate > p.weightStep.high) {
+      rate = p.weightStep.high;
+      reasons.push(`不超過他做過最多的換重量幅度 ${signed(p.weightStep.high)}%`);
+    }
+  } else if (p.weightStep) {
+    rate = p.weightStep.typical;
+    reasons.push(`RPE 表換算不到，用他的典型換重量幅度 ${signed(rate)}%`);
+  } else {
+    reasons.push("沒有他自己的換算或換重量紀錄，先加一個級距，實際多少由你決定");
+  }
+  const raw = rate !== null ? top.kg * (1 + rate / 100) : top.kg + step;
+  const loadKg = Math.max(Math.round(raw / step) * step, top.kg + step);
+  const loadR = Math.round(loadKg * 100) / 100;
+
+  let to: number | null = null;
+  if (nowSets !== null) {
+    to = p.mav && p.mav.start < nowSets ? p.mav.start : nowSets - (p.setStep ?? 1);
+    to = Math.min(nowSets, Math.max(MIN_SETS, to));
+  }
+  const drop = nowSets !== null && to !== null ? nowSets - to : 1;
+  if (nowSets !== null && to !== null) {
+    reasons.push(drop > 0
+      ? (p.mav && p.mav.start === to ? `組數回到他換重量後平常的 ${to} 組（上週 ${nowSets} 組），再照錨定 RPE 擴` : `組數 ${nowSets} → ${to} 組，再照錨定 RPE 擴`)
+      : `組數已經只有 ${nowSets} 組，維持組數、只調強度`);
+  } else {
+    reasons.push("看不出上週同一個重量做幾組，先少 1 組");
+  }
+  return { loadKg: loadR, ratePct: r1(pctOf(loadR, top.kg)), sets: { now: nowSets, to, drop }, reasons };
+}
+
+/** 降組調強度的一句話 */
+export function concentrateText(c: Concentrate): string {
+  const sets = c.sets.now !== null && c.sets.to !== null
+    ? (c.sets.drop > 0 ? `組數 ${c.sets.now}→${c.sets.to}` : `組數維持 ${c.sets.now}`)
+    : "少 1 組";
+  return `${sets}、頂組 ${c.loadKg} kg（${signed(c.ratePct)}%）`;
+}

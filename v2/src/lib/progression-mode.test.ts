@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
 import type { AnchorWeek, BlockDetail } from "./history-insights";
-import { decideMode, profileOf, profileText, runsOf, setsText, type ModeInput, type PersonalProfile } from "./progression-mode";
+import { concentrateText, decideConcentrate, decideMode, profileOf, profileText, runsOf, setsText, type ConcentrateInput, type ModeInput, type PersonalProfile } from "./progression-mode";
 
 /** 從 2026-01-05 起每週一筆：[錨定重量, 組數]；null＝那週沒練 */
 function weeks(list: ([number, number] | null)[], from = "2026-01-05"): AnchorWeek[] {
@@ -82,5 +82,42 @@ describe("推進模式（MAV）", () => {
     expect(m.reasons.join()).toContain("由你決定");
     expect(decideMode(input({ run: null }))).toMatchObject({ kind: "unknown", ratePct: null });
     expect(decideMode(input({ status: "no_data" })).kind).toBe("unknown");
+  });
+});
+
+describe("降組調強度（太輕鬆時的另一個選項）", () => {
+  const easy = (o: Partial<ConcentrateInput>): ConcentrateInput => ({
+    status: "room", mode: decideMode(input({ status: "room" })), profile: PROFILE, warnings: 0,
+    top: { kg: 150, reps: 5, rpe: 6, targetRpe: 8 }, avgRpeGap: -1.8, nowSets: 7, rpeTargetKg: 160, step: 2.5, ...o,
+  });
+
+  it("頂組和正式組都低一格以上 → 組數回到他的起點，重量照他的 RPE 表換算，但不超過他做過最多的幅度", () => {
+    const c = decideConcentrate(easy({}))!;
+    expect(c.sets).toEqual({ now: 7, to: 5, drop: 2 });
+    expect(c.loadKg).toBe(155); // 150 × 1.04 = 156 → 級距 2.5 取 155
+    expect(c.ratePct).toBe(3.3);
+    expect(c.reasons.join("；")).toContain("不超過他做過最多");
+    expect(concentrateText(c)).toBe("組數 7→5、頂組 155 kg（+3.3%）");
+  });
+
+  it("RPE 表換算在他的幅度內就照換算", () => {
+    expect(decideConcentrate(easy({ rpeTargetKg: 155 }))!.loadKg).toBe(155);
+  });
+
+  it("只有頂組輕、或不是還有空間、或有兩項警示、或本來就要換重量 → 不給", () => {
+    expect(decideConcentrate(easy({ avgRpeGap: -0.5 }))).toBeNull();
+    expect(decideConcentrate(easy({ status: "on_track" }))).toBeNull();
+    expect(decideConcentrate(easy({ warnings: 2 }))).toBeNull();
+    const full = decideMode(input({ status: "room", run: { anchorKg: 130, weeks: 4, sets: [5, 6, 7, 8] } }));
+    expect(decideConcentrate(easy({ mode: full }))).toBeNull();
+  });
+
+  it("沒有他自己的紀錄：少他一週加的組數（沒有就 1 組）、至少 2 組；換算不到就加一個級距", () => {
+    const none: PersonalProfile = { expansions: 0, basedOn: "none", mav: null, weightStep: null, setStep: null, progressWeeks: null };
+    const c = decideConcentrate(easy({ profile: none, nowSets: 4, rpeTargetKg: null }))!;
+    expect(c.sets).toEqual({ now: 4, to: 3, drop: 1 });
+    expect(c.loadKg).toBe(152.5);
+    expect(decideConcentrate(easy({ profile: none, nowSets: 2 }))!.sets.drop).toBe(0);
+    expect(decideConcentrate(easy({ nowSets: null }))!.sets).toEqual({ now: null, to: null, drop: 1 });
   });
 });

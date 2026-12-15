@@ -28,7 +28,8 @@ import { ConfirmDialog } from "@/components/save-status";
 import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitle, validateRpe } from "@/lib/input-validation";
 import { findDef } from "@/lib/exercise-library";
 import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
-import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
+import { concentrateText, MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
+import { concentrateItem, type ConcentrateOptions } from "@/lib/concentrate";
 import { VIDEO_ENABLED } from "@/lib/features";
 
 type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null };
@@ -374,19 +375,20 @@ function StrategyPanel({ report, weekLabel }: { report: CurveReport | null | und
                 <span className="ml-1 text-xs text-muted">（{l.suggestion.ratePct > 0 ? "+" : ""}{l.suggestion.ratePct}%）</span></p>
             ) : <p className="text-xs text-muted">上週沒有紀錄，沒有建議。</p>}
             {l.suggestion && <ModeLine curve={l} />}
+            {l.concentrate && <p className="text-xs"><b className="text-brand">太輕鬆・也可以降組調強度</b>：<span className="tabular-nums">{concentrateText(l.concentrate)}</span></p>}
             {l.responses[0] && <p className="text-xs text-muted">{l.responses[0].text}</p>}
             {l.suggestion && <ProfileLine curve={l} />}
           </li>
         ))}
       </ul>
       {warn.length > 0 && <p className="mt-1 text-xs text-brand">⚠ {warn.map((w) => w.text).join("；")}</p>}
-      <p className="mt-1 text-[11px] text-muted">在下面每個主項裡按「套用」才會改重量區間；不按就不會動。</p>
+      <p className="mt-1 text-[11px] text-muted">在下面每個主項裡按「套用」才會改重量區間或組數；不按就不會動。</p>
     </Card>
   );
 }
 
 /** 主項編輯框裡的推進策略：把比賽動作的建議重量換算成這個動作（變化式依動作庫比例）。 */
-function InlineStrategy({ item, onApply, onApplySets }: { item: ItemDraft; onApply: (kg: number, rpe: number | null) => void; onApplySets: (sets: number, maxExtraSets: number) => void }) {
+function InlineStrategy({ item, onApply, onApplySets, onConcentrate }: { item: ItemDraft; onApply: (kg: number, rpe: number | null) => void; onApplySets: (sets: number, maxExtraSets: number) => void; onConcentrate: (o: ConcentrateOptions) => void }) {
   const { report, lib } = useContext(StrategyCtx);
   const step = useLoadStep(item.exercise);
   if (!report || !item.exercise) return null;
@@ -412,6 +414,20 @@ function InlineStrategy({ item, onApply, onApplySets }: { item: ItemDraft; onApp
             套用組數：最少 {sets.min} 組、可加到 {sets.max} 組</button>
         ) : null}
       </div>
+      {curve.concentrate ? (() => {
+        const c = curve.concentrate;
+        const preview = concentrateItem(item, { drop: c.sets.drop, ratePct: c.ratePct, step });
+        return (
+          <div className="mt-2 border-t border-line pt-2">
+            <p><b className="text-brand">太輕鬆・也可以降組調強度</b>：<span className="tabular-nums">{concentrateText(c)}</span>{ratio !== 1 ? <span className="text-muted">（{LIFT_LABEL[curve.lift]}）</span> : null}</p>
+            <ul className="mt-0.5 list-disc pl-4 text-muted">{c.reasons.map((r) => <li key={r}>{r}</li>)}</ul>
+            {preview ? (
+              <button className="mt-1 rounded border border-brand bg-card px-2 py-1 text-brand" onClick={() => onConcentrate({ drop: c.sets.drop, ratePct: c.ratePct, step })}>
+                套用降組調強度：{preview.changes.join("；")}</button>
+            ) : <p className="mt-1 text-muted">這個動作的組數和強度已經沒辦法再調。</p>}
+          </div>
+        );
+      })() : null}
     </div>
   );
 }
@@ -873,7 +889,9 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
       <input className={`${inputCls} mt-2`} placeholder="備註（選填）" value={item.note} onChange={(e) => set("note", e.target.value)} />
       <input className={`${inputCls} mt-2`} placeholder="熱身說明（選填，學員看得到，例：槓鈴 ×10、40kg ×5、60kg ×3）" value={item.warmup ?? ""} onChange={(e) => set("warmup", e.target.value)} />
       {item.isMain && <InlineStrategy item={item} onApply={(kg, rpe) => onChange({ ...item, loadMinKg: Math.max(0, kg - step), loadMaxKg: kg, plannedKg: toStep((Math.max(0, kg - step) + kg) / 2, step), ...(rpe != null ? { targetRpe: rpe } : {}) })}
-        onApplySets={(sets, maxExtraSets) => onChange({ ...item, sets, volumeMode: "capacity", maxExtraSets })} />}
+        onApplySets={(sets, maxExtraSets) => onChange({ ...item, sets, volumeMode: "capacity", maxExtraSets })}
+        onConcentrate={(o) => { const r = concentrateItem(item, o); if (r) onChange(r.item); }} />}
+      <ManualConcentrate item={item} step={step} onApply={(next) => onChange(next)} />
       {item.isMain && <RpeSuggest item={item} onApply={(kg) => setRange(Math.max(0, kg - step), kg + step)} />}
       {item.isMain && item.hint && (
         <div className="mt-2 rounded-lg bg-brand-soft p-2 text-xs">
@@ -892,6 +910,39 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
         <button className="text-xs text-brand" onClick={() => { if (item.exercise) setOpen(false); }} disabled={!item.exercise}
           title={item.exercise ? "" : "先填動作名稱"}>收起 ▲</button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * 手動降組調強度：任何動作都可以按，先看會改什麼，按「套用」才改（存檔前不會動課表）。
+ * 主項有推進策略時用它算的組數和 %（他自己的 RPE 表／換重量紀錄），沒有就少 1 組、加他典型的換重量幅度或一個級距。
+ */
+function ManualConcentrate({ item, step, onApply }: { item: ItemDraft; step: number; onApply: (next: ItemDraft) => void }) {
+  const { report, lib } = useContext(StrategyCtx);
+  const [open, setOpen] = useState(false);
+  if (!item.exercise || item.logged) return null;
+  const def = findDef(lib, item.exercise);
+  const lift = item.isMain ? (def?.track ? def.lift : liftOf(item.exercise)) : null;
+  const curve = lift && report ? report.lifts.find((l) => l.lift === lift) ?? null : null;
+  // 推進策略已經在上面給了降組調強度（含套用按鈕）就不重複
+  if (curve?.concentrate) return null;
+  const opts: ConcentrateOptions = { drop: 1, ratePct: curve?.profile.weightStep?.typical ?? null, step };
+  const preview = concentrateItem(item, opts);
+  if (!preview) return null;
+  const why = opts.ratePct !== null ? `少 1 組，重量用他典型的換重量幅度 +${opts.ratePct}%` : item.isMain && item.loadMaxKg > 0 ? `少 1 組，重量加一個級距 ${step} kg` : "少 1 組，強度調高一點";
+  if (!open) {
+    return <button type="button" className="mt-2 text-xs text-muted hover:text-brand" onClick={() => setOpen(true)}>⇅ 降組調強度（太輕鬆時）</button>;
+  }
+  return (
+    <div className="mt-2 rounded-lg border border-line bg-sub p-2 text-xs">
+      <p><b>降組調強度</b>　<span className="text-muted">{why}</span></p>
+      <ul className="mt-0.5 list-disc pl-4 tabular-nums">{preview.changes.map((t) => <li key={t}>{t}</li>)}</ul>
+      <div className="mt-1 flex gap-2">
+        <button type="button" className="rounded border border-brand bg-card px-2 py-1 text-brand" onClick={() => { onApply(preview.item); setOpen(false); }}>套用</button>
+        <button type="button" className="rounded border border-line bg-card px-2 py-1" onClick={() => setOpen(false)}>取消</button>
+      </div>
+      <p className="mt-1 text-[11px] text-muted">按套用只改這個動作的草稿，要按「儲存這天」或發布才會存。</p>
     </div>
   );
 }
