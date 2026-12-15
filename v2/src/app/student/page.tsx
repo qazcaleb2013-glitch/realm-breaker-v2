@@ -50,6 +50,8 @@ interface DayData {
   label?: string;
   dayNo?: number;
   isCurrent?: boolean;
+  /** 「現在這一天」怎麼選的：本週還沒排課（no-week）、本週都練完下週還沒排（week-done）時加一行提示 */
+  openReason?: "this-week" | "next-week" | "week-done" | "no-week";
   status?: { status: DayStatus; doneOn: string | null };
   prescriptions?: Prescription[];
   sets?: SetLog[];
@@ -140,6 +142,11 @@ export default function StudentToday() {
     <div className="space-y-4 pb-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       {day && <TodayHero data={data} currentRxId={currentRxId} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
+      {day && data.isCurrent && (data.openReason === "no-week" || data.openReason === "week-done") && (
+        <p className="px-1 text-xs text-muted">
+          {data.openReason === "no-week" ? "這週教練還沒排課，先顯示你最近的課。" : "這週的課都練完了，下週的課教練還沒排好。"}
+        </p>
+      )}
       {VIDEO_ENABLED && <VideoFeedbackCard />}
       <CompetitionBanner />
       <ReadinessStatusCard />

@@ -4,7 +4,7 @@ import { cycleWeekOf } from "@/lib/cycles";
 import { readDb } from "@/lib/db";
 import { fail } from "@/lib/http";
 import { lastTimeFor } from "@/lib/last-time";
-import { adjacentWeekDay, currentDay, dayStatus, programLabel, sameWeekDays, trainingDayNo } from "@/lib/program";
+import { adjacentWeekDay, dayStatus, openingDay, programLabel, sameWeekDays, trainingDayNo } from "@/lib/program";
 import { todayTaipei } from "@/lib/dates";
 import { latestFixFor } from "@/lib/video-review";
 import { lastVideoFor, resolveTopSet, videoAllowedFor } from "@/lib/videos";
@@ -15,7 +15,7 @@ import { VIDEO_ENABLED } from "@/lib/features";
 
 /**
  * 學員的課：以「天（D1、D2…）」為單位，不給日期。
- * 不帶 dayId 就是「目前該做的那一天」（第一個還沒做完也沒標沒練的）。
+ * 不帶 dayId 就是「現在這一天」：本週（台北）該練的那天，見 openingDay。
  */
 export async function GET(req: Request) {
   const gate = await requireRole("student");
@@ -25,7 +25,8 @@ export async function GET(req: Request) {
 
   const data = await readDb((db) => {
     const student = db.students.find((s) => s.id === sid);
-    const current = currentDay(db, sid);
+    const opening = openingDay(db, sid, todayTaipei());
+    const current = opening.day;
     const day = dayId ? db.days.find((d) => d.id === dayId && d.studentId === sid) ?? null : current;
     if (dayId && !day) return "notfound" as const;
     if (!day) return { coachNote: student?.coachNote ?? "", day: null };
@@ -43,6 +44,8 @@ export async function GET(req: Request) {
       label: programLabel(db, sid, day.date),
       dayNo: trainingDayNo(db, sid, day.date),
       isCurrent: current?.id === day.id,
+      /** 為什麼「現在這一天」是這天：本週還沒排課、本週都練完時畫面加一行提示 */
+      openReason: opening.reason,
       status: dayStatus(db, day),
       cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
       weekDays: sameWeekDays(db, sid, day.date).map((d, i) => ({ id: d.id, date: d.date, dayNo: i + 1, title: d.title, ...dayStatus(db, d) })),
