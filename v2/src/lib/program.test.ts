@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { adjacentWeekDay, currentDay, dayNoAmong, dayStatus, defaultCycleStart, defaultPlanWeek, displayDayTitle, nextCycleStart, programLabel, sameWeekDays, trainingDayNo } from "./program";
+import { adjacentWeekDay, currentDay, dayNoAmong, dayStatus, defaultCycleStart, defaultPlanWeek, displayDayTitle, nextCycleStart, openingDay, programLabel, sameWeekDays, trainingDayNo } from "./program";
 import type { Database } from "./types";
 
 const empty = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
@@ -79,6 +79,55 @@ describe("currentDay：做完自動換到下一天／下一週", () => {
     for (const d of db.days) d.completedAt = "2026-12-05T00:00:00.000Z";
     expect(currentDay(db, "s")?.id).toBe("w2d2");
     expect(currentDay(empty(), "s")).toBeNull();
+  });
+});
+
+describe("openingDay：學員打開時停在本週該練的那天", () => {
+  // seed：W1 = 11/23 那週 3 天，W2 = 11/30 那週 2 天
+  it("上週沒做完也不卡住：開本週第一個還沒做的天", () => {
+    const db = seed();
+    log(db, "w1d1", 2); // W1 還有 2 天沒做
+    const r = openingDay(db, "s", "2026-12-02");
+    expect(r).toMatchObject({ reason: "this-week" });
+    expect(r.day?.id).toBe("w2d1");
+    // 舊邏輯會停在上週的 w1d2
+    expect(currentDay(db, "s")?.id).toBe("w1d2");
+  });
+  it("本週做了第一天，就開本週下一天；本週後面先做掉的天也照樣略過", () => {
+    const db = seed();
+    log(db, "w2d1", 2);
+    expect(openingDay(db, "s", "2026-11-30").day?.id).toBe("w2d2");
+    const db2 = seed();
+    log(db2, "w2d2", 2); // 先做 D2（像學員先做 D4、D1 還沒做）
+    expect(openingDay(db2, "s", "2026-12-01").day?.id).toBe("w2d1");
+  });
+  it("本週都練完：下週排好了開下週第一天，還沒排就停在本週最後一天", () => {
+    const db = seed();
+    log(db, "w1d1", 2); log(db, "w1d2", 2); db.days[2].skipped = true;
+    expect(openingDay(db, "s", "2026-11-25")).toMatchObject({ reason: "next-week" });
+    expect(openingDay(db, "s", "2026-11-25").day?.id).toBe("w2d1");
+    log(db, "w2d1", 2); log(db, "w2d2", 2);
+    const r = openingDay(db, "s", "2026-12-03");
+    expect(r).toMatchObject({ reason: "week-done" });
+    expect(r.day?.id).toBe("w2d2");
+  });
+  it("本週沒有課：退回舊邏輯（第一個還沒做的天，全做完就最後一天）", () => {
+    const db = seed();
+    expect(openingDay(db, "s", "2026-12-16")).toMatchObject({ reason: "no-week" });
+    expect(openingDay(db, "s", "2026-12-16").day?.id).toBe("w1d1");
+    for (const d of db.days) d.completedAt = "2026-12-05T00:00:00.000Z";
+    expect(openingDay(db, "s", "2026-12-16").day?.id).toBe("w2d2");
+    expect(openingDay(empty(), "s", "2026-12-16")).toEqual({ day: null, reason: "no-week" });
+  });
+  it("週日也算同一週（週一開始）", () => {
+    const db = seed();
+    expect(openingDay(db, "s", "2026-12-06").day?.id).toBe("w2d1");
+  });
+  it("不改任何資料", () => {
+    const db = seed();
+    const before = JSON.stringify(db);
+    openingDay(db, "s", "2026-12-02");
+    expect(JSON.stringify(db)).toBe(before);
   });
 });
 

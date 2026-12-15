@@ -66,6 +66,28 @@ export function currentDay(db: Database, studentId: string): Day | null {
   return days.find((d) => dayStatus(db, d).status === "todo") ?? days[days.length - 1] ?? null;
 }
 
+/** 學員打開「今天」頁時為什麼停在這一天（給畫面顯示提示用）。 */
+export type OpeningReason = "this-week" | "next-week" | "week-done" | "no-week";
+
+/**
+ * 學員打開「今天」頁預設顯示的那一天，以今天（台北）所在的週為準：
+ * - 本週第一個還沒做完也沒標沒練的天；
+ * - 本週都處理完：下一週已經排好就開下一週第一天，還沒排就停在本週最後一天；
+ * - 本週沒有課：退回 currentDay（第一個還沒做完的天，全部做完就最後一天）。
+ * 上週沒做完的課、歷史課表都還在，用箭頭或週選單翻回去；這裡不刪資料、也不標完成。
+ */
+export function openingDay(db: Database, studentId: string, today: string): { day: Day | null; reason: OpeningReason } {
+  const tw = weekStart(today);
+  const days = sortedDays(db, studentId);
+  const week = days.filter((d) => weekStart(d.date) === tw);
+  if (week.length === 0) return { day: currentDay(db, studentId), reason: "no-week" };
+  const todo = week.find((d) => dayStatus(db, d).status === "todo");
+  if (todo) return { day: todo, reason: "this-week" };
+  const next = days.find((d) => weekStart(d.date) === addDays(tw, 7));
+  if (next) return { day: next, reason: "next-week" };
+  return { day: week[week.length - 1], reason: "week-done" };
+}
+
 /** 和這天同一週的所有天（依 D 順序）。 */
 export function sameWeekDays(db: Database, studentId: string, date: string): Day[] {
   const ws = weekStart(date);
