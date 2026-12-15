@@ -5,7 +5,7 @@ import { ReadinessStatusCard } from "@/components/readiness-status";
 import { PrCelebrate } from "@/components/pr-celebrate";
 import type { PrEvent } from "@/lib/pr";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Btn, Card, ErrorList, Field, inputCls, Skeleton } from "@/components/shell";
 import { VideoCapture } from "@/components/video-capture";
 import { EDGE_PX } from "@/components/student-drawer";
@@ -22,6 +22,7 @@ import { api, ApiError, kg, useRemote } from "@/lib/client";
 import { CompetitionBanner } from "@/components/competitions-panel";
 import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
 import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
+import { forgetSent, mergeSentSets, rememberSent, useSentSets, verifySentSets } from "@/lib/sent-sets";
 import { backoffKg } from "@/lib/progression";
 import { haptic } from "@/lib/haptics";
 import { RPE_DEFINITIONS, RPE_LEVELS } from "@/lib/rpe-definitions";
@@ -73,14 +74,25 @@ const STATUS_MARK: Record<DayStatus, string> = { done: "✓", skipped: "－", to
 
 export default function StudentToday() {
   const [dayId, setDayId] = useState<string | null>(null);
-  const { data, error, reload } = useRemote(
+  const { data: serverData, error, reload } = useRemote(
     () => api<DayData>(`/api/student/day${dayId ? `?dayId=${dayId}` : ""}`),
     dayId ?? "current",
   );
+  // 伺服器回覆存好了、但這次讀到的資料裡還沒有的組（伺服器慢或被別的寫入蓋掉），照樣顯示，不會忽隱忽現
+  const sent = useSentSets();
+  const data = useMemo(() => {
+    if (!serverData?.day) return serverData;
+    const sets = mergeSentSets(serverData.sets, sent, (serverData.prescriptions ?? []).map((p) => p.id));
+    return sets === serverData.sets ? serverData : { ...serverData, sets };
+  }, [serverData, sent]);
 
   // 弱網路時先存在手機的組：進頁面、恢復連線、每 20 秒自動補送
   useEffect(() => {
-    const run = () => { void flushPendingSets().then((n) => { if (n > 0) reload(); }); };
+    // 補送手機裡的組，並確認送出過的組真的還在伺服器上（不在就自動重送）
+    const run = () => {
+      void flushPendingSets().then((n) => { if (n > 0) reload(); })
+        .then(() => verifySentSets()).then((n) => { if (n > 0) reload(); });
+    };
     run();
     window.addEventListener("online", run);
     const synced = () => reload(); // 在別的分頁或背景補送完資料後，這頁也更新
@@ -785,13 +797,15 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
     if (counts) { setOptimistic((n) => n + 1); onLogged(rx.isMain); maybeAskVideo(); }
     haptic("success");
     try {
-      const r = await api<{ pr?: PrEvent | null }>("/api/student/sets", { body, timeoutMs: 15000 });
+      // db.json 很大時存檔要好幾秒，等久一點，免得其實存好了卻被當成沒網路
+      const r = await api<{ pr?: PrEvent | null; set?: SetLog }>("/api/student/sets", { body, timeoutMs: 30000 });
       if (r.pr) { haptic("strong"); setPr(r.pr); }
+      if (r.set) rememberSent(rx.dayId, body, r.set);
       await reload();
     } catch (e) {
       if (counts) setOptimistic((n) => Math.max(0, n - 1));
       if (isNetworkError(e)) {
-        enqueueSet(body);
+        enqueueSet(body, rx.dayId);
         setError("目前連不上網路，這一組先存在手機，連線後會自動補送。");
       } else setError(e instanceof ApiError ? e.message : "儲存失敗");
     }
@@ -805,6 +819,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
   const fireDelete = async (id: string) => {
     deleteTimer.current = null;
     setPendingDelete(null);
+    forgetSent(id); // 自己刪掉的組，不要再自動補送回去
     try { await api(`/api/student/sets?id=${id}`, { method: "DELETE" }); await reload(); }
     catch (e) { setError(e instanceof ApiError ? e.message : "刪除失敗，請再試一次。"); }
   };

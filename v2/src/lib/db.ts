@@ -58,7 +58,10 @@ async function load(fresh: boolean): Promise<Database> {
   let version: string | null = null;
   if (storageMode() === "drive") {
     version = await jsonVersion(DRIVE_FILE);
-    if (!fresh && cache && version && cache.version === version && Date.now() - cache.at < REVALIDATE_MAX_MS) {
+    // 版本號沒變就代表內容沒變，直接用手上的這份。寫入（fresh）也一樣：
+    // db.json 很大（十幾 MB），每次寫入都重新下載會拖慢好幾秒，兩台伺服器互相蓋掉的機會也跟著變大。
+    const sameVersion = Boolean(cache && version && cache.version === version);
+    if (sameVersion && cache && (fresh || Date.now() - cache.at < REVALIDATE_MAX_MS)) {
       cache.at = Date.now();
       return structuredClone(cache.db);
     }
@@ -88,8 +91,13 @@ export async function readDb<T>(fn: (db: Database) => T): Promise<T> {
   return fn(await load(false));
 }
 
+export interface MutateOptions<T> {
+  /** 回傳 true 表示這次其實沒改到資料（例如重送的重複組、資料有誤），不用寫回雲端硬碟。 */
+  skipWrite?: (result: T) => boolean;
+}
+
 /** 讀寫。fn 正常結束才寫入；丟出例外則不寫。 */
-export function mutateDb<T>(fn: (db: Database) => T): Promise<T> {
+export function mutateDb<T>(fn: (db: Database) => T, opts: MutateOptions<T> = {}): Promise<T> {
   const run = queue.catch(() => undefined).then(async () => {
     // 佇列只管同一台伺服器；多台伺服器同時寫會互相蓋掉對方（整份 JSON 一起覆寫）。
     // 存檔前再問一次雲端硬碟的版本號，若期間被別台改過就重新讀取、重新套用，最多重試 4 次。
@@ -97,6 +105,7 @@ export function mutateDb<T>(fn: (db: Database) => T): Promise<T> {
       const db = await load(true);
       const base = cache?.version ?? null;
       const result = fn(db);
+      if (opts.skipWrite?.(result)) return result;
       if (storageMode() === "drive" && base && attempt < 4) {
         const now = await jsonVersion(DRIVE_FILE);
         if (now && now !== base) continue;

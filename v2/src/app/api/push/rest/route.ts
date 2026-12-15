@@ -1,9 +1,10 @@
 import { after, NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { appOrigin } from "@/lib/app-origin";
-import { mutateDb, readDb } from "@/lib/db";
+import { readDb } from "@/lib/db";
 import { fail, jsonBody, str } from "@/lib/http";
 import { pushToUser } from "@/lib/push-server";
+import { clearRestToken, getRestToken, setRestToken } from "@/lib/rest-tokens";
 
 /** 等待休息結束再推播，最長 5 分鐘（休息倒數最多 150 秒＋幾次 ＋30 秒）。 */
 export const maxDuration = 300;
@@ -22,14 +23,15 @@ export async function POST(req: Request) {
   if (!token || !Number.isFinite(secs) || secs < 1 || secs > MAX_WAIT_S) return fail("倒數時間不正確");
   const has = await readDb((db) => (db.push?.subs ?? []).some((s) => s.userId === user.id));
   if (!has) return fail("這個帳號還沒開啟通知", 409);
-  await mutateDb((db) => { if (db.push) db.push.rest = { ...(db.push.rest ?? {}), [user.id]: token }; });
+  // 記號放在獨立的小檔，不再寫入 db.json（避免和記錄組數同時寫入而互相蓋掉）
+  await setRestToken(user.id, token);
   const origin = appOrigin(req);
   const subject = origin.startsWith("https://") ? origin : "mailto:noreply@example.com";
   after(async () => {
     await new Promise((r) => setTimeout(r, secs * 1000));
-    const still = await readDb((db) => db.push?.rest?.[user.id] === token);
+    const still = (await getRestToken(user.id)) === token;
     if (!still) return; // 已取消或被新的倒數取代
-    await mutateDb((db) => { if (db.push?.rest?.[user.id] === token) delete db.push.rest[user.id]; });
+    await clearRestToken(user.id, token);
     await pushToUser(user.id, { title: "休息結束 ⏱", body: "開始下一組 💪", tag: "rest", url: "/student" }, subject);
   });
   return NextResponse.json({ ok: true });
@@ -40,6 +42,6 @@ export async function DELETE(req: Request) {
   const user = await currentUser();
   if (!user) return fail("請先登入", 401);
   const token = str((await jsonBody(req))?.token, 40);
-  await mutateDb((db) => { if (db.push?.rest?.[user.id] === token) delete db.push.rest[user.id]; });
+  await clearRestToken(user.id, token || null);
   return NextResponse.json({ ok: true });
 }

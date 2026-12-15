@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import { api, ApiError } from "@/lib/client";
+import { rememberSent } from "@/lib/sent-sets";
+import type { SetLog } from "@/lib/types";
 
 /**
  * 弱網路／離線時，記錄的組先存在手機（localStorage），連線後自動補送。
@@ -12,6 +14,8 @@ export interface PendingSet {
   /** 送給 /api/student/sets 的內容（已含 clientId） */
   body: Record<string, unknown> & { prescriptionId: string; loadKg: number; reps: number };
   queuedAt: number;
+  /** 這一組屬於哪一天（送出成功後拿來確認有沒有真的存到） */
+  dayId?: string;
 }
 
 const KEY = "sl2_pending_sets";
@@ -73,8 +77,8 @@ export function isTransientError(e: unknown): boolean {
   return isNetworkError(e) || (e instanceof ApiError && (e.status >= 500 || e.status === 401 || e.status === 408 || e.status === 429));
 }
 
-export function enqueueSet(body: PendingSet["body"]) {
-  write([...snapshot(), { clientId: String(body.clientId), body, queuedAt: Date.now() }]);
+export function enqueueSet(body: PendingSet["body"], dayId?: string) {
+  write([...snapshot(), { clientId: String(body.clientId), body, queuedAt: Date.now(), ...(dayId ? { dayId } : {}) }]);
 }
 
 let flushing: Promise<number> | null = null;
@@ -92,7 +96,8 @@ export function flushPendingSets(): Promise<number> {
       const next = list[0];
       if (!next) break;
       try {
-        await api("/api/student/sets", { body: next.body });
+        const r = await api<{ set?: SetLog }>("/api/student/sets", { body: next.body, timeoutMs: 45_000 });
+        if (next.dayId && r.set) rememberSent(next.dayId, { ...next.body, clientId: next.clientId }, r.set);
         sent += 1;
         write(snapshot().filter((p) => p.clientId !== next.clientId));
       } catch (e) {

@@ -1,13 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Database, Prescription, SetLog } from "@/lib/types";
 
-const hoisted = vi.hoisted(() => ({ db: null as unknown as Database }));
+const hoisted = vi.hoisted(() => ({ db: null as unknown as Database, skipped: false }));
 
 vi.mock("@/lib/auth", () => ({
   requireRole: vi.fn(async () => ({ user: { profileId: "stu1" } })),
 }));
 vi.mock("@/lib/db", () => ({
-  mutateDb: vi.fn(async (fn: (db: Database) => unknown) => fn(hoisted.db)),
+  mutateDb: vi.fn(async (fn: (db: Database) => unknown, opts?: { skipWrite?: (r: unknown) => boolean }) => {
+    const r = fn(hoisted.db);
+    hoisted.skipped = opts?.skipWrite?.(r) ?? false;
+    return r;
+  }),
   newId: (prefix: string) => `${prefix}_test`,
 }));
 vi.mock("@/lib/service", () => ({ syncAdjustments: vi.fn(() => []) }));
@@ -132,5 +136,34 @@ describe("POST /api/student/sets 補登插入", () => {
     expect((await POST(req("POST", { prescriptionId: "rx1", loadKg: 0, reps: 3, rpe: 8, insertAtSetNo: 1 }))).status).toBe(400);
     hoisted.db = fakeDb([rx({ studentId: "other" })], []);
     expect((await POST(req("POST", { prescriptionId: "rx1", loadKg: 10, reps: 8, rir: 2, insertAtSetNo: 1 }))).status).toBe(404);
+  });
+});
+
+describe("POST /api/student/sets 重送同一組（clientId）", () => {
+  beforeEach(() => { hoisted.db = fakeDb([rx({})]); hoisted.skipped = false; });
+
+  it("第一次送出會寫入", async () => {
+    const res = await POST(req("POST", { prescriptionId: "rx1", loadKg: 50, reps: 8, rir: 2, clientId: "c-1" }));
+    expect(res.status).toBe(200);
+    expect(hoisted.skipped).toBe(false);
+    expect(hoisted.db.sets).toHaveLength(1);
+  });
+
+  it("同一個 clientId 再送一次：回傳原本那一組，不重複記錄，也不用重寫資料檔", async () => {
+    hoisted.db = fakeDb([rx({})], [setLog({ id: "set-a", clientId: "c-1", loadKg: 50 })]);
+    const res = await POST(req("POST", { prescriptionId: "rx1", loadKg: 50, reps: 8, rir: 2, clientId: "c-1" }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.set.id).toBe("set-a");
+    expect(body.duplicate).toBeUndefined();
+    expect(hoisted.db.sets).toHaveLength(1);
+    expect(hoisted.skipped).toBe(true);
+  });
+
+  it("資料有誤被擋下時也不寫資料檔", async () => {
+    hoisted.db = fakeDb([rx({ isMain: true, exercise: "深蹲", effort: "rpe" })]);
+    const res = await POST(req("POST", { prescriptionId: "rx1", loadKg: 0, reps: 5, rpe: 8 }));
+    expect(res.status).toBe(400);
+    expect(hoisted.skipped).toBe(true);
   });
 });

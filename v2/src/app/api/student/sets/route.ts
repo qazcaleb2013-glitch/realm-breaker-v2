@@ -62,14 +62,15 @@ export async function POST(req: Request) {
   // 手機端離線補送時，同一組可能送兩次：用 clientId 去重
   const clientId = str(body?.clientId, 64);
 
-  const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null } | null => {
+  type Result = { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null; duplicate?: true } | null;
+  const result = await mutateDb((db): Result => {
     const rx = db.prescriptions.find((p) => p.id === prescriptionId && p.studentId === sid);
     if (!rx) return null;
     const loadError = validatePrescriptionLoadKg(lr.loadKg, rx.isMain);
     if (loadError) return { error: loadError };
     if (clientId) {
       const dup = db.sets.find((s) => s.studentId === sid && s.clientId === clientId);
-      if (dup) return { set: dup, adjustments: [] };
+      if (dup) return { set: dup, adjustments: [], duplicate: true };
     }
     const eff = readEffort(rx, body);
     if ("error" in eff) return eff;
@@ -92,10 +93,15 @@ export async function POST(req: Request) {
       if (err) return { error: err };
     } else db.sets.push(set);
     return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
+  }, {
+    // 找不到動作、資料有誤、重送的重複組：資料沒變，不用把整份 db.json 再寫一次
+    skipWrite: (r) => !r || "error" in r || r.duplicate === true,
   });
   if (!result) return fail("找不到這個動作", 404);
   if ("error" in result) return fail(result.error);
-  return NextResponse.json(result);
+  const out = { ...result };
+  delete out.duplicate;
+  return NextResponse.json(out);
 }
 
 /** 修改已記錄的一組（重量、次數、強度、是否測試組、熱身／正式）。替代動作名稱不變。 */
@@ -108,7 +114,8 @@ export async function PATCH(req: Request) {
   const lr = readLoadReps(body);
   if ("error" in lr) return fail(lr.error);
 
-  const result = await mutateDb((db): { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null } | null => {
+  type Result = { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null; duplicate?: true } | null;
+  const result = await mutateDb((db): Result => {
     const set = db.sets.find((s) => s.id === id && s.studentId === sid);
     const rx = set && db.prescriptions.find((p) => p.id === set.prescriptionId);
     if (!set || !rx) return null;
