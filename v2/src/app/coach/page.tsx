@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, Fold, inputCls, Skeleton } from "@/components/shell";
 import { CoachDashboard } from "@/components/coach-dashboard";
+import { DevelopmentCard } from "@/components/development-card";
 import { api, ApiError, useRemote } from "@/lib/client";
 import type { Readiness } from "@/lib/types";
 import { ExecutionView } from "@/components/execution-view";
@@ -79,6 +80,7 @@ function CoachHome() {
           )}
           {tab === "cycle" && (
             <>
+              <DevelopmentCard key={`dev-${id}`} studentId={id} />
               <CompetitionsPanel key={`comp-${id}`} studentId={id} />
               <GoalCard key={`goal-${id}`} studentId={id} />
               <CycleOverviewView key={`c-${id}`} studentId={id} />
