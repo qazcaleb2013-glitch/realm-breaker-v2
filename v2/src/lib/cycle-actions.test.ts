@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extendCycle } from "./cycle-actions";
+import { copyWeekForward, extendCycle } from "./cycle-actions";
 import { isLastCycleWeek, newCyclePrefill } from "./cycles";
 import type { Database } from "./types";
 
@@ -94,5 +94,46 @@ describe("extendCycle", () => {
     expect(extendCycle(db3, "coach", "s", "c", "2026-12-14").status).toBe(409);
     expect(db3.cycles[0].weeks).toBe(1);
     expect(db3.days).toHaveLength(2);
+  });
+});
+
+describe("copyWeekForward 只補空的天（fillEmpty）", () => {
+  /** 下一週（12/21）已經排好週一、而且週一深蹲已經有學員紀錄。 */
+  function withNextWeek(): Database {
+    const db = seed();
+    db.cycles[0].weeks = 2;
+    db.days.push({ id: "n1", studentId: "s", date: "2026-12-21", title: "改過的下肢", weekNo: 2, isD2: false, studentNote: "膝蓋還好" });
+    db.prescriptions.push({
+      id: "nrx1", dayId: "n1", studentId: "s", order: 0, exercise: "前蹲", isMain: true, sets: 3, reps: 3,
+      targetRpe: 8, effort: "rpe", loadMinKg: 100, loadMaxKg: 105, plannedKg: 102.5, volumeMode: "anchored", maxExtraSets: 0, note: "", scheme: "straight", warmup: "",
+    });
+    db.sets.push({ id: "set1", prescriptionId: "nrx1", studentId: "s", setNo: 1, loadKg: 100, reps: 3, rpe: 8, isWorking: true, note: "", at: "2026-12-21T01:00:00Z" } as Database["sets"][number]);
+    return db;
+  }
+
+  it("這週有課但沒帶 fillEmpty：照舊不複製", () => {
+    const db = withNextWeek();
+    expect(copyWeekForward(db, "s", "2026-12-21", 2).status).toBe(409);
+  });
+
+  it("只補上一週有、這週還空著的天；已排好的天和學員紀錄完全不動", () => {
+    const db = withNextWeek();
+    const r = copyWeekForward(db, "s", "2026-12-21", 2, { fillEmpty: true });
+    expect(r).toEqual({ saved: 1 });
+    const mon = db.days.find((d) => d.date === "2026-12-21")!;
+    expect(mon).toMatchObject({ id: "n1", title: "改過的下肢", studentNote: "膝蓋還好" });
+    expect(db.prescriptions.filter((p) => p.dayId === "n1").map((p) => p.exercise)).toEqual(["前蹲"]);
+    expect(db.sets.map((s) => s.id)).toEqual(["set1"]);
+    const wed = db.days.find((d) => d.date === "2026-12-23")!;
+    expect(db.prescriptions.filter((p) => p.dayId === wed.id).map((p) => p.exercise)).toEqual(["臥推"]);
+  });
+
+  it("上一週有課的天這週都排好了：不做任何事並說明", () => {
+    const db = withNextWeek();
+    copyWeekForward(db, "s", "2026-12-21", 2, { fillEmpty: true });
+    const before = JSON.stringify(db);
+    const r = copyWeekForward(db, "s", "2026-12-21", 2, { fillEmpty: true });
+    expect(r.status).toBe(409);
+    expect(JSON.stringify(db)).toBe(before);
   });
 });

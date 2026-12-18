@@ -28,6 +28,12 @@ import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { StudentPassword } from "@/components/password-panels";
 import { DEMO_DATA_ENABLED, VIDEO_ENABLED } from "@/lib/features";
+import { PlanWeek } from "@/components/plan-week";
+import { ConfirmDialog } from "@/components/save-status";
+
+type Tab = "week" | "cycle" | "data";
+/** 舊網址的分頁（總覽／執行／總表／歷史）對到新的三個分頁，舊連結還能用。 */
+const TAB_FROM_URL: Record<string, Tab> = { week: "week", exec: "week", cycle: "cycle", sheet: "cycle", hist: "cycle", data: "data", dash: "data" };
 
 
 /** 從總覽點進來時帶 ?studentId=，直接選好那位學員。 */
@@ -39,37 +45,54 @@ function CoachHome() {
   const params = useSearchParams();
   const router = useRouter();
   const fromUrl = params.get("studentId") ?? "";
-  const urlTab = (["dash", "exec", "cycle", "sheet", "hist", "data"] as const).find((t) => t === params.get("tab")) ?? "dash";
+  const urlTab: Tab = TAB_FROM_URL[params.get("tab") ?? ""] ?? "week";
   const { students, reload } = useStudents();
   const [picked, setPicked] = useState(fromUrl);
-  const [tab, setTab] = useState<"dash" | "exec" | "cycle" | "sheet" | "hist" | "data">(urlTab);
+  const [tab, setTab] = useState<Tab>(urlTab);
   const [adding, setAdding] = useState(false);
+  /** 「本週」有還沒儲存的修改時，換學員／換分頁前先問，不要默默丟掉。 */
+  const [unsaved, setUnsaved] = useState(false);
+  const [pending, setPending] = useState<(() => void) | null>(null);
+  const guard = (fn: () => void) => { if (unsaved) setPending(() => fn); else fn(); };
   if (!students) return <Skeleton />;
   const id = picked || students[0]?.id || "";
   const student = adding ? undefined : students.find((s) => s.id === id);
   return (
     <div className="space-y-4 pb-6">
       <StorageBanner />
-      <StudentPicker students={students} value={adding ? "" : id} onChange={(sid) => { setAdding(false); setPicked(sid); }} onAdd={() => setAdding(true)} adding={adding} />
+      <StudentPicker students={students} value={adding ? "" : id} onChange={(sid) => guard(() => { setAdding(false); setPicked(sid); })} onAdd={() => guard(() => setAdding(true))} adding={adding} />
       {(adding || students.length === 0) && (
         <AddStudent onAdded={(sid) => { reload(); setPicked(sid); setAdding(false); }} onCancel={students.length ? () => setAdding(false) : undefined} />
       )}
       {student && (
         <>
           <StudentName key={`name-${id}`} studentId={id} name={student.name} lastActivity={student.lastActivity} onSaved={reload} />
-          {student.email && <p className="-mt-3 text-xs text-muted">登入帳號：{student.email}</p>}
-          {student.email && <StudentPassword key={`pw-${id}`} studentId={id} />}
-          <a href={`/api/coach/export?studentId=${id}`} className="-mt-2 inline-block text-sm text-muted underline-offset-2 hover:text-brand hover:underline">匯出訓練紀錄（CSV）</a>
-          {DEMO_DATA_ENABLED && <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />}
+          {/* 帳號、密碼、匯出平常用不到，收起來，讓「這週在練什麼」排在最前面 */}
+          <details className="-mt-2 text-sm text-muted">
+            <summary className="cursor-pointer select-none">帳號與匯出</summary>
+            <div className="mt-2 space-y-2">
+              {student.email && <p className="text-xs">登入帳號：{student.email}</p>}
+              {student.email && <StudentPassword key={`pw-${id}`} studentId={id} />}
+              <a href={`/api/coach/export?studentId=${id}`} className="inline-block underline-offset-2 hover:text-brand hover:underline">匯出訓練紀錄（CSV）</a>
+              {DEMO_DATA_ENABLED && <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />}
+            </div>
+          </details>
           <div className="flex rounded-lg border border-line bg-card p-1 text-sm">
-            {([["dash", "總覽"], ["exec", "執行"], ["cycle", "週期"], ["sheet", "總表"], ["hist", "歷史"], ["data", "數據"]] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>
+            {([["week", "本週"], ["cycle", "週期"], ["data", "數據"]] as const).map(([k, l]) => (
+              <button key={k} onClick={() => guard(() => setTab(k))} className={`flex-1 rounded-md py-1.5 ${tab === k ? "bg-brand font-semibold text-white" : "text-muted"}`}>{l}</button>
             ))}
           </div>
-          {tab === "dash" && <CoachDashboard key={`dash-${id}`} studentId={id} onPlan={() => router.push(`/coach/plan?studentId=${id}`)} />}
-          {tab === "exec" && <ExecutionView key={`ex-${id}`} studentId={id} />}
+          {tab === "week" && (
+            <>
+              <PlanWeek key={`wk-${id}`} fixedStudentId={id} onUnsavedChange={setUnsaved} />
+              <Fold lazy title="逐組紀錄與影片" sub="每一組的重量、次數、RPE，可以修改或補登">
+                <ExecutionView key={`ex-${id}`} studentId={id} />
+              </Fold>
+            </>
+          )}
           {tab === "data" && (
             <>
+              <CoachDashboard key={`dash-${id}`} studentId={id} onPlan={() => router.push(`/coach/plan?studentId=${id}`)} />
               <Note key={`n-${id}`} studentId={id} initial={student.coachNote} initialTarget={student.targetWeightKg} onSaved={reload} />
               <PainView key={`pain-${id}`} studentId={id} />
               <InsightsPanel key={`i-${id}`} studentId={id} />
@@ -82,6 +105,13 @@ function CoachHome() {
               <CompetitionsPanel key={`comp-${id}`} studentId={id} />
               <GoalCard key={`goal-${id}`} studentId={id} />
               <CycleOverviewView key={`c-${id}`} studentId={id} />
+              <Fold lazy title="課表總表" sub="整個週期每週排了什麼、做了什麼">
+                <CycleSheetView key={`t-${id}`} studentId={id} />
+              </Fold>
+              <Fold lazy title="歷史" sub="舊課表與過去週期的推進">
+                <HistoryInsights key={`hi-${id}`} studentId={id} planning />
+                <ImportedHistory key={`h-${id}`} base={`/api/coach/imported-history?studentId=${id}`} emptyText="這位學員還沒有匯入舊課表。到總覽頁的「舊課表匯入」可以把 Google 試算表的舊課表接進來。" />
+              </Fold>
               <BodyweightCard key={`bw-${id}`} studentId={id} />
               <Fold title="學員檔案" sub="基本資料、恢復力四元素評估">
                 <Card key={`pf-${id}`}><h2 className="font-bold">基本資料</h2><p className="mb-2 text-xs text-muted">生日、身高、體重（用來算年齡與 BMI）。</p><ProfileForm studentId={id} /></Card>
@@ -99,15 +129,17 @@ function CoachHome() {
               </Fold>
             </>
           )}
-          {tab === "sheet" && <CycleSheetView key={`t-${id}`} studentId={id} />}
-          {tab === "hist" && (
-            <div className="space-y-4">
-              <HistoryInsights key={`hi-${id}`} studentId={id} planning />
-              <ImportedHistory key={`h-${id}`} base={`/api/coach/imported-history?studentId=${id}`} emptyText="這位學員還沒有匯入舊課表。到總覽頁的「舊課表匯入」可以把 Google 試算表的舊課表接進來。" />
-            </div>
-          )}
         </>
       )}
+      <ConfirmDialog
+        open={pending !== null}
+        title="有還沒儲存的修改"
+        body="這週的課表有還沒儲存的修改，現在離開會遺失。確定要捨棄這些修改嗎？"
+        confirmLabel="捨棄修改"
+        cancelLabel="留下來"
+        onConfirm={() => { const fn = pending; setPending(null); setUnsaved(false); fn?.(); }}
+        onCancel={() => setPending(null)}
+      />
     </div>
   );
 }

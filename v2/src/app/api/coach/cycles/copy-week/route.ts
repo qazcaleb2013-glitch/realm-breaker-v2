@@ -8,6 +8,7 @@ import { fail, jsonBody, str } from "@/lib/http";
 
 /**
  * 複製上一週：target 這一週是空的時，把上一週的課原樣複製過來。
+ * fillEmpty=true：這週已經有課時，只補這週還空著的天，已經排好的天不動。
  * 重量、組數、次數、RPE、強度區間全部維持，不替教練加重；
  * 要加多少，由教練在排課頁參考「建議區間」自己決定。
  */
@@ -23,7 +24,7 @@ export async function POST(req: Request) {
     if (!db.students.some((s) => s.id === sid && s.coachId === gate.user.profileId)) return { error: "找不到學員", status: 404 };
     const hit = cycleWeekOf(db.cycles, sid, target);
     if (!hit) return { error: "這一週不在任何訓練週期內", status: 400 };
-    return copyWeekForward(db, sid, target, hit.weekNo);
+    return copyWeekForward(db, sid, target, hit.weekNo, { fillEmpty: body.fillEmpty === true });
   });
 
   if (result.error) return NextResponse.json({ error: result.error }, { status: result.status ?? 400 });
