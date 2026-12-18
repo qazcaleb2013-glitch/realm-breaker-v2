@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { dropIndex, moveItem } from "@/lib/reorder";
 import { usePersonalModel } from "@/components/rpe-table-card";
 import { prescribeKg, type PersonalModel } from "@/lib/personal-model";
 import { liftOf } from "@/lib/analytics";
@@ -228,13 +229,6 @@ function IntInput({ value, onCommit, id, error, validate, onError }: {
   );
 }
 
-function moveItem<T>(arr: T[], from: number, to: number): T[] {
-  if (to < 0 || to >= arr.length) return arr;
-  const next = [...arr];
-  const [x] = next.splice(from, 1);
-  next.splice(to, 0, x);
-  return next;
-}
 let uidSeq = 0;
 const newUid = () => `u${++uidSeq}`;
 const withUid = (it: ItemDraft): ItemDraft => ({ ...it, uid: it.uid ?? it.id ?? newUid() });
@@ -608,6 +602,24 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
   const baseOf = (date: string) => baseline.find((x) => x.date === date);
   /** 這天還有欄位錯誤時先不讓調順序（錯誤是照位置記的，換位置會對錯欄位）。 */
   const dayHasErr = (date: string) => Object.keys(fieldErrors).some((k) => k.startsWith(`${date}|`));
+  /** 拖曳調順序：每個動作外框的元素（照 uid），和正在拖的那一個。 */
+  const itemEls = useRef(new Map<string, HTMLElement>());
+  const [dragging, setDragging] = useState<string | null>(null);
+  /** 手指／滑鼠移到 y：把正在拖的動作搬到對應的位置；靠近畫面上下緣時順便捲動。 */
+  function dragTo(dayIdx: number, uid: string, y: number) {
+    const items = days[dayIdx]?.items ?? [];
+    const from = items.findIndex((x) => x.uid === uid);
+    if (from < 0) return;
+    const centers = items.map((x) => {
+      const r = x.uid ? itemEls.current.get(x.uid)?.getBoundingClientRect() : undefined;
+      return r ? r.top + r.height / 2 : Number.POSITIVE_INFINITY;
+    });
+    const to = dropIndex(centers, from, y);
+    if (to !== from) update(dayIdx, (x) => ({ ...x, items: moveItem(x.items, from, to) }));
+    const edge = 70;
+    if (y < edge) window.scrollBy(0, -12);
+    else if (y > window.innerHeight - edge) window.scrollBy(0, 12);
+  }
   const dayDirty = (date: string) => JSON.stringify(days.find((x) => x.date === date)) !== JSON.stringify(baseOf(date));
 
   const scrollToId = (id: string) => {
@@ -800,15 +812,25 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                 {titleErrors[d.date] && <p className="mt-1 text-[11px] text-brand">{titleErrors[d.date]}</p>}
                 <div className="mt-3 space-y-3">
                   {d.items.map((it, j) => (
-                    <div key={it.uid ?? j} className="flex items-start gap-1.5">
-                    <div className="flex shrink-0 flex-col pt-1">
-                      <button type="button" aria-label="往上移" title={dayHasErr(d.date) ? "先修正這天的欄位錯誤再調順序" : "往上移"}
-                        disabled={j === 0 || dayHasErr(d.date)} onClick={() => update(i, (x) => ({ ...x, items: moveItem(x.items, j, j - 1) }))}
-                        className="rounded px-1.5 text-sm leading-6 text-muted hover:text-brand disabled:opacity-25">↑</button>
-                      <button type="button" aria-label="往下移" title={dayHasErr(d.date) ? "先修正這天的欄位錯誤再調順序" : "往下移"}
-                        disabled={j === d.items.length - 1 || dayHasErr(d.date)} onClick={() => update(i, (x) => ({ ...x, items: moveItem(x.items, j, j + 1) }))}
-                        className="rounded px-1.5 text-sm leading-6 text-muted hover:text-brand disabled:opacity-25">↓</button>
-                    </div>
+                    <div key={it.uid ?? j} ref={(el) => { if (!it.uid) return; if (el) itemEls.current.set(it.uid, el); else itemEls.current.delete(it.uid); }}
+                      className={`flex items-start gap-1.5 rounded-lg transition-shadow ${dragging && dragging === it.uid ? "relative z-10 bg-card shadow-lg ring-2 ring-brand/60" : ""}`}>
+                    {d.items.length > 1 && (
+                      <button type="button" aria-label="按住拖曳調整順序"
+                        title={dayHasErr(d.date) ? "先修正這天的欄位錯誤再調順序" : "按住上下拖曳調整順序"}
+                        disabled={dayHasErr(d.date) || !it.uid}
+                        style={{ touchAction: "none" }}
+                        onPointerDown={(e) => {
+                          if (!it.uid || dayHasErr(d.date)) return;
+                          e.preventDefault();
+                          e.currentTarget.setPointerCapture(e.pointerId);
+                          setDragging(it.uid);
+                        }}
+                        onPointerMove={(e) => { if (dragging && dragging === it.uid) dragTo(i, it.uid, e.clientY); }}
+                        onPointerUp={() => setDragging(null)}
+                        onPointerCancel={() => setDragging(null)}
+                        onLostPointerCapture={() => setDragging(null)}
+                        className={`mt-1 flex h-9 w-7 shrink-0 cursor-grab select-none items-center justify-center rounded text-lg leading-none text-muted hover:text-brand active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-25 ${dragging === it.uid ? "text-brand" : ""}`}>⠿</button>
+                    )}
                     <div className="min-w-0 flex-1">
                     <ItemEditor item={it} dayDate={d.date} dayLabel={`D${i + 1}`} itemIdx={j} reportFieldError={reportFieldError}
                       onChange={(next) => update(i, (x) => ({ ...x, items: x.items.map((y, n) => (n === j ? next : y)) }))}
@@ -822,7 +844,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                   <Btn onClick={() => void saveDay(d)}>儲存</Btn>
                   <Btn variant="ghost" onClick={() => cancelEdit(d.date)}>取消</Btn>
                 </div>
-                <p className="mt-1 text-[11px] text-muted">按「儲存」後學員馬上看得到，只會改這一天。用 ↑↓ 可以調換動作順序，學員已記錄的組會跟著原本的動作走。學員已經記錄的動作不能刪、也不能換成別的動作。</p>
+                <p className="mt-1 text-[11px] text-muted">按「儲存」後學員馬上看得到，只會改這一天。按住動作左邊的 ⠿ 上下拖曳可以調換順序，學員已記錄的組會跟著原本的動作走。學員已經記錄的動作不能刪、也不能換成別的動作。</p>
               </>
             ) : (
               <>
