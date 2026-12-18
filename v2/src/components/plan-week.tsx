@@ -136,7 +136,8 @@ function lastWeekText(stat: LastWeekStat | undefined): string | null {
 
 /** 學員實際做了什麼（伺服器算好給看板用；存檔時不會用到）。 */
 interface Actual { done: number; best: { kg: number; reps: number; rpe: number } | null }
-type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null; actual?: Actual };
+/** uid：只在畫面上用的穩定 key，讓調換順序時每個動作的編輯狀態跟著動作走；不會存進資料。 */
+type ItemDraft = PlanItemInput & { uid?: string; logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null; actual?: Actual };
 interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[]; status?: "todo" | "done" | "skipped"; intensity?: Record<string, DayIntensity> }
 interface Progression { stepRangePct: { squat: [number, number]; bench: [number, number]; deadlift: [number, number] } }
 interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number; progression?: Progression }
@@ -227,6 +228,16 @@ function IntInput({ value, onCommit, id, error, validate, onError }: {
   );
 }
 
+function moveItem<T>(arr: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= arr.length) return arr;
+  const next = [...arr];
+  const [x] = next.splice(from, 1);
+  next.splice(to, 0, x);
+  return next;
+}
+let uidSeq = 0;
+const newUid = () => `u${++uidSeq}`;
+const withUid = (it: ItemDraft): ItemDraft => ({ ...it, uid: it.uid ?? it.id ?? newUid() });
 const blank = (): PlanItemInput => ({
   exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, effort: "rpe", loadMinKg: 0, loadMaxKg: 0,
   plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "",
@@ -570,7 +581,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
   onReload: () => void; onDirtyChange?: (dirty: boolean) => void;
 }) {
   // 舊資料標題若只是「D2」這種編號，載入時清掉：編號由順序自動排，標題只留自訂名稱
-  const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title) })));
+  const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title), items: d.items.map(withUid) })));
   const [days, setDays] = useState<DayDraft[]>(initial);
   const today = todayTaipei();
   /** 已存在伺服器上的日期（每天儲存、刪除會用到） */
@@ -595,6 +606,8 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
   const [copyError, setCopyError] = useState("");
   const update = (i: number, fn: (d: DayDraft) => DayDraft) => setDays((ds) => ds.map((d, n) => (n === i ? fn(d) : d)));
   const baseOf = (date: string) => baseline.find((x) => x.date === date);
+  /** 這天還有欄位錯誤時先不讓調順序（錯誤是照位置記的，換位置會對錯欄位）。 */
+  const dayHasErr = (date: string) => Object.keys(fieldErrors).some((k) => k.startsWith(`${date}|`));
   const dayDirty = (date: string) => JSON.stringify(days.find((x) => x.date === date)) !== JSON.stringify(baseOf(date));
 
   const scrollToId = (id: string) => {
@@ -714,7 +727,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
     if (editing && dayDirty(editing)) { setNotice("正在改的那天還沒儲存，先按「儲存」或「取消」再新增。"); scrollToId(`day-${editing}`); return; }
     if (editing) cancelEdit(editing);
     setNotice("");
-    setDays((ds) => [...ds, { date, title: "", isD2: false, items: [blank()] }].sort((a, b) => a.date.localeCompare(b.date)));
+    setDays((ds) => [...ds, { date, title: "", isD2: false, items: [withUid(blank())] }].sort((a, b) => a.date.localeCompare(b.date)));
     setEditing(date);
   }
   /** 複製上一週：只補這週還空著的天，已經排好的天不動（伺服器那邊也會擋）。 */
@@ -787,17 +800,29 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                 {titleErrors[d.date] && <p className="mt-1 text-[11px] text-brand">{titleErrors[d.date]}</p>}
                 <div className="mt-3 space-y-3">
                   {d.items.map((it, j) => (
-                    <ItemEditor key={j} item={it} dayDate={d.date} dayLabel={`D${i + 1}`} itemIdx={j} reportFieldError={reportFieldError}
+                    <div key={it.uid ?? j} className="flex items-start gap-1.5">
+                    <div className="flex shrink-0 flex-col pt-1">
+                      <button type="button" aria-label="往上移" title={dayHasErr(d.date) ? "先修正這天的欄位錯誤再調順序" : "往上移"}
+                        disabled={j === 0 || dayHasErr(d.date)} onClick={() => update(i, (x) => ({ ...x, items: moveItem(x.items, j, j - 1) }))}
+                        className="rounded px-1.5 text-sm leading-6 text-muted hover:text-brand disabled:opacity-25">↑</button>
+                      <button type="button" aria-label="往下移" title={dayHasErr(d.date) ? "先修正這天的欄位錯誤再調順序" : "往下移"}
+                        disabled={j === d.items.length - 1 || dayHasErr(d.date)} onClick={() => update(i, (x) => ({ ...x, items: moveItem(x.items, j, j + 1) }))}
+                        className="rounded px-1.5 text-sm leading-6 text-muted hover:text-brand disabled:opacity-25">↓</button>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                    <ItemEditor item={it} dayDate={d.date} dayLabel={`D${i + 1}`} itemIdx={j} reportFieldError={reportFieldError}
                       onChange={(next) => update(i, (x) => ({ ...x, items: x.items.map((y, n) => (n === j ? next : y)) }))}
                       onRemove={() => { clearFieldErrors(d.date, j); update(i, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) })); }} />
+                    </div>
+                    </div>
                   ))}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <Btn variant="ghost" onClick={() => update(i, (x) => ({ ...x, items: [...x.items, blank()] }))}>＋ 動作</Btn>
+                  <Btn variant="ghost" onClick={() => update(i, (x) => ({ ...x, items: [...x.items, withUid(blank())] }))}>＋ 動作</Btn>
                   <Btn onClick={() => void saveDay(d)}>儲存</Btn>
                   <Btn variant="ghost" onClick={() => cancelEdit(d.date)}>取消</Btn>
                 </div>
-                <p className="mt-1 text-[11px] text-muted">按「儲存」後學員馬上看得到，只會改這一天。學員已經記錄的動作不能刪、也不能換成別的動作。</p>
+                <p className="mt-1 text-[11px] text-muted">按「儲存」後學員馬上看得到，只會改這一天。用 ↑↓ 可以調換動作順序，學員已記錄的組會跟著原本的動作走。學員已經記錄的動作不能刪、也不能換成別的動作。</p>
               </>
             ) : (
               <>

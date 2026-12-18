@@ -11,6 +11,8 @@ export interface PlanItemInput {
   /** 只有主項可以是 topset；sets 含 Top set 本身，所以至少 2 組 */
   scheme?: "straight" | "topset"; topSetReps?: number; backoffPct?: number; backoffRpe?: number;
   warmup?: string;
+  /** 畫面帶回來的原本動作 id：調換順序時靠它認出是哪個動作（已記錄的組跟著走）；不會存進資料 */
+  id?: string;
 }
 export interface PlanDayInput { date: string; title: string; isD2: boolean; items: PlanItemInput[] }
 
@@ -78,6 +80,7 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
         note: typeof x.note === "string" ? x.note.trim().slice(0, 300) : "",
         warmup: typeof x.warmup === "string" ? x.warmup.trim().slice(0, 300) : "",
         ...(topset ?? { scheme: "straight" as const }),
+        ...(typeof x.id === "string" && x.id ? { id: x.id.slice(0, 80) } : {}),
       });
     });
     days.push({ date: o.date, title: title.slice(0, 40), isD2: o.isD2 === true, items });
@@ -111,8 +114,26 @@ export function applyPlan(
       id: old?.id ?? newId("day"), studentId, date: input.date, title: input.title, weekNo, isD2: input.isD2,
     };
     const oldRx = old ? db.prescriptions.filter((p) => p.dayId === old.id).sort((a, b) => a.order - b.order) : [];
-    const rx = input.items.map((item, order): Prescription => {
-      const prev = oldRx[order];
+    // 對應原本的動作：有帶 id 就照 id（調換順序時已記錄的組跟著動作走）；
+    // 沒帶 id 的先找同名、還沒被認走的動作，再退回同一個位置（舊的做法，例如匯入、複製）
+    const claimed = new Set<string>();
+    const byId = new Map(oldRx.map((p) => [p.id, p]));
+    const matched = input.items.map((item) => {
+      const hit = item.id ? byId.get(item.id) : undefined;
+      if (hit && !claimed.has(hit.id)) { claimed.add(hit.id); return hit; }
+      return undefined;
+    });
+    input.items.forEach((item, order) => {
+      if (matched[order]) return;
+      const same = oldRx.find((p) => !claimed.has(p.id) && p.exercise === item.exercise);
+      const pos = oldRx[order];
+      const prev = same ?? (pos && !claimed.has(pos.id) && !matched.some((m) => m?.id === pos.id) ? pos : undefined);
+      if (prev) { claimed.add(prev.id); matched[order] = prev; }
+    });
+    const rx = input.items.map((withId, order): Prescription => {
+      const item = { ...withId };
+      delete item.id;
+      const prev = matched[order];
       if (prev && logged(prev.id)) {
         if (prev.exercise !== item.exercise) errors.push(`${input.date} 第 ${order + 1} 個動作「${prev.exercise}」已有紀錄，不能換成「${item.exercise}」`);
         keptRx.add(prev.id);

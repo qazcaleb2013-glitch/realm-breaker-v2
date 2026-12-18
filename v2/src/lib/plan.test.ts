@@ -210,3 +210,44 @@ describe("每天儲存（部分儲存）", () => {
     expect(applyPlan(db, "s", WEEK, [], 1, { partial: true, deleteDates: ["2026-11-02"] })[0]).toMatch(/不能刪除/);
   });
 });
+
+describe("調換動作順序", () => {
+  const logSet = (db: Database, rxId: string) =>
+    db.sets.push({ id: "log-" + rxId, prescriptionId: rxId, studentId: "s1", setNo: 1, isWorking: true, loadKg: 100, reps: 5, rpe: 8, note: "", at: "" });
+  const setup = () => {
+    const db = emptyDb();
+    applyPlan(db, "s1", WEEK, parsePlan([{ date: WEEK, items: [item(), item({ exercise: "臥推", isMain: false })] }], WEEK).days, 1);
+    const [squat, bench] = [...db.prescriptions].sort((a, b) => a.order - b.order);
+    logSet(db, squat.id);
+    return { db, squat, bench };
+  };
+  it("帶 id 調換順序：已記錄的組跟著原本的動作走，不會報錯", () => {
+    const { db, squat, bench } = setup();
+    const swapped = parsePlan([{ date: WEEK, items: [item({ id: bench.id, exercise: "臥推", isMain: false }), item({ id: squat.id })] }], WEEK).days;
+    expect(applyPlan(db, "s1", WEEK, swapped, 1, { partial: true })).toEqual([]);
+    const after = [...db.prescriptions].sort((a, b) => a.order - b.order);
+    expect(after.map((p) => p.exercise)).toEqual(["臥推", "背蹲"]);
+    expect(after[1].id).toBe(squat.id);
+    expect(after[0].id).toBe(bench.id);
+    expect(db.sets[0].prescriptionId).toBe(squat.id);
+  });
+  it("沒帶 id 也能用動作名稱對回去", () => {
+    const { db, squat } = setup();
+    const swapped = parsePlan([{ date: WEEK, items: [item({ exercise: "臥推", isMain: false }), item()] }], WEEK).days;
+    expect(applyPlan(db, "s1", WEEK, swapped, 1, { partial: true })).toEqual([]);
+    expect(db.prescriptions.find((p) => p.exercise === "背蹲")?.id).toBe(squat.id);
+  });
+  it("已記錄的動作改名仍然擋下", () => {
+    const { db, squat, bench } = setup();
+    const renamed = parsePlan([{ date: WEEK, items: [item({ id: squat.id, exercise: "前蹲" }), item({ id: bench.id, exercise: "臥推", isMain: false })] }], WEEK).days;
+    expect(applyPlan(db, "s1", WEEK, renamed, 1, { partial: true })).toHaveLength(1);
+  });
+  it("畫面帶來的 id 不會存進資料（對不到的 id 會拿新的）", () => {
+    const { db, squat, bench } = setup();
+    const days = parsePlan([{ date: WEEK, items: [item({ id: squat.id }), item({ id: bench.id, exercise: "臥推", isMain: false }), item({ id: "bogus-ui-id", exercise: "划船", isMain: false })] }], WEEK).days;
+    expect(applyPlan(db, "s1", WEEK, days, 1, { partial: true })).toEqual([]);
+    const row = db.prescriptions.find((p) => p.exercise === "划船")!;
+    expect(row.id).not.toBe("bogus-ui-id");
+    expect(db.prescriptions).toHaveLength(3);
+  });
+});
