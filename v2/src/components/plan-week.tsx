@@ -27,13 +27,104 @@ import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
 import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitle, validateRpe } from "@/lib/input-validation";
 import { findDef } from "@/lib/exercise-library";
-import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
+import { CURVE, CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
 import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
 import { VIDEO_ENABLED } from "@/lib/features";
 import type { LastWeekStat } from "@/lib/last-week-stats";
+import type { DayIntensity, WeekResponse } from "@/lib/week-response";
 
 /** 排課參考：上一週每個動作的正式組平均重量與 Top set（以動作名稱對應）。 */
 const LastWeekCtx = createContext<Record<string, LastWeekStat>>({});
+/** 上週同一天：這週日期 → 上週第 n 個練習日的日期與各動作強度。 */
+type SameDayMap = Record<string, { date: string; items: Record<string, DayIntensity> }>;
+const SameDayCtx = createContext<SameDayMap>({});
+
+const signed = (v: number) => `${v > 0 ? "+" : ""}${v}`;
+/** 「Top 150 × 5 @8（目標 7.5）・平均 145 kg・4 組・估 1RM 182」 */
+function intensityText(x: DayIntensity): string {
+  const rpe = x.top.rpe != null ? ` @${x.top.rpe}` : "";
+  const target = x.top.targetRpe != null && x.top.rpe != null ? `（目標 ${x.top.targetRpe}）` : "";
+  const e1 = x.e1rm != null ? `・估 1RM ${x.e1rm}` : "";
+  return `Top ${x.top.kg} × ${x.top.reps}${rpe}${target}・平均 ${x.avgKg} kg・${x.sets} 組${e1}`;
+}
+
+/**
+ * 排課參考：先看「上週同一天」這個動作的強度；上週同一天沒有這個動作，才退回整週的平均和 Top set。
+ * always：編輯中，沒資料也說一聲。
+ */
+function LastWeekLine({ exercise, dayDate, always }: { exercise: string; dayDate?: string; always?: boolean }) {
+  const map = useContext(LastWeekCtx);
+  const same = useContext(SameDayCtx);
+  const name = exercise.trim();
+  const sd = dayDate ? same[dayDate] : undefined;
+  const hit = sd?.items[name];
+  const week = lastWeekText(map[name]);
+  if (hit) {
+    return (
+      <>
+        <p className="text-xs text-muted">上週同一天（{dayLabel(sd!.date)}）：{intensityText(hit)}</p>
+        {always && week && <p className="text-xs text-muted">{week}</p>}
+      </>
+    );
+  }
+  if (!week) return always && name ? <p className="text-xs text-muted">上週沒有這個動作的紀錄</p> : null;
+  return <p className="text-xs text-muted">{week}{sd ? "（上週同一天沒有這個動作）" : ""}</p>;
+}
+
+function CompareLine({ now, dayDate, exercise }: { now: DayIntensity | undefined; dayDate: string; exercise: string }) {
+  const same = useContext(SameDayCtx);
+  const c = compareText(now, same[dayDate]?.items[exercise.trim()]);
+  return c ? <p className={`text-xs ${c.tone}`}>{c.text}</p> : null;
+}
+
+/** 這次和上週同一天比：估 1RM 變化、RPE 偏差。沒得比就 null。 */
+function compareText(now: DayIntensity | undefined, before: DayIntensity | undefined): { text: string; tone: string } | null {
+  if (!now || !before) return null;
+  const parts: string[] = [];
+  let tone = "text-muted";
+  if (now.e1rm != null && before.e1rm != null && before.e1rm > 0) {
+    const d = Math.round(((now.e1rm - before.e1rm) / before.e1rm) * 1000) / 10;
+    parts.push(`估 1RM ${before.e1rm} → ${now.e1rm}（${signed(d)}%）`);
+    tone = d >= 0 ? "text-ok" : "text-warn";
+  }
+  if (now.rpeGap != null) parts.push(`正式組比目標 RPE ${now.rpeGap === 0 ? "剛好" : `${now.rpeGap > 0 ? "高" : "低"} ${Math.abs(now.rpeGap)}`}`);
+  return parts.length ? { text: `和上週同一天比：${parts.join("・")}`, tone } : null;
+}
+
+const TONE_CLS: Record<"good" | "warn" | "info", string> = { good: "text-ok", warn: "text-warn", info: "text-muted" };
+
+/** 排課時看的「這週反應」：恢復數據和各主項的適應狀況。只陳述，不改課表。 */
+function WeekResponseCard({ r }: { r: WeekResponse }) {
+  const head = `${r.inProgress ? "這週到目前" : `${dayLabel(r.weekStart)} 那週`}的反應`;
+  const metric = (m: WeekResponse["recovery"][number]) => {
+    const base = m.base != null && m.diff != null
+      ? `（前 3 週 ${m.base}，${m.key === "hrv" ? `${signed(m.diff)}%` : `${signed(m.diff)}${m.unit === "/5" ? "" : ` ${m.unit}`}`}）`
+      : "（之前沒有資料可比）";
+    return <li key={m.key} className={TONE_CLS[m.tone]}>{m.tone === "warn" ? "⚠ " : ""}{m.label} {m.now}{m.unit === "/5" ? "/5" : ` ${m.unit}`}{base}・填了 {m.days} 天</li>;
+  };
+  return (
+    <Card className="text-sm">
+      <p className="font-semibold">{head}</p>
+      <p className="mt-2 text-xs font-semibold text-muted">恢復</p>
+      {r.recovery.length
+        ? <ul className="mt-0.5 space-y-0.5 text-xs">{r.recovery.map(metric)}</ul>
+        : <p className="mt-0.5 text-xs text-muted">這週沒有填靜態心跳、HRV、睡眠或痠痛（學員在「今天」頁的每日狀態填）。</p>}
+      <p className="mt-2 text-xs font-semibold text-muted">適應</p>
+      {r.lifts.length ? (
+        <ul className="mt-0.5 space-y-1 text-xs">
+          {r.lifts.map((l) => (
+            <li key={l.lift}>
+              <span className={`font-semibold ${TONE_CLS[l.tone]}`}>{l.label}：{l.statusLabel}</span>
+              {l.e1rmChangePct != null && <span className="text-muted">・估 1RM 比前一週 {signed(l.e1rmChangePct)}%</span>}
+              {l.notes.length > 0 && <span className="block text-muted">{l.notes.join("；")}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-0.5 text-xs text-muted">這週主項還沒有紀錄。</p>}
+      <p className="mt-2 text-[11px] text-muted">只是參考，課表由你決定。恢復和前 3 週平均比：靜態心跳高 {CURVE.recovery.rhrRiseBpm} bpm、HRV 低 {CURVE.recovery.hrvDropPct}%、睡眠少 {CURVE.recovery.sleepDropH} 小時以上會標 ⚠。</p>
+    </Card>
+  );
+}
 
 /** 「上週：平均 141.7 kg（3 組）・Top set 150 × 3 @8.5」；上週沒做就是 null。 */
 function lastWeekText(stat: LastWeekStat | undefined): string | null {
@@ -42,17 +133,12 @@ function lastWeekText(stat: LastWeekStat | undefined): string | null {
   return `上週：平均 ${stat.avgKg} kg（${stat.sets} 組）・Top set ${stat.top.kg} kg × ${stat.top.reps}${rpe}`;
 }
 
-function LastWeekLine({ exercise, always }: { exercise: string; always?: boolean }) {
-  const map = useContext(LastWeekCtx);
-  const text = lastWeekText(map[exercise.trim()]);
-  if (!text) return always && exercise.trim() ? <p className="text-xs text-muted">上週沒有這個動作的紀錄</p> : null;
-  return <p className="text-xs text-muted">{text}</p>;
-}
 
 /** 學員實際做了什麼（伺服器算好給看板用；存檔時不會用到）。 */
 interface Actual { done: number; best: { kg: number; reps: number; rpe: number } | null }
-type ItemDraft = PlanItemInput & { logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null; actual?: Actual };
-interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[]; status?: "todo" | "done" | "skipped" }
+/** uid：只在畫面上用的穩定 key，讓調換順序時每個動作的編輯狀態跟著動作走；不會存進資料。 */
+type ItemDraft = PlanItemInput & { uid?: string; logged?: boolean; lastVideo?: { id: string; label: string } | null; hint?: Hint | null; actual?: Actual };
+interface DayDraft { date: string; title: string; isD2: boolean; items: ItemDraft[]; status?: "todo" | "done" | "skipped"; intensity?: Record<string, DayIntensity> }
 interface Progression { stepRangePct: { squat: [number, number]; bench: [number, number]; deadlift: [number, number] } }
 interface CycleInfo { id: string; name: string; startWeek: string; weeks: number; weekNo: number; progression?: Progression }
 const DEFAULT_PROG: Progression = { stepRangePct: { squat: [0, 2.5], bench: [0, 2.5], deadlift: [0, 2.5] } };
@@ -142,6 +228,16 @@ function IntInput({ value, onCommit, id, error, validate, onError }: {
   );
 }
 
+function moveItem<T>(arr: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= arr.length) return arr;
+  const next = [...arr];
+  const [x] = next.splice(from, 1);
+  next.splice(to, 0, x);
+  return next;
+}
+let uidSeq = 0;
+const newUid = () => `u${++uidSeq}`;
+const withUid = (it: ItemDraft): ItemDraft => ({ ...it, uid: it.uid ?? it.id ?? newUid() });
 const blank = (): PlanItemInput => ({
   exercise: "", isMain: false, sets: 3, reps: 8, targetRpe: 7.5, effort: "rpe", loadMinKg: 0, loadMaxKg: 0,
   plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "",
@@ -170,7 +266,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, onUnsavedChang
     if (!embedded) saveStoredWeek(studentId, w);
   };
   const { data, error, reload } = useRemote(
-    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null; lastWeek?: Record<string, LastWeekStat> }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null, lastWeek: {} })),
+    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null; lastWeek?: Record<string, LastWeekStat>; sameDay?: SameDayMap; response?: WeekResponse }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null, lastWeek: {} })),
     `${studentId}|${week ?? "auto"}`,
   );
   /** C4：PlanEditor 回報有沒有未儲存變更；切換學員／週之前先攔截。 */
@@ -299,15 +395,16 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, onUnsavedChang
       {!embedded && data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} cycles={cycleList ?? []} onChanged={(startWeek) => { setWeek(startWeek ?? null); setCycleVer((v) => v + 1); reload(); }} />}
       {!embedded && cycle && cur && <StrategyPanel key={`sp-${studentId}-${cur}`} report={curve} weekLabel={`W${cycle.weekNo}`} />}
       {!embedded && cycle && cur && cycle.weekNo < cycle.weeks && <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />}
+      {data?.response && cycle && (data.response.recovery.length > 0 || data.response.lifts.length > 0 || embedded) && <WeekResponseCard r={data.response} />}
       <StrategyCtx.Provider value={{ report: curve ?? null, lib }}>
         {!data ? (error ? <p className="text-center text-muted">{error}</p> : <Skeleton />) : !cycle ? (
           <Card className="text-sm text-muted">{embedded ? "這週不在任何訓練週期裡。到「排課」頁先建立週期（例如 12 週），才能排每一週的課。" : "先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。"}</Card>
         ) : data.days.length === 0 ? (
           <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
         ) : (
-          <LastWeekCtx.Provider value={data.lastWeek ?? {}}>
+          <LastWeekCtx.Provider value={data.lastWeek ?? {}}><SameDayCtx.Provider value={data.sameDay ?? {}}>
             <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} cycle={cycle} embedded={embedded} initial={data.days} lib={lib} onReload={reload} onDirtyChange={setUnsaved} />
-          </LastWeekCtx.Provider>
+          </SameDayCtx.Provider></LastWeekCtx.Provider>
         )}
       </StrategyCtx.Provider>
       {!embedded && cycle && (
@@ -484,7 +581,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
   onReload: () => void; onDirtyChange?: (dirty: boolean) => void;
 }) {
   // 舊資料標題若只是「D2」這種編號，載入時清掉：編號由順序自動排，標題只留自訂名稱
-  const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title) })));
+  const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title), items: d.items.map(withUid) })));
   const [days, setDays] = useState<DayDraft[]>(initial);
   const today = todayTaipei();
   /** 已存在伺服器上的日期（每天儲存、刪除會用到） */
@@ -509,6 +606,8 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
   const [copyError, setCopyError] = useState("");
   const update = (i: number, fn: (d: DayDraft) => DayDraft) => setDays((ds) => ds.map((d, n) => (n === i ? fn(d) : d)));
   const baseOf = (date: string) => baseline.find((x) => x.date === date);
+  /** 這天還有欄位錯誤時先不讓調順序（錯誤是照位置記的，換位置會對錯欄位）。 */
+  const dayHasErr = (date: string) => Object.keys(fieldErrors).some((k) => k.startsWith(`${date}|`));
   const dayDirty = (date: string) => JSON.stringify(days.find((x) => x.date === date)) !== JSON.stringify(baseOf(date));
 
   const scrollToId = (id: string) => {
@@ -628,7 +727,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
     if (editing && dayDirty(editing)) { setNotice("正在改的那天還沒儲存，先按「儲存」或「取消」再新增。"); scrollToId(`day-${editing}`); return; }
     if (editing) cancelEdit(editing);
     setNotice("");
-    setDays((ds) => [...ds, { date, title: "", isD2: false, items: [blank()] }].sort((a, b) => a.date.localeCompare(b.date)));
+    setDays((ds) => [...ds, { date, title: "", isD2: false, items: [withUid(blank())] }].sort((a, b) => a.date.localeCompare(b.date)));
     setEditing(date);
   }
   /** 複製上一週：只補這週還空著的天，已經排好的天不動（伺服器那邊也會擋）。 */
@@ -701,17 +800,29 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                 {titleErrors[d.date] && <p className="mt-1 text-[11px] text-brand">{titleErrors[d.date]}</p>}
                 <div className="mt-3 space-y-3">
                   {d.items.map((it, j) => (
-                    <ItemEditor key={j} item={it} dayDate={d.date} dayLabel={`D${i + 1}`} itemIdx={j} reportFieldError={reportFieldError}
+                    <div key={it.uid ?? j} className="flex items-start gap-1.5">
+                    <div className="flex shrink-0 flex-col pt-1">
+                      <button type="button" aria-label="往上移" title={dayHasErr(d.date) ? "先修正這天的欄位錯誤再調順序" : "往上移"}
+                        disabled={j === 0 || dayHasErr(d.date)} onClick={() => update(i, (x) => ({ ...x, items: moveItem(x.items, j, j - 1) }))}
+                        className="rounded px-1.5 text-sm leading-6 text-muted hover:text-brand disabled:opacity-25">↑</button>
+                      <button type="button" aria-label="往下移" title={dayHasErr(d.date) ? "先修正這天的欄位錯誤再調順序" : "往下移"}
+                        disabled={j === d.items.length - 1 || dayHasErr(d.date)} onClick={() => update(i, (x) => ({ ...x, items: moveItem(x.items, j, j + 1) }))}
+                        className="rounded px-1.5 text-sm leading-6 text-muted hover:text-brand disabled:opacity-25">↓</button>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                    <ItemEditor item={it} dayDate={d.date} dayLabel={`D${i + 1}`} itemIdx={j} reportFieldError={reportFieldError}
                       onChange={(next) => update(i, (x) => ({ ...x, items: x.items.map((y, n) => (n === j ? next : y)) }))}
                       onRemove={() => { clearFieldErrors(d.date, j); update(i, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) })); }} />
+                    </div>
+                    </div>
                   ))}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <Btn variant="ghost" onClick={() => update(i, (x) => ({ ...x, items: [...x.items, blank()] }))}>＋ 動作</Btn>
+                  <Btn variant="ghost" onClick={() => update(i, (x) => ({ ...x, items: [...x.items, withUid(blank())] }))}>＋ 動作</Btn>
                   <Btn onClick={() => void saveDay(d)}>儲存</Btn>
                   <Btn variant="ghost" onClick={() => cancelEdit(d.date)}>取消</Btn>
                 </div>
-                <p className="mt-1 text-[11px] text-muted">按「儲存」後學員馬上看得到，只會改這一天。學員已經記錄的動作不能刪、也不能換成別的動作。</p>
+                <p className="mt-1 text-[11px] text-muted">按「儲存」後學員馬上看得到，只會改這一天。用 ↑↓ 可以調換動作順序，學員已記錄的組會跟著原本的動作走。學員已經記錄的動作不能刪、也不能換成別的動作。</p>
               </>
             ) : (
               <>
@@ -726,8 +837,9 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                         {it.isMain && <span className="mt-0.5 shrink-0 rounded bg-brand-soft px-1 text-[10px] font-semibold text-brand">主項</span>}
                         <span className="min-w-0">{itemSummary(it)}</span>
                       </p>
-                      <LastWeekLine exercise={it.exercise} />
+                      <LastWeekLine exercise={it.exercise} dayDate={d.date} />
                       <p className={`text-xs ${it.actual && it.actual.done > 0 ? (it.actual.done >= it.sets ? "text-ok" : "text-warn") : "text-muted"}`}>{actualText(it)}</p>
+                      <CompareLine now={d.intensity?.[it.exercise.trim()]} dayDate={d.date} exercise={it.exercise} />
                     </li>
                   ))}
                 </ul>
@@ -841,7 +953,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
           {item.isMain && <span className="shrink-0 text-[11px] text-brand">主項</span>}
           <button className="shrink-0 text-xs text-brand" onClick={() => setOpen(true)}>編輯</button>
         </div>
-        <LastWeekLine exercise={item.exercise} />
+        <LastWeekLine exercise={item.exercise} dayDate={dayDate} />
       </div>
     );
   }
@@ -893,7 +1005,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
         {item.isMain && <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={isTop} onChange={(e) => setTop(e.target.checked)} />Top set</label>}
         {item.logged ? <span className="shrink-0 text-xs text-muted">已有紀錄</span> : <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>移除</button>}
       </div>
-      <div className="mt-1"><LastWeekLine exercise={item.exercise} always /></div>
+      <div className="mt-1"><LastWeekLine exercise={item.exercise} dayDate={dayDate} always /></div>
 
       {!isTop && <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets", "組數", PLAN_SETS.min, PLAN_SETS.max))}{cell("次數", n("reps", "次數", REPS.min, REPS.max))}</div>}
       {!isTop && !item.isMain && (
