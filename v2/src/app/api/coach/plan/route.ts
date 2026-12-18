@@ -14,6 +14,7 @@ import { liftOf } from "@/lib/analytics";
 import { loadStepFor } from "@/lib/load-step";
 import { VIDEO_ENABLED } from "@/lib/features";
 import { lastWeekStats } from "@/lib/last-week-stats";
+import { dayIntensity, responseWeekFor, sameDayLastWeek, weekResponse } from "@/lib/week-response";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -61,6 +62,8 @@ export async function GET(req: Request) {
       ...d,
       // 教練「本週」看板用：這天的狀態（已完成／還沒做／沒練）
       status: dayStatus(db, d).status,
+      // 這天每個動作實際的強度（和上週同一天比用）
+      intensity: Object.fromEntries(dayIntensity(db, studentId, d.id)),
       items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order)
         .map((p) => {
           const last = lastVideoFor(db, studentId, p.exercise, d.date);
@@ -84,7 +87,12 @@ export async function GET(req: Request) {
   });
   // 排課參考：上一週每個動作的正式組平均重量與 Top set（不管有沒有週期都給；畫面用動作名稱對應，改了動作也查得到）
   const lastWeek = await readDb((db) => Object.fromEntries(lastWeekStats(db, studentId, week)));
-  return NextResponse.json({ week, days: data, cycle, lastWeek });
+  // 上週同一天（第 n 個練習日對第 n 個）每個動作的強度；排課時並排看
+  const sameDay = await readDb((db) => sameDayLastWeek(db, studentId, week));
+  // 這位學員這週的反應：恢復（靜態心跳、HRV、睡眠、痠痛）和各主項的適應狀況
+  const today = todayTaipei();
+  const response = await readDb((db) => weekResponse(db, studentId, responseWeekFor(week, today), today));
+  return NextResponse.json({ week, days: data, cycle, lastWeek, sameDay, response });
 }
 
 export async function PUT(req: Request) {
