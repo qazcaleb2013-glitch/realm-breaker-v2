@@ -8,7 +8,7 @@ import { sampleDays } from "@/lib/seed";
 import { templateDays } from "@/lib/templates";
 import { cycleWeekOf } from "@/lib/cycles";
 import { lastVideoFor } from "@/lib/videos";
-import { defaultPlanWeek, programLabel } from "@/lib/program";
+import { dayStatus, defaultPlanWeek, programLabel } from "@/lib/program";
 import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/lib/progression";
 import { liftOf } from "@/lib/analytics";
 import { loadStepFor } from "@/lib/load-step";
@@ -58,6 +58,8 @@ export async function GET(req: Request) {
     }
     return days.map((d) => ({
       ...d,
+      // 教練「本週」看板用：這天的狀態（已完成／還沒做／沒練）
+      status: dayStatus(db, d).status,
       items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order)
         .map((p) => {
           const last = lastVideoFor(db, studentId, p.exercise, d.date);
@@ -67,7 +69,11 @@ export async function GET(req: Request) {
           const hint = range && prev && baseKg
             ? { basis: prev.avg !== null ? "actual" as const : "plan" as const, baseKg, topKg: prev.top, step: range, suggested: suggestRange(baseKg, range, loadStepFor(student, liftOf(p.exercise))) }
             : null;
-          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), lastVideo: VIDEO_ENABLED && last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
+          // 實際做了什麼：正式組數、最重的一組（看板上跟計畫並排）
+          const working = db.sets.filter((s) => s.prescriptionId === p.id && s.isWorking);
+          const best = working.reduce<(typeof working)[number] | null>((b, s) => (!b || s.loadKg > b.loadKg || (s.loadKg === b.loadKg && s.reps > b.reps) ? s : b), null);
+          const actual = { done: working.length, best: best ? { kg: best.loadKg, reps: best.reps, rpe: best.rpe } : null };
+          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), actual, lastVideo: VIDEO_ENABLED && last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
         }),
     }));
   });

@@ -12,8 +12,13 @@ const inWeek = (d: string, ws: string) => d >= ws && d <= addDays(ws, 6);
  * 重量、組數、次數、RPE、強度區間全部維持，不替教練加重。
  * 「複製上一週」與「延長一週」共用這一份，不要各寫一份。
  */
-export function copyWeekForward(db: Database, studentId: string, target: string, weekNo: number): CopyWeekResult {
-  if (db.days.some((d) => d.studentId === studentId && inWeek(d.date, target))) {
+/**
+ * fillEmpty：這週已經有課時，只把上一週有、這週那天還空著的天補過來；已經排好的天完全不動。
+ * 沒有 fillEmpty 時維持原本規則：這週有任何課就不複製。
+ */
+export function copyWeekForward(db: Database, studentId: string, target: string, weekNo: number, opts: { fillEmpty?: boolean } = {}): CopyWeekResult {
+  const taken = new Set(db.days.filter((d) => d.studentId === studentId && inWeek(d.date, target)).map((d) => d.date));
+  if (taken.size > 0 && !opts.fillEmpty) {
     return { error: "這一週已經有課表，不會覆蓋", status: 409 };
   }
   // 週期第 1 週：上一週屬於舊週期，往前找最近一週有課的（最多 8 週）當來源，把舊週期最後一週帶進新週期。
@@ -29,7 +34,7 @@ export function copyWeekForward(db: Database, studentId: string, target: string,
 
   const rxOf = (dayId: string): Prescription[] =>
     db.prescriptions.filter((p) => p.dayId === dayId).sort((a, b) => a.order - b.order);
-  const days: PlanDayInput[] = sourceDays.map((sd) => ({
+  const days: PlanDayInput[] = sourceDays.filter((sd) => !taken.has(addDays(sd.date, shift))).map((sd) => ({
     date: addDays(sd.date, shift), title: sd.title, isD2: sd.isD2,
     items: rxOf(sd.id).map((rx) => ({
       exercise: rx.exercise, isMain: rx.isMain, sets: rx.sets, reps: rx.reps, targetRpe: rx.targetRpe,
@@ -42,7 +47,9 @@ export function copyWeekForward(db: Database, studentId: string, target: string,
     })),
   }));
 
-  const errors = applyPlan(db, studentId, target, days, weekNo);
+  if (days.length === 0) return { error: "上一週有課的那幾天，這週都已經排好了，沒有空的天可以補", status: 409 };
+  // 部分儲存：只寫這幾天，這週其他天不動
+  const errors = applyPlan(db, studentId, target, days, weekNo, { partial: true });
   if (errors.length) return { error: errors.join("；"), status: 400 };
   return { saved: days.length };
 }
