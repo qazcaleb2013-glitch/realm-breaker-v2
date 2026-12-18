@@ -30,6 +30,24 @@ import { findDef } from "@/lib/exercise-library";
 import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
 import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
 import { VIDEO_ENABLED } from "@/lib/features";
+import type { LastWeekStat } from "@/lib/last-week-stats";
+
+/** 排課參考：上一週每個動作的正式組平均重量與 Top set（以動作名稱對應）。 */
+const LastWeekCtx = createContext<Record<string, LastWeekStat>>({});
+
+/** 「上週：平均 141.7 kg（3 組）・Top set 150 × 3 @8.5」；上週沒做就是 null。 */
+function lastWeekText(stat: LastWeekStat | undefined): string | null {
+  if (!stat) return null;
+  const rpe = stat.top.rpe > 0 ? ` @${stat.top.rpe}` : "";
+  return `上週：平均 ${stat.avgKg} kg（${stat.sets} 組）・Top set ${stat.top.kg} kg × ${stat.top.reps}${rpe}`;
+}
+
+function LastWeekLine({ exercise, always }: { exercise: string; always?: boolean }) {
+  const map = useContext(LastWeekCtx);
+  const text = lastWeekText(map[exercise.trim()]);
+  if (!text) return always && exercise.trim() ? <p className="text-xs text-muted">上週沒有這個動作的紀錄</p> : null;
+  return <p className="text-xs text-muted">{text}</p>;
+}
 
 /** 學員實際做了什麼（伺服器算好給看板用；存檔時不會用到）。 */
 interface Actual { done: number; best: { kg: number; reps: number; rpe: number } | null }
@@ -152,7 +170,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, onUnsavedChang
     if (!embedded) saveStoredWeek(studentId, w);
   };
   const { data, error, reload } = useRemote(
-    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null })),
+    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null; lastWeek?: Record<string, LastWeekStat> }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null, lastWeek: {} })),
     `${studentId}|${week ?? "auto"}`,
   );
   /** C4：PlanEditor 回報有沒有未儲存變更；切換學員／週之前先攔截。 */
@@ -287,7 +305,9 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, onUnsavedChang
         ) : data.days.length === 0 ? (
           <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
         ) : (
-          <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} cycle={cycle} embedded={embedded} initial={data.days} lib={lib} onReload={reload} onDirtyChange={setUnsaved} />
+          <LastWeekCtx.Provider value={data.lastWeek ?? {}}>
+            <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} cycle={cycle} embedded={embedded} initial={data.days} lib={lib} onReload={reload} onDirtyChange={setUnsaved} />
+          </LastWeekCtx.Provider>
         )}
       </StrategyCtx.Provider>
       {!embedded && cycle && (
@@ -706,6 +726,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                         {it.isMain && <span className="mt-0.5 shrink-0 rounded bg-brand-soft px-1 text-[10px] font-semibold text-brand">主項</span>}
                         <span className="min-w-0">{itemSummary(it)}</span>
                       </p>
+                      <LastWeekLine exercise={it.exercise} />
                       <p className={`text-xs ${it.actual && it.actual.done > 0 ? (it.actual.done >= it.sets ? "text-ok" : "text-warn") : "text-muted"}`}>{actualText(it)}</p>
                     </li>
                   ))}
@@ -814,10 +835,13 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   const step = useLoadStep(item.exercise);
   if (!open) {
     return (
-      <div className="flex items-center gap-2 rounded-lg bg-bg px-3 py-2">
-        <p className="min-w-0 flex-1 truncate text-sm">{itemSummary(item)}</p>
-        {item.isMain && <span className="shrink-0 text-[11px] text-brand">主項</span>}
-        <button className="shrink-0 text-xs text-brand" onClick={() => setOpen(true)}>編輯</button>
+      <div className="rounded-lg bg-bg px-3 py-2">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 truncate text-sm">{itemSummary(item)}</p>
+          {item.isMain && <span className="shrink-0 text-[11px] text-brand">主項</span>}
+          <button className="shrink-0 text-xs text-brand" onClick={() => setOpen(true)}>編輯</button>
+        </div>
+        <LastWeekLine exercise={item.exercise} />
       </div>
     );
   }
@@ -869,6 +893,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
         {item.isMain && <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={isTop} onChange={(e) => setTop(e.target.checked)} />Top set</label>}
         {item.logged ? <span className="shrink-0 text-xs text-muted">已有紀錄</span> : <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>移除</button>}
       </div>
+      <div className="mt-1"><LastWeekLine exercise={item.exercise} always /></div>
 
       {!isTop && <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets", "組數", PLAN_SETS.min, PLAN_SETS.max))}{cell("次數", n("reps", "次數", REPS.min, REPS.max))}</div>}
       {!isTop && !item.isMain && (
