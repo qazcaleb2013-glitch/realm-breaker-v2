@@ -13,6 +13,7 @@ import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/li
 import { liftOf } from "@/lib/analytics";
 import { loadStepFor } from "@/lib/load-step";
 import { VIDEO_ENABLED } from "@/lib/features";
+import { lastWeekStats } from "@/lib/last-week-stats";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -81,7 +82,9 @@ export async function GET(req: Request) {
     const hit = cycleWeekOf(db.cycles, studentId, week);
     return hit ? { ...hit.cycle, weekNo: hit.weekNo } : null;
   });
-  return NextResponse.json({ week, days: data, cycle });
+  // 排課參考：上一週每個動作的正式組平均重量與 Top set（不管有沒有週期都給；畫面用動作名稱對應，改了動作也查得到）
+  const lastWeek = await readDb((db) => Object.fromEntries(lastWeekStats(db, studentId, week)));
+  return NextResponse.json({ week, days: data, cycle, lastWeek });
 }
 
 export async function PUT(req: Request) {
