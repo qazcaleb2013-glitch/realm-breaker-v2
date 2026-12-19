@@ -3,8 +3,8 @@ import { requireRole } from "@/lib/auth";
 import { cycleWeekOf } from "@/lib/cycles";
 import { readDb } from "@/lib/db";
 import { fail } from "@/lib/http";
-import { lastTimeFor } from "@/lib/last-time";
-import { adjacentWeekDay, dayStatus, openingDay, programLabel, sameWeekDays, trainingDayNo } from "@/lib/program";
+import { reminderFor } from "@/lib/last-time";
+import { adjacentWeekDay, dayStatus, displayDayTitle, openingDay, programLabel, sameWeekDays, trainingDayNo } from "@/lib/program";
 import { todayTaipei } from "@/lib/dates";
 import { latestFixFor } from "@/lib/video-review";
 import { lastVideoFor, resolveTopSet, videoAllowedFor } from "@/lib/videos";
@@ -57,8 +57,17 @@ export async function GET(req: Request) {
       adjustments: db.adjustments.filter((a) => ids.has(a.prescriptionId)),
       /** 學員自己設的替代動作（沒器材時用） */
       substitutions: (db.substitutions ?? []).filter((x) => ids.has(x.prescriptionId) && x.studentId === sid),
-      /** 每個動作「上一次」做的重量與次數（同動作、課表順序更前、有記錄的最近一天） */
-      lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, lastTimeFor(db, sid, p.exercise, day.date)])),
+      /** 每個動作的提醒：上週同一天（上週第 n 個訓練日）做的重量與次數；那天沒做這個動作才退回最近一次（kind 標明） */
+      lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, reminderFor(db, sid, p.exercise, day.date)])),
+      /** 整週預覽：這週每一天排了哪些動作（唯讀，不給日期） */
+      weekPlan: sameWeekDays(db, sid, day.date).map((d, i) => ({
+        id: d.id, dayNo: i + 1, title: displayDayTitle(d.title), ...dayStatus(db, d),
+        items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order).map((p) => ({
+          exercise: p.exercise, isMain: p.isMain, sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe,
+          targetRir: p.targetRir ?? null, scheme: p.scheme ?? "straight", topSetReps: p.topSetReps ?? null, backoffPct: p.backoffPct ?? null,
+          loadMinKg: p.loadMinKg, loadMaxKg: p.loadMaxKg,
+        })),
+      })),
       /** 每個動作：這堂已上傳的影片、上一次訓練的影片、最近一次教練看影片說要修正的地方（tip） */
       videos: !VIDEO_ENABLED ? {} : Object.fromEntries(prescriptions.map((p) => {
         const ref = (v: (typeof db.videos)[number]) => ({ id: v.id, label: programLabel(db, sid, v.date), note: v.note, topSet: resolveTopSet(db, v), exercise: v.exercise, setNo: v.setNo ?? null, createdAt: v.createdAt, size: v.size });

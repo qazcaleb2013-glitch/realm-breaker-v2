@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastTimeFor, reviewLastWeek } from "./last-time";
+import { lastTimeFor, reminderFor, reviewLastWeek, sameDayLastWeekFor } from "./last-time";
 import type { Database } from "./types";
 
 const empty = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
@@ -43,5 +43,36 @@ describe("reviewLastWeek", () => {
     expect(r.days.map((d) => d.title)).toEqual(["下肢", "上肢"]);
     expect(r.days[0].items[0]).toMatchObject({ exercise: "腿推", effort: "mrs", logged: [{ loadKg: 150 }, { loadKg: 150 }] });
     expect(r.days[1].items[0]).toMatchObject({ effort: "rir", targetRir: 2 });
+  });
+});
+
+describe("上週同一天的提醒", () => {
+  function twoWeeks() {
+    const db = seed();
+    // 上週（11-23 那週）D1=d1、D2=d2；這週（11-30 那週）再排兩天：D1=d3（12-02）、D2=d4（12-04）
+    db.days.push({ id: "d4", studentId: "s", date: "2026-12-04", title: "", weekNo: 1, isD2: false });
+    db.prescriptions.push({ id: "e", dayId: "d4", studentId: "s", order: 0, exercise: "引體向上", isMain: false, sets: 3, reps: 8, targetRpe: 8, loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "" } as never);
+    // 上週 D1 也做了引體向上，比 D2 重
+    db.prescriptions.push({ id: "f", dayId: "d1", studentId: "s", order: 1, exercise: "引體向上", isMain: false, sets: 3, reps: 8, targetRpe: 8, loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "" } as never);
+    db.sets.push({ id: "y1", prescriptionId: "f", studentId: "s", setNo: 1, isWorking: true, loadKg: 20, reps: 5, rpe: 9, note: "", at: "t9" } as never);
+    return db;
+  }
+  it("這週 D2 對上週 D2，不是上週最重的那天", () => {
+    const r = reminderFor(twoWeeks(), "s", "引體向上", "2026-12-04")!;
+    expect(r.kind).toBe("same-day");
+    expect(r.date).toBe("2026-11-25");
+    expect(r.sets[0].loadKg).toBe(5);
+  });
+  it("這週 D1 對上週 D1", () => {
+    const r = reminderFor(twoWeeks(), "s", "引體向上", "2026-12-02")!;
+    expect(r.kind).toBe("same-day");
+    expect(r.date).toBe("2026-11-23");
+    expect(r.sets[0].loadKg).toBe(20);
+  });
+  it("上週同一天沒做這個動作，退回最近一次並標明", () => {
+    const r = reminderFor(seed(), "s", "引體向上", "2026-12-02")!;
+    expect(sameDayLastWeekFor(seed(), "s", "引體向上", "2026-12-02")).toBeNull();
+    expect(r.kind).toBe("recent");
+    expect(r.date).toBe("2026-11-25");
   });
 });
