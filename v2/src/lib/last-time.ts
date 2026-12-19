@@ -1,5 +1,5 @@
 import { addDays, weekStart } from "@/lib/dates";
-import { programLabel } from "@/lib/program";
+import { programLabel, sameWeekDays } from "@/lib/program";
 import type { Database, Effort, SetLog } from "@/lib/types";
 
 /** 回顧用的一組：只留顯示需要的欄位。 */
@@ -19,6 +19,27 @@ export function lastTimeFor(db: Database, studentId: string, exercise: string, b
     if (sets.length) return { date: d.date, label: programLabel(db, studentId, d.date), sets: sets.map(toPast) };
   }
   return null;
+}
+
+/** 學員記組時的提醒：優先用「上週同一天」（上週第 n 個訓練日）做的；那天沒做這個動作才退回最近一次。 */
+export interface Reminder { date: string; label: string; sets: PastSet[]; kind: "same-day" | "recent" }
+
+/** 上週同一天（這週第 n 個訓練日 ↔ 上週第 n 個訓練日）這個動作做的組；那天沒有這個動作或沒記錄就是 null。 */
+export function sameDayLastWeekFor(db: Database, studentId: string, exercise: string, date: string): { date: string; label: string; sets: PastSet[] } | null {
+  const n = sameWeekDays(db, studentId, date).findIndex((d) => d.date === date);
+  if (n < 0) return null;
+  const prev = sameWeekDays(db, studentId, addDays(weekStart(date), -7))[n];
+  if (!prev) return null;
+  const rxIds = new Set(db.prescriptions.filter((p) => p.dayId === prev.id && p.exercise === exercise).map((p) => p.id));
+  const sets = db.sets.filter((s) => rxIds.has(s.prescriptionId) && !s.substitute).sort((a, b) => a.setNo - b.setNo || a.at.localeCompare(b.at));
+  return sets.length ? { date: prev.date, label: programLabel(db, studentId, prev.date), sets: sets.map(toPast) } : null;
+}
+
+export function reminderFor(db: Database, studentId: string, exercise: string, date: string): Reminder | null {
+  const same = sameDayLastWeekFor(db, studentId, exercise, date);
+  if (same) return { ...same, kind: "same-day" };
+  const recent = lastTimeFor(db, studentId, exercise, date);
+  return recent ? { ...recent, kind: "recent" } : null;
 }
 
 export interface ReviewItem {

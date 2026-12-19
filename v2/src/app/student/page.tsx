@@ -36,10 +36,10 @@ import { sendOrQueue } from "@/lib/outbox";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import { missingSetNos } from "@/lib/set-insert";
 import { buildSetPlan } from "@/lib/set-plan";
-import type { PastSet, ReviewDay } from "@/lib/last-time";
+import type { Reminder, ReviewDay } from "@/lib/last-time";
 import { uploadedVideoLabel } from "@/lib/uploaded-video-label";
 import { VIDEO_ENABLED } from "@/lib/features";
-import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
+import type { Adjustment, Day, Effort, Prescription, SetLog } from "@/lib/types";
 
 type DayStatus = "done" | "skipped" | "todo";
 interface DayData {
@@ -61,7 +61,8 @@ interface DayData {
   prevWeekDayId?: string | null;
   nextWeekDayId?: string | null;
   videos?: Record<string, RxVideos>;
-  lastTime?: Record<string, { date: string; label: string; sets: PastSet[] } | null>;
+  lastTime?: Record<string, Reminder | null>;
+  weekPlan?: WeekPlanDay[];
   substitutions?: { id: string; prescriptionId: string; exercise: string }[];
   /** 教練設的重量級距（每個動作）；null 表示教練沒設 */
   loadSteps?: Record<string, number> | null;
@@ -73,6 +74,17 @@ interface RxVideos { here: VideoRef[]; last: VideoRef | null; canUpload?: boolea
 const getVideoPrompt = (id: string) => { try { return sessionStorage.getItem(`sl2_vprompt:${id}`); } catch { return null; } };
 
 const STATUS_MARK: Record<DayStatus, string> = { done: "✓", skipped: "－", todo: "" };
+
+interface WeekPlanItem {
+  exercise: string; isMain: boolean; sets: number; reps: number; effort: Effort; targetRpe: number; targetRir: number | null;
+  scheme: string; topSetReps: number | null; backoffPct: number | null; loadMinKg: number; loadMaxKg: number;
+}
+interface WeekPlanDay { id: string; dayNo: number; title: string; status: DayStatus; doneOn: string | null; items: WeekPlanItem[] }
+
+/** 學員按過「開始訓練」的天（記在這支手機）；已經有記錄或已完成／沒練的天也算開始了。 */
+const startedKey = (dayId: string) => `sl2_started:${dayId}`;
+function wasStarted(dayId: string): boolean { try { return localStorage.getItem(startedKey(dayId)) === "1"; } catch { return false; } }
+function markStarted(dayId: string) { try { localStorage.setItem(startedKey(dayId), "1"); } catch { /* 手機不給存就只在這次有效 */ } }
 
 export default function StudentToday() {
   const [dayId, setDayId] = useState<string | null>(null);
@@ -134,14 +146,28 @@ export default function StudentToday() {
   };
 
   const [finishedDay, setFinishedDay] = useState<string | null>(null);
+  /** 這次在畫面上按了「開始訓練」的天（手機不給存 localStorage 時也照樣能進入） */
+  const [startedNow, setStartedNow] = useState<Set<string>>(() => new Set());
 
   if (!data) return (error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />);
   const day = data.day;
+  const started = !!day && (startedNow.has(day.id) || wasStarted(day.id) || (data.sets ?? []).length > 0 || (data.status?.status ?? "todo") !== "todo");
+  const startDay = () => {
+    if (!day) return;
+    markStarted(day.id);
+    setStartedNow((p) => new Set(p).add(day.id));
+    haptic("tap");
+    const first = (data.prescriptions ?? [])[0];
+    setTimeout(() => document.getElementById(first ? `rx-${first.id}` : "day-status")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+  };
 
   return (
     <div className="space-y-4 pb-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      {day && <TodayHero data={data} currentRxId={currentRxId} />}
+      {day && <TodayHero data={data} currentRxId={currentRxId} started={started} onStart={startDay} />}
       {day && <WeekPicker data={data} onPick={setDayId} />}
+      {day && (data.weekPlan ?? []).length > 0 && (
+        <WeekPlanCard key={`wp-${day.id}-${started}`} days={data.weekPlan ?? []} selectedId={day.id} defaultOpen={!started} onPick={setDayId} />
+      )}
       {day && data.isCurrent && (data.openReason === "no-week" || data.openReason === "week-done") && (
         <p className="px-1 text-xs text-muted">
           {data.openReason === "no-week" ? "這週教練還沒排課，先顯示你最近的課。" : "這週的課都練完了，下週的課教練還沒排好。"}
@@ -159,6 +185,13 @@ export default function StudentToday() {
       )}
       {!day ? (
         <Card className="text-center text-muted">教練還沒有排課。</Card>
+      ) : !started ? (
+        <Card className="space-y-3 text-center">
+          <p className="text-sm text-muted">準備好了再按開始，D{data.dayNo} 的課表就會打開讓你記錄。</p>
+          {(data.prescriptions ?? []).length > 0 && (
+            <button type="button" onClick={startDay} className="btn-primary min-h-14 w-full rounded-xl text-lg font-bold text-white">開始訓練（D{data.dayNo}）</button>
+          )}
+        </Card>
       ) : (
         <>
           <ExerciseNav data={data} currentRxId={currentRxId} />
@@ -653,7 +686,7 @@ function InsertSetRow({ rx, sets, effort, initialPos, onCancel, onSaved }: { rx:
   );
 }
 
-function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, coachStep, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: { date: string; label: string; sets: PastSet[] } | null; substitution: { exercise: string } | null; coachStep: number | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
+function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, coachStep, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: Reminder | null; substitution: { exercise: string } | null; coachStep: number | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
   // S4 刪除兩段式＋10 秒復原：先在畫面藏起該組，10 秒後才真的送 DELETE；期間可復原
@@ -893,7 +926,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
 
       {lastTime && (
         <div className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs">
-          <p className="font-medium text-muted">上次（{lastTime.label}）做的</p>
+          <p className="font-medium text-muted">{lastTime.kind === "same-day" ? `上週同一天（${lastTime.label}）做的` : `上週同一天沒做這個動作，最近一次（${lastTime.label}）做的`}</p>
           <p className="mt-0.5 leading-relaxed">{lastTime.sets.filter((x) => x.isWorking).map((x) => pastSetLabel(effort, x)).join("　／　") || "只有熱身組"}</p>
           {(() => {
             // 一鍵照上次：把上次「同一組次」的重量、次數、強度帶進輸入欄，再按記錄就好
@@ -912,7 +945,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
                   else if (effort === "rpe") setRpe(String(t.rpe));
                 }}
                 className="press mt-2 w-full rounded-lg border border-brand/40 bg-card px-3 py-2 text-sm font-semibold text-brand disabled:border-line disabled:text-muted">
-                {same ? `✓ 已帶入上次第 ${Math.min(n + 1, prev.length)} 組` : `照上次第 ${Math.min(n + 1, prev.length)} 組：${pastSetLabel(effort, t)}`}
+                {same ? `✓ 已帶入${lastTime.kind === "same-day" ? "上週同一天" : "上次"}第 ${Math.min(n + 1, prev.length)} 組` : `照${lastTime.kind === "same-day" ? "上週同一天" : "上次"}第 ${Math.min(n + 1, prev.length)} 組：${pastSetLabel(effort, t)}`}
               </button>
             );
           })()}
@@ -1366,7 +1399,7 @@ function RpeOverTag({ rpe, target }: { rpe: number; target: number }) {
 }
 
 /** 今天優先：今天的課、整堂組數進度條、一顆大按鈕直接帶到正在做的動作。 */
-function TodayHero({ data, currentRxId }: { data: DayData; currentRxId: string | null }) {
+function TodayHero({ data, currentRxId, started, onStart }: { data: DayData; currentRxId: string | null; started: boolean; onStart: () => void }) {
   const day = data.day as Day;
   const rxs = data.prescriptions ?? [];
   const sets = data.sets ?? [];
@@ -1410,9 +1443,55 @@ function TodayHero({ data, currentRxId }: { data: DayData; currentRxId: string |
         </div>
       )}
       {status === "todo" && rxs.length > 0 && (
-        <button type="button" onClick={go} className="btn-primary min-h-14 w-full rounded-xl text-lg font-bold text-white">
+        <button type="button" onClick={started ? go : onStart} className="btn-primary min-h-14 w-full rounded-xl text-lg font-bold text-white">
           {current ? (doneN === 0 ? "開始訓練" : `繼續：${current.exercise}`) : "練完了，完成這天"}
         </button>
+      )}
+    </Card>
+  );
+}
+
+/** 一個動作在整週預覽裡的一行：背蹲 4×5・目標 RPE 8・100–110 kg；Top set 寫成 Top＋回拉。 */
+function planItemLine(x: WeekPlanItem): string {
+  const scheme = x.scheme === "topset" && x.isMain && x.sets >= 2
+    ? `Top ${x.topSetReps ?? x.reps} 下＋回拉 ${x.sets - 1}×${x.reps}${x.backoffPct ? `（${x.backoffPct}%）` : ""}`
+    : `${x.sets}×${x.reps}`;
+  const load = x.loadMaxKg > 0 ? `・${x.loadMinKg === x.loadMaxKg ? kg(x.loadMinKg) : `${kg(x.loadMinKg)}–${kg(x.loadMaxKg)}`} kg` : "";
+  return `${scheme}・${targetLabel(x.effort, x.targetRpe, x.targetRir)}${load}`;
+}
+
+/** 整週預覽：這週每天要練什麼，唯讀；點某一天就切到那天。還沒開始訓練時預設展開。 */
+function WeekPlanCard({ days, selectedId, defaultOpen, onPick }: { days: WeekPlanDay[]; selectedId: string; defaultOpen: boolean; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <Card className="space-y-2">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="flex w-full items-center justify-between text-left">
+        <span className="font-semibold">這週的課表</span>
+        <span className="text-xs text-muted">{open ? "▾ 收起" : `▸ 看整週（${days.length} 天）`}</span>
+      </button>
+      {open && (
+        <ol className="space-y-2">
+          {days.map((d) => (
+            <li key={d.id} className={`rounded-lg border px-3 py-2 ${d.id === selectedId ? "border-brand/60 bg-brand-soft" : "border-line"}`}>
+              <button type="button" onClick={() => onPick(d.id)} className="flex w-full items-center justify-between gap-2 text-left">
+                <span className="min-w-0 truncate font-semibold">D{d.dayNo}{d.title ? `・${d.title}` : ""}</span>
+                <span className="shrink-0 text-xs text-muted">
+                  {d.status === "done" ? "✓ 完成" : d.status === "skipped" ? "沒練" : d.id === selectedId ? "現在看的這天" : "點開這天"}
+                </span>
+              </button>
+              {d.items.length === 0 ? <p className="mt-1 text-xs text-muted">這天還沒有動作</p> : (
+                <ul className="mt-1 space-y-0.5 text-sm">
+                  {d.items.map((x, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span className={`min-w-0 shrink-0 ${x.isMain ? "font-semibold" : ""}`}>{x.exercise}</span>
+                      <span className="min-w-0 text-xs leading-5 text-muted">{planItemLine(x)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ol>
       )}
     </Card>
   );
