@@ -147,18 +147,23 @@ export function dayIntensity(db: Database, studentId: string, dayId: string): Ma
   return out;
 }
 
+/** 上週同一天的對照：dayNo 是這天在這週是 D 幾；上週沒有這個 D 時 date 是 null。planned 是上週那天排了哪些動作（分辨「沒排」和「有排沒記錄」）。 */
+export interface SameDayRef { dayNo: number; date: string | null; items: Record<string, DayIntensity>; planned: string[] }
+
 /**
- * 「上週同一天」：這週第 n 個練習日（依日期排序）對到上週第 n 個練習日。
- * 回傳這週每個日期 → 上週那天的日期與各動作強度。
+ * 「上週同一天」：依練習日編號對應，這週 D1 對上週 D1、D2 對 D2（第 n 個練習日依日期排序），不看星期幾。
+ * 回傳這週每個日期 → 對照資料。
  */
-export function sameDayLastWeek(db: Database, studentId: string, week: string): Record<string, { date: string; items: Record<string, DayIntensity> }> {
+export function sameDayLastWeek(db: Database, studentId: string, week: string): Record<string, SameDayRef> {
   const inWeek = (w: string) => db.days.filter((d) => d.studentId === studentId && d.date >= w && d.date <= addDays(w, 6)).sort((a, b) => a.date.localeCompare(b.date));
   const now = inWeek(week);
   const prev = inWeek(addDays(week, -7));
-  const out: Record<string, { date: string; items: Record<string, DayIntensity> }> = {};
+  const out: Record<string, SameDayRef> = {};
   now.forEach((d, i) => {
     const p = prev[i];
-    if (p) out[d.date] = { date: p.date, items: Object.fromEntries(dayIntensity(db, studentId, p.id)) };
+    out[d.date] = p
+      ? { dayNo: i + 1, date: p.date, items: Object.fromEntries(dayIntensity(db, studentId, p.id)), planned: [...new Set(db.prescriptions.filter((x) => x.dayId === p.id).map((x) => x.exercise.trim()))] }
+      : { dayNo: i + 1, date: null, items: {}, planned: [] };
   });
   return out;
 }

@@ -56,6 +56,8 @@ describe("sameDayLastWeek", () => {
     expect(m["2026-12-15"].items["低槓深蹲"].top.kg).toBe(150);
     expect(m["2026-12-18"].date).toBe("2026-12-10");
     expect(m["2026-12-18"].items["臥推"].top.kg).toBe(100);
+    expect(m["2026-12-15"].dayNo).toBe(1);
+    expect(m["2026-12-15"].planned).toEqual(["低槓深蹲"]);
   });
 });
 

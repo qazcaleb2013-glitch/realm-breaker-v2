@@ -208,7 +208,7 @@ export default function StudentToday() {
               sets={(data.sets ?? []).filter((s) => s.prescriptionId === rx.id)}
               adjustments={(data.adjustments ?? []).filter((a) => a.prescriptionId === rx.id)}
               videos={VIDEO_ENABLED ? (data.videos?.[rx.id] ?? { here: [], last: null }) : { here: [], last: null }}
-              lastTime={data.lastTime?.[rx.id] ?? null}
+              reminder={data.lastTime?.[rx.id] ?? null}
               substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
               coachStep={data.loadSteps?.[rx.id] ?? null}
               onLogged={(isMain) => {
@@ -686,7 +686,7 @@ function InsertSetRow({ rx, sets, effort, initialPos, onCancel, onSaved }: { rx:
   );
 }
 
-function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, coachStep, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; lastTime: Reminder | null; substitution: { exercise: string } | null; coachStep: number | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
+function ExerciseCard({ rx, sets, adjustments, videos, reminder, substitution, coachStep, onLogged, reload }: { rx: Prescription; sets: SetLog[]; adjustments: Adjustment[]; videos: RxVideos; reminder: Reminder | null; substitution: { exercise: string } | null; coachStep: number | null; onLogged: (isMain: boolean) => void; reload: () => void }) {
   const effort = rx.effort ?? "rpe";
   const hasRange = rx.isMain && rx.loadMaxKg > rx.loadMinKg;
   // S4 刪除兩段式＋10 秒復原：先在畫面藏起該組，10 秒後才真的送 DELETE；期間可復原
@@ -707,6 +707,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
   const missingNos = pendingDelete ? [] : missingSetNos(visibleSets.map((s) => s.setNo));
   const openInsert = (pos?: number) => { setInsertPos(pos); setInsertOpen(true); };
   const last = visibleSets[visibleSets.length - 1];
+  // 只用上週同一個 D 的紀錄；對不到就沒有「上次」，重量預設回到課表建議
+  const lastTime = reminder?.kind === "same-day" ? reminder : null;
   const lastPast = lastTime?.sets[lastTime.sets.length - 1];
   // 重量預設值：這堂最後一組 → 上次最後一組 → 主項的區間中點（輔助項沒有建議重量，留空由學員填）
   const isTop = rx.scheme === "topset" && rx.isMain;
@@ -926,7 +928,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
 
       {lastTime && (
         <div className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs">
-          <p className="font-medium text-muted">{lastTime.kind === "same-day" ? `上週同一天（${lastTime.label}）做的` : `上週同一天沒做這個動作，最近一次（${lastTime.label}）做的`}</p>
+          <p className="font-medium text-muted">上週 {lastTime.label} 做的</p>
           <p className="mt-0.5 leading-relaxed">{lastTime.sets.filter((x) => x.isWorking).map((x) => pastSetLabel(effort, x)).join("　／　") || "只有熱身組"}</p>
           {(() => {
             // 一鍵照上次：把上次「同一組次」的重量、次數、強度帶進輸入欄，再按記錄就好
@@ -945,11 +947,19 @@ function ExerciseCard({ rx, sets, adjustments, videos, lastTime, substitution, c
                   else if (effort === "rpe") setRpe(String(t.rpe));
                 }}
                 className="press mt-2 w-full rounded-lg border border-brand/40 bg-card px-3 py-2 text-sm font-semibold text-brand disabled:border-line disabled:text-muted">
-                {same ? `✓ 已帶入${lastTime.kind === "same-day" ? "上週同一天" : "上次"}第 ${Math.min(n + 1, prev.length)} 組` : `照${lastTime.kind === "same-day" ? "上週同一天" : "上次"}第 ${Math.min(n + 1, prev.length)} 組：${pastSetLabel(effort, t)}`}
+                {same ? `✓ 已帶入上週 D${lastTime.dayNo} 第 ${Math.min(n + 1, prev.length)} 組` : `照上週 D${lastTime.dayNo} 第 ${Math.min(n + 1, prev.length)} 組：${pastSetLabel(effort, t)}`}
               </button>
             );
           })()}
         </div>
+      )}
+
+      {reminder?.kind === "none" && (
+        <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs text-muted">
+          {reminder.reason === "no-day" ? `上週沒有 D${reminder.dayNo}，沒有可以對照的重量`
+            : reminder.reason === "not-logged" ? `上週 D${reminder.dayNo} 有排這個動作，但沒有記錄`
+            : `上週 D${reminder.dayNo} 沒有排這個動作`}
+        </p>
       )}
 
       {missingNos.length > 0 && !insertOpen && (

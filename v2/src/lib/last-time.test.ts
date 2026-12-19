@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lastTimeFor, reminderFor, reviewLastWeek, sameDayLastWeekFor } from "./last-time";
+import { lastTimeFor, reminderFor, reviewLastWeek, sameDayLastWeekFor, type Reminder } from "./last-time";
 import type { Database } from "./types";
 
 const empty = (): Database => ({ users: [], coaches: [], students: [], days: [], prescriptions: [], sets: [], adjustments: [], readiness: [], threads: [], cycles: [], videos: [] });
@@ -58,21 +58,35 @@ describe("上週同一天的提醒", () => {
     return db;
   }
   it("這週 D2 對上週 D2，不是上週最重的那天", () => {
-    const r = reminderFor(twoWeeks(), "s", "引體向上", "2026-12-04")!;
+    const r = reminderFor(twoWeeks(), "s", "引體向上", "2026-12-04") as Extract<Reminder, { kind: "same-day" }>;
     expect(r.kind).toBe("same-day");
     expect(r.date).toBe("2026-11-25");
     expect(r.sets[0].loadKg).toBe(5);
   });
   it("這週 D1 對上週 D1", () => {
-    const r = reminderFor(twoWeeks(), "s", "引體向上", "2026-12-02")!;
+    const r = reminderFor(twoWeeks(), "s", "引體向上", "2026-12-02") as Extract<Reminder, { kind: "same-day" }>;
     expect(r.kind).toBe("same-day");
     expect(r.date).toBe("2026-11-23");
     expect(r.sets[0].loadKg).toBe(20);
   });
-  it("上週同一天沒做這個動作，退回最近一次並標明", () => {
+  it("上週同一個 D 沒排這個動作：不拿別天的，只說明", () => {
     const r = reminderFor(seed(), "s", "引體向上", "2026-12-02")!;
     expect(sameDayLastWeekFor(seed(), "s", "引體向上", "2026-12-02")).toBeNull();
-    expect(r.kind).toBe("recent");
-    expect(r.date).toBe("2026-11-25");
+    expect(r).toEqual({ kind: "none", dayNo: 1, reason: "not-planned" });
+  });
+  it("上週同一個 D 有排但沒記錄", () => {
+    const db = twoWeeks();
+    db.sets = db.sets.filter((x) => x.prescriptionId !== "f");
+    expect(reminderFor(db, "s", "引體向上", "2026-12-02")).toEqual({ kind: "none", dayNo: 1, reason: "not-logged" });
+  });
+  it("這週練習日比上週多：上週沒有這個 D", () => {
+    const db = twoWeeks();
+    db.days.push({ id: "d5", studentId: "s", date: "2026-12-05", title: "", weekNo: 1, isD2: false });
+    db.prescriptions.push({ id: "g", dayId: "d5", studentId: "s", order: 0, exercise: "引體向上", isMain: false, sets: 3, reps: 8, targetRpe: 8, loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "" } as never);
+    expect(reminderFor(db, "s", "引體向上", "2026-12-05")).toEqual({ kind: "none", dayNo: 3, reason: "no-day" });
+  });
+  it("依 D 編號對應，不看星期幾：上週 D2 在週三、這週 D2 在週五也對得上", () => {
+    const r = reminderFor(twoWeeks(), "s", "引體向上", "2026-12-04")!;
+    expect(r.kind === "same-day" && r.dayNo).toBe(2);
   });
 });

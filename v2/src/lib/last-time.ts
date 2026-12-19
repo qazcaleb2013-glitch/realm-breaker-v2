@@ -21,25 +21,33 @@ export function lastTimeFor(db: Database, studentId: string, exercise: string, b
   return null;
 }
 
-/** 學員記組時的提醒：優先用「上週同一天」（上週第 n 個訓練日）做的；那天沒做這個動作才退回最近一次。 */
-export interface Reminder { date: string; label: string; sets: PastSet[]; kind: "same-day" | "recent" }
+/**
+ * 學員記組時的提醒：上週「同一天」做的。同一天 = 依練習日編號對應，這週 D1 對上週 D1、D2 對 D2（不看星期幾）。
+ * 上週那個 D 沒排這個動作、有排沒記錄、或上週根本沒有這個 D，都不去拿別天的資料，只說明是哪種情況。
+ */
+export type Reminder =
+  | { kind: "same-day"; dayNo: number; date: string; label: string; sets: PastSet[] }
+  | { kind: "none"; dayNo: number; reason: "no-day" | "not-planned" | "not-logged" };
 
-/** 上週同一天（這週第 n 個訓練日 ↔ 上週第 n 個訓練日）這個動作做的組；那天沒有這個動作或沒記錄就是 null。 */
+/** 上週同一個 D 這個動作做的組；對不到就 null（原因看 reminderFor）。 */
 export function sameDayLastWeekFor(db: Database, studentId: string, exercise: string, date: string): { date: string; label: string; sets: PastSet[] } | null {
-  const n = sameWeekDays(db, studentId, date).findIndex((d) => d.date === date);
-  if (n < 0) return null;
-  const prev = sameWeekDays(db, studentId, addDays(weekStart(date), -7))[n];
-  if (!prev) return null;
-  const rxIds = new Set(db.prescriptions.filter((p) => p.dayId === prev.id && p.exercise === exercise).map((p) => p.id));
-  const sets = db.sets.filter((s) => rxIds.has(s.prescriptionId) && !s.substitute).sort((a, b) => a.setNo - b.setNo || a.at.localeCompare(b.at));
-  return sets.length ? { date: prev.date, label: programLabel(db, studentId, prev.date), sets: sets.map(toPast) } : null;
+  const r = reminderFor(db, studentId, exercise, date);
+  return r && r.kind === "same-day" ? { date: r.date, label: r.label, sets: r.sets } : null;
 }
 
 export function reminderFor(db: Database, studentId: string, exercise: string, date: string): Reminder | null {
-  const same = sameDayLastWeekFor(db, studentId, exercise, date);
-  if (same) return { ...same, kind: "same-day" };
-  const recent = lastTimeFor(db, studentId, exercise, date);
-  return recent ? { ...recent, kind: "recent" } : null;
+  const n = sameWeekDays(db, studentId, date).findIndex((d) => d.date === date);
+  if (n < 0) return null;
+  const dayNo = n + 1;
+  const prev = sameWeekDays(db, studentId, addDays(weekStart(date), -7))[n];
+  if (!prev) return { kind: "none", dayNo, reason: "no-day" };
+  const name = exercise.trim();
+  const rxIds = new Set(db.prescriptions.filter((p) => p.dayId === prev.id && p.exercise.trim() === name).map((p) => p.id));
+  if (!rxIds.size) return { kind: "none", dayNo, reason: "not-planned" };
+  // 只看原動作的組，替代動作的組不算
+  const sets = db.sets.filter((s) => rxIds.has(s.prescriptionId) && !s.substitute).sort((a, b) => a.setNo - b.setNo || a.at.localeCompare(b.at));
+  if (!sets.length) return { kind: "none", dayNo, reason: "not-logged" };
+  return { kind: "same-day", dayNo, date: prev.date, label: programLabel(db, studentId, prev.date), sets: sets.map(toPast) };
 }
 
 export interface ReviewItem {

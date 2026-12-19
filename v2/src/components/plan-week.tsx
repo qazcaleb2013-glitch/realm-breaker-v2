@@ -32,12 +32,12 @@ import { CURVE, CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStat
 import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
 import { VIDEO_ENABLED } from "@/lib/features";
 import type { LastWeekStat } from "@/lib/last-week-stats";
-import type { DayIntensity, WeekResponse } from "@/lib/week-response";
+import type { DayIntensity, SameDayRef, WeekResponse } from "@/lib/week-response";
 
 /** 排課參考：上一週每個動作的正式組平均重量與 Top set（以動作名稱對應）。 */
 const LastWeekCtx = createContext<Record<string, LastWeekStat>>({});
-/** 上週同一天：這週日期 → 上週第 n 個練習日的日期與各動作強度。 */
-type SameDayMap = Record<string, { date: string; items: Record<string, DayIntensity> }>;
+/** 上週同一天：這週日期 → 上週同一個 D（D1 對 D1、D2 對 D2）的各動作強度。 */
+type SameDayMap = Record<string, SameDayRef>;
 const SameDayCtx = createContext<SameDayMap>({});
 
 const signed = (v: number) => `${v > 0 ? "+" : ""}${v}`;
@@ -60,26 +60,37 @@ function LastWeekLine({ exercise, dayDate, always }: { exercise: string; dayDate
   const sd = dayDate ? same[dayDate] : undefined;
   const hit = sd?.items[name];
   const week = lastWeekText(map[name]);
-  if (hit) {
+  if (sd && hit) {
     return (
       <>
-        <p className="text-xs text-muted">上週同一天（{dayLabel(sd!.date)}）：{intensityText(hit)}</p>
+        <p className="text-xs text-muted">上週 D{sd.dayNo}：{intensityText(hit)}</p>
         {always && week && <p className="text-xs text-muted">{week}</p>}
       </>
     );
   }
-  if (!week) return always && name ? <p className="text-xs text-muted">上週沒有這個動作的紀錄</p> : null;
-  return <p className="text-xs text-muted">{week}{sd ? "（上週同一天沒有這個動作）" : ""}</p>;
+  // 上週同一個 D 對不到：說清楚是哪種情況，整週的數字只當參考
+  const why = !sd || !name ? null
+    : !sd.date ? `上週沒有 D${sd.dayNo}`
+    : sd.planned.includes(name) ? `上週 D${sd.dayNo} 有排這個動作，但沒有記錄`
+    : `上週 D${sd.dayNo} 沒有排這個動作`;
+  if (!why && !week) return always && name ? <p className="text-xs text-muted">上週沒有這個動作的紀錄</p> : null;
+  return (
+    <>
+      {why && <p className="text-xs text-muted">{why}</p>}
+      {week && <p className="text-xs text-muted">{week}</p>}
+    </>
+  );
 }
 
 function CompareLine({ now, dayDate, exercise }: { now: DayIntensity | undefined; dayDate: string; exercise: string }) {
   const same = useContext(SameDayCtx);
-  const c = compareText(now, same[dayDate]?.items[exercise.trim()]);
+  const sd = same[dayDate];
+  const c = compareText(now, sd?.items[exercise.trim()], sd?.dayNo);
   return c ? <p className={`text-xs ${c.tone}`}>{c.text}</p> : null;
 }
 
 /** 這次和上週同一天比：估 1RM 變化、RPE 偏差。沒得比就 null。 */
-function compareText(now: DayIntensity | undefined, before: DayIntensity | undefined): { text: string; tone: string } | null {
+function compareText(now: DayIntensity | undefined, before: DayIntensity | undefined, dayNo?: number): { text: string; tone: string } | null {
   if (!now || !before) return null;
   const parts: string[] = [];
   let tone = "text-muted";
@@ -89,7 +100,7 @@ function compareText(now: DayIntensity | undefined, before: DayIntensity | undef
     tone = d >= 0 ? "text-ok" : "text-warn";
   }
   if (now.rpeGap != null) parts.push(`正式組比目標 RPE ${now.rpeGap === 0 ? "剛好" : `${now.rpeGap > 0 ? "高" : "低"} ${Math.abs(now.rpeGap)}`}`);
-  return parts.length ? { text: `和上週同一天比：${parts.join("・")}`, tone } : null;
+  return parts.length ? { text: `和上週 D${dayNo ?? ""} 比：${parts.join("・")}`, tone } : null;
 }
 
 const TONE_CLS: Record<"good" | "warn" | "info", string> = { good: "text-ok", warn: "text-warn", info: "text-muted" };
@@ -131,7 +142,7 @@ function WeekResponseCard({ r }: { r: WeekResponse }) {
 function lastWeekText(stat: LastWeekStat | undefined): string | null {
   if (!stat) return null;
   const rpe = stat.top.rpe > 0 ? ` @${stat.top.rpe}` : "";
-  return `上週：平均 ${stat.avgKg} kg（${stat.sets} 組）・Top set ${stat.top.kg} kg × ${stat.top.reps}${rpe}`;
+  return `上週整週：平均 ${stat.avgKg} kg（${stat.sets} 組）・Top set ${stat.top.kg} kg × ${stat.top.reps}${rpe}`;
 }
 
 
