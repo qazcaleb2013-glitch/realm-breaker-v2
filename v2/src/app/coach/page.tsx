@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, Fold, inputCls, Skeleton } from "@/components/shell";
@@ -29,6 +29,7 @@ import { CompetitionsPanel } from "@/components/competitions-panel";
 import { StudentPassword } from "@/components/password-panels";
 import { DEMO_DATA_ENABLED, VIDEO_ENABLED } from "@/lib/features";
 import { PlanWeek } from "@/components/plan-week";
+import { LIGHT_DOT, PlanStatusCard, usePlanStatus } from "@/components/plan-status-card";
 import { ConfirmDialog } from "@/components/save-status";
 
 type Tab = "week" | "cycle" | "data";
@@ -54,13 +55,31 @@ function CoachHome() {
   const [unsaved, setUnsaved] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const guard = (fn: () => void) => { if (unsaved) setPending(() => fn); else fn(); };
+  /** 排課燈號：預設看下週；點名字跳到那位學員那一週 */
+  const [which, setWhich] = useState<"next" | "this">("next");
+  const status = usePlanStatus(which);
+  // useRemote 的 reload 每次畫面都是新的函式；放進 ref，讓下面的 callback 保持同一個，避免一直重抓
+  const reloadRef = useRef(status.reload);
+  useEffect(() => { reloadRef.current = status.reload; });
+  const [jump, setJump] = useState<{ sid: string; week: string; n: number } | null>(null);
+  // 存好或取消修改（沒有未儲存變更）時重新算燈號
+  const wasUnsaved = useRef(false);
+  const onUnsaved = useCallback((u: boolean) => {
+    setUnsaved(u);
+    // 只有「有改 → 存好或取消」時才重抓，打開頁面時不重抓
+    if (wasUnsaved.current && !u) reloadRef.current();
+    wasUnsaved.current = u;
+  }, []);
   if (!students) return <Skeleton />;
   const id = picked || students[0]?.id || "";
   const student = adding ? undefined : students.find((s) => s.id === id);
   return (
     <div className="space-y-4 pb-6">
       <StorageBanner />
-      <StudentPicker students={students} value={adding ? "" : id} onChange={(sid) => guard(() => { setAdding(false); setPicked(sid); })} onAdd={() => guard(() => setAdding(true))} adding={adding} />
+      <PlanStatusCard which={which} onWhich={setWhich} data={status.data}
+        onOpen={(sid, week) => guard(() => { setAdding(false); setPicked(sid); setTab("week"); setJump((j) => ({ sid, week, n: (j?.n ?? 0) + 1 })); })} />
+      <StudentPicker students={students} value={adding ? "" : id} onChange={(sid) => guard(() => { setAdding(false); setPicked(sid); })} onAdd={() => guard(() => setAdding(true))} adding={adding}
+        lights={status.data ? Object.fromEntries(status.data.students.map((x) => [x.studentId, LIGHT_DOT[x.light]])) : undefined} />
       {(adding || students.length === 0) && (
         <AddStudent onAdded={(sid) => { reload(); setPicked(sid); setAdding(false); }} onCancel={students.length ? () => setAdding(false) : undefined} />
       )}
@@ -84,7 +103,7 @@ function CoachHome() {
           </div>
           {tab === "week" && (
             <>
-              <PlanWeek key={`wk-${id}`} fixedStudentId={id} onUnsavedChange={setUnsaved} />
+              <PlanWeek key={`wk-${id}-${jump?.sid === id ? jump.n : 0}`} fixedStudentId={id} initialWeek={jump?.sid === id ? jump.week : undefined} onUnsavedChange={onUnsaved} />
               <Fold lazy title="逐組紀錄與影片" sub="每一組的重量、次數、RPE，可以修改或補登">
                 <ExecutionView key={`ex-${id}`} studentId={id} />
               </Fold>

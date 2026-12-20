@@ -13,7 +13,8 @@ export function useStudents() {
   return { students: data?.students ?? null, reload };
 }
 
-export function StudentPicker({ students, value, onChange, onAdd, adding }: { students: StudentRow[]; value: string; onChange: (id: string) => void; onAdd?: () => void; adding?: boolean }) {
+/** lights：每位學員的排課燈號顏色 class（例如 bg-ok），有給才顯示小圓點。 */
+export function StudentPicker({ students, value, onChange, onAdd, adding, lights }: { students: StudentRow[]; value: string; onChange: (id: string) => void; onAdd?: () => void; adding?: boolean; lights?: Record<string, string> }) {
   return (
     <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
       {onAdd && (
@@ -22,7 +23,8 @@ export function StudentPicker({ students, value, onChange, onAdd, adding }: { st
       )}
       {students.map((s) => (
         <button key={s.id} onClick={() => onChange(s.id)}
-          className={`shrink-0 rounded-full border px-3 py-1 text-sm ${s.id === value ? "border-brand bg-brand text-white" : "border-line bg-card"}`}>
+          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${s.id === value ? "border-brand bg-brand text-white" : "border-line bg-card"}`}>
+          {lights?.[s.id] && <span aria-hidden="true" className={`h-2 w-2 rounded-full ring-1 ring-white/70 ${lights[s.id]}`} />}
           {s.name}
         </button>
       ))}
