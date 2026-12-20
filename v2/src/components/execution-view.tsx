@@ -161,7 +161,7 @@ function SetEditForm({ s, effort, isMain, onCancel, onSaved }: { s: ExecSet; eff
                 <button key={o} type="button" onClick={() => { setRpe(o); clearErr("effort"); }} className={chip(rpe === o)}>{o}</button>
               ))}
             </div>
-            <p className="mt-1 text-[11px] text-muted">{rpeDefinition(Number(rpe))}</p>
+            <p className="mt-1 whitespace-pre-line text-[11px] text-muted">{rpeDefinition(Number(rpe))}</p>
           </>
         )}
         {effort === "rir" && (

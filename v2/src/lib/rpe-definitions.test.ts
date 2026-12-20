@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { rpeHint } from "./rpe-definitions";
 
 describe("rpeHint", () => {
-  it("整數給單一定義，8 要寫無法加速、還能 2–4 下", () => {
+  it("整數給 RB RTS 量表原文", () => {
     const hint = rpeHint(8)!;
     expect(hint.title).toBe("RPE 8");
-    expect(hint.lines[0]).toContain("無法再拉升速度");
-    expect(hint.lines[0]).toContain("2–4");
+    expect(hint.lines[0]).toBe("向心階段已無法主動加速，仍保留約 2 至 4 次");
+    expect(rpeHint(4)!.lines[0]).toBe("幾乎沒有壓力，次數可做很多，但仍可能造成延遲性痠痛");
   });
   it("半格給兩邊的定義", () => {
     const hint = rpeHint(6.5)!;

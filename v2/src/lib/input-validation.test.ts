@@ -128,14 +128,15 @@ describe("stepLoad / roundToStep（A2：小步進）", () => {
 });
 
 describe("rpeDefinition / MRS_EXPLAIN（S9：白話定義常駐顯示）", () => {
-  it("目標 RPE 旁的白話定義：8 是還能再做 2 下", () => {
-    expect(rpeDefinition(8)).toBe("還能再做 2 下");
-    expect(rpeDefinition(9)).toBe("還能再做 1 下");
-    expect(rpeDefinition(10)).toContain("完全力竭");
+  it("目標 RPE 旁的白話定義照 RB RTS 量表，剩餘次數放在最後", () => {
+    expect(rpeDefinition(8)).toBe("向心階段已無法主動加速，仍保留約 2 至 4 次");
+    expect(rpeDefinition(9)).toBe("末次槓速明顯減慢，約剩 1 次");
+    expect(rpeDefinition(10)).toBe("完全力竭，沒有任何保留");
+    expect(rpeDefinition(7)).not.toContain("還能再做");
   });
-  it("半格也有定義", () => {
-    expect(rpeDefinition(9.5)).toContain("幾乎力竭");
-    expect(rpeDefinition(7.5)).toContain("2–3");
+  it("半格：介於兩級之間，兩邊的定義各一行", () => {
+    expect(rpeDefinition(7.5)).toBe("介於 7 與 8 之間\n7：全力募集時槓速仍可保持快速\n8：向心階段已無法主動加速，仍保留約 2 至 4 次");
+    expect(rpeDefinition(9.5).split("\n")[0]).toBe("介於 9 與 10 之間");
   });
   it("MRS 說明講的是技術力竭、動作變形就停", () => {
     expect(MRS_EXPLAIN).toContain("技術力竭");

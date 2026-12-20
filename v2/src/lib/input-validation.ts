@@ -1,4 +1,5 @@
 import { bumpLoad } from "./load-step";
+import { rpeText } from "@/lib/rpe-definitions";
 /** 共用驗證層（A1）：前端即時驗證與伺服器用同一份規則。
  * 伺服器端 parsePlan / parseReadiness / sets API 的數字範圍見下方常數註解；
  * 新增欄位時先在這裡加規則，再在伺服器端對照，兩邊不要各寫一套。 */
@@ -32,24 +33,9 @@ export function roundToStep(kg: number, step: WeightStep): number {
   return Math.round((kg / step) * 100) / 100 * step;
 }
 
-/** RPE 白話定義（S9）：常駐顯示，不靠長按。 */
-export const RPE_DEFINITIONS: Record<number, string> = {
-  10: "完全力竭，再一下都做不了",
-  9.5: "幾乎力竭，大概還能做半下",
-  9: "還能再做 1 下",
-  8.5: "還能再做 1–2 下",
-  8: "還能再做 2 下",
-  7.5: "還能再做 2–3 下",
-  7: "還能再做 3 下",
-  6.5: "還能再做 3–4 下",
-  6: "還能再做 4 下，感覺輕鬆",
-  5.5: "很輕鬆，還能做很多下",
-  5: "熱身強度，很輕鬆",
-};
+/** RPE 白話定義（S9）：常駐顯示，不靠長按。內容一律照 RB RTS 量表（見 rpe-definitions）。 */
 export function rpeDefinition(rpe: number): string {
-  if (RPE_DEFINITIONS[rpe]) return RPE_DEFINITIONS[rpe];
-  const below = Math.floor(rpe * 2) / 2;
-  return RPE_DEFINITIONS[below] ?? `RPE ${rpe}`;
+  return rpeText(rpe) ?? `RPE ${rpe}`;
 }
 export const MRS_EXPLAIN = "做到技術力竭：動作一變形就停，不是做到完全推不動。";
 
