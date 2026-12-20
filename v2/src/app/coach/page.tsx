@@ -55,9 +55,8 @@ function CoachHome() {
   const [unsaved, setUnsaved] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const guard = (fn: () => void) => { if (unsaved) setPending(() => fn); else fn(); };
-  /** 排課燈號：預設看下週；點名字跳到那位學員那一週 */
-  const [which, setWhich] = useState<"next" | "this">("next");
-  const status = usePlanStatus(which);
+  /** 排課燈號：每位學員看他自己的下一週；點名字跳到那位學員那一週 */
+  const status = usePlanStatus();
   // useRemote 的 reload 每次畫面都是新的函式；放進 ref，讓下面的 callback 保持同一個，避免一直重抓
   const reloadRef = useRef(status.reload);
   useEffect(() => { reloadRef.current = status.reload; });
@@ -76,7 +75,7 @@ function CoachHome() {
   return (
     <div className="space-y-4 pb-6">
       <StorageBanner />
-      <PlanStatusCard which={which} onWhich={setWhich} data={status.data}
+      <PlanStatusCard data={status.data}
         onOpen={(sid, week) => guard(() => { setAdding(false); setPicked(sid); setTab("week"); setJump((j) => ({ sid, week, n: (j?.n ?? 0) + 1 })); })} />
       <StudentPicker students={students} value={adding ? "" : id} onChange={(sid) => guard(() => { setAdding(false); setPicked(sid); })} onAdd={() => guard(() => setAdding(true))} adding={adding}
         lights={status.data ? Object.fromEntries(status.data.students.map((x) => [x.studentId, LIGHT_DOT[x.light]])) : undefined} />
