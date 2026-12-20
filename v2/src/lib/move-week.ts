@@ -67,3 +67,29 @@ export function removeEmptyCycles(db: Database, studentId: string, cycleIds: str
   }
   return { removed, kept };
 }
+
+/**
+ * 學員整個週期晚了（或早了）幾週才練：把整個週期連同所有天一起往後（或往前）挪。
+ * 天的 id、動作、學員的紀錄、筆記、完成狀態都跟著走，只改日期；週次不變（W1 還是 W1）。
+ * 挪過去的日期範圍裡若有別的課表日（不屬於這個週期的），就整個拒絕，不動資料。
+ */
+export function shiftCycle(
+  db: Database, studentId: string, cycleId: string, weeks: number,
+): { error: string } | { moved: number; from: string; to: string } {
+  if (!Number.isInteger(weeks) || weeks === 0 || Math.abs(weeks) > 52) return { error: "週數要是 1 到 52（往前用負數）" };
+  const c = db.cycles.find((x) => x.id === cycleId && x.studentId === studentId);
+  if (!c) return { error: "找不到週期" };
+  const end = cycleEnd(c);
+  const mine = db.days.filter((d) => d.studentId === studentId && d.date >= c.startWeek && d.date <= end);
+  const ids = new Set(mine.map((d) => d.id));
+  const newStart = addDays(c.startWeek, weeks * 7);
+  const newEnd = addDays(end, weeks * 7);
+  const clash = db.days.filter((d) => d.studentId === studentId && !ids.has(d.id) && d.date >= newStart && d.date <= newEnd);
+  if (clash.length) return { error: `挪過去會跟別的課表重疊：${clash.slice(0, 5).map((d) => d.date).join("、")}` };
+  const other = db.cycles.find((x) => x.id !== c.id && x.studentId === studentId && x.startWeek <= newEnd && cycleEnd(x) >= newStart);
+  if (other) return { error: `挪過去會跟週期「${other.name}」重疊` };
+  for (const d of mine) d.date = addDays(d.date, weeks * 7);
+  const from = c.startWeek;
+  c.startWeek = newStart;
+  return { moved: mine.length, from, to: newStart };
+}
