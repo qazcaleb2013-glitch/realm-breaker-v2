@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cycleSummaries, moveWeeks, removeEmptyCycles } from "./move-week";
+import { cycleSummaries, moveWeeks, removeEmptyCycles, shiftCycle } from "./move-week";
 import type { Database } from "./types";
 
 const mk = (): Database => {
@@ -54,5 +54,40 @@ describe("把排錯週的課表搬回來", () => {
   it("週期摘要列出有課的週", () => {
     const s = cycleSummaries(mk(), "s");
     expect(s.map((c) => [c.id, c.days, c.weeksWithDays])).toEqual([["now", 1, ["2026-12-14"]], ["late", 2, ["2027-03-08"]], ["empty", 0, []]]);
+  });
+
+  it("整個週期往後挪一週：天跟紀錄一起走，週次不變", () => {
+    const db = mk();
+    db.cycles = [
+      { id: "hist", studentId: "s", name: "歷史", startWeek: "2026-11-02", weeks: 4 },
+      { id: "now", studentId: "s", name: "過渡", startWeek: "2026-11-30", weeks: 12 },
+    ] as never;
+    db.days = [
+      { id: "h", studentId: "s", date: "2026-11-27", title: "歷史", weekNo: 4, isD2: false },
+      { id: "w1", studentId: "s", date: "2026-11-30", title: "W1", weekNo: 1, isD2: false, completedAt: "2026-12-10T00:00:00Z" },
+      { id: "w2", studentId: "s", date: "2026-12-11", title: "W2", weekNo: 2, isD2: false },
+      { id: "w3", studentId: "s", date: "2026-12-14", title: "W3", weekNo: 3, isD2: false },
+      { id: "x", studentId: "other", date: "2026-12-21", title: "別人", weekNo: 1, isD2: false },
+    ] as never;
+    db.sets = [{ id: "t", prescriptionId: "pOld", studentId: "s" }] as never;
+    expect(shiftCycle(db, "s", "now", 1)).toEqual({ moved: 3, from: "2026-11-30", to: "2026-12-07" });
+    expect(db.days.map((d) => [d.id, d.date, d.weekNo])).toEqual([
+      ["h", "2026-11-27", 4], ["w1", "2026-12-07", 1], ["w2", "2026-12-18", 2], ["w3", "2026-12-21", 3], ["x", "2026-12-21", 1],
+    ]);
+    expect(db.days.find((d) => d.id === "w1")?.completedAt).toBe("2026-12-10T00:00:00Z");
+    expect(db.cycles.find((c) => c.id === "now")?.startWeek).toBe("2026-12-07");
+    expect(db.cycles.find((c) => c.id === "hist")?.startWeek).toBe("2026-11-02");
+    expect(db.sets).toHaveLength(1);
+  });
+  it("挪過去會撞到別的課或別的週期就拒絕，不動資料", () => {
+    const db = mk();
+    const before = structuredClone(db);
+    // 「本週期」往後 12 週會撞到「排太遠」的課
+    expect(shiftCycle(db, "s", "now", 12)).toHaveProperty("error");
+    // 往後 20 週會跟沒有課的「空的」週期重疊
+    expect(shiftCycle(db, "s", "now", 20)).toHaveProperty("error");
+    expect(shiftCycle(db, "s", "now", 0)).toHaveProperty("error");
+    expect(shiftCycle(db, "s", "nope", 1)).toHaveProperty("error");
+    expect(db).toEqual(before);
   });
 });

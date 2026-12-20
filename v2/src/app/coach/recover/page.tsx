@@ -116,6 +116,19 @@ function MoveWeeks({ studentId }: { studentId: string }) {
     } catch (e) { setMsg(e instanceof ApiError ? e.message : "刪除失敗"); }
     setBusy(false);
   }
+  const [shiftId, setShiftId] = useState("");
+  const [shiftWeeks, setShiftWeeks] = useState(1);
+  async function shift() {
+    const c = data?.cycles.find((x) => x.id === shiftId);
+    if (!c) return;
+    if (!confirm(`把週期「${c.name}」整個${shiftWeeks > 0 ? "往後" : "往前"}挪 ${Math.abs(shiftWeeks)} 週？裡面每一天（含已練的紀錄）都跟著挪，週次不變。`)) return;
+    setBusy(true); setMsg("");
+    try {
+      const r = await api<{ moved: number; from: string; to: string }>("/api/coach/recover/move", { body: { studentId, action: "shiftCycle", cycleId: c.id, weeks: shiftWeeks }, timeoutMs: 60000 });
+      setMsg(`已把「${c.name}」從 ${r.from} 起改成 ${r.to} 起，挪了 ${r.moved} 天。`); reload();
+    } catch (e) { setMsg(e instanceof ApiError ? e.message : "挪動失敗"); }
+    setBusy(false);
+  }
   const empty = data?.cycles.filter((c) => c.days === 0) ?? [];
 
   return (
@@ -135,6 +148,15 @@ function MoveWeeks({ studentId }: { studentId: string }) {
             <label>週數<input type="number" min={1} max={52} className="w-full rounded border border-line p-1" value={weeks} onChange={(e) => setWeeks(Number(e.target.value) || 1)} /></label>
           </div>
           <Btn className="mt-2 w-full" disabled={busy || !from || !to} onClick={move}>搬過去</Btn>
+          <p className="mt-4 text-sm font-semibold">學員整個週期晚一週才練？整個週期一起挪</p>
+          <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
+            <label className="col-span-2">週期<select className="w-full rounded border border-line p-1" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
+              <option value="">選週期</option>
+              {data.cycles.map((c) => <option key={c.id} value={c.id}>{c.name}（{c.startWeek} 起）</option>)}
+            </select></label>
+            <label>挪幾週（往前用負數）<input type="number" min={-52} max={52} className="w-full rounded border border-line p-1" value={shiftWeeks} onChange={(e) => setShiftWeeks(Number(e.target.value) || 1)} /></label>
+          </div>
+          <Btn className="mt-2 w-full" disabled={busy || !shiftId || shiftWeeks === 0} onClick={shift}>整個週期挪過去</Btn>
           {empty.length > 0 && <Btn className="mt-2 w-full" disabled={busy} onClick={() => removeEmpty(empty.map((c) => c.id))}>刪掉 {empty.length} 個沒有課表的週期</Btn>}
         </>
       )}
