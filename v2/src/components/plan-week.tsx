@@ -39,6 +39,11 @@ const LastWeekCtx = createContext<Record<string, LastWeekStat>>({});
 /** 上週同一天：這週日期 → 上週同一個 D（D1 對 D1、D2 對 D2）的各動作強度。 */
 type SameDayMap = Record<string, SameDayRef>;
 const SameDayCtx = createContext<SameDayMap>({});
+/** 只接受完整的對照資料；格式不對（例如手機裡留著舊版存的資料）就當作沒有，不讓畫面當掉。 */
+function sameRef(x: SameDayRef | undefined): SameDayRef | undefined {
+  if (!x || typeof x.dayNo !== "number" || !Array.isArray(x.planned) || !x.items || typeof x.items !== "object") return undefined;
+  return x;
+}
 
 const signed = (v: number) => `${v > 0 ? "+" : ""}${v}`;
 /** 「Top 150 × 5 @8（目標 7.5）・平均 145 kg・4 組・估 1RM 182」 */
@@ -57,7 +62,7 @@ function LastWeekLine({ exercise, dayDate, always }: { exercise: string; dayDate
   const map = useContext(LastWeekCtx);
   const same = useContext(SameDayCtx);
   const name = exercise.trim();
-  const sd = dayDate ? same[dayDate] : undefined;
+  const sd = dayDate ? sameRef(same[dayDate]) : undefined;
   const hit = sd?.items[name];
   const week = lastWeekText(map[name]);
   if (sd && hit) {
@@ -84,7 +89,7 @@ function LastWeekLine({ exercise, dayDate, always }: { exercise: string; dayDate
 
 function CompareLine({ now, dayDate, exercise }: { now: DayIntensity | undefined; dayDate: string; exercise: string }) {
   const same = useContext(SameDayCtx);
-  const sd = same[dayDate];
+  const sd = sameRef(same[dayDate]);
   const c = compareText(now, sd?.items[exercise.trim()], sd?.dayNo);
   return c ? <p className={`text-xs ${c.tone}`}>{c.text}</p> : null;
 }

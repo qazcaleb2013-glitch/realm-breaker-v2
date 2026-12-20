@@ -708,7 +708,8 @@ function ExerciseCard({ rx, sets, adjustments, videos, reminder, substitution, c
   const openInsert = (pos?: number) => { setInsertPos(pos); setInsertOpen(true); };
   const last = visibleSets[visibleSets.length - 1];
   // 只用上週同一個 D 的紀錄；對不到就沒有「上次」，重量預設回到課表建議
-  const lastTime = reminder?.kind === "same-day" ? reminder : null;
+  // 手機裡可能留著舊版存的資料：格式不完整的就當作沒有，不讓畫面當掉
+  const lastTime = reminder?.kind === "same-day" && typeof reminder.dayNo === "number" && Array.isArray(reminder.sets) ? reminder : null;
   const lastPast = lastTime?.sets[lastTime.sets.length - 1];
   // 重量預設值：這堂最後一組 → 上次最後一組 → 主項的區間中點（輔助項沒有建議重量，留空由學員填）
   const isTop = rx.scheme === "topset" && rx.isMain;
@@ -954,7 +955,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, reminder, substitution, c
         </div>
       )}
 
-      {reminder?.kind === "none" && (
+      {reminder?.kind === "none" && typeof reminder.dayNo === "number" && (
         <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs text-muted">
           {reminder.reason === "no-day" ? `上週沒有 D${reminder.dayNo}，沒有可以對照的重量`
             : reminder.reason === "not-logged" ? `上週 D${reminder.dayNo} 有排這個動作，但沒有記錄`

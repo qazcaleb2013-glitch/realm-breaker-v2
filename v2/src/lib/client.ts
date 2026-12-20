@@ -72,7 +72,9 @@ function hashKey(s: string): string {
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36) + s.length.toString(36);
 }
-const persistKey = (ck: string) => `rk:${hashKey(ck)}`;
+/** 存在手機的資料綁這一版程式：部署新版後不會讀到舊版存的、格式不同的資料（舊版會讓新畫面當掉）。 */
+const BUILD_ID = process.env.NEXT_PUBLIC_BUILD_ID ?? "dev";
+const persistKey = (ck: string) => `rk:${BUILD_ID}:${hashKey(ck)}`;
 
 function readPersisted(ck: string): unknown {
   const e = loadCached(persistKey(ck));
