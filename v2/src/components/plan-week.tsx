@@ -19,7 +19,7 @@ import { DeloadCard } from "@/components/deload-card";
 import { SheetImport } from "@/components/sheet-import";
 import { CycleChart } from "@/components/cycle-chart";
 import { addDays, todayTaipei } from "@/lib/dates";
-import { cycleOptionLabel, cycleStartChoices, fmtDate, PLAN_WEEK_KEY, readStoredWeek, startWeekWarnings, weekRange, writeStoredWeek, type CycleRef, type StoredWeeks } from "@/lib/plan-nav";
+import { cycleOptionLabel, fmtDate, PLAN_WEEK_KEY, readStoredWeek, startWeekWarnings, weekRange, writeStoredWeek, type CycleRef, type StoredWeeks } from "@/lib/plan-nav";
 import { displayDayTitle } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
@@ -1236,9 +1236,11 @@ function CycleCard({ studentId, cycle, cycles = [], onChanged, create = false, o
   const prefill = create ? newCyclePrefill(cycle) : null;
   const adding = create || !cycle;
   const today = todayTaipei();
-  const choices = cycleStartChoices(cycles, today);
-  // 預設從本週開始：教練按「開新週期」多半是要排眼前這週，接到幾個月後會像課表不見了
-  const [start, setStart] = useState(choices.thisWeek);
+  // 新週期從哪週開始由系統決定：學員最後實際練的那週的下一週（不用選日期）
+  const { data: next } = useRemote(
+    () => (adding && studentId ? api<{ lastTrained: string | null; nextWeek: string }>(`/api/coach/cycles/next-week?studentId=${studentId}`) : Promise.resolve(null)),
+    `next-week|${studentId}|${adding}`,
+  );
   const [editing, setEditing] = useState(create);
   const [name, setName] = useState(prefill ? prefill.name : cycle?.name ?? "");
   const [weeks, setWeeks] = useState(String(prefill ? prefill.weeks : cycle?.weeks ?? 4));
@@ -1284,7 +1286,6 @@ function CycleCard({ studentId, cycle, cycles = [], onChanged, create = false, o
     }
     const body = {
       studentId, name, weeks: Number(weeks),
-      ...(adding && /^\d{4}-\d{2}-\d{2}$/.test(start) ? { startWeek: start } : {}),
       progression: { stepRangePct: {
         squat: [Number(r.squatLo), Number(r.squatHi)],
         bench: [Number(r.benchLo), Number(r.benchHi)],
@@ -1330,18 +1331,14 @@ function CycleCard({ studentId, cycle, cycles = [], onChanged, create = false, o
       <h2 className="font-bold">{create ? "開新週期" : cycle ? "修改訓練週期" : "新增訓練週期"}</h2>
       {create && cycle && <p className="mt-1 text-xs text-muted">已預填「{cycle.name}」的設定，名稱、總週數、推進區間都可改；儲存後直接切到新週期 W1 排課。</p>}
       {adding && (
-        <div className="mt-3 space-y-2">
-          <p className="text-sm font-semibold">從哪一週開始</p>
-          <div className="flex flex-wrap gap-2">
-            <Btn variant={start === choices.thisWeek ? undefined : "ghost"} onClick={() => setStart(choices.thisWeek)}>本週（{fmtDate(choices.thisWeek, today)} 起）</Btn>
-            {choices.afterLast !== choices.thisWeek && (
-              <Btn variant={start === choices.afterLast ? undefined : "ghost"} onClick={() => setStart(choices.afterLast)}>接在最後一個週期後（{fmtDate(choices.afterLast, today)} 起）</Btn>
-            )}
-          </div>
-          <label className="block text-xs text-muted">或指定日期（會對齊到那週的週一）
-            <input type="date" className={`${inputCls} mt-1`} value={start} onChange={(e) => setStart(e.target.value)} />
-          </label>
-          {start && startWeekWarnings(start, Number(weeks) || 1, cycles, today).map((w) => <p key={w} role="alert" className="text-xs text-warn">{w}</p>)}
+        <div className="mt-3 space-y-1 rounded-lg bg-bg px-3 py-2 text-sm">
+          {next ? (
+            <>
+              <p>新週期從 <b>{fmtDate(next.nextWeek, today)} 那週</b>開始（W1）。</p>
+              <p className="text-xs text-muted">{next.lastTrained ? `學員最後練的是 ${fmtDate(next.lastTrained, today)} 那週的課，新週期接在下一週，不用選日期。` : "這位學員還沒有練過，從這週開始。"}</p>
+              {startWeekWarnings(next.nextWeek, Number(weeks) || 1, cycles, today).filter((w) => w.includes("重疊")).map((w) => <p key={w} role="alert" className="text-xs text-warn">{w}</p>)}
+            </>
+          ) : <p className="text-xs text-muted">正在找學員最後練的週…</p>}
         </div>
       )}
       <p className="mt-3 text-sm font-semibold">每週調整區間（相對上週實際平均重量的 %）</p>

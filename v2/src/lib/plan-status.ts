@@ -1,4 +1,5 @@
 import { addDays } from "@/lib/dates";
+import { nextPlanWeek } from "@/lib/next-week";
 import type { Database } from "@/lib/types";
 
 /** 排課燈號：green 排好、yellow 排了一部分、red 還沒排。 */
@@ -7,6 +8,8 @@ export type PlanLight = "green" | "yellow" | "red";
 export interface StudentPlanStatus {
   studentId: string;
   name: string;
+  /** 看的是哪一週（週一） */
+  week: string;
   light: PlanLight;
   /** 這週有排動作的天數 */
   planned: number;
@@ -35,15 +38,18 @@ export function planStatusFor(db: Database, studentId: string, name: string, wee
   }
   const missingDayNos = expected && days.length < expected ? Array.from({ length: expected - days.length }, (_, i) => days.length + i + 1) : [];
   const light: PlanLight = planned === 0 ? "red" : emptyDayNos.length === 0 && missingDayNos.length === 0 ? "green" : "yellow";
-  return { studentId, name, light, planned, expected, missingDayNos, emptyDayNos };
+  return { studentId, name, week, light, planned, expected, missingDayNos, emptyDayNos };
 }
 
 const ORDER: Record<PlanLight, number> = { red: 0, yellow: 1, green: 2 };
 
-/** 這位教練所有在學學員某一週的排課狀態：還沒排的排前面。 */
-export function coachPlanStatus(db: Database, coachId: string, week: string): StudentPlanStatus[] {
+/**
+ * 這位教練所有在學學員的排課狀態：還沒排的排前面。
+ * 指定 week 就都看那一週；沒指定就每位看「他的下一週」＝最後實際練的那週的下一週（不看日曆）。
+ */
+export function coachPlanStatus(db: Database, coachId: string, week: string | null, today: string): StudentPlanStatus[] {
   return db.students
     .filter((s) => s.coachId === coachId && s.active)
-    .map((s) => planStatusFor(db, s.id, s.name, week))
+    .map((s) => planStatusFor(db, s.id, s.name, week ?? nextPlanWeek(db, s.id, today)))
     .sort((a, b) => ORDER[a.light] - ORDER[b.light]);
 }
