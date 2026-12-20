@@ -258,7 +258,7 @@ const blank = (): PlanItemInput => ({
  * - 排課頁：可以換學員、開新週期、看推進策略與週期設定。
  * - 學員頁「本週」分頁（fixedStudentId）：固定一位學員，打開就是今天這一週，只留看課和改課。
  */
-export function PlanWeek({ initialStudentId = "", fixedStudentId, onUnsavedChange }: { initialStudentId?: string; fixedStudentId?: string; onUnsavedChange?: (unsaved: boolean) => void }) {
+export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, onUnsavedChange }: { initialStudentId?: string; fixedStudentId?: string; initialWeek?: string; onUnsavedChange?: (unsaved: boolean) => void }) {
   const embedded = !!fixedStudentId;
   const { students } = useStudents();
   const [lib, setLib] = useState<ExerciseDef[]>([]);
@@ -270,7 +270,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, onUnsavedChang
   // 學員頁「本週」分頁一律從今天這一週開始，不記。
   const [weekMap, setWeekMap] = useState<Record<string, string | null>>({});
   const studentId = fixedStudentId || picked || students?.[0]?.id || "";
-  const week = studentId in weekMap ? weekMap[studentId] : embedded ? weekStart(today) : loadStoredWeek(studentId);
+  const week = studentId in weekMap ? weekMap[studentId] : embedded ? (initialWeek ?? weekStart(today)) : loadStoredWeek(studentId);
   const setWeek = (w: string | null) => {
     setWeekMap((m) => ({ ...m, [studentId]: w }));
     if (!embedded) saveStoredWeek(studentId, w);
