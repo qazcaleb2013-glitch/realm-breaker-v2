@@ -1361,7 +1361,7 @@ function ChipPicker({ label, options, value, onChange, cols, target, targetDefin
     <div className="mt-3">
       <p className="mb-1 text-xs text-muted">{label}{target !== undefined ? <> ・ <b className="text-ink">目標 {target}</b></> : null}</p>
       {target !== undefined && targetDefinition && (
-        <p className="mb-1.5 rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted">
+        <p className="mb-1.5 whitespace-pre-line rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted">
           目標 {target}：{targetDefinition}
         </p>
       )}
@@ -1376,7 +1376,7 @@ function ChipPicker({ label, options, value, onChange, cols, target, targetDefin
         })}
       </div>
       {selectedDefinition && (
-        <p className="mt-1.5 rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted" role="status">
+        <p className="mt-1.5 whitespace-pre-line rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted" role="status">
           {value}：{selectedDefinition}
         </p>
       )}
