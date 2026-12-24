@@ -1,5 +1,5 @@
 import type { Lift } from "@/lib/analytics";
-import { anchorWeeksOf, liftBlocks, type AnchorWeek, type BlockDetail } from "@/lib/history-insights";
+import { anchorWeeksOf, liftBlocks, type AnchorWeek, type BlockDetail, type Row } from "@/lib/history-insights";
 import type { CurveStatus } from "@/lib/progression-curve";
 import type { Database } from "@/lib/types";
 
@@ -139,13 +139,13 @@ export function profileOf(weeks: AnchorWeek[], blocks: BlockDetail[]): PersonalP
 }
 
 /** 這位學員這一項的個人輪廓；到頂週數不算正在進行的這個週期（還沒練完）。 */
-export function personalProfile(db: Database, studentId: string, lift: Lift, until: string, excludeCycleId?: string): PersonalProfile {
-  return profileOf(anchorWeeksOf(db, studentId, lift, until), liftBlocks(db, studentId, lift).filter((b) => b.cycleId !== excludeCycleId));
+export function personalProfile(db: Database, studentId: string, lift: Lift, until: string, excludeCycleId?: string, rows?: Row[]): PersonalProfile {
+  return profileOf(anchorWeeksOf(db, studentId, lift, until, rows), liftBlocks(db, studentId, lift, rows).filter((b) => b.cycleId !== excludeCycleId));
 }
 
 /** 上週所在的那一段擴容（同一個錨定重量）；上週沒練就 null。 */
-export function currentRun(db: Database, studentId: string, lift: Lift, lastWeek: string, until: string): CurrentRun | null {
-  const run = runsOf(anchorWeeksOf(db, studentId, lift, until)).at(-1);
+export function currentRun(db: Database, studentId: string, lift: Lift, lastWeek: string, until: string, rows?: Row[]): CurrentRun | null {
+  const run = runsOf(anchorWeeksOf(db, studentId, lift, until, rows)).at(-1);
   if (!run || run.at(-1)!.week !== lastWeek) return null;
   return { anchorKg: run.at(-1)!.anchorKg, weeks: run.length, sets: run.map((w) => w.sets) };
 }
