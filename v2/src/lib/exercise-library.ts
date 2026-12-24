@@ -98,3 +98,14 @@ export function toCompetitionKg(lib: ExerciseDef[], exercise: string, kg: number
   if (!def || !def.track || !(def.ratio > 0)) return null;
   return { lift: def.lift, kg: Math.round((kg / def.ratio) * 100) / 100, def };
 }
+
+/** 同 toCompetitionKg，但同一個動作名稱只查一次動作庫（迴圈裡對幾千組重複換算時用；結果完全相同）。 */
+export function memoCompetitionKg(lib: ExerciseDef[]): (exercise: string, kg: number) => { lift: Lift; kg: number; def: ExerciseDef } | null {
+  const defs = new Map<string, ExerciseDef | null>();
+  return (exercise, kg) => {
+    let def = defs.get(exercise);
+    if (def === undefined) { def = findDef(lib, exercise); defs.set(exercise, def); }
+    if (!def || !def.track || !(def.ratio > 0)) return null;
+    return { lift: def.lift, kg: Math.round((kg / def.ratio) * 100) / 100, def };
+  };
+}
