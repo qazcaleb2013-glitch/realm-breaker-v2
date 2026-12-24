@@ -48,12 +48,37 @@ async function rawSave(db: Database): Promise<string | null> {
 let accountsChecked = false;
 // 雲端硬碟讀取較慢：唯讀請求共用 2 秒內的快取；寫入一律重新讀取最新版。
 // 超過 2 秒後不直接重下載整份 JSON，先問雲端硬碟「版本號有沒有變」（很小的請求），沒變就沿用。
+//
+// 快取裡的資料庫物件是「共用、唯讀」的：readDb 直接把它交給 callback，不再整份複製
+// （db.json 十幾 MB，複製一次要吃幾百毫秒的 CPU）。因此：
+//  1. readDb 的 callback 與它回傳的東西絕對不能被修改；開發／測試環境會把它 deep-freeze，改了就丟例外。
+//  2. mutateDb 一律先複製出私有的工作副本再交給 fn；fn 丟例外、skipWrite、版本衝突重試時，
+//     這份副本直接丟掉，共用快取完全不受影響。只有寫入成功後，工作副本才取代快取。
 let cache: { db: Database; at: number; version: string | null } | null = null;
 const CACHE_MS = 2000;
 const REVALIDATE_MAX_MS = 10 * 60_000;
 
+/** 開發／測試才凍結（正式環境不付這個成本）。凍結後任何修改共用資料庫的程式都會當場丟 TypeError。 */
+const GUARD = process.env.NODE_ENV !== "production";
+
+export function deepFreeze<T>(root: T): T {
+  const stack: unknown[] = [root];
+  while (stack.length) {
+    const o = stack.pop();
+    if (o === null || typeof o !== "object" || Object.isFrozen(o)) continue;
+    Object.freeze(o);
+    for (const v of Object.values(o)) stack.push(v);
+  }
+  return root;
+}
+
+function install(db: Database, version: string | null) {
+  cache = { db: GUARD ? deepFreeze(db) : db, at: Date.now(), version };
+}
+
+/** 回傳共用的快取資料庫（唯讀，不可修改）。 */
 async function load(fresh: boolean): Promise<Database> {
-  if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return structuredClone(cache.db);
+  if (!fresh && cache && Date.now() - cache.at < CACHE_MS) return cache.db;
   // 先讀版本號再下載內容：內容只會比版本號新不會舊，最壞只是多下載一次。
   let version: string | null = null;
   if (storageMode() === "drive") {
@@ -63,7 +88,7 @@ async function load(fresh: boolean): Promise<Database> {
     const sameVersion = Boolean(cache && version && cache.version === version);
     if (sameVersion && cache && (fresh || Date.now() - cache.at < REVALIDATE_MAX_MS)) {
       cache.at = Date.now();
-      return structuredClone(cache.db);
+      return cache.db;
     }
   }
   let db = await rawLoad();
@@ -78,14 +103,17 @@ async function load(fresh: boolean): Promise<Database> {
     if (ensureAccounts(db, { syncPasswords: true })) dirty = true;
   }
   if (dirty) version = (await rawSave(db)) ?? version;
-  cache = { db: structuredClone(db), at: Date.now(), version };
+  install(db, version);
   return db;
 }
 
 // 所有寫入排隊執行，避免同一台機器上兩個請求同時讀舊資料後互相覆蓋。
 let queue: Promise<unknown> = Promise.resolve();
 
-/** 唯讀。 */
+/**
+ * 唯讀。callback 拿到的是共用的快取物件（不複製）：不可修改它、也不可修改它回傳的任何東西
+ * （要排序請先 [...arr].sort()）。
+ */
 export async function readDb<T>(fn: (db: Database) => T): Promise<T> {
   await queue.catch(() => undefined);
   return fn(await load(false));
@@ -96,14 +124,16 @@ export interface MutateOptions<T> {
   skipWrite?: (result: T) => boolean;
 }
 
-/** 讀寫。fn 正常結束才寫入；丟出例外則不寫。 */
+/** 讀寫。fn 正常結束才寫入；丟出例外則不寫。fn 拿到的是私有工作副本，可以隨意修改。 */
 export function mutateDb<T>(fn: (db: Database) => T, opts: MutateOptions<T> = {}): Promise<T> {
   const run = queue.catch(() => undefined).then(async () => {
     // 佇列只管同一台伺服器；多台伺服器同時寫會互相蓋掉對方（整份 JSON 一起覆寫）。
     // 存檔前再問一次雲端硬碟的版本號，若期間被別台改過就重新讀取、重新套用，最多重試 4 次。
     for (let attempt = 0; ; attempt++) {
-      const db = await load(true);
+      const shared = await load(true);
       const base = cache?.version ?? null;
+      // 私有工作副本：fn 丟例外、skipWrite、衝突重試時直接丟掉，共用快取不會被弄髒。
+      const db = structuredClone(shared);
       const result = fn(db);
       if (opts.skipWrite?.(result)) return result;
       if (storageMode() === "drive" && base && attempt < 4) {
@@ -111,7 +141,8 @@ export function mutateDb<T>(fn: (db: Database) => T, opts: MutateOptions<T> = {}
         if (now && now !== base) continue;
       }
       const saved = await rawSave(db);
-      cache = { db: structuredClone(db), at: Date.now(), version: saved };
+      // 寫入成功才讓工作副本取代快取（開發／測試會凍結，所以 result 裡指到 db 的東西之後也不能被改）。
+      install(db, saved);
       return result;
     }
   });
