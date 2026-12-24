@@ -3,6 +3,7 @@ import { CURVE, CURVE_STATUS_LABEL, buildCurveReport, type CurveStatus } from "@
 import { LIFT_LABEL, type Lift } from "@/lib/analytics";
 import { rpeIsPicked, targetRpeResolver } from "@/lib/rpe-target";
 import { studentE1rm } from "@/lib/rpe-table";
+import { buildSetIndex, setsOfRxIds, type SetIndex } from "@/lib/set-index";
 import type { Database } from "@/lib/types";
 
 type Tone = "good" | "warn" | "info";
@@ -119,16 +120,21 @@ export interface DayIntensity {
   e1rm: number | null;
 }
 
-/** 一天裡每個動作（以名稱）的強度。只算正式組、重量 > 0、不是替代動作、不是測試組。 */
-export function dayIntensity(db: Database, studentId: string, dayId: string): Map<string, DayIntensity> {
-  const rxs = db.prescriptions.filter((p) => p.dayId === dayId);
-  const targetOf = targetRpeResolver(db);
-  const est = studentE1rm(db, studentId);
+/** 算一天強度需要的、同一份資料底下可以共用的東西（目標 RPE 判斷、個人 e1RM 表、處方／組索引）。只在單次計算裡用。 */
+export interface IntensityContext { targetOf: ReturnType<typeof targetRpeResolver>; est: ReturnType<typeof studentE1rm>; idx: SetIndex }
+export function intensityContext(db: Database, studentId: string): IntensityContext {
+  return { targetOf: targetRpeResolver(db), est: studentE1rm(db, studentId), idx: buildSetIndex(db) };
+}
+
+/** 一天裡每個動作（以名稱）的強度。只算正式組、重量 > 0、不是替代動作、不是測試組。ctx 可由呼叫端建一次後重複用（同一份 db）。 */
+export function dayIntensity(db: Database, studentId: string, dayId: string, ctx: IntensityContext = intensityContext(db, studentId)): Map<string, DayIntensity> {
+  const rxs = ctx.idx.rxByDay.get(dayId) ?? [];
+  const { targetOf, est } = ctx;
   const out = new Map<string, DayIntensity>();
   for (const name of new Set(rxs.map((p) => p.exercise))) {
     const mine = rxs.filter((p) => p.exercise === name);
     const ids = new Map(mine.map((p) => [p.id, p]));
-    const sets = db.sets.filter((s) => ids.has(s.prescriptionId) && s.studentId === studentId && s.isWorking && !s.isTest && !s.substitute && s.loadKg > 0 && s.reps >= 1);
+    const sets = setsOfRxIds(db, ctx.idx, ids.keys()).filter((s) => s.studentId === studentId && s.isWorking && !s.isTest && !s.substitute && s.loadKg > 0 && s.reps >= 1);
     if (!sets.length) continue;
     const top = sets.reduce((b, s) => (s.loadKg > b.loadKg || (s.loadKg === b.loadKg && s.reps > b.reps) ? s : b));
     // MRS（做到技術力竭）不是 RPE 尺度，不算 RPE 偏差和估計 1RM
@@ -158,11 +164,12 @@ export function sameDayLastWeek(db: Database, studentId: string, week: string): 
   const inWeek = (w: string) => db.days.filter((d) => d.studentId === studentId && d.date >= w && d.date <= addDays(w, 6)).sort((a, b) => a.date.localeCompare(b.date));
   const now = inWeek(week);
   const prev = inWeek(addDays(week, -7));
+  let ctx: IntensityContext | undefined;
   const out: Record<string, SameDayRef> = {};
   now.forEach((d, i) => {
     const p = prev[i];
     out[d.date] = p
-      ? { dayNo: i + 1, date: p.date, items: Object.fromEntries(dayIntensity(db, studentId, p.id)), planned: [...new Set(db.prescriptions.filter((x) => x.dayId === p.id).map((x) => x.exercise.trim()))] }
+      ? { dayNo: i + 1, date: p.date, items: Object.fromEntries(dayIntensity(db, studentId, p.id, (ctx ??= intensityContext(db, studentId)))), planned: [...new Set((ctx.idx.rxByDay.get(p.id) ?? []).map((x) => x.exercise.trim()))] }
       : { dayNo: i + 1, date: null, items: {}, planned: [] };
   });
   return out;

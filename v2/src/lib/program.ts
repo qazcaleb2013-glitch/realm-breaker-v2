@@ -1,5 +1,6 @@
 import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
+import { setsOfRxIds, type SetIndex } from "@/lib/set-index";
 import type { Database, Day } from "@/lib/types";
 
 /**
@@ -44,15 +45,24 @@ export type DayStatus = "done" | "skipped" | "todo";
  * - 其他：還沒做完
  * doneOn 是實際完成的日期（真實日曆日期），沒有就是 null。
  */
-export function dayStatus(db: Database, day: Day): { status: DayStatus; doneOn: string | null } {
+export function dayStatus(db: Database, day: Day, idx?: SetIndex): { status: DayStatus; doneOn: string | null } {
   if (day.skipped) return { status: "skipped", doneOn: null };
   if (day.completedAt) return { status: "done", doneOn: day.completedAt.slice(0, 10) };
-  const rxs = db.prescriptions.filter((p) => p.dayId === day.id);
+  // 給了索引就用 Map 查（結果與全表掃描完全相同）；沒給就維持原本的掃描。
+  const rxs = idx ? idx.rxByDay.get(day.id) ?? [] : db.prescriptions.filter((p) => p.dayId === day.id);
   if (rxs.length === 0) return { status: "todo", doneOn: null };
-  const full = rxs.every((p) => db.sets.filter((s) => s.prescriptionId === p.id && s.isWorking).length >= p.sets);
+  const full = idx
+    ? rxs.every((p) => workingCount(db, idx, p.id) >= p.sets)
+    : rxs.every((p) => db.sets.filter((s) => s.prescriptionId === p.id && s.isWorking).length >= p.sets);
   if (!full) return { status: "todo", doneOn: null };
-  const last = db.sets.filter((s) => rxs.some((p) => p.id === s.prescriptionId)).map((s) => s.at).sort().pop();
+  const last = (idx ? setsOfRxIds(db, idx, rxs.map((p) => p.id)) : db.sets.filter((s) => rxs.some((p) => p.id === s.prescriptionId))).map((s) => s.at).sort().pop();
   return { status: "done", doneOn: last ? last.slice(0, 10) : null };
+}
+
+function workingCount(db: Database, idx: SetIndex, rxId: string): number {
+  let n = 0;
+  for (const i of idx.setPosByRx.get(rxId) ?? []) if (db.sets[i].isWorking) n++;
+  return n;
 }
 
 /** 這位學員的所有課，依排序錨點由前到後。 */

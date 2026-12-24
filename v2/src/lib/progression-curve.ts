@@ -1,9 +1,10 @@
 import { LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
 import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
-import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
+import { libraryFor, memoCompetitionKg } from "@/lib/exercise-library";
 import { normalizeProgression, roundPlate } from "@/lib/progression";
 import { rpeIsPicked, targetRpeResolver } from "@/lib/rpe-target";
+import { rowsOf } from "@/lib/history-insights";
 import { currentRun, decideMode, personalProfile, type PersonalProfile, type ProgressionMode } from "@/lib/progression-mode";
 import { studentE1rm } from "@/lib/rpe-table";
 import { loadStepFor } from "@/lib/load-step";
@@ -185,13 +186,14 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
 
   const targetOf = targetRpeResolver(db);
   const student = db.students.find((s) => s.id === studentId);
+  const convOf = memoCompetitionKg(lib);
   const setsByLift = new Map<Lift, FlatSet[]>();
   const rxByLift = new Map<Lift, Map<string, string>>(); // lift -> rxId -> week
   for (const set of db.sets) {
     if (set.studentId !== studentId || !set.isWorking || set.isTest || set.substitute || !(set.loadKg > 0) || !(set.reps >= 1)) continue;
     const rx = rxById.get(set.prescriptionId);
     if (!rx || !rx.isMain) continue;
-    const conv = toCompetitionKg(lib, rx.exercise, set.loadKg);
+    const conv = convOf(rx.exercise, set.loadKg);
     const lift = conv?.lift ?? liftOf(rx.exercise);
     if (!lift) continue;
     const week = weekStart(days.get(rx.dayId)!.date);
@@ -208,6 +210,8 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
   const recoveryWarnings = recovery.filter((item) => item.tone === "warn").length;
 
   const lifts: LiftCurve[] = [];
+  // 三項各要算好幾次 rowsOf（個人輪廓、擴容段）；同一份 db 只算一次，傳下去共用。有任何一項有組才需要。
+  let sharedRows: ReturnType<typeof rowsOf> | undefined;
   for (const lift of CURVE_LIFTS) {
     const sets = setsByLift.get(lift);
     if (!sets?.length) continue;
@@ -307,13 +311,14 @@ export function buildCurveReport(db: Database, studentId: string, planWeek: stri
     }
 
     const until = addDays(lastWeek, 6);
-    const profile = personalProfile(db, studentId, lift, until, planCycle?.cycle.id);
+    sharedRows ??= rowsOf(db, studentId);
+    const profile = personalProfile(db, studentId, lift, until, planCycle?.cycle.id, sharedRows);
     const warnings = responses.filter((item) => item.tone === "warn").length + recoveryWarnings;
     const mode = decideMode({
       status,
       profile,
       cycleWeek: planCycle?.weekNo ?? null,
-      run: latest ? currentRun(db, studentId, lift, lastWeek, until) : null,
+      run: latest ? currentRun(db, studentId, lift, lastWeek, until, sharedRows) : null,
       warnings,
       reserveUse,
     });

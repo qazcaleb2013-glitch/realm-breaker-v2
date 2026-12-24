@@ -13,8 +13,9 @@ import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/li
 import { liftOf } from "@/lib/analytics";
 import { loadStepFor } from "@/lib/load-step";
 import { VIDEO_ENABLED } from "@/lib/features";
+import { setsOfRx, setsOfRxIds } from "@/lib/set-index";
 import { lastWeekStats } from "@/lib/last-week-stats";
-import { dayIntensity, responseWeekFor, sameDayLastWeek, weekResponse } from "@/lib/week-response";
+import { dayIntensity, intensityContext, responseWeekFor, sameDayLastWeek, weekResponse } from "@/lib/week-response";
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -31,6 +32,9 @@ export async function GET(req: Request) {
   const week = raw ? weekStart(raw) : await readDb((db) => defaultPlanWeek(db, studentId, todayTaipei()));
 
   const data = await readDb((db) => {
+    // 這個請求用的索引：處方依課分桶、組依處方分桶（Map 查詢，結果與逐處方全表掃描相同）
+    const ictx = intensityContext(db, studentId);
+    const idx = ictx.idx;
     const days = db.days.filter((d) => d.studentId === studentId && d.date >= week && d.date <= addDays(week, 6))
       .sort((a, b) => a.date.localeCompare(b.date));
     // 上一週各動作的建議重量，用來算「建議區間」（只在這週屬於某個週期、且不是第 1 週時才有）
@@ -50,7 +54,7 @@ export async function GET(req: Request) {
       // 平均要用「所有組」重算，不是各處方平均的平均
       for (const name of new Set(prevRx.map((p) => p.exercise))) {
         const ids = new Set(prevRx.filter((p) => p.exercise === name).map((p) => p.id));
-        const loads = db.sets.filter((s) => ids.has(s.prescriptionId) && s.isWorking && s.loadKg > 0).map((s) => s.loadKg);
+        const loads = setsOfRxIds(db, idx, ids).filter((s) => s.isWorking && s.loadKg > 0).map((s) => s.loadKg);
         if (loads.length) {
           const b = prevBase.get(name)!;
           b.avg = Math.round((loads.reduce((a, c) => a + c, 0) / loads.length) * 100) / 100;
@@ -61,10 +65,10 @@ export async function GET(req: Request) {
     return days.map((d) => ({
       ...d,
       // 教練「本週」看板用：這天的狀態（已完成／還沒做／沒練）
-      status: dayStatus(db, d).status,
+      status: dayStatus(db, d, idx).status,
       // 這天每個動作實際的強度（和上週同一天比用）
-      intensity: Object.fromEntries(dayIntensity(db, studentId, d.id)),
-      items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order)
+      intensity: Object.fromEntries(dayIntensity(db, studentId, d.id, ictx)),
+      items: [...(idx.rxByDay.get(d.id) ?? [])].sort((a, b) => a.order - b.order)
         .map((p) => {
           const last = lastVideoFor(db, studentId, p.exercise, d.date);
           const range = stepRangeFor(p.exercise, p.isMain, progression);
@@ -74,10 +78,10 @@ export async function GET(req: Request) {
             ? { basis: prev.avg !== null ? "actual" as const : "plan" as const, baseKg, topKg: prev.top, step: range, suggested: suggestRange(baseKg, range, loadStepFor(student, liftOf(p.exercise))) }
             : null;
           // 實際做了什麼：正式組數、最重的一組（看板上跟計畫並排）
-          const working = db.sets.filter((s) => s.prescriptionId === p.id && s.isWorking);
+          const working = setsOfRx(db, idx, p.id).filter((s) => s.isWorking);
           const best = working.reduce<(typeof working)[number] | null>((b, s) => (!b || s.loadKg > b.loadKg || (s.loadKg === b.loadKg && s.reps > b.reps) ? s : b), null);
           const actual = { done: working.length, best: best ? { kg: best.loadKg, reps: best.reps, rpe: best.rpe } : null };
-          return { ...p, logged: db.sets.some((s) => s.prescriptionId === p.id), actual, lastVideo: VIDEO_ENABLED && last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
+          return { ...p, logged: idx.setPosByRx.has(p.id), actual, lastVideo: VIDEO_ENABLED && last ? { id: last.id, label: programLabel(db, studentId, last.date) } : null, hint };
         }),
     }));
   });

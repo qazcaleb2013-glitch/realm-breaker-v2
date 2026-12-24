@@ -1,6 +1,6 @@
 import { liftOf, type Lift } from "@/lib/analytics";
 import { addDays, weekStart } from "@/lib/dates";
-import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
+import { libraryFor, memoCompetitionKg } from "@/lib/exercise-library";
 import { studentE1rm, type TableLift } from "@/lib/rpe-table";
 import type { Database } from "@/lib/types";
 
@@ -68,7 +68,7 @@ export interface HistoryInsights { hasHistory: boolean; lifts: LiftInsight[] }
 export interface BlockWeek { week: string; e1rm: number; sets: number; topKg: number }
 export type BlockDetail = BlockStat & { series: BlockWeek[] };
 
-interface Row { lift: Lift; isComp: boolean; date: string; week: string; dayId: string; kg: number; compKg: number; reps: number; e1rm: number | null; fromHistory: boolean; exercise: string }
+export interface Row { lift: Lift; isComp: boolean; date: string; week: string; dayId: string; kg: number; compKg: number; reps: number; e1rm: number | null; fromHistory: boolean; exercise: string }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const pct = (a: number, b: number) => r1((a / b - 1) * 100);
@@ -94,8 +94,11 @@ function weeklyRate(points: { x: number; y: number }[]): number | null {
   return sxx === 0 ? null : r1((Math.exp(sxy / sxx) - 1) * 100);
 }
 
-function rowsOf(db: Database, studentId: string): Row[] {
+export function rowsOf(db: Database, studentId: string): Row[] {
   const lib = libraryFor(db, studentId);
+  // 同一個動作名稱只查一次動作庫／家族（結果與逐組查詢完全相同）
+  const convOf = memoCompetitionKg(lib);
+  const plainOf = new Map<string, Lift | null>();
   const est = studentE1rm(db, studentId);
   const rx = new Map(db.prescriptions.filter((p) => p.studentId === studentId).map((p) => [p.id, p]));
   const days = new Map(db.days.filter((d) => d.studentId === studentId).map((d) => [d.id, d]));
@@ -105,8 +108,9 @@ function rowsOf(db: Database, studentId: string): Row[] {
     const p = rx.get(s.prescriptionId);
     const day = p && days.get(p.dayId);
     if (!p || !day) continue;
-    const conv = toCompetitionKg(lib, p.exercise, s.loadKg);
-    const plain = liftOf(p.exercise);
+    const conv = convOf(p.exercise, s.loadKg);
+    let plain = plainOf.get(p.exercise);
+    if (plain === undefined) { plain = liftOf(p.exercise); plainOf.set(p.exercise, plain); }
     const lift = conv?.lift ?? plain;
     if (!lift || !INSIGHT_LIFTS.includes(lift)) continue;
     const compKg = conv ? conv.kg : s.loadKg;
@@ -272,8 +276,9 @@ export function historyRateFor(db: Database, studentId: string, lift: Lift): { r
 }
 
 /** 推進模式評估用：這一項每個週期（含匯入的舊課表）的統計與每週明細，依時間排序。 */
-export function liftBlocks(db: Database, studentId: string, lift: Lift): BlockDetail[] {
-  return blocksOf(db, studentId, rowsOf(db, studentId).filter((r) => r.lift === lift));
+export function liftBlocks(db: Database, studentId: string, lift: Lift, rows?: Row[]): BlockDetail[] {
+  // rows：呼叫端已經算好的 rowsOf(db, studentId)（同一份 db、同一位學員），省得重算
+  return blocksOf(db, studentId, (rows ?? rowsOf(db, studentId)).filter((r) => r.lift === lift));
 }
 
 /** MAV 推進用：每週這一項「最重那一天」的錨定重量與當天在這個重量做了幾組 */
@@ -283,8 +288,8 @@ export interface AnchorWeek { week: string; anchorKg: number; sets: number; from
  * MAV 推進用：只看比賽動作本身。每一天的錨定重量＝當天正式組最常用的重量（一樣多取較重的），
  * 每週取錨定重量最重的那一天，記下那天在這個重量做了幾組（當次的 MAV）。只有一組的那天不算。依時間排序。
  */
-export function anchorWeeksOf(db: Database, studentId: string, lift: Lift, until?: string): AnchorWeek[] {
-  const rows = rowsOf(db, studentId).filter((r) => r.lift === lift && r.isComp && (!until || r.date <= until));
+export function anchorWeeksOf(db: Database, studentId: string, lift: Lift, until?: string, allRows?: Row[]): AnchorWeek[] {
+  const rows = (allRows ?? rowsOf(db, studentId)).filter((r) => r.lift === lift && r.isComp && (!until || r.date <= until));
   const byDay = new Map<string, Row[]>();
   for (const r of rows) (byDay.get(r.dayId) ?? byDay.set(r.dayId, []).get(r.dayId)!).push(r);
   const best = new Map<string, AnchorWeek>();

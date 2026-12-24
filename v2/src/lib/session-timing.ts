@@ -1,4 +1,5 @@
 import { SESSION_MINUTES_CAP } from "@/lib/input-validation";
+import { setsOfRx, setsOfRxIds, type SetIndex } from "@/lib/set-index";
 import type { Database } from "@/lib/types";
 
 /** 超過這麼久的間隔視為中斷（去上廁所、手機放著），不算進休息。 */
@@ -37,9 +38,10 @@ const ms = (iso: string) => Date.parse(iso);
  * S6：組與組之間超過 15 分鐘（BREAK_SEC）的間隔視為中斷，不計入時長；
  * 總時長封頂 SESSION_MINUTES_CAP（600 分鐘），超過只標示封頂，不顯示異常數字。
  */
-export function dayTiming(db: Database, dayId: string): Timing | null {
-  const ids = new Set(db.prescriptions.filter((p) => p.dayId === dayId).map((p) => p.id));
-  const sets = db.sets.filter((s) => ids.has(s.prescriptionId) && !Number.isNaN(ms(s.at)));
+export function dayTiming(db: Database, dayId: string, idx?: SetIndex): Timing | null {
+  const ids = new Set((idx ? idx.rxByDay.get(dayId) ?? [] : db.prescriptions.filter((p) => p.dayId === dayId)).map((p) => p.id));
+  // 有索引時照資料庫順序取出這天的組（順序相同才能在時間相同時挑到同一組）
+  const sets = (idx ? setsOfRxIds(db, idx, ids) : db.sets.filter((s) => ids.has(s.prescriptionId))).filter((s) => !Number.isNaN(ms(s.at)));
   const first = sets.filter((s) => s.isWorking).sort((a, b) => ms(a.at) - ms(b.at))[0];
   if (!first) return null;
   const times = sets.filter((s) => ms(s.at) >= ms(first.at)).map((s) => ms(s.at)).sort((a, b) => a - b);
@@ -60,8 +62,8 @@ export function dayTiming(db: Database, dayId: string): Timing | null {
 }
 
 /** 某個動作的組間間隔。少於兩組沒有資料。輔助項會標示偏長。 */
-export function restStat(db: Database, prescriptionId: string, isMain: boolean): RestStat | null {
-  const times = db.sets.filter((s) => s.prescriptionId === prescriptionId).map((s) => ms(s.at)).filter((t) => !Number.isNaN(t)).sort((a, b) => a - b);
+export function restStat(db: Database, prescriptionId: string, isMain: boolean, idx?: SetIndex): RestStat | null {
+  const times = (idx ? setsOfRx(db, idx, prescriptionId) : db.sets.filter((s) => s.prescriptionId === prescriptionId)).map((s) => ms(s.at)).filter((t) => !Number.isNaN(t)).sort((a, b) => a - b);
   const gaps: number[] = [];
   for (let i = 1; i < times.length; i++) {
     const g = Math.round((times[i] - times[i - 1]) / 1000);
