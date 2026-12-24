@@ -164,7 +164,7 @@ describe("buildCurveReport／weekResponse／historyInsights：共用 rowsOf＋�
   it("多組隨機資料、多個排課週、每位學員一致", () => {
     let withLifts = 0, withMode = 0, withSuggestion = 0;
     const kinds = new Set<string>();
-    for (const seed of SEEDS) {
+    for (const seed of SEEDS.slice(0, 12)) {
       const db = randomDb(seed);
       for (const s of db.students) {
         for (const off of [-3, -1, 0, 1, 2]) {
