@@ -1,5 +1,6 @@
 import { programLabel } from "@/lib/program";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 export const SET_HEADER = ["學員", "課表日期", "第幾週／第幾天", "課表動作", "實際動作（替代）", "組別", "類型", "重量 kg", "次數", "RPE", "RIR", "技術力竭", "測試組", "記錄時間"];
 
@@ -7,10 +8,12 @@ export const SET_HEADER = ["學員", "課表日期", "第幾週／第幾天", "�
 export function setRows(db: Database, studentIds: string[]): (string | number | boolean | null)[][] {
   const ids = new Set(studentIds);
   const out: { key: string; row: (string | number | boolean | null)[] }[] = [];
+  const rxById = byId(db.prescriptions);
+  const dayById = byId(db.days);
   for (const s of db.sets) {
     if (!ids.has(s.studentId)) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
-    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    const rx = rxById.get(s.prescriptionId);
+    const day = rx && dayById.get(rx.dayId);
     if (!rx || !day) continue;
     const student = db.students.find((x) => x.id === s.studentId);
     out.push({

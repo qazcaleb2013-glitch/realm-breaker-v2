@@ -1,5 +1,6 @@
 import { findDef, libraryFor } from "@/lib/exercise-library";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 /** 1～10RM 全部都統計、都存得下來；畫面預設只顯示 SHOWN_REPS，其餘按「顯示全部」。 */
 export const RM_REPS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
@@ -27,10 +28,11 @@ export interface ExerciseRecords { exercise: string; rms: Record<RmReps, RmCell 
 export function studentRecords(db: Database, studentId: string): ExerciseRecords[] {
   const lib = libraryFor(db, studentId);
   const auto = new Map<string, Map<number, { kg: number; date: string }>>();
+  const rxById = byId(db.prescriptions);
   for (const s of db.sets) {
     // 只有勾了「測試組」的正式組才計入最佳紀錄；訓練中的組不算
     if (s.studentId !== studentId || !s.isWorking || s.isTest !== true || !(s.loadKg > 0) || !(s.reps >= 1) || s.substitute) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
+    const rx = rxById.get(s.prescriptionId);
     if (!rx || !(rx.isMain || findDef(lib, rx.exercise))) continue;
     const per = auto.get(rx.exercise) ?? new Map<number, { kg: number; date: string }>();
     const date = s.at.slice(0, 10);

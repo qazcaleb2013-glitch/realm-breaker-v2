@@ -12,6 +12,7 @@ import { liftOf } from "@/lib/analytics";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { loadStepFor } from "@/lib/load-step";
 import { VIDEO_ENABLED } from "@/lib/features";
+import { buildSetIndex } from "@/lib/set-index";
 
 /**
  * 學員的課：以「天（D1、D2…）」為單位，不給日期。
@@ -25,7 +26,8 @@ export async function GET(req: Request) {
 
   const data = await readDb((db) => {
     const student = db.students.find((s) => s.id === sid);
-    const opening = openingDay(db, sid, todayTaipei());
+    const idx = buildSetIndex(db);
+    const opening = openingDay(db, sid, todayTaipei(), idx);
     const current = opening.day;
     const day = dayId ? db.days.find((d) => d.id === dayId && d.studentId === sid) ?? null : current;
     if (dayId && !day) return "notfound" as const;
@@ -46,9 +48,9 @@ export async function GET(req: Request) {
       isCurrent: current?.id === day.id,
       /** 為什麼「現在這一天」是這天：本週還沒排課、本週都練完時畫面加一行提示 */
       openReason: opening.reason,
-      status: dayStatus(db, day),
+      status: dayStatus(db, day, idx),
       cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
-      weekDays: sameWeekDays(db, sid, day.date).map((d, i) => ({ id: d.id, date: d.date, dayNo: i + 1, title: d.title, ...dayStatus(db, d) })),
+      weekDays: sameWeekDays(db, sid, day.date).map((d, i) => ({ id: d.id, date: d.date, dayNo: i + 1, title: d.title, ...dayStatus(db, d, idx) })),
       prevWeekDayId: adjacentWeekDay(db, sid, day.date, -1)?.id ?? null,
       nextWeekDayId: adjacentWeekDay(db, sid, day.date, 1)?.id ?? null,
       sets: db.sets.filter((s) => ids.has(s.prescriptionId)).sort((a, b) => a.setNo - b.setNo),
@@ -61,7 +63,7 @@ export async function GET(req: Request) {
       lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, reminderFor(db, sid, p.exercise, day.date)])),
       /** 整週預覽：這週每一天排了哪些動作（唯讀，不給日期） */
       weekPlan: sameWeekDays(db, sid, day.date).map((d, i) => ({
-        id: d.id, dayNo: i + 1, title: displayDayTitle(d.title), ...dayStatus(db, d),
+        id: d.id, dayNo: i + 1, title: displayDayTitle(d.title), ...dayStatus(db, d, idx),
         items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order).map((p) => ({
           exercise: p.exercise, isMain: p.isMain, sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe,
           targetRir: p.targetRir ?? null, scheme: p.scheme ?? "straight", topSetReps: p.topSetReps ?? null, backoffPct: p.backoffPct ?? null,

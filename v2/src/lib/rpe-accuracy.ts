@@ -3,6 +3,7 @@ import { addDays } from "@/lib/dates";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { rpeIsPicked, setDateResolver, targetRpeResolver } from "@/lib/rpe-target";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 export interface RpeAccuracy { lift: "squat" | "bench" | "deadlift"; planned: number; reported: number; diff: number; sets: number }
 
@@ -15,9 +16,10 @@ export function rpeAccuracy(db: Database, studentId: string, today: string): Rpe
   const acc = new Map<RpeAccuracy["lift"], { p: number; r: number; n: number }>();
   const targetOf = targetRpeResolver(db);
   const dateOf = setDateResolver(db);
+  const rxById = byId(db.prescriptions);
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking || s.substitute || !rpeIsPicked(s) || !(s.rpe > 0) || dateOf(s) < since) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
+    const rx = rxById.get(s.prescriptionId);
     if (!rx || !rx.isMain || (rx.effort ?? "rpe") !== "rpe") continue;
     const target = targetOf(rx, s);
     if (!(target > 0)) continue;

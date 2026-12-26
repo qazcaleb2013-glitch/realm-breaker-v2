@@ -2,6 +2,7 @@ import { liftOf, LIFT_LABEL, type Lift } from "@/lib/analytics";
 import { cycleChoices, cycleWeekOf, pickCycle, type CycleChoice } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 /**
  * 週期總表：把整個週期每一週「排定」的課橫向攤開（週為欄、動作為列），
@@ -78,10 +79,12 @@ export function summarize(days: SheetDay[]): WeekSummary {
 function actualLiftTonnage(db: Database, studentId: string, ws: string): Record<Lift, number> {
   const out = { squat: 0, bench: 0, deadlift: 0 } as Record<Lift, number>;
   const end = addDays(ws, 6);
+  const rxById = byId(db.prescriptions);
+  const dayById = byId(db.days);
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
-    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    const rx = rxById.get(s.prescriptionId);
+    const day = rx && dayById.get(rx.dayId);
     if (!rx || !day || day.date < ws || day.date > end || !rx.isMain) continue;
     const lift = liftOf(rx.exercise);
     if (lift) out[lift] += s.loadKg * s.reps;
@@ -94,10 +97,12 @@ function actualLiftTonnage(db: Database, studentId: string, ws: string): Record<
 function actualAccessoryTonnage(db: Database, studentId: string, ws: string): number {
   const end = addDays(ws, 6);
   let total = 0;
+  const rxById = byId(db.prescriptions);
+  const dayById = byId(db.days);
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
-    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    const rx = rxById.get(s.prescriptionId);
+    const day = rx && dayById.get(rx.dayId);
     if (!rx || !day || day.date < ws || day.date > end) continue;
     if (rx.isMain && liftOf(rx.exercise)) continue; // 主項不算輔助
     total += s.loadKg * s.reps;

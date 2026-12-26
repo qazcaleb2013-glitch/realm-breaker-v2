@@ -6,6 +6,7 @@ import { dayStatus } from "@/lib/program";
 import { CURVE_STATUS_LABEL, buildCurveReport, type CurveWeek } from "@/lib/progression-curve";
 import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
 import type { Database } from "@/lib/types";
+import { buildSetIndex, perStudent } from "@/lib/set-index";
 
 /**
  * 每週統整：每位學員這週的回報、主項重量推進、整體容量推進、下週推進看法。
@@ -169,24 +170,27 @@ export function buildWeeklyDigest(db: Database, today: string, now = new Date())
   const asOf = today < end ? today : end;
   const prevWeek = addDays(week, -7);
   const nextWeek = addDays(week, 7);
+  const viewOf = perStudent(db);
   const students = db.students
     .filter((s) => s.active)
     .map((s): DigestStudent => {
+      const mine = viewOf(s.id);
+      const idx = buildSetIndex(mine);
       const lib = libraryFor(db, s.id);
       const cyc = cycleWeekOf(db.cycles, s.id, week);
       const days = db.days.filter((d) => d.studentId === s.id && d.date >= week && d.date <= end).sort((a, b) => a.date.localeCompare(b.date));
-      const statuses = days.map((d) => ({ d, st: dayStatus(db, d).status }));
+      const statuses = days.map((d) => ({ d, st: dayStatus(mine, d, idx).status }));
 
-      const thisVol = volumeOf(db, s.id, week, end, lib);
-      const lastVol = volumeOf(db, s.id, prevWeek, addDays(prevWeek, 6), lib);
-      const past = [1, 2, 3, 4].map((i) => volumeOf(db, s.id, addDays(week, -7 * i), addDays(week, -7 * i + 6), lib).totalKg).filter((x) => x > 0);
+      const thisVol = volumeOf(mine, s.id, week, end, lib);
+      const lastVol = volumeOf(mine, s.id, prevWeek, addDays(prevWeek, 6), lib);
+      const past = [1, 2, 3, 4].map((i) => volumeOf(mine, s.id, addDays(week, -7 * i), addDays(week, -7 * i + 6), lib).totalKg).filter((x) => x > 0);
       const avg4 = past.length >= 2 ? Math.round(past.reduce((a, b) => a + b, 0) / past.length) : null;
 
       const sessions = days.filter((d) => d.sessionRpe);
       const minutes = days.reduce((a, d) => a + (d.sessionMinutes ?? 0), 0);
 
       // 推進曲線：排「下週」時評估「本週」，和教練排課頁同一套判斷
-      const curve = buildCurveReport(db, s.id, nextWeek);
+      const curve = buildCurveReport(mine, s.id, nextWeek);
       const lifts: DigestLift[] = curve.lifts.map((l) => {
         const cur = l.weeks.find((w) => w.weekStart === week);
         const prev = [...l.weeks].reverse().find((w) => w.weekStart < week);

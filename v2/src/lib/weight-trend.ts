@@ -2,6 +2,7 @@ import { liftOf } from "@/lib/analytics";
 import { weekStart } from "@/lib/dates";
 import { weekLabelOf } from "@/lib/program";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 /**
  * 實際記錄的重量走勢，以「週」為單位（週一～週日），每個動作每週一筆：
@@ -34,10 +35,12 @@ interface Acc { loads: number[]; reps: number[]; mins: number[]; maxs: number[];
 
 export function weightTrend(db: Database, studentId: string): ExerciseTrend[] {
   const byExercise = new Map<string, { main: boolean; weeks: Map<string, Acc> }>();
+  const rxById = byId(db.prescriptions);
+  const dayById = byId(db.days);
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking || !(s.loadKg > 0)) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
-    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    const rx = rxById.get(s.prescriptionId);
+    const day = rx && dayById.get(rx.dayId);
     if (!rx || !day) continue;
     const ex = byExercise.get(rx.exercise) ?? { main: false, weeks: new Map<string, Acc>() };
     ex.main = ex.main || (rx.isMain && liftOf(rx.exercise) !== null);

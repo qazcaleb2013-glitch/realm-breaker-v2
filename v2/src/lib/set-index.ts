@@ -47,3 +47,27 @@ export function setsOfRxIds(db: Pick<Database, "sets">, idx: SetIndex, rxIds: It
   pos.sort((a, b) => a - b);
   return pos.map((i) => db.sets[i]);
 }
+
+/** id → 那一筆（同 id 取第一筆，和 find 一致）。逐組查處方／課表前先建一次，不要每組掃整張表。 */
+export function byId<T extends { id: string }>(rows: readonly T[]): Map<string, T> {
+  const out = new Map<string, T>();
+  for (const row of rows) if (!out.has(row.id)) out.set(row.id, row);
+  return out;
+}
+
+/**
+ * 逐位學員計算時用：回傳「只含這位學員的課、處方、組」的資料庫視圖，之後的篩選不用每次掃全部人的資料。
+ * 只分一次組，順序和原本資料庫一樣；其他資料表原封不動。唯讀。
+ */
+export function perStudent(db: Database): (studentId: string) => Database {
+  const group = <T extends { studentId: string }>(rows: readonly T[]) => {
+    const out = new Map<string, T[]>();
+    for (const row of rows) {
+      const list = out.get(row.studentId);
+      if (list) list.push(row); else out.set(row.studentId, [row]);
+    }
+    return out;
+  };
+  const days = group(db.days), rx = group(db.prescriptions), sets = group(db.sets);
+  return (id) => ({ ...db, days: days.get(id) ?? [], prescriptions: rx.get(id) ?? [], sets: sets.get(id) ?? [] });
+}

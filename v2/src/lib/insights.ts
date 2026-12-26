@@ -2,6 +2,7 @@ import { LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
 import { studentE1rm } from "@/lib/rpe-table";
 import { addDays } from "@/lib/dates";
 import type { Database, Readiness } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 /**
  * 學員數據摘要：訓練穩態、恢復、體重。全部是固定規則，數字都能追溯。
@@ -32,10 +33,12 @@ interface Point { date: string; lift: Lift; est: number }
 function liftPoints(db: Database, studentId: string): Point[] {
   const out: Point[] = [];
   const est1rm = studentE1rm(db, studentId);
+  const rxById = byId(db.prescriptions);
+  const dayById = byId(db.days);
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
-    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    const rx = rxById.get(s.prescriptionId);
+    const day = rx && dayById.get(rx.dayId);
     const lift = rx ? liftOf(rx.exercise) : null;
     if (!rx || !day || !lift) continue;
     const est = est1rm.byLift(lift, s.loadKg, s.reps, s.rpe);

@@ -3,6 +3,7 @@ import { daysBetween, nextCompetition } from "@/lib/competitions";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { cycleWeekOf } from "@/lib/cycles";
 import { currentDay, dayStatus, sameWeekDays } from "@/lib/program";
+import { buildSetIndex, setsOfRxIds } from "@/lib/set-index";
 import { readinessLight, type LightColor } from "@/lib/readiness-light";
 import { addDays } from "@/lib/dates";
 import { persistentPains } from "@/lib/pain";
@@ -43,20 +44,24 @@ const RPE_OVER = 1;
 /** 教練的學員總覽：每位學員這週進度、多久沒練、待處理事項。 */
 export function coachOverview(db: Database, coachId: string, today: string): StudentOverview[] {
   const gapOf = rpeGapResolver(db);
+  const idx = buildSetIndex(db);
+  // 每位學員最後一次記錄的時間：掃一次就好，不用每人掃一遍全部的組
+  const lastAtOf = new Map<string, string>();
+  for (const x of db.sets) if (!(lastAtOf.get(x.studentId)! >= x.at)) lastAtOf.set(x.studentId, x.at);
   const rows = db.students.filter((s) => s.coachId === coachId && s.active).map((s): StudentOverview => {
-    const cur = currentDay(db, s.id);
+    const cur = currentDay(db, s.id, idx);
     const days = cur ? sameWeekDays(db, s.id, cur.date) : [];
-    const statuses = days.map((d) => dayStatus(db, d).status);
+    const statuses = days.map((d) => dayStatus(db, d, idx).status);
     const week = days.length ? { total: days.length, done: statuses.filter((x) => x === "done").length, skipped: statuses.filter((x) => x === "skipped").length } : null;
     const hit = cycleWeekOf(db.cycles, s.id, today);
 
-    const lastAt = db.sets.filter((x) => x.studentId === s.id).map((x) => x.at).sort().pop();
+    const lastAt = lastAtOf.get(s.id);
     const daysSinceLast = lastAt ? daysBetween(lastAt.slice(0, 10), today) : null;
 
     const weekDayIds = new Set(days.map((d) => d.id));
     const weekRx = db.prescriptions.filter((p) => weekDayIds.has(p.dayId));
     const rxById = new Map(weekRx.map((p) => [p.id, p]));
-    const weekSets = db.sets.filter((x) => rxById.has(x.prescriptionId));
+    const weekSets = setsOfRxIds(db, idx, rxById.keys());
     const setsPlanned = weekRx.reduce((a, p) => a + p.sets, 0);
     const setsDone = weekRx.reduce((a, p) => a + Math.min(p.sets, weekSets.filter((x) => x.prescriptionId === p.id && x.isWorking).length), 0);
     const rpeDiffs = weekSets.map((x) => gapOf(rxById.get(x.prescriptionId), x)).filter((d): d is number => d !== null);

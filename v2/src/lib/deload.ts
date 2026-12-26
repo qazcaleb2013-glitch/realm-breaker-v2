@@ -2,6 +2,7 @@ import { weeklyProgress } from "@/lib/analytics";
 import { addDays } from "@/lib/dates";
 import { readinessLight } from "@/lib/readiness-light";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 export interface DeloadAdvice { suggest: boolean; reasons: string[] }
 const LIFTS = { squat: "深蹲", bench: "臥推", deadlift: "硬舉" } as const;
@@ -16,9 +17,10 @@ export function deloadAdvice(db: Database, studentId: string, today: string): De
   const reasons: string[] = [];
   const since = addDays(today, -21);
   const diffs: number[] = [];
+  const rxById = byId(db.prescriptions);
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking || s.substitute || s.at.slice(0, 10) < since) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
+    const rx = rxById.get(s.prescriptionId);
     if (rx?.isMain && (rx.effort ?? "rpe") === "rpe") diffs.push(s.rpe - rx.targetRpe);
   }
   if (diffs.length >= 6) {

@@ -3,6 +3,7 @@ import { weekStart } from "@/lib/dates";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
 import { weekLabelOf } from "@/lib/program";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 /** 蹲／推／拉每週的「折算成比賽動作」重量。變化式依換算比例折回，不追蹤的動作不算。 */
 export interface FamilyWeek {
@@ -26,11 +27,13 @@ const LIFTS: Lift[] = ["squat", "bench", "deadlift"];
 export function liftFamilyTrend(db: Database, studentId: string): FamilyTrend[] {
   const lib = libraryFor(db, studentId);
   const acc = new Map<Lift, Map<string, { kgs: number[]; conv: number; src: Set<string> }>>();
+  const rxById = byId(db.prescriptions);
+  const dayById = byId(db.days);
   for (const s of db.sets) {
     // 替代動作的組不計入原動作的大項走勢
     if (s.studentId !== studentId || !s.isWorking || !(s.loadKg > 0) || s.substitute) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
-    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    const rx = rxById.get(s.prescriptionId);
+    const day = rx && dayById.get(rx.dayId);
     if (!rx || !day) continue;
     const c = toCompetitionKg(lib, rx.exercise, s.loadKg);
     if (!c) continue;

@@ -71,9 +71,9 @@ export function sortedDays(db: Database, studentId: string): Day[] {
 }
 
 /** 目前該做的那一天：第一個還沒完成也沒標沒練的；全部做完就停在最後一天。沒有課回傳 null。 */
-export function currentDay(db: Database, studentId: string): Day | null {
+export function currentDay(db: Database, studentId: string, idx?: SetIndex): Day | null {
   const days = sortedDays(db, studentId);
-  return days.find((d) => dayStatus(db, d).status === "todo") ?? days[days.length - 1] ?? null;
+  return days.find((d) => dayStatus(db, d, idx).status === "todo") ?? days[days.length - 1] ?? null;
 }
 
 /** 學員打開「今天」頁時為什麼停在這一天（給畫面顯示提示用）。 */
@@ -86,12 +86,12 @@ export type OpeningReason = "this-week" | "next-week" | "week-done" | "no-week";
  * - 本週沒有課：退回 currentDay（第一個還沒做完的天，全部做完就最後一天）。
  * 上週沒做完的課、歷史課表都還在，用箭頭或週選單翻回去；這裡不刪資料、也不標完成。
  */
-export function openingDay(db: Database, studentId: string, today: string): { day: Day | null; reason: OpeningReason } {
+export function openingDay(db: Database, studentId: string, today: string, idx?: SetIndex): { day: Day | null; reason: OpeningReason } {
   const tw = weekStart(today);
   const days = sortedDays(db, studentId);
   const week = days.filter((d) => weekStart(d.date) === tw);
-  if (week.length === 0) return { day: currentDay(db, studentId), reason: "no-week" };
-  const todo = week.find((d) => dayStatus(db, d).status === "todo");
+  if (week.length === 0) return { day: currentDay(db, studentId, idx), reason: "no-week" };
+  const todo = week.find((d) => dayStatus(db, d, idx).status === "todo");
   if (todo) return { day: todo, reason: "this-week" };
   const next = days.find((d) => weekStart(d.date) === addDays(tw, 7));
   if (next) return { day: next, reason: "next-week" };

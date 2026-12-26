@@ -1,5 +1,6 @@
 import { programLabel } from "@/lib/program";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 export interface SubstitutionEntry {
   /** 這堂課的日期（YYYY-MM-DD），只用來排序 */
@@ -20,10 +21,12 @@ export interface SubstitutionEntry {
  */
 export function substitutionLog(db: Database, studentId: string, limit = 30): SubstitutionEntry[] {
   const groups = new Map<string, SubstitutionEntry>();
+  const rxById = byId(db.prescriptions);
+  const dayById = byId(db.days);
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.substitute) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
-    const day = rx && db.days.find((d) => d.id === rx.dayId);
+    const rx = rxById.get(s.prescriptionId);
+    const day = rx && dayById.get(rx.dayId);
     if (!rx || !day) continue;
     const key = `${rx.id}|${s.substitute}`;
     let g = groups.get(key);

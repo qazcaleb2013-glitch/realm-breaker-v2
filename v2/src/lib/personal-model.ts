@@ -8,6 +8,7 @@ import {
   PRIOR_P5_MAX, PRIOR_P5_MIN, TABLE_LIFTS, TABLE_REPS, TABLE_RPES, tableFor, type RpeGrid, type TableLift,
 } from "@/lib/rpe-table";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 export { LIFT_PRIOR_P5, PRIOR_P5_MAX, PRIOR_P5_MIN, priorPct };
 export type ModelLift = TableLift;
@@ -74,12 +75,13 @@ function collect(db: Database, studentId: string, since: string): Obs[] {
   const dateOf = setDateResolver(db);
   const targetOf = targetRpeResolver(db);
   const out: Obs[] = [];
+  const rxById = byId(db.prescriptions);
   for (const s of db.sets) {
     if (s.studentId !== studentId || s.substitute || !(s.loadKg > 0) || s.reps < 1 || s.reps > 10 || !(s.rpe >= 6 && s.rpe <= 10)) continue;
     if (!rpeIsPicked(s)) continue;
     const date = dateOf(s);
     if (date < since) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
+    const rx = rxById.get(s.prescriptionId);
     if (!rx || !rx.isMain || (rx.effort ?? "rpe") !== "rpe") continue;
     const conv = toCompetitionKg(lib, rx.exercise, s.loadKg);
     const lift = (conv?.lift ?? liftOf(rx.exercise)) as ModelLift | null;

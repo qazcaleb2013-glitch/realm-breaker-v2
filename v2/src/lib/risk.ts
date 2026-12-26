@@ -1,6 +1,7 @@
 import { addDays } from "@/lib/dates";
 import { trainingLoad } from "@/lib/training-load";
 import type { Database } from "@/lib/types";
+import { byId } from "@/lib/set-index";
 
 export type RiskAxis = "load" | "rpe" | "sleep" | "hrv" | "soreness";
 export const AXIS_LABEL: Record<RiskAxis, string> = { load: "負荷暴增", rpe: "RPE 偏高", sleep: "睡眠不足", hrv: "HRV 下降", soreness: "痠痛／壓力" };
@@ -28,7 +29,7 @@ const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.le
  * 痠痛／壓力：近 7 天平均（取兩者較高，1 → 0，5 → 100）
  * 只是參考，不是醫療判斷。
  */
-export function riskProfile(db: Database, studentId: string, name: string, today: string): RiskProfile {
+export function riskProfile(db: Database, studentId: string, name: string, today: string, rxById = byId(db.prescriptions)): RiskProfile {
   const axes: Record<RiskAxis, number | null> = { load: null, rpe: null, sleep: null, hrv: null, soreness: null };
   const raw: Partial<Record<RiskAxis, string>> = {};
   const tl = trainingLoad(db, studentId, today);
@@ -38,7 +39,7 @@ export function riskProfile(db: Database, studentId: string, name: string, today
   const diffs: number[] = [];
   for (const s of db.sets) {
     if (s.studentId !== studentId || !s.isWorking || s.substitute || s.at.slice(0, 10) < since) continue;
-    const rx = db.prescriptions.find((p) => p.id === s.prescriptionId);
+    const rx = rxById.get(s.prescriptionId);
     if (rx?.isMain && (rx.effort ?? "rpe") === "rpe") diffs.push(s.rpe - rx.targetRpe);
   }
   if (diffs.length >= 4) { const d = avg(diffs)!; axes.rpe = lin(d, 0, 1.5); raw.rpe = `RPE ${d >= 0 ? "+" : ""}${Math.round(d * 10) / 10}`; }
@@ -61,6 +62,7 @@ export function riskProfile(db: Database, studentId: string, name: string, today
 }
 
 export function teamRisk(db: Database, coachId: string, today: string): RiskProfile[] {
-  return db.students.filter((s) => s.coachId === coachId && s.active).map((s) => riskProfile(db, s.id, s.name, today))
+  const rxById = byId(db.prescriptions); // 全隊共用一份
+  return db.students.filter((s) => s.coachId === coachId && s.active).map((s) => riskProfile(db, s.id, s.name, today, rxById))
     .sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
 }
