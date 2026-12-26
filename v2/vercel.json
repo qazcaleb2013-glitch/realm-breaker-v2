@@ -9,5 +9,5 @@
       "schedule": "0 12 * * 6"
     }
   ],
-  "buildCommand": "npm test && npm run build"
+  "buildCommand": "env -u COACH_EMAIL -u COACH_PASSWORD -u STUDENT_EMAIL -u STUDENT_PASSWORD -u STUDENT_NAME -u SESSION_SECRET NODE_ENV=test npm test && npm run build"
 }
