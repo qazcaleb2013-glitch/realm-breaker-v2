@@ -23,6 +23,7 @@ import { cycleOptionLabel, fmtDate, PLAN_WEEK_KEY, readStoredWeek, startWeekWarn
 import { displayDayTitle } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
+import { WeekCompareCard } from "@/components/week-compare-card";
 import type { ExerciseDef } from "@/lib/exercise-library";
 import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
@@ -289,6 +290,8 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
   const [extendError, setExtendError] = useState("");
   /** 這位學員的所有週期：給「跳到週期」選單和開新週期的起點提醒用。 */
   const [cycleVer, setCycleVer] = useState(0);
+  /** 存了課表就加一，讓「和前一週比」重算 */
+  const [savedVer, setSavedVer] = useState(0);
   const { data: cycleList } = useRemote(
     () => (studentId ? api<{ cycles: CycleRef[] }>(`/api/coach/cycles?studentId=${studentId}`).then((r) => r.cycles) : Promise.resolve([] as CycleRef[])),
     `cycles|${studentId}|${data?.cycle?.id ?? ""}|${cycleVer}`,
@@ -413,10 +416,11 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
           <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
         ) : (
           <LastWeekCtx.Provider value={data.lastWeek ?? {}}><SameDayCtx.Provider value={data.sameDay ?? {}}>
-            <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} cycle={cycle} embedded={embedded} initial={data.days} lib={lib} onReload={reload} onDirtyChange={setUnsaved} />
+            <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} cycle={cycle} embedded={embedded} initial={data.days} lib={lib} onReload={reload} onDirtyChange={setUnsaved} onSaved={() => setSavedVer((v) => v + 1)} />
           </SameDayCtx.Provider></LastWeekCtx.Provider>
         )}
       </StrategyCtx.Provider>
+      {cycle && data && data.days.length > 0 && <WeekCompareCard studentId={studentId} week={cur} version={`${savedVer}|${JSON.stringify(data.days).length}`} />}
       {!embedded && cycle && (
         <Fold title="📊 排課參考數據" sub="恢復、RPE 準確度、推進曲線、週期圖">
           <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
@@ -586,9 +590,9 @@ function actualText(item: ItemDraft): string {
  * 按「改這天」才變成編輯，改完按「儲存」就生效（學員馬上看得到），沒有另外的發布。
  * 一次只改一天，避免哪天存了哪天沒存搞混。
  */
-function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded, onReload, onDirtyChange }: {
+function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded, onReload, onDirtyChange, onSaved }: {
   studentId: string; week: string; cycle: CycleInfo | null; initial: DayDraft[]; lib: ExerciseDef[]; embedded?: boolean;
-  onReload: () => void; onDirtyChange?: (dirty: boolean) => void;
+  onReload: () => void; onDirtyChange?: (dirty: boolean) => void; onSaved?: () => void;
 }) {
   // 舊資料標題若只是「D2」這種編號，載入時清掉：編號由順序自動排，標題只留自訂名稱
   const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title), items: d.items.map(withUid) })));
@@ -715,6 +719,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
       clearTitleError(d.date);
       setEditing((e) => (e === d.date ? null : e));
       setDayMsg({ date: d.date, ok: true, text: `D${days.findIndex((x) => x.date === d.date) + 1} 已儲存，學員那邊已經看得到`, details: [] });
+      onSaved?.();
       return true;
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
@@ -743,6 +748,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
         return;
       }
       setPersisted((p) => { const n = new Set(p); n.delete(d.date); return n; });
+      onSaved?.();
     }
     setDays(days.filter((_, n) => n !== i));
     setBaseline((b) => b.filter((x) => x.date !== d.date));

@@ -2,6 +2,8 @@ import { LIFT_LABEL, liftOf, type Lift } from "@/lib/analytics";
 import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
 import { libraryFor, toCompetitionKg } from "@/lib/exercise-library";
+import { FATIGUE_LABEL, studentFatigue, summarizeFatigue, type FatigueLevel } from "@/lib/fatigue";
+import { planStatusFor, type PlanLight } from "@/lib/plan-status";
 import { dayStatus } from "@/lib/program";
 import { CURVE_STATUS_LABEL, buildCurveReport, type CurveWeek } from "@/lib/progression-curve";
 import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
@@ -87,6 +89,10 @@ export interface DigestStudent {
   prs: string[];
   /** 下週已經排好的主項（還沒排就是空的） */
   nextWeekPlanned: { lift: string; sets: number; kgRange: string | null }[];
+  /** 本週整體疲勞（和他自己前 4 週比） */
+  fatigue: { level: FatigueLevel; reasons: string[] };
+  /** 下週排課燈號 */
+  nextWeekStatus: { light: PlanLight; missingDayNos: number[]; emptyDayNos: number[] };
   /** 整體容量的提示（依噸位和前 4 週平均、各主項模式），給整體評估參考 */
   volumeHint: string;
 }
@@ -264,6 +270,8 @@ export function buildWeeklyDigest(db: Database, today: string, now = new Date())
           kgRange: v.hi > 0 ? (v.lo === v.hi || !Number.isFinite(v.lo) ? `${v.hi}` : `${v.lo}–${v.hi}`) : null,
         })),
         volumeHint: volumeHint(volume, lifts),
+        fatigue: (({ level, reasons }) => ({ level, reasons }))(studentFatigue(db, s.id, s.name, week)),
+        nextWeekStatus: (({ light, missingDayNos, emptyDayNos }) => ({ light, missingDayNos, emptyDayNos }))(planStatusFor(db, s.id, s.name, nextWeek)),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name, "zh-Hant"));
@@ -273,12 +281,28 @@ export function buildWeeklyDigest(db: Database, today: string, now = new Date())
 const fmtWeek = (w: DigestLiftWeek) =>
   `頂組 ${w.topKg}×${w.topReps}${w.topRpe !== null ? ` @${w.topRpe}` : ""}${w.topTargetRpe !== null ? `（目標 @${w.topTargetRpe}）` : ""}，平均強度 ${w.avgKg} kg，正式組 ${w.workingSets}${w.prescribedSets ? `／${w.prescribedSets}` : ""} 組${w.relIntensityPct !== null ? `，相對強度 ${w.relIntensityPct}%` : ""}${w.estOneRmKg !== null ? `（估計 1RM ${w.estOneRmKg}）` : ""}`;
 
+/** 最上面的兩段：整體疲勞、下週排課提醒。 */
+function overviewMarkdown(d: WeeklyDigest): string[] {
+  if (!d.students.length) return [];
+  const fatigue = summarizeFatigue(d.week, d.students.map((s) => ({ studentId: s.id, name: s.name, ...s.fatigue })));
+  const out = ["", "## 本週整體疲勞", ""];
+  out.push((["tired", "watch", "ok", "none"] as const).map((l) => `${FATIGUE_LABEL[l]} ${fatigue.counts[l]} 位`).join("、"));
+  for (const s of fatigue.students) if (s.level === "tired" || s.level === "watch") out.push(`- ${s.name}（${FATIGUE_LABEL[s.level]}）：${s.reasons.join("；")}`);
+  const by = (light: PlanLight) => d.students.filter((s) => s.nextWeekStatus.light === light);
+  const [done, part, none] = [by("green"), by("yellow"), by("red")];
+  out.push("", "## 下週排課提醒", "", `排好 ${done.length} 位、排一部分 ${part.length} 位、還沒排 ${none.length} 位`);
+  if (none.length) out.push(`- 還沒排：${none.map((s) => s.name).join("、")}`);
+  if (part.length) out.push(`- 排一部分：${part.map((s) => `${s.name}（${[...s.nextWeekStatus.missingDayNos, ...s.nextWeekStatus.emptyDayNos].map((n) => `D${n}`).join("、")}）`).join("、")}`);
+  return out;
+}
+
 /** 給人（和排程任務）讀的 Markdown 版。 */
 export function digestMarkdown(d: WeeklyDigest): string {
   const out: string[] = [];
   out.push(`# 每週統整 ${md(d.week)}–${md(d.end)}`);
   out.push("");
   out.push(`算到 ${md(d.asOf)}（台北時間），產生於 ${d.generatedAt}。主項判斷和排課頁的推進曲線同一套：看學員自己的歷史、RPE 和相對強度，MAV 推進（同重量先擴組，擴到他自己過去的上限才換重量）。只是看法，不會改課表。`);
+  out.push(...overviewMarkdown(d));
   for (const s of d.students) {
     out.push("");
     out.push(`## ${s.name}`);
@@ -305,6 +329,7 @@ export function digestMarkdown(d: WeeklyDigest): string {
     }
     if (!s.lifts.length) out.push("- 三大項：近 6 週沒有主項紀錄");
     out.push(`- 整體容量提示：${s.volumeHint}`);
+    out.push(`- 整體疲勞：${FATIGUE_LABEL[s.fatigue.level]}${s.fatigue.reasons.length ? `（${s.fatigue.reasons.join("；")}）` : ""}`);
     if (s.nextWeekPlanned.length) out.push(`- 下週已排：${s.nextWeekPlanned.map((p) => `${p.lift} ${p.sets} 組${p.kgRange ? `（${p.kgRange} kg）` : ""}`).join("、")}`);
     else out.push("- 下週已排：還沒排主項");
     if (s.recovery.length) out.push(`- 恢復數據：${s.recovery.join("；")}`);

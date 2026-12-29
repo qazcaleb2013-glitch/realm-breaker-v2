@@ -2,9 +2,10 @@
 import { daysBetween, nextCompetition } from "@/lib/competitions";
 import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
-import { currentDay, dayStatus, programLabel, sameWeekDays } from "@/lib/program";
+import { programLabel } from "@/lib/program";
 import { deloadAdvice } from "@/lib/deload";
 import { persistentPains } from "@/lib/pain";
+import { planClock } from "@/lib/plan-clock";
 import type { Database } from "@/lib/types";
 
 interface InboxItem {
@@ -26,6 +27,7 @@ const STALL_DAYS = 3;
 export function legacyCoachInbox(db: Database, coachId: string, today: string, now = new Date().toISOString()): InboxItem[] {
   const done = new Set((db.inboxDone ?? []).filter((d) => d.coachId === coachId).map((d) => d.key));
   const items: InboxItem[] = [];
+  const clock = planClock(new Date(now));
   const since = addDays(today, -RECENT_DAYS);
   for (const s of db.students.filter((x) => x.coachId === coachId && x.active)) {
     const data = `/coach?studentId=${s.id}`;
@@ -75,17 +77,10 @@ export function legacyCoachInbox(db: Database, coachId: string, today: string, n
         items.push({ key: `competition:${comp.id}:${stage}`, kind: "competition", studentId: s.id, at: now, href: plan, tag: stage, text: `🏆 ${s.name} ${comp.name} 倒數 ${days} 天` });
       }
     }
-    // 學員這週只要練完任何一天，就提醒準備下一週（下週還沒排才提醒）
-    const cur = currentDay(db, s.id);
-    if (cur) {
-      const ws = weekStart(cur.date);
-      const week = sameWeekDays(db, s.id, cur.date);
-      const finished = week.some((d) => dayStatus(db, d).status === "done");
-      const nextWeek = addDays(ws, 7);
-      const hit = cycleWeekOf(db.cycles, s.id, nextWeek);
-      if (finished && hit && !db.days.some((d) => d.studentId === s.id && weekStart(d.date) === nextWeek)) {
-        items.push({ key: `plan:${s.id}:${nextWeek}`, kind: "plan", studentId: s.id, at: now, href: plan, tag: "排課", text: `📅 ${s.name} 這週已練完一天，準備排第 ${hit.weekNo} 週` });
-      }
+    // 排課提醒照日曆（和正式版同一個規則；規則改過，這裡跟著改，比對的是索引版和全表掃描版一致）
+    const hit = cycleWeekOf(db.cycles, s.id, clock.planWeek);
+    if (hit && !db.days.some((d) => d.studentId === s.id && weekStart(d.date) === clock.planWeek)) {
+      items.push({ key: `plan:${s.id}:${clock.planWeek}`, kind: "plan", studentId: s.id, at: now, href: plan, tag: "排課", text: `📅 ${s.name} ${clock.settling ? "下週" : "本週"}還沒排（第 ${hit.weekNo} 週）` });
     }
   }
   return items.filter((i) => !done.has(i.key)).sort((a, b) => b.at.localeCompare(a.at));

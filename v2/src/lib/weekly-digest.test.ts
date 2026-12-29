@@ -91,4 +91,15 @@ describe("每週統整", () => {
     expect(DIGEST_FILES.weekMd(WEEK)).toBe("weekly-digest-2026-12-14.md");
     expect(DIGEST_FILES.latestMd).toBe("weekly-digest-latest.md");
   });
+
+  it("最上面有整體疲勞和下週排課提醒", () => {
+    const db = emptyDb();
+    session(db, addDays(WEEK, -7), { load: 130, rpe: 7, sets: 5 });
+    session(db, WEEK, { load: 130, rpe: 7, sets: 5 });
+    const md = digestMarkdown(buildWeeklyDigest(db, SAT));
+    expect(md).toContain("## 本週整體疲勞");
+    expect(md).toContain("偏累 0 位、留意 0 位、正常 1 位、沒紀錄 0 位");
+    expect(md).toContain("- 還沒排：阿明");
+    expect(md.indexOf("## 下週排課提醒")).toBeLessThan(md.indexOf("## 阿明"));
+  });
 });
