@@ -12,10 +12,10 @@ export function SetPlanList({ rows }: { rows: SetPlanRow[] }) {
         {rows.map((row) => (
           <li key={row.setNo}
             className={`flex min-w-0 items-baseline gap-2 rounded px-1.5 py-0.5 text-sm ${row.status === "current" ? "bg-brand-soft font-semibold" : row.status === "done" ? "text-muted" : ""}`}>
-            <span className="w-14 shrink-0">{row.status === "done" ? "✓ " : ""}第 {row.setNo} 組</span>
+            <span className="w-16 shrink-0 whitespace-nowrap">{row.status === "done" ? "✓ " : ""}第 {row.setNo} 組</span>
             <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-              <span className="tabular-nums">{row.loadLabel}</span>
-              <span className="ml-auto flex items-baseline gap-2 whitespace-nowrap">
+              <span className="mr-auto tabular-nums">{row.loadLabel}</span>
+              <span className="flex items-baseline gap-2 whitespace-nowrap">
                 <span className="tabular-nums">{row.repsLabel}</span>
                 <span className="text-xs text-muted">{row.effortLabel}</span>
               </span>
