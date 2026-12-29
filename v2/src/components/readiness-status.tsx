@@ -22,7 +22,7 @@ export function ReadinessStatusCard() {
     <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card p-3">
       <div className="min-w-0 text-sm">
         <p className="font-medium">身體狀態 <span className={row ? "text-ok" : "text-warn"}>{row ? "今天已填" : "今天還沒填"}</span></p>
-        <p className="truncate text-xs text-muted">{row ? (bits.join("・") || "已儲存（沒有填數字）") : "睡眠、體重、痠痛等，全部選填"}</p>
+        <p className="break-words text-xs text-muted">{row ? (bits.join("・") || "已儲存（沒有填數字）") : "睡眠、體重、痠痛等，全部選填"}</p>
       </div>
       <Link href="/student/checkin?edit=1" className="shrink-0 rounded-lg border border-line bg-bg px-3 py-2 text-sm font-medium">{row ? "修改" : "填寫"}</Link>
     </div>

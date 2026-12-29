@@ -75,7 +75,7 @@ export function StudentDrawer({ open, onClose, path }: { open: boolean; onClose:
                 <Link href={i.href} onClick={() => { haptic("tap"); onClose(); }} aria-current={i.match(path) ? "page" : undefined}
                   className={`flex items-center gap-3 rounded-xl px-3 py-3 ${i.match(path) ? "bg-brand-soft" : "active:bg-sub"}`}>
                   <span className="text-xl" aria-hidden>{i.icon}</span>
-                  <span className="min-w-0"><b className={`block text-[15px] ${i.match(path) ? "text-brand" : ""}`}>{i.label}</b><span className="block truncate text-xs text-muted">{i.hint}</span></span>
+                  <span className="min-w-0"><b className={`block text-[15px] ${i.match(path) ? "text-brand" : ""}`}>{i.label}</b><span className="block text-xs text-muted">{i.hint}</span></span>
                 </Link>
               </li>
             ))}
