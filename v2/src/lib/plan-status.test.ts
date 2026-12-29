@@ -55,17 +55,14 @@ describe("排課燈號", () => {
     );
     day(db, "a", "2026-12-14"); day(db, "a", "2026-12-21");
     day(db, "b", "2026-12-14");
-    expect(coachPlanStatus(db, "c", NEXT, "2026-12-20").map((s) => [s.name, s.light])).toEqual([["沒排", "red"], ["排好", "green"]]);
-    void THIS;
+    expect(coachPlanStatus(db, "c", NEXT).map((s) => [s.name, s.light])).toEqual([["沒排", "red"], ["排好", "green"]]);
   });
-  it("沒指定週：每位看自己最後練的那週的下一週", () => {
+  it("本週排好了，學員練掉一天也還是排好（不會跳去看下週）", () => {
     const db = empty();
-    db.students.push({ id: "late", coachId: "c", name: "晚一週", active: true, coachNote: "" });
-    day(db, "late", "2026-12-07");
-    db.sets.push({ id: "z1", prescriptionId: db.prescriptions[db.prescriptions.length - 1].id, studentId: "late", setNo: 1, isWorking: true, loadKg: 100, reps: 5, rpe: 8, note: "", at: "" });
-    day(db, "late", "2026-12-14");
-    const [r] = coachPlanStatus(db, "c", null, "2026-12-20");
-    expect(r.week).toBe("2026-12-14");
-    expect(r.light).toBe("green");
+    db.students.push({ id: "s", coachId: "c", name: "練了一天", active: true, coachNote: "" });
+    ["2026-12-14", "2026-12-16"].forEach((d) => day(db, "s", d));
+    db.sets.push({ id: "z1", prescriptionId: db.prescriptions[0].id, studentId: "s", setNo: 1, isWorking: true, loadKg: 100, reps: 5, rpe: 8, note: "", at: "" });
+    expect(coachPlanStatus(db, "c", THIS)[0]).toMatchObject({ week: THIS, light: "green", planned: 2 });
+    expect(coachPlanStatus(db, "c", NEXT)[0]).toMatchObject({ week: NEXT, light: "red", expected: 2 });
   });
 });

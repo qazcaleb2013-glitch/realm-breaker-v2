@@ -48,20 +48,24 @@ describe("coachInbox", () => {
   });
 });
 
-describe("coachInbox：排下週的提醒", () => {
+describe("coachInbox：排課提醒", () => {
   const cycle = { id: "cy", studentId: "s", name: "週期", startWeek: "2026-11-30", weeks: 6 };
-  const planKeys = (d: Database) => coachInbox(d, "c", "2026-12-09").map((i) => i.key).filter((k) => k.startsWith("plan:"));
-  const noneDone = (d: Database) => { d.cycles = [cycle]; d.days[1].completedAt = undefined; d.sets = d.sets.filter((x) => x.prescriptionId !== "p1"); return d; };
-  it("這週一天都還沒練完，不提醒排下週", () => {
-    expect(planKeys(noneDone(db()))).toEqual([]);
+  const planItems = (d: Database, taipei: string) =>
+    coachInbox(d, "c", taipei.slice(0, 10), new Date(`${taipei}+08:00`).toISOString()).filter((i) => i.kind === "plan");
+  const withCycle = () => { const d = db(); d.cycles = [cycle]; return d; };
+  it("本週排好了，學員練掉一天也不提醒", () => {
+    expect(planItems(withCycle(), "2026-12-09T12:00:00")).toEqual([]);
+    expect(planItems(withCycle(), "2026-12-12T19:59:00")).toEqual([]);
   });
-  it("只標沒練不算，要練完至少一天才提醒", () => {
-    const d = noneDone(db()); d.days[2].skipped = true;
-    expect(planKeys(d)).toEqual([]);
+  it("本週還沒排就提醒本週", () => {
+    const [i] = planItems(withCycle(), "2026-12-14T09:00:00");
+    expect(i.key).toBe("plan:s:2026-12-14");
+    expect(i.text).toContain("本週還沒排（第 3 週）");
   });
-  it("這週只要練完一天，就提醒排下週（其他天還沒練也一樣）", () => {
-    const d = db(); d.cycles = [cycle];
-    expect(planKeys(d)).toEqual(["plan:s:2026-12-14"]);
+  it("週六晚上 8 點起提醒排下週", () => {
+    const [i] = planItems(withCycle(), "2026-12-12T20:00:00");
+    expect(i.key).toBe("plan:s:2026-12-14");
+    expect(i.text).toContain("下週還沒排");
   });
   it("學員上傳影片、有重量調整都不再出現在待辦", () => {
     const d = db();

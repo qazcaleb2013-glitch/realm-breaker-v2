@@ -131,7 +131,7 @@ function mean(values: (number | null | undefined)[]): number | null {
 }
 
 /** 這一週與前 3 週比較的恢復數據（只看有填的欄位）。 */
-function recoveryResponses(db: Database, studentId: string, week: string): CurveResponse[] {
+export function recoveryResponses(db: Database, studentId: string, week: string): CurveResponse[] {
   const mine = db.readiness.filter((item) => item.studentId === studentId);
   const thisWeek = mine.filter((item) => item.date >= week && item.date <= addDays(week, 6));
   const before = mine.filter((item) => item.date >= addDays(week, -21) && item.date < week);

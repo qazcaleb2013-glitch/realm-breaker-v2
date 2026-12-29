@@ -1,9 +1,10 @@
 import { daysBetween, nextCompetition } from "@/lib/competitions";
 import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, weekStart } from "@/lib/dates";
-import { currentDay, dayStatus, programLabel, sameWeekDays } from "@/lib/program";
+import { programLabel } from "@/lib/program";
 import { deloadAdvice } from "@/lib/deload";
 import { persistentPains } from "@/lib/pain";
+import { planClock } from "@/lib/plan-clock";
 import type { Database } from "@/lib/types";
 
 /** 依 studentId 分桶，保留原本陣列的先後順序（之後每位學員只掃自己那一桶）。 */
@@ -37,6 +38,7 @@ const STALL_DAYS = 3;
 export function coachInbox(db: Database, coachId: string, today: string, now = new Date().toISOString()): InboxItem[] {
   const done = new Set((db.inboxDone ?? []).filter((d) => d.coachId === coachId).map((d) => d.key));
   const items: InboxItem[] = [];
+  const clock = planClock(new Date(now));
   const since = addDays(today, -RECENT_DAYS);
   // 全部資料只掃一次、依學員分桶；每位學員的運算只看自己那一桶（課、處方、組、狀態…資料本來就都帶 studentId，
   // 同一位學員的課／處方／組不會落在別人的桶裡），輸出和逐位學員全表掃描完全相同，只是不再 O(學員數 × 全部資料)。
@@ -106,17 +108,10 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
         items.push({ key: `competition:${comp.id}:${stage}`, kind: "competition", studentId: s.id, at: now, href: plan, tag: stage, text: `🏆 ${s.name} ${comp.name} 倒數 ${days} 天` });
       }
     }
-    // 學員這週只要練完任何一天，就提醒準備下一週（下週還沒排才提醒）
-    const cur = currentDay(mine, s.id);
-    if (cur) {
-      const ws = weekStart(cur.date);
-      const week = sameWeekDays(mine, s.id, cur.date);
-      const finished = week.some((d) => dayStatus(mine, d).status === "done");
-      const nextWeek = addDays(ws, 7);
-      const hit = cycleWeekOf(mine.cycles, s.id, nextWeek);
-      if (finished && hit && !(daysBy.get(s.id) ?? NONE).some((d) => weekStart(d.date) === nextWeek)) {
-        items.push({ key: `plan:${s.id}:${nextWeek}`, kind: "plan", studentId: s.id, at: now, href: plan, tag: "排課", text: `📅 ${s.name} 這週已練完一天，準備排第 ${hit.weekNo} 週` });
-      }
+    // 排課提醒照日曆：平常提醒本週還沒排的；週六晚上起提醒排下週。學員練了幾天不影響
+    const hit = cycleWeekOf(mine.cycles, s.id, clock.planWeek);
+    if (hit && !(daysBy.get(s.id) ?? NONE).some((d) => weekStart(d.date) === clock.planWeek)) {
+      items.push({ key: `plan:${s.id}:${clock.planWeek}`, kind: "plan", studentId: s.id, at: now, href: plan, tag: "排課", text: `📅 ${s.name} ${clock.settling ? "下週" : "本週"}還沒排（第 ${hit.weekNo} 週）` });
     }
   }
   return items.filter((i) => !done.has(i.key)).sort((a, b) => b.at.localeCompare(a.at));
