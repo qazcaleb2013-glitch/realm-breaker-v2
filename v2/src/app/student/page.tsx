@@ -36,6 +36,7 @@ import { sendOrQueue } from "@/lib/outbox";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import { missingSetNos } from "@/lib/set-insert";
 import { buildSetPlan } from "@/lib/set-plan";
+import { SetPlanList } from "@/components/set-plan-list";
 import type { Reminder, ReviewDay } from "@/lib/last-time";
 import { uploadedVideoLabel } from "@/lib/uploaded-video-label";
 import { VIDEO_ENABLED } from "@/lib/features";
@@ -435,7 +436,7 @@ function CollapsibleExercise({ rx, done, working, current, children }: { rx: Pre
     return (
       <button id={`rx-${rx.id}`} onClick={() => setOpen(true)}
         className="flex w-full items-center justify-between gap-2 rounded-xl border border-line bg-card px-4 py-3 text-left text-sm opacity-70">
-        <span className="min-w-0 truncate"><span className="mr-1.5 font-bold text-ok">✓</span>{rx.exercise}　<span className="text-muted">{rx.sets}×{rx.reps}</span></span>
+        <span className="min-w-0 break-words"><span className="mr-1.5 font-bold text-ok">✓</span>{rx.exercise}　<span className="text-muted">{rx.sets}×{rx.reps}</span></span>
         <span className="shrink-0 text-xs text-muted">{top && top.loadKg > 0 ? `${kg(top.loadKg)} kg · ` : ""}{working.length} 組</span>
       </button>
     );
@@ -891,20 +892,7 @@ function ExerciseCard({ rx, sets, adjustments, videos, reminder, substitution, c
         {unlimited ? "　無限加組（GTG）" : ""}
       </p>
       {/* 本動作計畫一覽：一次看到每一組重量，不用做完一組才知道下一組 */}
-      <div className="mt-2 rounded-lg bg-bg px-3 py-2">
-        <p className="text-xs font-semibold text-muted">本動作計畫</p>
-        <ul className="mt-1 space-y-0.5">
-          {buildSetPlan(rx, visibleSets, coachStep).map((row) => (
-            <li key={row.setNo}
-              className={`flex min-w-0 items-baseline gap-2 rounded px-1.5 py-0.5 text-sm ${row.status === "current" ? "bg-brand-soft font-semibold" : row.status === "done" ? "text-muted" : ""}`}>
-              <span className="w-14 shrink-0">{row.status === "done" ? "✓ " : ""}第 {row.setNo} 組</span>
-              <span className="min-w-0 flex-1 truncate tabular-nums">{row.loadLabel}</span>
-              <span className="shrink-0 tabular-nums">{row.repsLabel}</span>
-              <span className="shrink-0 text-xs text-muted">{row.effortLabel}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <SetPlanList rows={buildSetPlan(rx, visibleSets, coachStep)} />
       {subName && <p className="mt-0.5 text-xs text-brand">替代動作（課表原本是：{rx.exercise}）</p>}
       {rx.isMain && !subName && (rx.effort ?? "rpe") === "rpe" && <DailyMax prescriptionId={rx.id} version={sets.length} />}
       <div className="mt-2">
@@ -1106,7 +1094,7 @@ function ExerciseNav({ data, currentRxId }: { data: DayData; currentRxId: string
             <button key={rx.id} type="button" aria-current={isCurrent ? "true" : undefined}
               onClick={() => document.getElementById(`rx-${rx.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
               className={`min-h-11 shrink-0 rounded-xl border px-3 py-1.5 text-left ${isCurrent ? "border-brand bg-brand-soft" : "border-line bg-card"} ${isDone ? "opacity-60" : ""}`}>
-              <span className="block max-w-32 truncate text-sm font-bold">{isDone ? "✓ " : `${i + 1}. `}{rx.exercise}</span>
+              <span className="block whitespace-nowrap text-sm font-bold">{isDone ? "✓ " : `${i + 1}. `}{rx.exercise}</span>
               <span className="block text-xs tabular-nums text-muted">{Math.min(d, rx.sets)}/{rx.sets} 組{isCurrent ? "・進行中" : isDone ? "・完成" : ""}</span>
             </button>
           );
@@ -1485,7 +1473,7 @@ function WeekPlanCard({ days, selectedId, defaultOpen, onPick }: { days: WeekPla
           {days.map((d) => (
             <li key={d.id} className={`rounded-lg border px-3 py-2 ${d.id === selectedId ? "border-brand/60 bg-brand-soft" : "border-line"}`}>
               <button type="button" onClick={() => onPick(d.id)} className="flex w-full items-center justify-between gap-2 text-left">
-                <span className="min-w-0 truncate font-semibold">D{d.dayNo}{d.title ? `・${d.title}` : ""}</span>
+                <span className="min-w-0 break-words font-semibold">D{d.dayNo}{d.title ? `・${d.title}` : ""}</span>
                 <span className="shrink-0 text-xs text-muted">
                   {d.status === "done" ? "✓ 完成" : d.status === "skipped" ? "沒練" : d.id === selectedId ? "現在看的這天" : "點開這天"}
                 </span>
