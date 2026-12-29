@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm test && next build",
+  "buildCommand": "env -i PATH=\"$PATH\" HOME=\"$HOME\" npm test && next build",
   "crons": [
     {
       "path": "/api/cron/purge-videos",
