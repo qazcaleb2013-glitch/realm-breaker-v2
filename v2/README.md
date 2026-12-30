@@ -25,6 +25,23 @@ npm run dev        # http://127.0.0.1:4318
 - `SESSION_SECRET`：簽 cookie 用，沒設定會直接報錯
 - `COACH_EMAIL`、`COACH_PASSWORD`：第一次啟動時建立教練帳號
 
+## 資料庫（PostgreSQL／Supabase）
+
+預設仍存雲端硬碟 `db.json`。只有設了 `DB_BACKEND=postgres` 才換成 Postgres；只設連線字串不會換。
+
+| 環境變數 | 說明 |
+|---|---|
+| `DATABASE_URL` | Supabase → Connect → Transaction pooler（埠 6543）。密碼請用只有英文和數字的 |
+| `DB_CA_CERT` | 選填。Supabase → Database Settings → SSL Configuration 下載的憑證內容，設了會驗證伺服器身分 |
+| `DB_BACKEND` | `postgres`：啟用。拿掉就回到雲端硬碟（先到 `/coach/database` 匯出，新紀錄不會自己回到 `db.json`） |
+
+**搬資料順序**：設 `DATABASE_URL` → 部署 → 教練登入 `/coach/database` 按「搬資料」並確認每一欄相符 → 挑沒人訓練的時間設 `DB_BACKEND=postgres` → 重新部署。`db.json` 全程只讀、不改不刪。
+
+- 一筆一列，只寫改過的列；寫入時鎖住版本列，多台伺服器不會互相蓋掉。
+- `app_history` 只增不改，「找回課表」讀得到任何一次寫入的狀態，也接得到搬家前雲端硬碟的版本。
+- Supabase 免費方案沒有自動備份：每天台北 3:30 存一份到雲端硬碟「Realm Breaker 資料庫備份」（留 7 份）。
+- 測試真的資料庫：`TEST_DATABASE_URL=postgres://… npm test`（會清掉那個庫的 `app_*` 表，不要指到正式的）。
+
 ## 功能
 
 - **學員**：今日課表、逐組記錄（重量／次數／RPE）、規則引擎即時建議（採用／拒絕並通知教練）、每週 e1RM 與訓練量曲線、今日狀態、問教練、訓練新聞

@@ -8,13 +8,16 @@
     "start": "next start -p 4318 -H 0.0.0.0",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:migrate": "vite-node --config vitest.config.ts scripts/db-migrate.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@vercel/functions": "^4.0.9",
     "bcryptjs": "^3.0.3",
     "mp4-muxer": "^5.2.2",
     "next": "^16.4.6",
+    "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "recharts": "^3.10.1",
@@ -23,6 +26,7 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/web-push": "^3.6.4",

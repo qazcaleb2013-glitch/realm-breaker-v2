@@ -1,11 +1,16 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { driveConfigured, jsonVersion, readJson, writeJson } from "@/lib/google-drive";
+import { createPostgresStore } from "@/lib/db-postgres";
+import { deepFreeze } from "@/lib/freeze";
+import { driveConfigured, jsonVersion, listJsonRevisions, readJson, readJsonRevision, writeJson } from "@/lib/google-drive";
+import { getPool } from "@/lib/pg-pool";
+import { runtimeSnapshotCache } from "@/lib/snapshot-cache";
 import { createSeed, ensureAccounts } from "@/lib/seed";
 import type { Database } from "@/lib/types";
 
 /**
- * 資料儲存。設定好 Google 授權時存在雲端硬碟（db.json），
+ * 資料儲存。DB_BACKEND=postgres 時存在 PostgreSQL（見 db-postgres.ts）；否則：
+ * 設定好 Google 授權時存在雲端硬碟（db.json），
  * 否則存在本機檔案（開發）或 /tmp（Vercel 尚未連接雲端硬碟時，資料不會長久保存）。
  */
 const dataDir = process.env.DATA_DIR
@@ -21,9 +26,17 @@ const KEYS = [
   "adjustments", "readiness", "threads", "cycles", "videos",
 ] as const;
 
+/** 影片、統整等「檔案」放哪裡。和訓練資料存哪裡無關（見 databaseMode）。 */
 export function storageMode(): "drive" | "file" {
   return driveConfigured() ? "drive" : "file";
 }
+
+/** 訓練資料存哪裡。要明確設 DB_BACKEND=postgres 才會換；只設了連線資訊不會換。 */
+export function databaseMode(): "postgres" | "drive" | "file" {
+  return process.env.DB_BACKEND === "postgres" ? "postgres" : storageMode();
+}
+
+export const postgresStore = createPostgresStore(getPool, runtimeSnapshotCache);
 
 async function rawLoad(): Promise<Database | null> {
   if (storageMode() === "drive") return readJson<Database>(DRIVE_FILE);
@@ -61,16 +74,7 @@ const REVALIDATE_MAX_MS = 10 * 60_000;
 /** 開發／測試才凍結（正式環境不付這個成本）。凍結後任何修改共用資料庫的程式都會當場丟 TypeError。 */
 const GUARD = process.env.NODE_ENV !== "production";
 
-export function deepFreeze<T>(root: T): T {
-  const stack: unknown[] = [root];
-  while (stack.length) {
-    const o = stack.pop();
-    if (o === null || typeof o !== "object" || Object.isFrozen(o)) continue;
-    Object.freeze(o);
-    for (const v of Object.values(o)) stack.push(v);
-  }
-  return root;
-}
+export { deepFreeze };
 
 function install(db: Database, version: string | null) {
   cache = { db: GUARD ? deepFreeze(db) : db, at: Date.now(), version };
@@ -107,6 +111,18 @@ async function load(fresh: boolean): Promise<Database> {
   return db;
 }
 
+// Postgres 版的「每個實例只檢查一次帳號」。
+let postgresChecked: Promise<unknown> | null = null;
+function postgresAccounts(): Promise<unknown> {
+  // 先拿帳號那三個欄位的副本試一次（不用鎖、不用複製整份），真的需要改才寫入
+  const check = (db: Database) => ensureAccounts(db, { syncPasswords: true });
+  postgresChecked ??= postgresStore
+    .read((db) => check({ ...db, users: structuredClone(db.users), coaches: structuredClone(db.coaches), students: structuredClone(db.students) }))
+    .then((dirty) => (dirty ? postgresStore.mutate(check, { skipWrite: (changed) => !changed }) : false))
+    .catch((error) => { postgresChecked = null; throw error; });
+  return postgresChecked;
+}
+
 // 所有寫入排隊執行，避免同一台機器上兩個請求同時讀舊資料後互相覆蓋。
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -115,6 +131,10 @@ let queue: Promise<unknown> = Promise.resolve();
  * （要排序請先 [...arr].sort()）。
  */
 export async function readDb<T>(fn: (db: Database) => T): Promise<T> {
+  if (databaseMode() === "postgres") {
+    await postgresAccounts();
+    return postgresStore.read(fn);
+  }
   await queue.catch(() => undefined);
   return fn(await load(false));
 }
@@ -126,6 +146,7 @@ export interface MutateOptions<T> {
 
 /** 讀寫。fn 正常結束才寫入；丟出例外則不寫。fn 拿到的是私有工作副本，可以隨意修改。 */
 export function mutateDb<T>(fn: (db: Database) => T, opts: MutateOptions<T> = {}): Promise<T> {
+  if (databaseMode() === "postgres") return postgresAccounts().then(() => postgresStore.mutate(fn, opts));
   const run = queue.catch(() => undefined).then(async () => {
     // 佇列只管同一台伺服器；多台伺服器同時寫會互相蓋掉對方（整份 JSON 一起覆寫）。
     // 存檔前再問一次雲端硬碟的版本號，若期間被別台改過就重新讀取、重新套用，最多重試 4 次。
@@ -148,6 +169,28 @@ export function mutateDb<T>(fn: (db: Database) => T, opts: MutateOptions<T> = {}
   });
   queue = run;
   return run;
+}
+
+export interface Revision { id: string; modifiedTime: string }
+const DRIVE_PREFIX = "drive:";
+
+export function hasRevisions(): boolean {
+  return databaseMode() !== "file";
+}
+
+/** 歷史版本，新的在前。用 Postgres 時，後面接著搬家前雲端硬碟的版本。 */
+export async function listRevisions(max: number): Promise<Revision[]> {
+  if (databaseMode() === "drive") return listJsonRevisions(DRIVE_FILE, max);
+  const own = await postgresStore.revisions(max);
+  if (!driveConfigured() || own.length >= max) return own;
+  const old = await listJsonRevisions(DRIVE_FILE, max - own.length).catch(() => []);
+  return [...own, ...old.map((r) => ({ id: `${DRIVE_PREFIX}${r.id}`, modifiedTime: r.modifiedTime }))];
+}
+
+export async function readRevision(id: string): Promise<Database | null> {
+  if (databaseMode() === "drive") return readJsonRevision<Database>(DRIVE_FILE, id);
+  if (id.startsWith(DRIVE_PREFIX)) return readJsonRevision<Database>(DRIVE_FILE, id.slice(DRIVE_PREFIX.length));
+  return postgresStore.revision(id);
 }
 
 export function newId(prefix: string): string {

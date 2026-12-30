@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/cron/purge-videos", "schedule": "0 19 * * *" },
-    { "path": "/api/cron/weekly-digest", "schedule": "0 12 * * 6" }
+    { "path": "/api/cron/weekly-digest", "schedule": "0 12 * * 6" },
+    { "path": "/api/cron/db-backup", "schedule": "30 19 * * *" }
   ]
 }

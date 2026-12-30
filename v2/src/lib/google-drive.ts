@@ -94,6 +94,16 @@ export async function jsonVersion(name: string): Promise<string | null> {
   } catch { return null; }
 }
 
+/** 同 jsonVersion，但還沒用過這個檔也查得到。 */
+export async function fileVersion(name: string): Promise<string | null> {
+  if (!jsonIds.has(name)) {
+    const id = await findFile(name);
+    if (!id) return null;
+    jsonIds.set(name, id);
+  }
+  return jsonVersion(name);
+}
+
 export async function writeJson(name: string, data: unknown): Promise<string | null> {
   const body = JSON.stringify(data);
   const id = jsonIds.get(name) ?? (await findFile(name));
