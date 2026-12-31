@@ -30,7 +30,7 @@ export function TrainingLoadCard({ studentId }: { studentId?: string }) {
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="text-[11px] text-muted">比值 0.8–1.3 算穩定，超過 1.5 代表這週突然加很多，受傷風險較高。練完在「完成這天」填整堂課感覺和時長。</p>
+      <p className="text-[11px] text-muted">比值 0.8 至 1.3 算穩定，超過 1.5 代表這週突然加很多，受傷風險較高。練完按「完成課表」填寫單次 RPE 與時長。</p>
     </Card>
   );
 }

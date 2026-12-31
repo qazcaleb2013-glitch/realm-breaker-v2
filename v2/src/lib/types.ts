@@ -235,6 +235,8 @@ export interface Readiness {
   soreness: number | null;
   stress: number | null;
   mood: number | null;
+  /** 晨檢整體體感 1 至 5，越高越好（練前填寫，與練後 Day.feeling 不同）；舊資料無此欄 */
+  bodyFeel?: number | null;
 }
 
 export interface Thread {
@@ -278,6 +280,23 @@ export interface Database {
   pains?: PainReport[];
   /** 推播通知：VAPID 金鑰（私鑰加密保存）、各帳號的訂閱、休息倒數的排程代號 */
   push?: PushState;
+  /** 學員週報（每位學員每週存一筆，重算時原地覆蓋並遞增版次） */
+  studentWeeklyReports?: import("@/lib/student-weekly-report").StudentWeeklyReportRecord[];
+  /** Antigravity AI 週評估與週期完成評估（每位學員 × 週次 × 事件存一筆，重送時原地覆蓋） */
+  studentWeeklyEvaluations?: StudentWeeklyEvaluationRecord[];
+}
+
+export type WeeklyEvaluationEvent = "weekly_report_ready" | "cycle_complete";
+
+export interface StudentWeeklyEvaluationRecord {
+  id: string;
+  studentId: string;
+  week: string;
+  event: WeeklyEvaluationEvent;
+  model: string;
+  markdown: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PushSub { userId: string; endpoint: string; keys: { p256dh: string; auth: string }; createdAt: string }

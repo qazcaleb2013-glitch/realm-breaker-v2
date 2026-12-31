@@ -26,7 +26,7 @@ export default function CoachOverview() {
       <div>
         <div className="flex items-baseline justify-between">
           <h1 className="text-xl font-bold">學員總覽</h1>
-          <span className="flex gap-3 text-sm"><Link className="text-brand" href="/coach/methodology">方法論</Link><Link className="text-brand" href="/coach/brief">AI 助理</Link><Link className="text-brand" href="/coach/report">每週報告</Link><Link className="text-brand" href="/coach/history">舊課表匯入</Link>{LEADERBOARD_ENABLED && <Link className="text-brand" href="/coach/leaderboard">排行榜</Link>}</span>
+          <span className="flex gap-3 text-sm"><Link className="text-brand" href="/coach/methodology">方法論</Link><Link className="text-brand" href="/coach/brief">AI 助理</Link><Link className="text-brand" href="/coach/report">學員週報</Link><Link className="text-brand" href="/coach/history">舊課表匯入</Link>{LEADERBOARD_ENABLED && <Link className="text-brand" href="/coach/leaderboard">排行榜</Link>}</span>
         </div>
         <p className="text-sm text-muted">{data.students.length === 0 ? "還沒有學員。" : attention > 0 ? `${attention} 位需要你注意` : "目前一切正常"}</p>
       </div>
@@ -52,6 +52,16 @@ export default function CoachOverview() {
               {s.news.map((f) => <li key={f} className="rounded-full bg-ok/10 px-2.5 py-0.5 text-xs font-medium text-ok">🎉 {f}</li>)}
             </ul>
           )}
+          {s.latestWeeklyReport && (
+            <div className="mt-2">
+              <Link
+                href={`/coach/report?studentId=${s.id}&week=${s.latestWeeklyReport.week}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand-soft px-2.5 py-0.5 text-xs font-bold text-brand hover:underline"
+              >
+                📊 {s.latestWeeklyReport.weekLabel} 週報已出爐，點此查看 →
+              </Link>
+            </div>
+          )}
           <LiftRpeChips data={s.liftRpe} />
           {s.sets && (() => {
             const pct = Math.round((s.sets.done / s.sets.planned) * 100);
@@ -74,8 +84,9 @@ export default function CoachOverview() {
               <span className="ml-1 text-xs text-muted">{phaseOf(s.nextCompetition.days).label}</span>
             </p>
           )}
-          <div className="mt-3 flex gap-4 text-sm">
+          <div className="mt-3 flex flex-wrap gap-4 text-sm">
             <Link className="font-semibold text-brand hover:underline" href={`/coach?studentId=${s.id}&tab=week`}>看本週</Link>
+            <Link className="text-brand hover:underline" href={`/coach/report?studentId=${s.id}`}>學員週報</Link>
             <Link className="text-brand hover:underline" href={`/coach?studentId=${s.id}&tab=data`}>看數據</Link>
             <Link className="text-brand hover:underline" href={`/coach/plan?studentId=${s.id}`}>排課</Link>
             <a className="text-muted hover:text-brand" href={`/api/coach/export?studentId=${s.id}`}>匯出 CSV</a>

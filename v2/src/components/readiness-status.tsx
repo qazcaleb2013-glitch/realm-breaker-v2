@@ -5,7 +5,7 @@ import { api, useRemote } from "@/lib/client";
 import { todayTaipei } from "@/lib/dates";
 import type { Readiness } from "@/lib/types";
 
-/** 今天頁的「身體狀態」卡：有沒有填一眼看到，隨時可以填寫或修改（填錯、漏填都改得了）。 */
+/** 今天頁的「身體狀態」卡：晨檢維持選填，缺漏時只顯示未記錄，不提醒或催促學員填寫。 */
 export function ReadinessStatusCard() {
   const { data } = useRemote(() => api<{ readiness: Readiness[] }>("/api/student/readiness"), "readiness-status");
   if (!data) return null;
@@ -17,14 +17,15 @@ export function ReadinessStatusCard() {
     row.hrv != null && `HRV ${row.hrv}`,
     row.soreness != null && `痠痛 ${row.soreness}/5`,
     row.stress != null && `壓力 ${row.stress}/5`,
+    row.bodyFeel != null && `體感 ${row.bodyFeel}/5`,
   ].filter(Boolean) as string[] : [];
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-card p-3">
       <div className="min-w-0 text-sm">
-        <p className="font-medium">身體狀態 <span className={row ? "text-ok" : "text-warn"}>{row ? "今天已填" : "今天還沒填"}</span></p>
-        <p className="break-words text-xs text-muted">{row ? (bits.join("・") || "已儲存（沒有填數字）") : "睡眠、體重、痠痛等，全部選填"}</p>
+        <p className="font-medium">身體狀態 <span className={row ? "text-ok" : "text-muted"}>{row ? "已記錄" : "未記錄"}</span></p>
+        <p className="break-words text-xs text-muted">{row ? (bits.join("・") || "已儲存") : "選填（睡眠、體重、HRV 等）"}</p>
       </div>
-      <Link href="/student/checkin?edit=1" className="shrink-0 rounded-lg border border-line bg-bg px-3 py-2 text-sm font-medium">{row ? "修改" : "填寫"}</Link>
+      <Link href="/student/checkin?edit=1" className="shrink-0 rounded-lg border border-line bg-bg px-3 py-2 text-sm font-medium">{row ? "修改" : "記錄"}</Link>
     </div>
   );
 }

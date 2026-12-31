@@ -6,6 +6,7 @@ import { validatePrescriptionLoadKg } from "@/lib/input-validation";
 import { insertSetAt, readInsertAt } from "@/lib/set-insert";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
+import { syncStudentWeeklyReport } from "@/lib/student-weekly-report";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
 
 /** 依這個動作的強度指標（RPE／RIR／MRS）檢查並取出要記的值。 */
@@ -62,7 +63,15 @@ export async function POST(req: Request) {
   // 手機端離線補送時，同一組可能送兩次：用 clientId 去重
   const clientId = str(body?.clientId, 64);
 
-  type Result = { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null; duplicate?: true } | null;
+  type Result =
+    | { error: string }
+    | {
+        set: SetLog;
+        adjustments: Adjustment[];
+        pr?: PrEvent | null;
+        duplicate?: true;
+      }
+    | null;
   const result = await mutateDb((db): Result => {
     const rx = db.prescriptions.find((p) => p.id === prescriptionId && p.studentId === sid);
     if (!rx) return null;
@@ -92,16 +101,22 @@ export async function POST(req: Request) {
       const err = insertSetAt(db, set, insertAt);
       if (err) return { error: err };
     } else db.sets.push(set);
-    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
+    const adjustments = syncAdjustments(db, rx);
+    const pr = recordPr(db, set, rx);
+    // 逐組記滿正式組數不自動觸發週報（需按「完成課表」），僅在週報已存在時同步快照
+    syncStudentWeeklyReport(db, sid, rx.dayId, { allowTrigger: false });
+    return {
+      set,
+      adjustments,
+      pr,
+    };
   }, {
     // 找不到動作、資料有誤、重送的重複組：資料沒變，不用把整份 db.json 再寫一次
     skipWrite: (r) => !r || "error" in r || r.duplicate === true,
   });
   if (!result) return fail("找不到這個動作", 404);
   if ("error" in result) return fail(result.error);
-  const out = { ...result };
-  delete out.duplicate;
-  return NextResponse.json(out);
+  return NextResponse.json({ set: result.set, adjustments: result.adjustments, ...(result.pr !== undefined ? { pr: result.pr } : {}) });
 }
 
 /** 修改已記錄的一組（重量、次數、強度、是否測試組、熱身／正式）。替代動作名稱不變。 */
@@ -114,7 +129,15 @@ export async function PATCH(req: Request) {
   const lr = readLoadReps(body);
   if ("error" in lr) return fail(lr.error);
 
-  type Result = { error: string } | { set: SetLog; adjustments: Adjustment[]; pr?: PrEvent | null; duplicate?: true } | null;
+  type Result =
+    | { error: string }
+    | {
+        set: SetLog;
+        adjustments: Adjustment[];
+        pr?: PrEvent | null;
+        duplicate?: true;
+      }
+    | null;
   const result = await mutateDb((db): Result => {
     const set = db.sets.find((s) => s.id === id && s.studentId === sid);
     const rx = set && db.prescriptions.find((p) => p.id === set.prescriptionId);
@@ -130,11 +153,18 @@ export async function PATCH(req: Request) {
     // S3：熱身／正式可以在修改時改（之前寫死不變）
     if (typeof body?.isWorking === "boolean") set.isWorking = body.isWorking;
     if (set.isWorking && typeof body?.isTest === "boolean") set.isTest = body.isTest;
-    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
+    const adjustments = syncAdjustments(db, rx);
+    const pr = recordPr(db, set, rx);
+    syncStudentWeeklyReport(db, sid, rx.dayId, { allowTrigger: false });
+    return {
+      set,
+      adjustments,
+      pr,
+    };
   });
   if (!result) return fail("找不到這一組", 404);
   if ("error" in result) return fail(result.error);
-  return NextResponse.json(result);
+  return NextResponse.json({ set: result.set, adjustments: result.adjustments, ...(result.pr !== undefined ? { pr: result.pr } : {}) });
 }
 
 export async function DELETE(req: Request) {
@@ -148,7 +178,9 @@ export async function DELETE(req: Request) {
     db.sets = db.sets.filter((s) => s.id !== id);
     db.prs = (db.prs ?? []).filter((p) => p.setId !== id);
     const rx = db.prescriptions.find((p) => p.id === set.prescriptionId);
-    return { adjustments: rx ? syncAdjustments(db, rx) : [] };
+    const adjustments = rx ? syncAdjustments(db, rx) : [];
+    if (rx) syncStudentWeeklyReport(db, sid, rx.dayId, { allowTrigger: false });
+    return { adjustments };
   });
   return result ? NextResponse.json(result) : fail("找不到這一組", 404);
 }

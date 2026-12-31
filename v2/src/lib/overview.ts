@@ -7,6 +7,7 @@ import { readinessLight, type LightColor } from "@/lib/readiness-light";
 import { addDays } from "@/lib/dates";
 import { persistentPains } from "@/lib/pain";
 import { rpeGapResolver } from "@/lib/rpe-target";
+import type { ReportFlag } from "@/lib/six-patterns";
 import type { Database } from "@/lib/types";
 
 export interface StudentOverview {
@@ -33,6 +34,8 @@ export interface StudentOverview {
   flags: string[];
   /** 好消息（近 3 天的新紀錄），綠色顯示 */
   news: string[];
+  /** 近 7 天內完成的最新學員週報（供總覽直接點開） */
+  latestWeeklyReport?: { week: string; weekLabel: string; flag: ReportFlag; at: string } | null;
 }
 
 const LIFT_NAME: Record<Lift, string> = { squat: "深蹲", bench: "臥推", deadlift: "硬舉" };
@@ -98,6 +101,19 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
       .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 2)
       .map((p) => `新紀錄 ${p.exercise} ${p.kg}kg×${p.reps}`);
 
+    const reportSince = addDays(today, -7);
+    const latestRec = [...(db.studentWeeklyReports ?? [])]
+      .filter((r) => r.studentId === s.id && r.report.completion.isComplete && (r.firstCompletedAt ?? r.generatedAt).slice(0, 10) >= reportSince)
+      .sort((a, b) => (b.firstCompletedAt ?? b.generatedAt).localeCompare(a.firstCompletedAt ?? a.generatedAt))[0];
+    const latestWeeklyReport = latestRec
+      ? {
+          week: latestRec.week,
+          weekLabel: latestRec.report.weekLabel,
+          flag: latestRec.report.overall.flag,
+          at: latestRec.firstCompletedAt ?? latestRec.generatedAt,
+        }
+      : null;
+
     return {
       id: s.id, name: s.name, light: readinessLight(db.readiness.filter((r) => r.studentId === s.id), today)?.color ?? null, week, sets: setsPlanned ? { planned: setsPlanned, done: setsDone } : null,
       cycle: hit ? { name: hit.cycle.name, weekNo: hit.weekNo, weeks: hit.cycle.weeks } : null,
@@ -106,6 +122,7 @@ export function coachOverview(db: Database, coachId: string, today: string): Stu
       nextCompetition: comp ? { name: comp.name, date: comp.date, days: daysBetween(today, comp.date) } : null,
       flags,
       news,
+      latestWeeklyReport,
     };
   });
   // 有狀況的排前面，其次比賽近的，最後依姓名
