@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, Fold, inputCls, Skeleton } from "@/components/shell";
+import { CoachAdjust } from "@/components/coach-adjust";
 import { CoachDashboard } from "@/components/coach-dashboard";
 import { api, ApiError, useRemote } from "@/lib/client";
 import type { Readiness } from "@/lib/types";
@@ -102,6 +103,7 @@ function CoachHome() {
           </div>
           {tab === "week" && (
             <>
+              <CoachAdjust key={`adj-${id}`} studentId={id} />
               <PlanWeek key={`wk-${id}-${jump?.sid === id ? jump.n : 0}`} fixedStudentId={id} initialWeek={jump?.sid === id ? jump.week : undefined} onUnsavedChange={onUnsaved} />
               <Fold lazy title="逐組紀錄與影片" sub="每一組的重量、次數、RPE，可以修改或補登">
                 <ExecutionView key={`ex-${id}`} studentId={id} />
@@ -279,6 +281,7 @@ const READINESS_COLS: { key: keyof Readiness; label: string; unit?: string; fmt?
   { key: "soreness", label: "痠痛", unit: "/5" },
   { key: "stress", label: "壓力", unit: "/5" },
   { key: "mood", label: "心情", unit: "/5" },
+  { key: "bodyFeel", label: "體感", unit: "/5" },
   { key: "gripKg", label: "握力", unit: "kg" },
   { key: "bodyweightKg", label: "體重", unit: "kg" },
   { key: "waistCm", label: "腰圍", unit: "cm" },

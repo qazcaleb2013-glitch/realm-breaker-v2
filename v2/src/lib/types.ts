@@ -235,6 +235,31 @@ export interface Readiness {
   soreness: number | null;
   stress: number | null;
   mood: number | null;
+  /** 今天的整體體感 1–5，越高越好（練之前填；跟練完後的 Day.feeling 不同）。舊資料沒有 */
+  bodyFeel?: number | null;
+}
+
+/** 教練對「今日動態調整」的決定。只是另外記一筆，不會改動處方本身；只在 date 那天有效。 */
+export interface AdjustDecision {
+  id: string;
+  studentId: string;
+  dayId: string;
+  prescriptionId: string;
+  /** 決定適用的日期（台北時間）YYYY-MM-DD */
+  date: string;
+  /** accept = 採用某個建議選項；keep = 照原課表；custom = 教練自己指定重量 */
+  action: "accept" | "keep" | "custom";
+  optionId: string | null;
+  loadKg: number | null;
+  sets: number;
+  reps: number;
+  targetRpe: number;
+  skipTop: boolean;
+  /** 決定當下的原課表重量與組數；之後課表改了，這筆決定就作廢 */
+  basePlannedKg: number;
+  baseSets: number;
+  coachId: string;
+  decidedAt: string;
 }
 
 export interface Thread {
@@ -278,6 +303,8 @@ export interface Database {
   pains?: PainReport[];
   /** 推播通知：VAPID 金鑰（私鑰加密保存）、各帳號的訂閱、休息倒數的排程代號 */
   push?: PushState;
+  /** 教練對今日動態調整的決定 */
+  adjustDecisions?: AdjustDecision[];
 }
 
 export interface PushSub { userId: string; endpoint: string; keys: { p256dh: string; auth: string }; createdAt: string }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { isUnseen, markAlertsSeen, readSeen } from "@/lib/coach-alerts";
 import { LEADERBOARD_ENABLED, VIDEO_ENABLED } from "@/lib/features";
 import { Card, Skeleton } from "@/components/shell";
+import { CoachAdjust } from "@/components/coach-adjust";
 import { CoachInbox } from "@/components/coach-inbox";
 import { VideoQueueCard } from "@/components/video-feedback";
 import { api, useRemote } from "@/lib/client";
@@ -32,6 +33,7 @@ export default function CoachOverview() {
       </div>
       {VIDEO_ENABLED && <VideoQueueCard />}
       <CoachInbox />
+      <CoachAdjust />
       <RiskRadar />
       {data.students.map((s) => (
         <Card key={s.id} className={s.flags.length ? "border-brand/40" : ""}>

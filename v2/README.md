@@ -25,6 +25,25 @@ npm run dev        # http://127.0.0.1:4318
 - `SESSION_SECRET`：簽 cookie 用，沒設定會直接報錯
 - `COACH_EMAIL`、`COACH_PASSWORD`：第一次啟動時建立教練帳號
 
+## AI（選用）
+
+不設任何金鑰，所有功能照常（規則版）。
+
+| 環境變數 | 說明 |
+|---|---|
+| `GEMINI_API_KEY` | Google AI Studio 的金鑰。用於今日動態調整的 AI 說明；沒有 `ANTHROPIC_API_KEY` 時也用來改寫教練摘要 |
+| `GEMINI_MODEL` | 模型 id，預設 `gemini-4-hydrogen`（免費層思考模型，約需 10 到 60 秒；若希望更快，可改設 `gemini-3.5-flash-lite` 或 `gemini-3.1-flash-lite` 等較快的免費層模型，約 1 到 3 秒） |
+| `GEMINI_TIMEOUT_MS` | 選填，Gemini 呼叫逾時毫秒數，預設 `45000`（45 秒） |
+| `ANTHROPIC_API_KEY` | 有設定時，教練摘要改寫仍用 Claude（會送出學員姓名與內部 ID）。動態調整不使用它 |
+
+免費層的資料可能被 Google 使用，所以送給 Gemini 的內容只有代號（學員A、動作1）與規則算出的數字，沒有姓名、Email、ID、備註。AI 只能在規則給的選項裡挑、用文字解釋；出現規則以外的數字、格式不對、逾時（預設 45 秒，可用 `GEMINI_TIMEOUT_MS` 調整）或 429 就退回規則版。
+
+規則版建議卡會先立刻顯示，AI 說明則由前端另外在背景載入（`/api/student/adjust/ai`、`/api/coach/adjust/ai`），不會拖慢建議卡或教練決定。預設模型 `gemini-4-hydrogen` 為思考模型，實測回應約需 10 到 60 秒，因此 AI 說明會比規則建議稍晚出現；若偏好接近即時的說明，可將 `GEMINI_MODEL` 設為 `gemini-3.5-flash-lite` 或 `gemini-3.1-flash-lite`（約 1 到 3 秒）。
+
+## 今日動態調整
+
+`src/lib/dynamic-adjust.ts`（純函式）。依今天的晨檢（跟自己前 56 天比）、過去類似狀態的實際表現、今天記的 RPE（用個人 RPE 表換算）給建議：重量最多 ±10%，低狀態日最多加 2.5%，不超過估計 1RM 推出的安全上限（此上限優先於 −10%），取到學員的重量級距。沒有晨檢也沒有 RPE 就照課表。教練可採用、照原課表或指定重量，決定另存在 `adjustDecisions`，不改處方。
+
 ## 功能
 
 - **學員**：今日課表、逐組記錄（重量／次數／RPE）、規則引擎即時建議（採用／拒絕並通知教練）、每週 e1RM 與訓練量曲線、今日狀態、問教練、訓練新聞

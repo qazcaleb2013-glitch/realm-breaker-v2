@@ -11,7 +11,7 @@ import type { Readiness as ReadinessRow } from "@/lib/types";
 
 type NumKey = keyof typeof READINESS_FIELDS;
 const START: Record<NumKey, number> = { sleepHours: 7, hrv: 60, restingHr: 60, gripKg: 40, steps: 6000, bodyweightKg: 70, waistCm: 80, proteinG: 120, carbsG: 250 };
-const FACES = { soreness: ["😌", "🙂", "😐", "😣", "😫"], stress: ["😌", "🙂", "😐", "😟", "😰"], mood: ["😞", "😕", "😐", "🙂", "😄"] } as const;
+const FACES = { soreness: ["😌", "🙂", "😐", "😣", "😫"], stress: ["😌", "🙂", "😐", "😟", "😰"], mood: ["😞", "😕", "😐", "🙂", "😄"], bodyFeel: ["🥱", "😕", "😐", "🙂", "💪"] } as const;
 
 /** 數字欄位：−／＋ 按鈕（空白時從上次的值開始），一手就能調。超範圍即時紅框＋欄位旁錯誤。 */
 function Stepper({ k, value, last, error, onChange }: { k: NumKey; value: string; last: number | null; error?: string; onChange: (v: string) => void }) {
@@ -82,7 +82,8 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
       const n = { ...f };
       for (const k of Object.keys(READINESS_FIELDS) as NumKey[]) if (!val(k) && lastOf(k) !== null) n[k] = String(lastOf(k));
       for (const k of Object.keys(SUBJECTIVE_FIELDS) as (keyof typeof SUBJECTIVE_FIELDS)[]) {
-        if (!val(k) && last[k] != null) n[k] = String(last[k]);
+        // 體感是「今天」的感覺，不沿用
+        if (k !== "bodyFeel" && !val(k) && last[k] != null) n[k] = String(last[k]);
       }
       return n;
     });
@@ -92,7 +93,7 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
   return (
     <Card>
       <h2 className="font-bold">{date === today ? "今天" : dayLabel(date)}的狀態</h2>
-      <p className="text-xs text-muted">客觀數據為主，全部選填。只做紀錄，不會自動改重量。填錯或漏填都可以選日期補上、修改（近 14 天）。</p>
+      <p className="text-xs text-muted">客觀數據為主，全部選填。不會自動改重量；會用來產生今天的調整建議。填錯或漏填都可以選日期補上、修改（近 14 天）。</p>
       <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="選擇日期">
         {Array.from({ length: 14 }, (_, i) => addDays(today, -i)).map((d) => {
           const has = rows.some((r) => r.date === d);
@@ -124,7 +125,7 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
             </div>
           </div>
         ))}
-        <p className="text-[11px] text-muted">痠痛、壓力：左邊輕、右邊重；心情：左邊低落、右邊很好。</p>
+        <p className="text-[11px] text-muted">痠痛、壓力：左邊輕、右邊重；心情：左邊低落、右邊很好；體感（今天整個人的感覺）：左邊差、右邊好。</p>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">
         {(["sleepHours", "bodyweightKg"] as NumKey[]).map((k) => (
@@ -158,12 +159,12 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
         <div className="mt-4 overflow-x-auto">
           <p className="mb-1 text-[11px] text-muted">點一列就能修改那天</p>
           <table className="w-full text-xs">
-            <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>步數</th><th>體重</th><th>腰圍</th><th>蛋白</th><th>碳水</th><th>痠痛</th><th>壓力</th><th>心情</th></tr></thead>
+            <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>步數</th><th>體重</th><th>腰圍</th><th>蛋白</th><th>碳水</th><th>痠痛</th><th>壓力</th><th>心情</th><th>體感</th></tr></thead>
             <tbody>
               {recentRows.map((r) => (
                 <tr key={r.id} onClick={() => pick(r.date)} className={`cursor-pointer border-t border-line ${r.date === date ? "bg-brand-soft/40" : ""}`}>
                   <td className="py-1">{r.date.slice(5)}</td><td>{r.sleepHours ?? "－"}</td><td>{r.hrv ?? "－"}</td><td>{r.restingHr ?? "－"}</td>
-                  <td>{r.gripKg ?? "－"}</td><td>{r.steps?.toLocaleString() ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.waistCm ?? "－"}</td><td>{r.proteinG ?? "－"}</td><td>{r.carbsG ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td>
+                  <td>{r.gripKg ?? "－"}</td><td>{r.steps?.toLocaleString() ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.waistCm ?? "－"}</td><td>{r.proteinG ?? "－"}</td><td>{r.carbsG ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td><td>{r.bodyFeel ?? "－"}</td>
                 </tr>
               ))}
             </tbody>

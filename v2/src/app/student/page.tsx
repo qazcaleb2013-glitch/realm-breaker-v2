@@ -1,5 +1,6 @@
 "use client";
 
+import { DynamicAdjustCard } from "@/components/dynamic-adjust-card";
 import { ReadinessLightCard } from "@/components/readiness-light";
 import { ReadinessStatusCard } from "@/components/readiness-status";
 import { PrCelebrate } from "@/components/pr-celebrate";
@@ -178,6 +179,8 @@ export default function StudentToday() {
       <CompetitionBanner />
       <ReadinessStatusCard />
       <ReadinessLightCard />
+      {/* 記了新的組（或改了 RPE）就重新算 */}
+      {day && <DynamicAdjustCard dayId={day.id} version={(data.sets ?? []).map((s) => `${s.id}:${s.isWorking}:${s.loadKg}:${s.reps}:${s.rpe}:${s.rpeSource ?? ""}`).join(",")} />}
       {day && data.date && <ReviewLastWeek date={data.date} />}
       {data.coachNote && (
         <Card className="border-brand/30 bg-brand-soft text-sm">
