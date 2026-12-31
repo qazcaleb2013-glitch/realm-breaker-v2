@@ -34,4 +34,5 @@ export function onlyAllowedNumbers(text: string, allowed: Set<number>, units: Un
 }
 
 /** 畫面文字不用破折號。 */
-export const noDashes = (text: string) => text.replace(/\s*(——|—|–|─|﹘|―)+\s*/g, "，");
+export const noDashes = (text: string) =>
+  text.replace(/\s*(——|—|–|─|﹘|―)+\s*/g, "，").replace(/，([，。！？；：])/g, "$1").replace(/([，。！？；：])，/g, "$1");

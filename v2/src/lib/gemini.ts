@@ -4,12 +4,20 @@
  * 任何失敗（沒金鑰、逾時、429、格式不對）都回傳 null，呼叫端退回規則版。
  */
 export const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
-const TIMEOUT_MS = 6000;
+export const DEFAULT_GEMINI_TIMEOUT_MS = 45_000;
 /** 被限流後暫停呼叫多久 */
 const COOLDOWN_MS = 60_000;
 let blockedUntil = 0;
 
+export function geminiTimeoutMs(): number {
+  const raw = process.env.GEMINI_TIMEOUT_MS?.trim();
+  if (!raw) return DEFAULT_GEMINI_TIMEOUT_MS;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : DEFAULT_GEMINI_TIMEOUT_MS;
+}
+
 export const geminiEnabled = () => !!process.env.GEMINI_API_KEY;
+export const geminiReady = () => !!process.env.GEMINI_API_KEY && Date.now() >= blockedUntil;
 export const resetGeminiCooldown = () => { blockedUntil = 0; };
 
 export async function geminiJson(system: string, input: unknown): Promise<unknown | null> {
@@ -25,7 +33,7 @@ export async function geminiJson(system: string, input: unknown): Promise<unknow
         contents: [{ role: "user", parts: [{ text: JSON.stringify(input) }] }],
         generationConfig: { responseMimeType: "application/json" },
       }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(geminiTimeoutMs()),
     });
     if (!res.ok) {
       if (res.status === 429) blockedUntil = Date.now() + COOLDOWN_MS;

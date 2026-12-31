@@ -180,7 +180,7 @@ export default function StudentToday() {
       <ReadinessStatusCard />
       <ReadinessLightCard />
       {/* 記了新的組（或改了 RPE）就重新算 */}
-      {day && <DynamicAdjustCard dayId={day.id} version={(data.sets ?? []).map((s) => `${s.id}:${s.loadKg}:${s.reps}:${s.rpe}`).join(",")} />}
+      {day && <DynamicAdjustCard dayId={day.id} version={(data.sets ?? []).map((s) => `${s.id}:${s.isWorking}:${s.loadKg}:${s.reps}:${s.rpe}:${s.rpeSource ?? ""}`).join(",")} />}
       {day && data.date && <ReviewLastWeek date={data.date} />}
       {data.coachNote && (
         <Card className="border-brand/30 bg-brand-soft text-sm">

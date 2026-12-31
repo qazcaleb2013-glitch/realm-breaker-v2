@@ -9,7 +9,7 @@ const CONF = { 高: "bg-brand text-white", 中: "bg-warn/20 text-ink", 低: "bg-
 
 /** AI 教練助理：每位學員這週的白話摘要 + 建議（只是建議，課表不會自動改）。 */
 export default function CoachBrief() {
-  const { data, error } = useRemote(() => api<{ briefs: StudentBrief[]; ai: boolean }>("/api/coach/brief"), "brief");
+  const { data, error } = useRemote(() => api<{ briefs: StudentBrief[]; ai: boolean }>("/api/coach/brief", { timeoutMs: 60_000 }), "brief");
   if (!data) return <p className="py-10 text-center text-muted">{error || "整理中…"}</p>;
   return (
     <div className="space-y-4 pb-6">

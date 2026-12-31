@@ -32,10 +32,13 @@ npm run dev        # http://127.0.0.1:4318
 | 環境變數 | 說明 |
 |---|---|
 | `GEMINI_API_KEY` | Google AI Studio 的金鑰。用於今日動態調整的 AI 說明；沒有 `ANTHROPIC_API_KEY` 時也用來改寫教練摘要 |
-| `GEMINI_MODEL` | 模型 id，預設 `gemini-4-hydrogen`（免費層） |
+| `GEMINI_MODEL` | 模型 id，預設 `gemini-4-hydrogen`（免費層思考模型，約需 10 到 60 秒；若希望更快，可改設 `gemini-3.5-flash-lite` 或 `gemini-3.1-flash-lite` 等較快的免費層模型，約 1 到 3 秒） |
+| `GEMINI_TIMEOUT_MS` | 選填，Gemini 呼叫逾時毫秒數，預設 `45000`（45 秒） |
 | `ANTHROPIC_API_KEY` | 有設定時，教練摘要改寫仍用 Claude（會送出學員姓名與內部 ID）。動態調整不使用它 |
 
-免費層的資料可能被 Google 使用，所以送給 Gemini 的內容只有代號（學員A、動作1）與規則算出的數字，沒有姓名、Email、ID、備註。AI 只能在規則給的選項裡挑、用文字解釋；出現規則以外的數字、格式不對、逾時（6 秒）或 429 就退回規則版。
+免費層的資料可能被 Google 使用，所以送給 Gemini 的內容只有代號（學員A、動作1）與規則算出的數字，沒有姓名、Email、ID、備註。AI 只能在規則給的選項裡挑、用文字解釋；出現規則以外的數字、格式不對、逾時（預設 45 秒，可用 `GEMINI_TIMEOUT_MS` 調整）或 429 就退回規則版。
+
+規則版建議卡會先立刻顯示，AI 說明則由前端另外在背景載入（`/api/student/adjust/ai`、`/api/coach/adjust/ai`），不會拖慢建議卡或教練決定。預設模型 `gemini-4-hydrogen` 為思考模型，實測回應約需 10 到 60 秒，因此 AI 說明會比規則建議稍晚出現；若偏好接近即時的說明，可將 `GEMINI_MODEL` 設為 `gemini-3.5-flash-lite` 或 `gemini-3.1-flash-lite`（約 1 到 3 秒）。
 
 ## 今日動態調整
 

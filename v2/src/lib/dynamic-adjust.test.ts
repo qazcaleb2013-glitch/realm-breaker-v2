@@ -3,9 +3,10 @@ import { applyDecision } from "./adjust-decision";
 import { geminiBriefInput, withAiText } from "./coach-brief-ai";
 import type { StudentBrief } from "./coach-brief";
 import { addDays } from "./dates";
+import { AI_CLIENT_RETRY_MS, loadAdjustAi, planAiKey, resetClientAiCache } from "./adjust-ai-client";
 import { boundedLoad, decisionsFor, dynamicPlan } from "./dynamic-adjust";
-import { adviseWithAi, aiPayload, resetAdviceCache, validateAdvice } from "./dynamic-adjust-ai";
-import { resetGeminiCooldown } from "./gemini";
+import { adviseWithAi, aiPayload, peekAdvice, resetAdviceCache, validateAdvice } from "./dynamic-adjust-ai";
+import { DEFAULT_GEMINI_MODEL, DEFAULT_GEMINI_TIMEOUT_MS, geminiTimeoutMs, resetGeminiCooldown } from "./gemini";
 import type { Database, Prescription, Readiness, SetLog } from "./types";
 
 const TODAY = "2026-12-09";
@@ -154,10 +155,19 @@ describe("dynamicPlan", () => {
     expect(dynamicPlan(db, "s", TODAY)).toBeNull();
   });
 
-  it("adjusts the top set and offers skipping it", () => {
-    const i = item(makeDb(BAD, { scheme: "topset", topSetReps: 3, backoffPct: 85 }));
+  it("adjusts the top set and offers skipping it, then uses backoff reps and RPE for backoff sets", () => {
+    const i = item(makeDb(BAD, { scheme: "topset", topSetReps: 3, backoffPct: 85, backoffRpe: 7 }));
     expect(i.appliesTo).toBe("top");
-    expect(i.options.find((o) => o.id === "skip-top")).toMatchObject({ skipTop: true, sets: 3 });
+    expect(i.original).toMatchObject({ reps: 3, targetRpe: 7.5 });
+    expect(i.options.find((o) => o.id === "skip-top")).toMatchObject({ skipTop: true, sets: 3, reps: 5, targetRpe: 7 });
+
+    const dbBackoff = makeDb(BAD, { scheme: "topset", topSetReps: 3, backoffPct: 85, backoffRpe: 7 });
+    dbBackoff.sets.push(set({ setNo: 1, loadKg: 100, reps: 3, rpe: 7.5 }));
+    const bo = item(dbBackoff);
+    expect(bo.appliesTo).toBe("backoff");
+    expect(bo.original).toMatchObject({ reps: 5, targetRpe: 7 });
+    const r = applyDecision(dbBackoff, "c", "s", { prescriptionId: "rx", action: "keep" }, TODAY, () => "ad-bo");
+    expect("decision" in r && r.decision).toMatchObject({ loadKg: bo.baseKg, reps: 5, targetRpe: 7 });
   });
 });
 
@@ -194,7 +204,7 @@ describe("AI layer", () => {
     vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: typeof body === "string" ? body : JSON.stringify(body) }] } }] }), { status }));
   const good = { explanation: "今天狀態偏低，動作1 先降一點重量——由教練決定。", choices: [{ code: "動作1", optionId: "adjusted" }] };
 
-  beforeEach(() => { vi.stubEnv("GEMINI_API_KEY", "k"); vi.stubEnv("GEMINI_MODEL", ""); vi.stubEnv("ANTHROPIC_API_KEY", ""); resetAdviceCache(); resetGeminiCooldown(); vi.spyOn(console, "error").mockImplementation(() => {}); });
+  beforeEach(() => { vi.stubEnv("GEMINI_API_KEY", "k"); vi.stubEnv("GEMINI_MODEL", ""); vi.stubEnv("GEMINI_TIMEOUT_MS", ""); vi.stubEnv("ANTHROPIC_API_KEY", ""); resetAdviceCache(); resetClientAiCache(); resetGeminiCooldown(); vi.spyOn(console, "error").mockImplementation(() => {}); });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
   it("accepts a valid answer, maps codes back, removes dashes, and sends nothing private", async () => {
@@ -247,5 +257,74 @@ describe("AI layer", () => {
     const out = await withAiText(briefs, TODAY);
     expect(out.ai).toBe(true);
     expect(out.briefs[0].aiText).toContain("20 天");
+  });
+
+  it("uses 45s default timeout for gemini-4-hydrogen and honors GEMINI_TIMEOUT_MS", async () => {
+    expect(DEFAULT_GEMINI_MODEL).toBe("gemini-4-hydrogen");
+    expect(DEFAULT_GEMINI_TIMEOUT_MS).toBe(45_000);
+    expect(geminiTimeoutMs()).toBe(45_000);
+    for (const bad of ["", "0", "-100", "abc"]) {
+      vi.stubEnv("GEMINI_TIMEOUT_MS", bad);
+      expect(geminiTimeoutMs()).toBe(45_000);
+    }
+    vi.stubEnv("GEMINI_TIMEOUT_MS", "25");
+    expect(geminiTimeoutMs()).toBe(25);
+    vi.stubGlobal("fetch", vi.fn(async (_url: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+    })));
+    expect(await adviseWithAi("s", plan())).toBeNull();
+  });
+
+  it("deduplicates concurrent in-flight AI calls and reports cache state via peekAdvice", async () => {
+    const p = plan();
+    expect(peekAdvice("s", p)).toEqual({ ai: null, aiPending: true });
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const f = vi.fn<typeof fetch>(async () => {
+      await gate;
+      return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(good) }] } }] }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", f);
+    const [a, b] = [adviseWithAi("s", p), adviseWithAi("s", p)];
+    release();
+    const [r1, r2] = await Promise.all([a, b]);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect(r1).toEqual(r2);
+    expect(r1?.explanation).toContain("低槓深蹲");
+    expect(peekAdvice("s", p)).toEqual({ ai: r1, aiPending: false });
+  });
+
+  it("client loader swallows failures, never retries in a tight loop, and reloads only when plan changes", async () => {
+    const p = plan();
+    const key1 = planAiKey("student", p)!;
+    const failing = vi.fn<typeof fetch>(async () => new Response("gateway timeout", { status: 504 }));
+    vi.stubGlobal("fetch", failing);
+    // 連續呼叫（模擬重繪或切換分頁）只會發一次請求，且不會拋錯
+    expect(await loadAdjustAi("/api/student/adjust/ai", key1)).toBeNull();
+    expect(await loadAdjustAi("/api/student/adjust/ai", key1)).toBeNull();
+    expect(await loadAdjustAi("/api/student/adjust/ai", key1)).toBeNull();
+    expect(failing).toHaveBeenCalledTimes(1);
+
+    // 超過冷卻期後才允許重試
+    vi.useFakeTimers();
+    try {
+      vi.advanceTimersByTime(AI_CLIENT_RETRY_MS + 1000);
+      const ok = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ ai: { explanation: "先降重，由教練決定。", choices: { rx: "adjusted" } } }), { status: 200 }));
+      vi.stubGlobal("fetch", ok);
+      const [c1, c2] = await Promise.all([loadAdjustAi("/api/student/adjust/ai", key1), loadAdjustAi("/api/student/adjust/ai", key1)]);
+      expect(ok).toHaveBeenCalledTimes(1);
+      expect(c1).toEqual(c2);
+      expect(c1?.explanation).toBe("先降重，由教練決定。");
+
+      // 學員新記一組 RPE 後計畫改變，快取鍵跟著變，會重新抓新的說明
+      const db2 = makeDb(BAD);
+      db2.sets.push(set({ rpe: 9.5 }));
+      const key2 = planAiKey("student", dynamicPlan(db2, "s", TODAY))!;
+      expect(key2).not.toBe(key1);
+      await loadAdjustAi("/api/student/adjust/ai", key2);
+      expect(ok).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

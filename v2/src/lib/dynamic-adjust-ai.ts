@@ -1,6 +1,6 @@
 import { noDashes, numbersIn, numbersWithUnit, onlyAllowedNumbers, type UnitRule } from "@/lib/ai-text";
 import type { AdjustOption, DynamicPlan } from "@/lib/dynamic-adjust";
-import { geminiEnabled, geminiJson } from "@/lib/gemini";
+import { geminiEnabled, geminiJson, geminiReady } from "@/lib/gemini";
 
 /**
  * 選用的 AI 說明層。規則引擎才是依據：AI 只能在規則給的選項裡挑一個、用 2–3 句話解釋。
@@ -14,7 +14,7 @@ export interface AiAdvice {
 }
 
 const SYSTEM = `你是力量訓練教練的助理。輸入是規則引擎算好的今日調整建議。
-請做兩件事：1. 為每個動作從它的 options 裡挑一個 id。2. 用 2–3 句繁體中文（台灣用語）說明今天為什麼這樣調整。
+請做兩件事：1. 為每個動作從它的 options 裡挑一個 id。2. 用 2 到 3 句繁體中文（台灣用語）說明今天為什麼這樣調整。
 只能使用輸入裡出現的數字，不可以自己計算或編造任何重量、百分比、組數。不要用破折號。保留「最後由教練決定」的語氣。
 只輸出 JSON：{"explanation":"…","choices":[{"code":"動作1","optionId":"…"}]}`;
 
@@ -73,17 +73,48 @@ export function validateAdvice(raw: unknown, plan: DynamicPlan): AiAdvice | null
 
 /** 每位學員每天留一份；資料沒變不重打，失敗也先記著，避免撞免費層的每分鐘上限。 */
 const cache = new Map<string, { hash: string; advice: AiAdvice | null; at: number }>();
+const inflight = new Map<string, Promise<AiAdvice | null>>();
+const latestHash = new Map<string, string>();
 const RETRY_MS = 2 * 60_000;
-export const resetAdviceCache = () => cache.clear();
+export const resetAdviceCache = () => { cache.clear(); inflight.clear(); latestHash.clear(); };
+
+const planHash = (plan: DynamicPlan) => JSON.stringify([plan.items.map((i) => i.prescriptionId), aiPayload(plan).input]);
+
+/** 不呼叫外部 API：回傳目前已快取的 AI 說明，以及前端是否值得另外發請求載入 AI 說明。 */
+export function peekAdvice(studentId: string, plan: DynamicPlan | null): { ai: AiAdvice | null; aiPending: boolean } {
+  if (!plan || plan.status === "none" || !plan.items.length) return { ai: null, aiPending: false };
+  const hash = planHash(plan);
+  const hit = cache.get(`${studentId}:${plan.date}`);
+  if (hit && hit.hash === hash) {
+    if (hit.advice) return { ai: hit.advice, aiPending: false };
+    if (Date.now() - hit.at < RETRY_MS) return { ai: null, aiPending: false };
+  }
+  return { ai: null, aiPending: geminiReady() };
+}
 
 export async function adviseWithAi(studentId: string, plan: DynamicPlan): Promise<AiAdvice | null> {
   if (!geminiEnabled() || plan.status === "none" || !plan.items.length) return null;
-  const hash = JSON.stringify([plan.items.map((i) => i.prescriptionId), aiPayload(plan).input]);
+  const hash = planHash(plan);
   const key = `${studentId}:${plan.date}`;
   const hit = cache.get(key);
   if (hit && hit.hash === hash && (hit.advice || Date.now() - hit.at < RETRY_MS)) return hit.advice;
-  const advice = validateAdvice(await geminiJson(SYSTEM, aiPayload(plan).input), plan);
-  for (const k of cache.keys()) if (!k.endsWith(`:${plan.date}`)) cache.delete(k);
-  cache.set(key, { hash, advice, at: Date.now() });
-  return advice;
+  const flightKey = `${key}:${hash}`;
+  const running = inflight.get(flightKey);
+  if (running) return running;
+  latestHash.set(key, hash);
+  const task = (async () => {
+    try {
+      const advice = validateAdvice(await geminiJson(SYSTEM, aiPayload(plan).input), plan);
+      for (const k of cache.keys()) if (!k.endsWith(`:${plan.date}`)) cache.delete(k);
+      for (const k of latestHash.keys()) if (!k.endsWith(`:${plan.date}`)) latestHash.delete(k);
+      if (!latestHash.has(key) || latestHash.get(key) === hash) {
+        cache.set(key, { hash, advice, at: Date.now() });
+      }
+      return advice;
+    } finally {
+      inflight.delete(flightKey);
+    }
+  })();
+  inflight.set(flightKey, task);
+  return task;
 }

@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Card } from "@/components/shell";
+import { loadAdjustAi, peekClientAi, planAiKey, rememberClientAi } from "@/lib/adjust-ai-client";
 import type { AdjustView } from "@/lib/adjust-decision";
 import { api, kg, useRemote } from "@/lib/client";
-import type { AdjustItem, AdjustOption } from "@/lib/dynamic-adjust";
+import type { AdjustItem, AdjustOption, DynamicPlan } from "@/lib/dynamic-adjust";
 import type { AiAdvice } from "@/lib/dynamic-adjust-ai";
 import type { AdjustDecision } from "@/lib/types";
 
@@ -23,10 +25,49 @@ export const isChange = (item: AdjustItem, o: AdjustOption) =>
 
 export const decisionLabel: Record<AdjustDecision["action"], string> = { accept: "教練已採用建議", keep: "教練決定照原課表", custom: "教練指定重量" };
 
+/** 規則卡先顯示，AI 說明另外在背景載入；失敗或逾時就安靜退回純規則版，不會重試迴圈。 */
+export function useAdjustAi(
+  url: string | null,
+  scope: string,
+  plan: DynamicPlan | null | undefined,
+  serverAi: AiAdvice | null | undefined,
+  aiPending: boolean | undefined,
+): { ai: AiAdvice | null; loading: boolean } {
+  const cacheKey = url ? planAiKey(scope, plan) : null;
+  const [resolved, setResolved] = useState<{ key: string; ai: AiAdvice | null }>({ key: "", ai: null });
+  const cached = peekClientAi(cacheKey);
+  const immediate = serverAi ?? (cached.hit ? cached.ai : null);
+  const shouldFetch = Boolean(url && cacheKey && !serverAi && !cached.hit && aiPending && resolved.key !== cacheKey);
+
+  useEffect(() => {
+    if (cacheKey && serverAi) rememberClientAi(cacheKey, serverAi);
+  }, [cacheKey, serverAi]);
+
+  useEffect(() => {
+    if (!shouldFetch || !url || !cacheKey) return;
+    let alive = true;
+    void loadAdjustAi(url, cacheKey).then((ai) => {
+      if (alive) setResolved({ key: cacheKey, ai });
+    });
+    return () => { alive = false; };
+  }, [shouldFetch, url, cacheKey]);
+
+  const ai = immediate ?? (cacheKey && resolved.key === cacheKey ? resolved.ai : null);
+  return { ai, loading: shouldFetch };
+}
+
 /** 學員今天頁：今日動態調整。只是建議，課表不會改；教練有決定就顯示教練的。 */
 export function DynamicAdjustCard({ dayId, version }: { dayId: string; version: string }) {
-  const { data } = useRemote(() => api<AdjustView & { ai: AiAdvice | null }>("/api/student/adjust"), `adjust|${dayId}|${version}`);
+  const { data } = useRemote(() => api<AdjustView & { ai: AiAdvice | null; aiPending?: boolean }>("/api/student/adjust"), `adjust|${dayId}|${version}`);
   const plan = data?.plan;
+  const active = Boolean(data && plan && plan.dayId === dayId && plan.status !== "none");
+  const { ai, loading: aiLoading } = useAdjustAi(
+    active ? "/api/student/adjust/ai" : null,
+    "student",
+    active ? plan : null,
+    data?.ai,
+    data?.aiPending,
+  );
   if (!data || !plan || plan.dayId !== dayId) return null;
   if (plan.status === "none") return <p className="px-1 text-xs text-muted">今日調整：{plan.reasons.join("、")}。</p>;
   const decided = new Map(data.decisions.map((d) => [d.prescriptionId, d]));
@@ -38,7 +79,11 @@ export function DynamicAdjustCard({ dayId, version }: { dayId: string; version: 
         <span className="shrink-0 text-xs text-muted">信心 {plan.confidence}</span>
       </div>
       <ul className="text-xs text-muted">{plan.reasons.map((r) => <li key={r}>・{r}</li>)}</ul>
-      {data.ai && <p className="text-sm">{data.ai.explanation}<span className="ml-1 text-[11px] text-muted">AI 說明</span></p>}
+      {ai ? (
+        <p className="text-sm">{ai.explanation}<span className="ml-1 text-[11px] text-muted">AI 說明</span></p>
+      ) : aiLoading ? (
+        <p className="text-xs text-muted">AI 說明產生中…</p>
+      ) : null}
       {rows.length === 0 && <p className="text-sm font-medium">照課表練。</p>}
       {rows.map((i) => {
         const d = decided.get(i.prescriptionId);

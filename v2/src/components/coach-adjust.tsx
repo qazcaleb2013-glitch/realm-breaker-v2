@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { APPLIES, decisionLabel, targetText } from "@/components/dynamic-adjust-card";
+import { APPLIES, decisionLabel, targetText, useAdjustAi } from "@/components/dynamic-adjust-card";
 import { Btn, Card, ErrorList, inputCls } from "@/components/shell";
 import type { AdjustView } from "@/lib/adjust-decision";
 import { api, ApiError, useRemote } from "@/lib/client";
@@ -10,15 +10,23 @@ import type { AdjustItem } from "@/lib/dynamic-adjust";
 import type { AiAdvice } from "@/lib/dynamic-adjust-ai";
 import type { AdjustDecision } from "@/lib/types";
 
-type Row = AdjustView & { studentId: string; name: string; ai: AiAdvice | null };
+type Row = AdjustView & { studentId: string; name: string; ai: AiAdvice | null; aiPending?: boolean };
 
 /** 教練端的今日動態調整：帶 studentId 只看那位；不帶就列出今天有建議的學員。 */
 export function CoachAdjust({ studentId }: { studentId?: string }) {
   const { data, reload } = useRemote(
-    () => api<{ students: Row[] }>(`/api/coach/adjust${studentId ? `?studentId=${studentId}` : ""}`),
+    () => api<{ students: Row[] }>(`/api/coach/adjust${studentId ? `?studentId=${encodeURIComponent(studentId)}` : ""}`),
     `coach-adjust|${studentId ?? "all"}`,
   );
   const rows = (data?.students ?? []).filter((r) => r.plan && (r.plan.items.length || r.plan.status === "none"));
+  const single = studentId ? rows.find((r) => r.studentId === studentId) : undefined;
+  const { ai: singleAi, loading: singleAiLoading } = useAdjustAi(
+    studentId && single ? `/api/coach/adjust/ai?studentId=${encodeURIComponent(studentId)}` : null,
+    `coach:${studentId ?? ""}`,
+    single?.plan,
+    single?.ai,
+    single?.aiPending,
+  );
   if (!rows.length) return null;
   return (
     <Card className="space-y-3">
@@ -28,6 +36,8 @@ export function CoachAdjust({ studentId }: { studentId?: string }) {
       </div>
       {rows.map((r) => {
         const plan = r.plan!;
+        const ai = studentId && r.studentId === studentId ? singleAi : r.ai;
+        const aiLoading = Boolean(studentId && r.studentId === studentId && singleAiLoading);
         return (
           <section key={r.studentId} className="space-y-2 border-t border-line pt-2">
             <div className="flex items-baseline justify-between gap-2">
@@ -35,9 +45,13 @@ export function CoachAdjust({ studentId }: { studentId?: string }) {
               {plan.status !== "none" && <span className="text-xs text-muted">{plan.condition ? `狀態分數 ${plan.condition.score}・` : ""}信心 {plan.confidence}</span>}
             </div>
             <ul className="text-xs text-muted">{plan.reasons.map((x) => <li key={x}>・{x}</li>)}</ul>
-            {r.ai && <p className="text-sm">{r.ai.explanation}<span className="ml-1 text-[11px] text-muted">AI 說明</span></p>}
+            {ai ? (
+              <p className="text-sm">{ai.explanation}<span className="ml-1 text-[11px] text-muted">AI 說明</span></p>
+            ) : aiLoading ? (
+              <p className="text-xs text-muted">AI 說明產生中…</p>
+            ) : null}
             {plan.items.map((item) => (
-              <ItemDecision key={item.prescriptionId} studentId={r.studentId} item={item} aiPick={r.ai?.choices[item.prescriptionId]}
+              <ItemDecision key={item.prescriptionId} studentId={r.studentId} item={item} aiPick={ai?.choices[item.prescriptionId]}
                 decision={r.decisions.find((d) => d.prescriptionId === item.prescriptionId) ?? null} reload={reload} />
             ))}
           </section>

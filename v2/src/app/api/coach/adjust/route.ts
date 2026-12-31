@@ -3,11 +3,11 @@ import { adjustView, applyDecision, type DecisionInput } from "@/lib/adjust-deci
 import { requireRole } from "@/lib/auth";
 import { todayTaipei } from "@/lib/dates";
 import { mutateDb, newId, readDb } from "@/lib/db";
-import { adviseWithAi } from "@/lib/dynamic-adjust-ai";
+import { peekAdvice } from "@/lib/dynamic-adjust-ai";
 import { fail, jsonBody, num, str } from "@/lib/http";
 
 /**
- * 帶 studentId：那位學員今天的建議（含 AI 說明）。
+ * 帶 studentId：那位學員今天的建議（規則即時回傳；AI 說明由 /api/coach/adjust/ai 另外載入）。
  * 不帶：所有學員裡今天有調整建議或已做決定的（只用規則版，避免撞 AI 的每分鐘上限）。
  */
 export async function GET(req: Request) {
@@ -20,9 +20,9 @@ export async function GET(req: Request) {
     .filter((s) => s.coachId === coachId && (studentId ? s.id === studentId : s.active))
     .map((s) => ({ studentId: s.id, name: s.name, ...adjustView(db, s.id, today) })));
   if (studentId && !rows.length) return fail("找不到學員", 404);
-  const students = await Promise.all(rows
+  const students = rows
     .filter((r) => studentId || r.plan?.status === "adjusted" || r.decisions.length)
-    .map(async (r) => ({ ...r, ai: studentId && r.plan ? await adviseWithAi(r.studentId, r.plan) : null })));
+    .map((r) => ({ ...r, ...(studentId ? peekAdvice(r.studentId, r.plan) : { ai: null, aiPending: false }) }));
   return NextResponse.json({ students }, { headers: { "cache-control": "no-store" } });
 }
 

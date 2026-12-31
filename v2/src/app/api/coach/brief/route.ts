@@ -5,6 +5,8 @@ import { withAiText } from "@/lib/coach-brief-ai";
 import { todayTaipei } from "@/lib/dates";
 import { readDb } from "@/lib/db";
 
+export const maxDuration = 60;
+
 export async function GET() {
   const gate = await requireRole("coach");
   if (gate.error) return gate.error;

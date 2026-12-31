@@ -460,7 +460,7 @@ export function dynamicPlan(db: Database, studentId: string, today: string): Dyn
 
     items.push({
       prescriptionId: rx.id, exercise: rx.exercise, isMain: rx.isMain,
-      original: { loadKg: planned > 0 ? planned : null, sets: rx.sets, reps: isTop ? rx.topSetReps ?? rx.reps : rx.reps, targetRpe: rx.targetRpe },
+      original: { loadKg: planned > 0 ? planned : null, sets: rx.sets, reps, targetRpe },
       appliesTo: isTop ? (inBackoff ? "backoff" : "top") : "all",
       baseKg, suggested, options, changePct, reasons: rxReasons, confidence: confidenceOf(rx.isMain ? points : Math.min(points, 3)),
     });
