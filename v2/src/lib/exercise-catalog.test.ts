@@ -43,8 +43,14 @@ describe("EXERCISE_CATALOG 內建動作庫完整性與器材覆蓋", () => {
       expect(hits.length, `模式 ${pat} 應有動作`).toBeGreaterThan(0);
     }
 
+    // 確認籠統項目已從動作庫移除，改由具體變化承接別名
+    expect(EXERCISE_CATALOG.some((e) => e.name === "背蹲")).toBe(false);
+    expect(EXERCISE_CATALOG.some((e) => e.name === "槓鈴深蹲")).toBe(false);
+    expect(EXERCISE_CATALOG.some((e) => e.name === "槓鈴臥推")).toBe(false);
+
     // 確認比賽主項有正確標記
     expect(findCatalogEntry("低槓深蹲")?.isCompetition).toBe(true);
+    expect(findCatalogEntry("高槓深蹲")?.isCompetition).toBe(true);
     expect(findCatalogEntry("競技臥推")?.isCompetition).toBe(true);
     expect(findCatalogEntry("傳統硬舉")?.isCompetition).toBe(true);
     expect(findCatalogEntry("相撲硬舉")?.isCompetition).toBe(true);
@@ -59,9 +65,14 @@ describe("EXERCISE_CATALOG 內建動作庫完整性與器材覆蓋", () => {
       expect(classifyMovement(entry.en, lib), `英文「${entry.en}」分類錯誤`).toBe(entry.reportCategory);
     }
 
-    // 變化名稱（帶前綴修飾）也能正確歸類
+    // 變化名稱與已移除／已改名的舊名稱皆可正確分類
     expect(classifyMovement("2秒暫停Spoto臥推", lib)).toBe("hpush");
     expect(classifyMovement("無腰帶架上拉", lib)).toBe("hinge");
+    expect(classifyMovement("背蹲", lib)).toBe("squat");
+    expect(classifyMovement("槓鈴深蹲", lib)).toBe("squat");
+    expect(classifyMovement("槓鈴臥推", lib)).toBe("hpush");
+    expect(classifyMovement("安全槓深蹲", lib)).toBe("squat");
+    expect(classifyMovement("平板支撐", lib)).toBe("core");
     expect(classifyMovement("神祕自創動作XYZ", lib)).toBe("unknown");
   });
 });
@@ -85,7 +96,7 @@ describe("browseExerciseCatalog 器材與動作模式篩選", () => {
     expect(cableNames).toContain("坐姿繩索划船");
     expect(cableNames).toContain("繩索面拉");
     expect(cableNames).toContain("繩索三頭下壓");
-    expect(cableNames).toContain("帕洛夫抗旋轉推舉");
+    expect(cableNames).toContain("Pallof 抗旋轉推");
 
     // 槓鈴 + 水平推 雙重篩選只留槓鈴水平推
     const bbHpush = browseExerciseCatalog("", { equipmentGroup: "barbell", pattern: "hpush" })
@@ -130,17 +141,33 @@ describe("browseExerciseCatalog 器材與動作模式篩選", () => {
 });
 
 describe("searchExerciseCatalog 搜尋排序與模式查詢", () => {
-  it("輸入「深蹲」時低槓深蹲排第一，且涵蓋高槓、前蹲、安全槓、暫停、箱蹲、腳跟墊高等", () => {
+  it("輸入「深蹲」時低槓深蹲排第一，且涵蓋高槓、前蹲、SSB 深蹲、暫停、箱蹲、腳跟墊高等", () => {
     const groups = searchExerciseCatalog("深蹲");
     expect(groups.length).toBeGreaterThan(0);
     expect(groups[0].groupKey).toBe("squat");
     const names = groups.flatMap((g) => g.items.map((it) => it.name));
-    for (const expected of ["低槓深蹲", "高槓深蹲", "前蹲", "安全槓深蹲", "暫停深蹲", "箱蹲", "腳跟墊高深蹲"]) {
+    for (const expected of ["低槓深蹲", "高槓深蹲", "前蹲", "SSB 深蹲", "暫停深蹲", "箱蹲", "腳跟墊高深蹲"]) {
       expect(names).toContain(expected);
     }
     const squatItems = groups[0].items.map((it) => it.name);
     expect(squatItems[0]).toBe("低槓深蹲");
     expect(squatItems.indexOf("低槓深蹲")).toBeLessThan(squatItems.indexOf("酒杯深蹲"));
+  });
+
+  it("輸入已移除的籠統名稱（背蹲、Back Squat、BS、槓鈴臥推、硬舉）可跳出對應具體變化", () => {
+    for (const q of ["背蹲", "Back Squat", "BS", "槓鈴深蹲"]) {
+      const names = searchExerciseCatalog(q).flatMap((g) => g.items.map((i) => i.name));
+      expect(names.slice(0, 2).sort(), `搜尋「${q}」應跳出高槓與低槓深蹲`).toEqual(["低槓深蹲", "高槓深蹲"].sort());
+    }
+    for (const q of ["槓鈴臥推", "平板臥推", "Barbell Bench Press"]) {
+      const names = searchExerciseCatalog(q).flatMap((g) => g.items.map((i) => i.name));
+      expect(names).toContain("競技臥推");
+      expect(names).toContain("中距臥推");
+    }
+    for (const q of ["硬舉", "Deadlift", "DL"]) {
+      const names = searchExerciseCatalog(q).flatMap((g) => g.items.map((i) => i.name));
+      expect(names.slice(0, 2).sort()).toEqual(["傳統硬舉", "相撲硬舉"].sort());
+    }
   });
 
   it("輸入動作模式「垂直拉」時列出該模式所有動作並將引體向上與滑輪下拉排在前列", () => {
@@ -167,7 +194,8 @@ describe("searchExerciseCatalog 搜尋排序與模式查詢", () => {
 
     const core = searchExerciseCatalog("核心").flatMap((g) => g.items.map((it) => it.name));
     expect(core).toContain("腹肌滾輪");
-    expect(core).toContain("帕洛夫抗旋轉推舉");
+    expect(core).toContain("棒式");
+    expect(core).toContain("Pallof 抗旋轉推");
 
     const uni = searchExerciseCatalog("單腳").flatMap((g) => g.items.map((it) => it.name));
     expect(uni).toContain("保加利亞分腿蹲");
@@ -183,7 +211,10 @@ describe("searchExerciseCatalog 搜尋排序與模式查詢", () => {
     expect(rdl[0].matchedAlias).toBe("RDL");
 
     const ssb = searchExerciseCatalog("SSB").flatMap((g) => g.items);
-    expect(ssb[0].name).toBe("安全槓深蹲");
+    expect(ssb[0].name).toBe("SSB 深蹲");
+
+    const oldSsb = searchExerciseCatalog("安全槓深蹲").flatMap((g) => g.items);
+    expect(oldSsb[0].name).toBe("SSB 深蹲");
 
     const spoto = searchExerciseCatalog("spoto").flatMap((g) => g.items);
     expect(spoto[0].name).toBe("Spoto 臥推");

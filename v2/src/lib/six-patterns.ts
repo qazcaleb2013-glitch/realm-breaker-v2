@@ -40,7 +40,7 @@ export const SIX_PATTERN_CLASSIFICATION_NOTE =
 const CATEGORY_RULES: [MovementCategory, RegExp][] = [
   ["core", /舉腿|捲腹|卷腹|腹肌|腹部|滾輪|死蟲|側棒|棒式|平板支撐|哥本哈根|砍柴|核心|農夫走路|pallof|帕洛夫/i],
   ["hpull", /面拉|face ?pull|反向飛鳥|後飛鳥|反向蝴蝶/i],
-  ["single", /彎舉|臂屈伸|三頭|二頭|側平舉|前平舉|夾胸|飛鳥|飞鸟|飞鳥|直臂|下壓|碎顱|法式|腿屈伸|腿彎舉|腿伸展|內收|外展|手指|蚌殼|小腿|提踵|聳肩|shrug|curl|tricep|bicep|fly|lateral ?raise|^錘式$/i],
+  ["single", /彎舉|臂屈伸|三頭|二頭|側平舉|前平舉|夾胸|飛鳥|飞鸟|飞鳥|直臂|下壓|碎顱|法式|腿屈伸|腿彎舉|腿後彎舉|腿後勾|腿伸展|內收|外展|手指|蚌殼|小腿|提踵|聳肩|shrug|curl|tricep|bicep|fly|lateral ?raise|^錘式$|^鎚式$/i],
   ["vpull", /引體|下拉|垂直拉|pull[ -]?up|chin[ -]?up|pull ?down|lat ?pull/i],
   ["hpull", /划船|滑船|水平拉|潘德雷|海豹|\brow\b/i],
   ["vpush", /肩推|實力推|站姿推|過頭推|軍推|阿諾推|推舉|垂直推|shoulder ?press|overhead ?press|\bohp\b|military ?press/i],
