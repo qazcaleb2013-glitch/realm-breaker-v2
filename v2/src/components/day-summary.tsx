@@ -42,12 +42,14 @@ export function DaySummaryOverlay({
   initial,
   onClose,
   onCompleted,
+  onOpenShareCard,
 }: {
   dayId: string;
   mode?: "complete" | "edit";
   initial?: DayCompletionInitial;
   onClose: () => void;
   onCompleted?: (result: { queued: boolean }) => void;
+  onOpenShareCard?: () => void;
 }) {
   const { data } = useRemote(
     () => api<{ summary: DaySummary }>(`/api/student/day-summary?dayId=${encodeURIComponent(dayId)}`),
@@ -392,6 +394,15 @@ export function DaySummaryOverlay({
                 : "儲存課後紀錄"}
           </Btn>
         </div>
+        {mode === "edit" && onOpenShareCard && (
+          <button
+            type="button"
+            onClick={onOpenShareCard}
+            className="mt-2 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-brand/45 bg-brand-soft px-3 text-sm font-extrabold text-brand hover:bg-brand/20"
+          >
+            <span>產生打卡圖</span>
+          </button>
+        )}
       </div>
     </div>
   );

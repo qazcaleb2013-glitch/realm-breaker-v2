@@ -8,6 +8,7 @@ import { PainReportCard } from "@/components/pain-panel";
 import { PrCelebrate } from "@/components/pr-celebrate";
 import { SaveStatus, type SaveState } from "@/components/save-status";
 import { SetPlanList } from "@/components/set-plan-list";
+import { ShareCardModal } from "@/components/share-card-modal";
 import { Btn, Card, ErrorList, inputCls, Skeleton } from "@/components/shell";
 import { EDGE_PX } from "@/components/student-drawer";
 import { LogModeExerciseCard } from "@/components/student-log-mode";
@@ -125,7 +126,10 @@ export default function StudentToday() {
   const [prefs] = usePrefs();
   const isLogMode = prefs?.logMode === true;
 
-  const [dayId, setDayId] = useState<string | null>(null);
+  const [dayId, setDayId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return new URLSearchParams(window.location.search).get("dayId");
+  });
   const { data: serverData, error, reload } = useRemote(
     () => api<DayData>(`/api/student/day${dayId ? `?dayId=${dayId}` : ""}`),
     dayId ?? "current",
@@ -210,6 +214,8 @@ export default function StudentToday() {
   const [finishedDay, setFinishedDay] = useState<string | null>(null);
   const [completeModal, setCompleteModal] = useState<{ dayId: string; mode: "complete" | "edit" } | null>(null);
   const [completeQueuedMsg, setCompleteQueuedMsg] = useState("");
+  const [justCompletedDay, setJustCompletedDay] = useState<{ dayId: string; label: string } | null>(null);
+  const [shareCardDayId, setShareCardDayId] = useState<string | null>(null);
 
   if (!data) return error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />;
   const day = data.day;
@@ -247,6 +253,7 @@ export default function StudentToday() {
         isLogMode={isLogMode}
         onOpenComplete={() => openCompleteModal("complete")}
         onOpenEdit={() => openCompleteModal("edit")}
+        onOpenShareCard={() => setShareCardDayId(day.id)}
       />
 
       {/* 2. 本週天數切換 + 內嵌整堂組數進度條 */}
@@ -342,6 +349,7 @@ export default function StudentToday() {
         queuedNotice={completeQueuedMsg}
         onOpenComplete={() => openCompleteModal("complete")}
         onOpenEdit={() => openCompleteModal("edit")}
+        onOpenShareCard={() => setShareCardDayId(day.id)}
         onDone={(next) => {
           setCompleteQueuedMsg("");
           if (next) setDayId(null);
@@ -361,8 +369,19 @@ export default function StudentToday() {
           mode={completeModal.mode}
           initial={completionInitial}
           onClose={() => setCompleteModal(null)}
+          onOpenShareCard={
+            completeModal.mode === "edit"
+              ? () => {
+                  const targetId = completeModal.dayId;
+                  setCompleteModal(null);
+                  setShareCardDayId(targetId);
+                }
+              : undefined
+          }
           onCompleted={({ queued }) => {
             const wasCompleteAction = completeModal.mode === "complete";
+            const completedId = completeModal.dayId;
+            const completedLabel = data.label ?? `D${data.dayNo ?? ""}`;
             setCompleteModal(null);
             setFinishedDay(null);
             if (queued) {
@@ -370,9 +389,34 @@ export default function StudentToday() {
               return;
             }
             setCompleteQueuedMsg("");
-            if (wasCompleteAction) setDayId(null);
+            if (wasCompleteAction) {
+              setJustCompletedDay({ dayId: completedId, label: completedLabel });
+            }
             void reload();
           }}
+        />
+      )}
+
+      {justCompletedDay && (
+        <CompletedSharePrompt
+          label={justCompletedDay.label}
+          onGenerate={() => {
+            const targetId = justCompletedDay.dayId;
+            setJustCompletedDay(null);
+            setShareCardDayId(targetId);
+          }}
+          onContinue={() => {
+            setJustCompletedDay(null);
+            setDayId(null);
+            void reload();
+          }}
+        />
+      )}
+
+      {shareCardDayId && (
+        <ShareCardModal
+          dayId={shareCardDayId}
+          onClose={() => setShareCardDayId(null)}
         />
       )}
     </div>
@@ -397,22 +441,25 @@ function neighbourDay(data: DayData, dir: 1 | -1): string | null {
   return (dir === 1 ? data.nextWeekDayId : data.prevWeekDayId) ?? null;
 }
 
-/** 1. 精簡課表頂部列：週次標題 + 頂部常駐「完成課表」按鈕（對照 mockup 01）。 */
+/** 1. 精簡課表頂部列：週次標題 + 頂部常駐「完成課表」或「產生打卡圖」按鈕（對照 mockup 01）。 */
 function TodayHeader({
   data,
   isLogMode,
   onOpenComplete,
   onOpenEdit,
+  onOpenShareCard,
 }: {
   data: DayData;
   isLogMode: boolean;
   onOpenComplete: () => void;
   onOpenEdit: () => void;
+  onOpenShareCard: () => void;
 }) {
   const day = data.day as Day;
   const status = data.status?.status ?? "todo";
   const confirmedDone = Boolean(day.completedAt);
   const isSkipped = Boolean(day.skipped) || status === "skipped";
+  const isDoneDay = !isSkipped && (confirmedDone || status === "done");
   const cleanTitle = day.title && !/^D(AY)?\s*\d+$/i.test(day.title.trim()) ? `・${day.title}` : "";
 
   return (
@@ -439,39 +486,59 @@ function TodayHeader({
       </div>
 
       {confirmedDone ? (
-        <button
-          type="button"
-          onClick={onOpenEdit}
-          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-ok/45 bg-ok/15 px-3 text-xs font-extrabold text-ok"
-        >
-          <span>✓</span>
-          <span>已完課</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenShareCard}
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:bg-brand/20"
+          >
+            <span>產生打卡圖</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenEdit}
+            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-ok/45 bg-ok/15 px-2.5 text-xs font-extrabold text-ok"
+          >
+            <span>✓</span>
+            <span>已完課</span>
+          </button>
+        </div>
       ) : isSkipped ? (
         <span className="inline-flex h-8 shrink-0 items-center rounded-lg border border-line bg-sub px-2.5 text-xs font-bold text-muted">
           這天沒練
         </span>
       ) : (
-        <button
-          type="button"
-          onClick={onOpenComplete}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-ok/45 bg-card px-3 text-xs font-extrabold text-ok hover:bg-ok/10"
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isDoneDay && (
+            <button
+              type="button"
+              onClick={onOpenShareCard}
+              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:bg-brand/20"
+            >
+              <span>產生打卡圖</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onOpenComplete}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-ok/45 bg-card px-3 text-xs font-extrabold text-ok hover:bg-ok/10"
           >
-            <path d="M20 6L9 17l-5-5" />
-          </svg>
-          <span>完成課表</span>
-        </button>
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M20 6L9 17l-5-5" />
+            </svg>
+            <span>完成課表</span>
+          </button>
+        </div>
       )}
     </div>
   );
@@ -591,6 +658,54 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
           <span className="shrink-0">前往 →</span>
         </button>
       )}
+    </div>
+  );
+}
+
+/** 完成課表後立即彈出的打卡分享提示，可直接一鍵產生打卡圖。 */
+function CompletedSharePrompt({
+  label,
+  onGenerate,
+  onContinue,
+}: {
+  label: string;
+  onGenerate: () => void;
+  onContinue: () => void;
+}) {
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 p-3 backdrop-blur-[2px] sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="completed-share-title"
+    >
+      <div className="pop-in w-full max-w-md rounded-2xl border border-brand/45 bg-card p-4 shadow-2xl">
+        <div className="flex items-center gap-3">
+          <span
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ok/15 text-xl font-extrabold text-ok"
+            aria-hidden="true"
+          >
+            ✓
+          </span>
+          <div className="min-w-0">
+            <p className="rb-kicker">WORKOUT COMPLETE</p>
+            <h2 id="completed-share-title" className="text-lg font-extrabold leading-tight">
+              {label ? `${label} ` : ""}課表已完成
+            </h2>
+          </div>
+        </div>
+        <p className="mt-2.5 text-xs leading-relaxed text-muted">
+          要把今天的訓練噸位、時間與表現做成 9:16 打卡分享圖或透明貼紙發到限動嗎？之後隨時也能從已完成訓練日再打開。
+        </p>
+        <div className="mt-4 flex gap-2">
+          <Btn type="button" variant="ghost" onClick={onContinue} className="min-h-11 px-4 text-sm">
+            稍後再說
+          </Btn>
+          <Btn type="button" onClick={onGenerate} className="min-h-11 flex-1 text-base font-extrabold">
+            產生打卡圖
+          </Btn>
+        </div>
+      </div>
     </div>
   );
 }
@@ -827,6 +942,7 @@ function DayStatusButtons({
   queuedNotice,
   onOpenComplete,
   onOpenEdit,
+  onOpenShareCard,
   onDone,
 }: {
   day: Day;
@@ -835,6 +951,7 @@ function DayStatusButtons({
   queuedNotice?: string;
   onOpenComplete: () => void;
   onOpenEdit: () => void;
+  onOpenShareCard: () => void;
   onDone: (advanced: boolean) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -872,10 +989,13 @@ function DayStatusButtons({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-bold text-ok">✓ 已完成課表</p>
             <p className="font-mono text-xs text-muted">
-              單次 RPE {day.sessionRpe ?? "未記錄"}
+              單次 RPE {day.sessionRpe === 0 ? "<4" : (day.sessionRpe ?? "未記錄")}
               {day.sessionMinutes ? `・${day.sessionMinutes} 分鐘` : ""}
             </p>
           </div>
+          <Btn type="button" onClick={onOpenShareCard} className="min-h-11 w-full text-sm font-extrabold">
+            產生打卡圖
+          </Btn>
           <div className="flex gap-2">
             <Btn variant="ghost" onClick={onOpenEdit} disabled={busy} className="min-h-10 flex-1 text-sm">
               修改課後紀錄
@@ -895,11 +1015,16 @@ function DayStatusButtons({
       ) : isHistoricalLoggedOnly ? (
         <div className="mt-2 space-y-2">
           <p className="text-xs text-muted">
-            ✓ 歷史課表組數已完整記錄；若需補填單次 RPE 與訓練時長，可按下方「完成課表」。
+            ✓ 歷史課表組數已完整記錄；可產生打卡圖，或按下方補填單次 RPE 與訓練時長。
           </p>
-          <Btn onClick={onOpenComplete} disabled={busy} className="min-h-11 w-full font-extrabold">
-            完成課表（補填紀錄）
-          </Btn>
+          <div className="flex gap-2">
+            <Btn type="button" onClick={onOpenShareCard} className="min-h-11 flex-1 text-sm font-extrabold">
+              產生打卡圖
+            </Btn>
+            <Btn variant="ghost" onClick={onOpenComplete} disabled={busy} className="min-h-11 text-sm font-bold">
+              補填紀錄
+            </Btn>
+          </div>
         </div>
       ) : (
         <>

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { ShareCardModal } from "@/components/share-card-modal";
 import { Card, Skeleton } from "@/components/shell";
 import { api, kg, useRemote } from "@/lib/client";
 import { weekStart } from "@/lib/dates";
@@ -34,6 +35,7 @@ export function ReviewWeek({ date }: { date: string }) {
   const router = useRouter();
   const [jumping, setJumping] = useState<string | null>(null);
   const [jumpError, setJumpError] = useState("");
+  const [shareDayId, setShareDayId] = useState<string | null>(null);
   /** S7：跳到今天頁對應那天；動作 id 寫進 sessionStorage，今天頁載入後自動捲到該動作。 */
   async function editItem(d: ReviewDay, exercise: string) {
     const key = `${d.date}|${exercise}`;
@@ -56,7 +58,18 @@ export function ReviewWeek({ date }: { date: string }) {
       {jumpError && <p className="text-xs text-brand" role="alert">{jumpError}</p>}
       {data.days.map((d) => (
         <Card key={d.date}>
-          <p className="text-sm font-bold">{d.label}　<span className="font-normal text-muted">{d.title}</span></p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="min-w-0 truncate text-sm font-bold">{d.label}　<span className="font-normal text-muted">{d.title}</span></p>
+            {d.isDone && d.dayId && (
+              <button
+                type="button"
+                onClick={() => setShareDayId(d.dayId)}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:bg-brand/20"
+              >
+                <span>產生打卡圖</span>
+              </button>
+            )}
+          </div>
           <ul className="mt-2 space-y-2.5">
             {d.items.map((it) => (
               <li key={it.exercise} className="text-sm">
@@ -79,6 +92,7 @@ export function ReviewWeek({ date }: { date: string }) {
           {d.note && <p className="mt-2 rounded-lg bg-bg px-3 py-2 text-xs"><b>訓練筆記　</b>{d.note}</p>}
         </Card>
       ))}
+      {shareDayId && <ShareCardModal dayId={shareDayId} onClose={() => setShareDayId(null)} />}
     </div>
   );
 }
