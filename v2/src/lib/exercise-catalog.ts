@@ -85,8 +85,8 @@ export const EQUIPMENT_GROUPS: readonly EquipmentGroupMeta[] = [
     key: "other",
     label: "其他",
     shortLabel: "其他",
-    desc: "自體重、彈力帶、史密斯、特殊槓、雪橇",
-    keywords: ["其他", "徒手", "自體重", "彈力帶", "史密斯", "特殊槓", "雪橇", "smith", "band", "bodyweight"],
+    desc: "自體重、史密斯、特殊槓、彈力帶",
+    keywords: ["其他", "徒手", "自體重", "彈力帶", "史密斯", "特殊槓", "smith", "band", "bodyweight"],
   },
 ] as const;
 

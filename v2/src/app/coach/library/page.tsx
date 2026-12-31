@@ -40,7 +40,7 @@ const EMPTY_FORM: FormState = {
   role: "accessory",
 };
 
-const OTHER_EQUIPMENT_PRESETS = ["徒手", "彈力帶", "史密斯", "特殊槓", "雪橇"] as const;
+const OTHER_EQUIPMENT_PRESETS = ["徒手", "彈力帶", "史密斯", "特殊槓"] as const;
 
 export default function CoachLibraryPage() {
   const [customItems, setCustomItems] = useState<CustomExerciseEntry[]>([]);

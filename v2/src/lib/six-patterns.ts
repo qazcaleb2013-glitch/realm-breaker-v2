@@ -38,15 +38,15 @@ export const SIX_PATTERN_CLASSIFICATION_NOTE =
 
 // 比對順序有意義：例如「直臂下壓」屬於單關節而非下拉、「伏地挺身」屬於水平推而非挺身、「臀推／腿推」分別歸髖鉸鏈與深蹲而非上肢推。
 const CATEGORY_RULES: [MovementCategory, RegExp][] = [
-  ["core", /舉腿|捲腹|卷腹|腹肌|腹部|滾輪|死蟲|側棒|棒式|平板支撐|哥本哈根|砍柴|核心|農夫走路|pallof|帕洛夫/i],
-  ["hpull", /面拉|face ?pull|反向飛鳥|後飛鳥|反向蝴蝶/i],
-  ["single", /彎舉|臂屈伸|三頭|二頭|側平舉|前平舉|夾胸|飛鳥|飞鸟|飞鳥|直臂|下壓|碎顱|法式|腿屈伸|腿彎舉|腿後彎舉|腿後勾|腿伸展|內收|外展|手指|蚌殼|小腿|提踵|聳肩|shrug|curl|tricep|bicep|fly|lateral ?raise|^錘式$|^鎚式$/i],
-  ["vpull", /引體|下拉|垂直拉|pull[ -]?up|chin[ -]?up|pull ?down|lat ?pull/i],
-  ["hpull", /划船|滑船|水平拉|潘德雷|海豹|\brow\b/i],
-  ["vpush", /肩推|實力推|站姿推|過頭推|軍推|阿諾推|推舉|垂直推|shoulder ?press|overhead ?press|\bohp\b|military ?press/i],
-  ["hpush", /臥推|賽推|窄推|中距推|握距推|暫停推|推胸|胸推|地板推|上斜.*推|下斜.*推|水平推|伏地挺身|地挺身|俯臥撐|dip|雙槓|撐體|bench|floor ?press|push[ -]?up/i],
-  ["hinge", /硬舉|硬拉|rdl|羅馬尼亞|直腿|相撲|傳統|cvdl|sumo|deadlift|早安|good ?morning|臀推|臀橋|hip ?thrust|glute ?bridge|背屈伸|挺身|羅馬椅|hyperextension|高翻|power ?clean|壺鈴擺盪|swing/i],
-  ["squat", /蹲|squat|低槓|高槓|安全槓|ssb|腿推|leg ?press|哈克|hack|分腿|保加利亞|弓步|箭步|lunge|登階|step[ -]?up/i],
+  ["core", /舉腿|抬膝|捲腹|卷腹|腹肌|腹輪|腹部|滾輪|死蟲|鳥狗|空心|hollow|龍旗|側棒|棒式|平板支撐|哥本哈根|砍柴|轉體|軀幹旋轉|轉腰|核心|農夫走路|手提箱|負重行走|架式行走|過頭行走|pallof|帕洛夫|土耳其|tgu|風車/i],
+  ["hpull", /面拉|臉拉|face ?pull|反向飛鳥|後飛鳥|反向蝴蝶|水平拉開|pull[ -]?apart/i],
+  ["single", /彎舉|臂屈伸|三頭|二頭|側平舉|前平舉|ytw|肩外旋|繞頭|夾胸|飛鳥|飞鸟|飞鳥|直臂|下壓|碎顱|法式|腿屈伸|腿彎舉|腿後彎舉|腿後勾|腿伸展|內收|外展|手指|蚌殼|螃蟹走|小腿|提踵|聳肩|shrug|curl|tricep|bicep|fly|lateral ?raise|^錘式$|^鎚式$/i],
+  ["vpull", /引體|下拉|垂直拉|(?:仰臥|過頭|機械)上拉|pullover|pull[ -]?up|chin[ -]?up|pull ?down|lat ?pull/i],
+  ["hpull", /划船|滑船|水平拉|潘德雷|pendlay|海豹|kroc|克羅克|meadows|梅多斯|\brow\b/i],
+  ["vpush", /肩推|實力推|站姿推|過頭推|軍推|阿諾|推舉|倒立推|倒立撐|派克|pike|hspu|z ?press|垂直推|shoulder ?press|overhead ?press|\bohp\b|military ?press/i],
+  ["hpush", /臥推|賽推|窄推|中距推|握距推|暫停推|推胸|胸推|地板推|上斜.*推|下斜.*推|水平推|伏地挺身|地挺身|俯臥撐|dip|雙槓|撐體|spoto|larsen|拉森|bench|floor ?press|push[ -]?up/i],
+  ["hinge", /硬舉|硬拉|rdl|羅馬尼亞|直腿|相撲|傳統|cvdl|sumo|deadlift|架上拉|區塊拉|高台|rack ?pull|block ?pull|早安|good ?morning|臀推|臀橋|後踢臀|臀部後踢|hip ?thrust|glute ?bridge|背屈伸|背伸|挺身|羅馬椅|hyperextension|ghr|腿後臀肌|北歐|pull ?through|髖伸前推|高翻|上膊|power ?clean|壺鈴擺盪|擺盪|swing/i],
+  ["squat", /蹲|squat|低槓|高槓|安全槓|ssb|腿推|leg ?press|哈克|hack|鐘擺|分腿|保加利亞|弓步|箭步|lunge|登階|step[ -]?up|雪橇/i],
 ];
 
 /** 判斷動作屬於六大動作模式哪一類（或核心／單關節／未分類）。 */
