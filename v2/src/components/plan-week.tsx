@@ -27,7 +27,11 @@ import { WeekCompareCard } from "@/components/week-compare-card";
 import type { ExerciseDef } from "@/lib/exercise-library";
 import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
-import { CYCLE_PCT, LOAD_KG, PLAN_SETS, REPS, validateCyclePct, validatePlanTitle, validateRpe } from "@/lib/input-validation";
+import { CYCLE_PCT, isValidRpeValue, LOAD_KG, PLAN_SETS, REPS, RPE_SCALE_VALUES, validateCyclePct, validatePlanTitle } from "@/lib/input-validation";
+import { ExerciseCombobox } from "@/components/exercise-combobox";
+import { ExercisePickerSheet } from "@/components/exercise-picker-sheet";
+import type { SearchResultItem } from "@/lib/exercise-catalog";
+import type { CustomExerciseEntry } from "@/lib/types";
 import { findDef } from "@/lib/exercise-library";
 import { CURVE, CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
 import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
@@ -246,6 +250,41 @@ function IntInput({ value, onCommit, id, error, validate, onError }: {
   );
 }
 
+/** 教練常用自訂動作清單（由 GET /api/coach/library 與 PUT /api/coach/plan 同步更新）。 */
+const CustomExercisesCtx = createContext<CustomExerciseEntry[]>([]);
+
+/** 統一 RPE 選擇器（0 代表低於 4，以及 4 至 10 級距 0.5）；若既有舊課表含小於 4 的數值，仍照常顯示不報錯。 */
+function RpeSelect({
+  value, onChange, id, allowBlank, blankLabel,
+}: {
+  value: number | undefined;
+  onChange: (v: number | undefined) => void;
+  id?: string;
+  allowBlank?: boolean;
+  blankLabel?: string;
+}) {
+  const hasLegacy = value !== undefined && !RPE_SCALE_VALUES.includes(value as (typeof RPE_SCALE_VALUES)[number]);
+  return (
+    <select
+      id={id}
+      className={`${inputCls} tabular-nums`}
+      value={value === undefined ? "" : String(value)}
+      onChange={(e) => {
+        const raw = e.target.value;
+        onChange(raw === "" ? undefined : Number(raw));
+      }}
+    >
+      {allowBlank && <option value="">{blankLabel ?? "沿用預設"}</option>}
+      {hasLegacy && <option value={String(value)}>{value}（既有紀錄）</option>}
+      {RPE_SCALE_VALUES.map((v) => (
+        <option key={v} value={String(v)}>
+          {v === 0 ? "0（低於 4）" : String(v)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 let uidSeq = 0;
 const newUid = () => `u${++uidSeq}`;
 const withUid = (it: ItemDraft): ItemDraft => ({ ...it, uid: it.uid ?? it.id ?? newUid() });
@@ -263,7 +302,20 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
   const embedded = !!fixedStudentId;
   const { students } = useStudents();
   const [lib, setLib] = useState<ExerciseDef[]>([]);
-  useEffect(() => { api<{ library: ExerciseDef[] }>("/api/coach/library").then((r) => setLib(r.library)).catch(() => undefined); }, []);
+  const [customExercises, setCustomExercises] = useState<CustomExerciseEntry[]>([]);
+  useEffect(() => {
+    api<{ library: ExerciseDef[]; customExercises?: string[]; customExerciseItems?: CustomExerciseEntry[] }>("/api/coach/library")
+      .then((r) => {
+        setLib(r.library);
+        if (Array.isArray(r.customExerciseItems)) setCustomExercises(r.customExerciseItems);
+        else if (Array.isArray(r.customExercises)) {
+          setCustomExercises(
+            r.customExercises.map((name) => ({ coachId: "", name, lastUsedAt: "", count: 1 })),
+          );
+        }
+      })
+      .catch(() => undefined);
+  }, []);
   const [picked, setPicked] = useState(initialStudentId);
   const today = todayTaipei();
   // 每位學員各自記住正在看的週；null = 讓伺服器挑「學員目前做到的那一週」。
@@ -460,7 +512,6 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
       )}
 
       <CompetitionBanner key={`cb-${studentId}`} studentId={studentId} week={cur || undefined} />
-      <datalist id="exercise-library">{lib.map((e) => <option key={e.id} value={e.name} />)}</datalist>
 
       {embedded && (
         <a href={`/coach/plan?studentId=${studentId}`} className="block text-xs text-muted underline-offset-2 hover:text-brand hover:underline">
@@ -507,9 +558,23 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
         ) : data.days.length === 0 ? (
           <EmptyWeek studentId={studentId} week={cur} cycle={cycle} onLoaded={reload} />
         ) : (
-          <LastWeekCtx.Provider value={data.lastWeek ?? {}}><SameDayCtx.Provider value={data.sameDay ?? {}}>
-            <PlanEditor key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`} studentId={studentId} week={cur} cycle={cycle} embedded={embedded} initial={data.days} lib={lib} onReload={reload} onDirtyChange={setUnsaved} onSaved={() => setSavedVer((v) => v + 1)} />
-          </SameDayCtx.Provider></LastWeekCtx.Provider>
+          <LastWeekCtx.Provider value={data.lastWeek ?? {}}><SameDayCtx.Provider value={data.sameDay ?? {}}><CustomExercisesCtx.Provider value={customExercises}>
+            <PlanEditor
+              key={`${studentId}|${cur}|${JSON.stringify(data.days).length}`}
+              studentId={studentId}
+              week={cur}
+              cycle={cycle}
+              embedded={embedded}
+              initial={data.days}
+              lib={lib}
+              onReload={reload}
+              onDirtyChange={setUnsaved}
+              onSaved={(nextCustom) => {
+                setSavedVer((v) => v + 1);
+                if (Array.isArray(nextCustom)) setCustomExercises(nextCustom);
+              }}
+            />
+          </CustomExercisesCtx.Provider></SameDayCtx.Provider></LastWeekCtx.Provider>
         )}
       </StrategyCtx.Provider>
       {cycle && data && data.days.length > 0 && <WeekCompareCard studentId={studentId} week={cur} version={`${savedVer}|${JSON.stringify(data.days).length}`} />}
@@ -789,7 +854,7 @@ function actualText(item: ItemDraft): string {
  */
 function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded, onReload, onDirtyChange, onSaved }: {
   studentId: string; week: string; cycle: CycleInfo | null; initial: DayDraft[]; lib: ExerciseDef[]; embedded?: boolean;
-  onReload: () => void; onDirtyChange?: (dirty: boolean) => void; onSaved?: () => void;
+  onReload: () => void; onDirtyChange?: (dirty: boolean) => void; onSaved?: (customExercises?: CustomExerciseEntry[]) => void;
 }) {
   // 舊資料標題若只是「D2」這種編號，載入時清掉：編號由順序自動排，標題只留自訂名稱
   const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title), items: d.items.map(withUid) })));
@@ -906,7 +971,10 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
       return false;
     }
     try {
-      await api("/api/coach/plan", { method: "PUT", body: { studentId, week, days: [d], partial: true } });
+      const savedRes = await api<{ ok: boolean; saved: number; customExercises?: string[]; customExerciseItems?: CustomExerciseEntry[] }>("/api/coach/plan", {
+        method: "PUT",
+        body: { studentId, week, days: [d], partial: true },
+      });
       setPersisted((p) => new Set(p).add(d.date));
       setBaseline((b) => {
         const i = b.findIndex((x) => x.date === d.date);
@@ -916,7 +984,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
       clearTitleError(d.date);
       setEditing((e) => (e === d.date ? null : e));
       setDayMsg({ date: d.date, ok: true, text: `D${days.findIndex((x) => x.date === d.date) + 1} 已儲存，學員那邊已經看得到`, details: [] });
-      onSaved?.();
+      onSaved?.(savedRes?.customExerciseItems);
       return true;
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
@@ -1165,8 +1233,13 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   reportFieldError: (key: string, label: string, fieldId: string, msg: string | undefined) => void;
   onChange: (i: ItemDraft) => void; onRemove: () => void;
 }) {
+  const customExercises = useContext(CustomExercisesCtx);
+  // 記錄教練是否曾手動切過主項（或原本就是已儲存的動作），避免挑選動作庫時覆蓋教練既有設定
+  const manualMainRef = useRef(item.exercise.trim().length > 0);
   // 新動作預設展開；輸入完按「收起」就只剩一行摘要
   const [open, setOpen] = useState(!item.exercise);
+  /** 「從動作庫選」底部抽屜開關 */
+  const [pickerOpen, setPickerOpen] = useState(false);
   /** C3：這個動作的欄位錯誤（欄位名 → 訊息），即時紅框＋欄位旁小字。 */
   const [errs, setErrs] = useState<Record<string, string>>({});
   /** C3：setRange 中點取到學員重量級距時的提示。 */
@@ -1219,18 +1292,42 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   );
   const cell = (label: string, node: React.ReactNode) => <label className="block text-[11px] text-muted">{label}{node}</label>;
 
-  /** 勾選／取消主項：主項一律 RPE 並要設重量區間；輔助項不設區間，改用 RPE／RIR／MRS。 */
-  const toggleMain = (main: boolean) =>
+  const effort: "rpe" | "rir" | "mrs" = item.effort ?? "rpe";
+
+  /** 勾選／取消主項：主項一律 RPE 並要設重量區間；輔助項不設區間，改用 RPE／MRS／RIR。 */
+  const toggleMain = (main: boolean) => {
+    manualMainRef.current = true;
     onChange(main
-      ? { ...item, isMain: true, effort: "rpe", targetRir: undefined, targetRpe: item.targetRpe >= 1 && item.targetRpe <= 10 ? item.targetRpe : 7.5 }
+      ? { ...item, isMain: true, effort: "rpe", targetRir: undefined, targetRpe: isValidRpeValue(item.targetRpe) ? item.targetRpe : 7.5 }
       : { ...item, isMain: false, loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, hint: null, scheme: "straight" });
-  const setEffort = (effort: "rpe" | "rir" | "mrs") =>
+  };
+  const setEffort = (nextEffort: "rpe" | "rir" | "mrs") =>
     onChange({
-      ...item, effort,
-      targetRir: effort === "rir" ? (item.targetRir ?? 2) : undefined,
-      targetRpe: effort === "rpe" ? (item.targetRpe >= 1 && item.targetRpe <= 10 && item.effort === "rpe" ? item.targetRpe : 7.5) : effort === "rir" ? 10 - (item.targetRir ?? 2) : 10,
+      ...item, effort: nextEffort,
+      targetRir: nextEffort === "rir" ? (item.targetRir ?? 2) : undefined,
+      targetRpe: nextEffort === "rpe"
+        ? (isValidRpeValue(item.targetRpe) && effort === "rpe" ? item.targetRpe : 7.5)
+        : nextEffort === "rir"
+          ? 10 - (item.targetRir ?? 2)
+          : 10,
     });
   const setRir = (v: number) => onChange({ ...item, targetRir: v, targetRpe: 10 - v });
+  /** 從動作庫選取動作：若是空白新項且選到比賽主項，自動勾選主項並維持 RPE，不覆蓋教練已填數值。 */
+  const handleSelectEntry = (picked: SearchResultItem) => {
+    const shouldAutoMain = !manualMainRef.current && picked.isCompetition === true && !item.isMain;
+    if (shouldAutoMain) {
+      onChange({
+        ...item,
+        exercise: picked.name,
+        isMain: true,
+        effort: "rpe",
+        targetRir: undefined,
+        targetRpe: isValidRpeValue(item.targetRpe) ? item.targetRpe : 7.5,
+      });
+    } else {
+      set("exercise", picked.name);
+    }
+  };
   const isTop = item.isMain && item.scheme === "topset";
   /** 勾 Top set：自動帶預設值（組數至少 2、Top 3 下、回拉 85%），取消就回直排 */
   const setTop = (on: boolean) =>
@@ -1240,12 +1337,57 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
 
   return (
     <div className="rounded-lg bg-bg p-3">
-      <div className="flex items-center gap-2">
-        <input className={inputCls} list="exercise-library" placeholder="動作名稱（可從動作庫選）" value={item.exercise} disabled={item.logged} onChange={(e) => set("exercise", e.target.value)} />
-        <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={item.isMain} onChange={(e) => toggleMain(e.target.checked)} />主項</label>
-        {item.isMain && <label className="flex shrink-0 items-center gap-1 text-xs text-muted"><input type="checkbox" checked={isTop} onChange={(e) => setTop(e.target.checked)} />Top set</label>}
-        {item.logged ? <span className="shrink-0 text-xs text-muted">已有紀錄</span> : <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>移除</button>}
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-bold tracking-wide text-muted">動作 {itemIdx + 1}</span>
+        <div className="flex items-center gap-3">
+          <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
+            <input type="checkbox" checked={item.isMain} onChange={(e) => toggleMain(e.target.checked)} />
+            主項
+          </label>
+          {item.isMain && (
+            <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
+              <input type="checkbox" checked={isTop} onChange={(e) => setTop(e.target.checked)} />
+              Top set
+            </label>
+          )}
+          {item.logged ? (
+            <span className="shrink-0 text-xs text-muted">已有紀錄</span>
+          ) : (
+            <button type="button" className="shrink-0 text-xs text-muted hover:text-brand" onClick={onRemove}>
+              移除
+            </button>
+          )}
+        </div>
       </div>
+      <ExerciseCombobox
+        value={item.exercise}
+        disabled={item.logged}
+        customNames={customExercises}
+        onChange={(v) => set("exercise", v)}
+        onSelectEntry={handleSelectEntry}
+      />
+      {!item.logged && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-brand/60 hover:text-brand"
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM20 19v3H6" />
+            </svg>
+            從動作庫選
+          </button>
+          <span className="text-[11px] text-muted">也可直接打字搜尋或自訂</span>
+        </div>
+      )}
+      <ExercisePickerSheet
+        key={pickerOpen ? "picker-open" : "picker-closed"}
+        open={pickerOpen}
+        customEntries={customExercises}
+        onClose={() => setPickerOpen(false)}
+        onSelect={handleSelectEntry}
+      />
       <div className="mt-1"><LastWeekLine exercise={item.exercise} dayDate={dayDate} always /></div>
 
       {!isTop && <div className="mt-2 grid grid-cols-2 gap-2">{cell("組數", n("sets", "組數", PLAN_SETS.min, PLAN_SETS.max))}{cell("次數", n("reps", "次數", REPS.min, REPS.max))}</div>}
@@ -1259,7 +1401,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
       )}
 
       {isTop ? (
-        <div className="mt-2 space-y-2 rounded-lg border-l-4 border-brand bg-white p-3">
+        <div className="mt-2 space-y-2 rounded-lg border-l-4 border-brand bg-card p-3">
           <p className="text-xs font-semibold text-brand">Top set ＋ 回拉</p>
           <div className="grid grid-cols-2 gap-2">
             {cell("總組數（含 Top）", n("sets", "組數", PLAN_SETS.min, PLAN_SETS.max))}
@@ -1271,9 +1413,8 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
               validate={(raw, v) => intRangeError(raw, v, 1, 10, "Top 次數")}
               onError={(m) => setFieldErr("topSetReps", m)}
               onCommit={(v) => set("topSetReps", v)} />)}
-            {cell("Top 目標 RPE", <DecimalInput value={item.targetRpe} id={fieldId("targetRpe")} error={errs.targetRpe}
-              validate={(raw) => validateRpe(raw)} onError={(m) => setFieldErr("targetRpe", m)}
-              onCommit={(v) => set("targetRpe", v ?? 0)} />)}
+            {cell("Top 目標 RPE", <RpeSelect value={item.targetRpe} id={fieldId("targetRpe")}
+              onChange={(v) => set("targetRpe", v ?? 7.5)} />)}
             {cell("Top 區間 下限 kg", <DecimalInput value={item.loadMinKg} id={fieldId("loadMinKg")} error={errs.loadMinKg}
               validate={(raw, v) => loadRangeError(raw, v, item.loadMaxKg, true)} onError={(m) => setFieldErr("loadMinKg", m)}
               onCommit={(v) => setRange(v ?? 0, item.loadMaxKg)} />)}
@@ -1288,9 +1429,9 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
               validate={(raw, v) => intRangeError(raw, v, 50, 100, "回拉百分比")}
               onError={(m) => setFieldErr("backoffPct", m)}
               onCommit={(v) => set("backoffPct", v)} />)}
-            {cell("回拉目標 RPE", <DecimalInput value={item.backoffRpe} placeholder={String(item.targetRpe)} id={fieldId("backoffRpe")} error={errs.backoffRpe}
-              validate={(raw) => (raw.trim() === "" ? undefined : validateRpe(raw))} onError={(m) => setFieldErr("backoffRpe", m)}
-              onCommit={(v) => set("backoffRpe", v)} />)}
+            {cell("回拉目標 RPE", <RpeSelect value={item.backoffRpe} id={fieldId("backoffRpe")} allowBlank
+              blankLabel={`沿用 Top（${item.targetRpe}）`}
+              onChange={(v) => set("backoffRpe", v)} />)}
             {cell("模式", (
               <select className={inputCls} value={item.volumeMode === "unlimited" ? "unlimited" : "anchored"} onChange={(e) => set("volumeMode", e.target.value as "anchored" | "unlimited")}>
                 <option value="anchored">組數固定</option><option value="unlimited">無限加回拉（GTG）</option>
@@ -1303,9 +1444,8 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
       ) : item.isMain ? (
         <>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            {cell("目標 RPE", <DecimalInput value={item.targetRpe} id={fieldId("targetRpe")} error={errs.targetRpe}
-              validate={(raw) => validateRpe(raw)} onError={(m) => setFieldErr("targetRpe", m)}
-              onCommit={(v) => set("targetRpe", v ?? 0)} />)}
+            {cell("目標 RPE", <RpeSelect value={item.targetRpe} id={fieldId("targetRpe")}
+              onChange={(v) => set("targetRpe", v ?? 7.5)} />)}
             {cell("最多加組", n("maxExtraSets", "最多加組", 0, 10))}
           </div>
           <div className="mt-2 grid grid-cols-2 gap-2">
@@ -1331,17 +1471,16 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
         <>
           <div className="mt-2 grid grid-cols-2 gap-2">
             {cell("強度指標", (
-              <select className={inputCls} value={item.effort} onChange={(e) => setEffort(e.target.value as "rpe" | "rir" | "mrs")}>
-                <option value="rpe">RPE</option><option value="rir">RIR（還能做幾下）</option><option value="mrs">MRS（做到技術力竭）</option>
+              <select className={inputCls} aria-label="強度指標" value={effort} onChange={(e) => setEffort(e.target.value as "rpe" | "rir" | "mrs")}>
+                <option value="rpe">RPE</option><option value="mrs">MRS（做到技術力竭）</option><option value="rir">RIR（還能做幾下）</option>
               </select>))}
-            {item.effort === "rpe" && cell("目標 RPE", <DecimalInput value={item.targetRpe} id={fieldId("targetRpe")} error={errs.targetRpe}
-              validate={(raw) => validateRpe(raw)} onError={(m) => setFieldErr("targetRpe", m)}
-              onCommit={(v) => set("targetRpe", v ?? 0)} />)}
-            {item.effort === "rir" && cell("目標 RIR", <IntInput value={item.targetRir ?? 2} id={fieldId("targetRir")} error={errs.targetRir}
+            {effort === "rpe" && cell("目標 RPE", <RpeSelect value={item.targetRpe} id={fieldId("targetRpe")}
+              onChange={(v) => set("targetRpe", v ?? 7.5)} />)}
+            {effort === "rir" && cell("目標 RIR", <IntInput value={item.targetRir ?? 2} id={fieldId("targetRir")} error={errs.targetRir}
               validate={(raw, v) => intRangeError(raw, v, 0, 10, "目標 RIR")}
               onError={(m) => setFieldErr("targetRir", m)}
               onCommit={(v) => setRir(v)} />)}
-            {item.effort === "mrs" && <div className="flex items-end pb-2 text-xs text-muted">每組做到技術力竭</div>}
+            {effort === "mrs" && <div className="flex items-end pb-2 text-xs text-muted">每組做到技術力竭</div>}
           </div>
           <p className="mt-1 text-[11px] text-muted">輔助項不設重量，學員自己選，只要記錄就好。</p>
         </>
@@ -1359,7 +1498,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
             {item.hint.topKg ? `（Top set ${item.hint.topKg}）` : ""}　你的調整 {item.hint.step[0]}%～{item.hint.step[1]}%
           </p>
           <div className="mt-1">
-            <button className="rounded border border-line bg-white px-2 py-1" onClick={() => setRange(item.hint!.suggested.min, item.hint!.suggested.max)}>
+            <button className="rounded border border-line bg-card px-2 py-1" onClick={() => setRange(item.hint!.suggested.min, item.hint!.suggested.max)}>
               套用建議區間 {item.hint.suggested.min}～{item.hint.suggested.max} kg</button>
           </div>
         </div>

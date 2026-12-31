@@ -19,6 +19,20 @@ export interface Coach {
   name: string;
 }
 
+export interface CustomExerciseEntry {
+  id?: string;
+  coachId: string;
+  name: string;
+  en?: string;
+  aliases?: string[];
+  equipmentGroup?: import("@/lib/exercise-catalog").EquipmentGroupKey;
+  equipment?: string;
+  patterns?: import("@/lib/exercise-catalog").CatalogPatternKey[];
+  role?: "main" | "accessory";
+  lastUsedAt: string;
+  count: number;
+}
+
 export interface Student {
   id: string;
   coachId: string;
@@ -264,6 +278,8 @@ export interface Database {
   repRecords?: RepRecord[];
   /** 動作庫（沒設定就用預設）。 */
   exerciseLibrary?: import("@/lib/exercise-library").ExerciseDef[];
+  /** 教練在排課中輸入過的自訂動作名稱（不在內建動作庫內者），依最近使用排序提供自動完成。 */
+  customExercises?: CustomExerciseEntry[];
   /** 學員自己設的替代動作（每個課表動作最多一筆）。 */
   substitutions?: Substitution[];
   /** 比賽日期（學員自己輸入，教練也能改）。 */
