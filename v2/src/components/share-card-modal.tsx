@@ -366,59 +366,58 @@ export function ShareCardModal({
           </button>
         </div>
 
-        {/* 內容區 */}
-        <div className="flex-1 space-y-3.5 overflow-y-auto px-4 py-3">
-          {!card ? (
-            error ? (
-              <ErrorList message={error} />
-            ) : (
-              <Skeleton rows={4} />
-            )
-          ) : (
-            <>
-              {/* 隱藏的 1080×1920 算圖畫布 */}
-              <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
+        {/* 內容區：上方常駐 9:16 預覽區（捲動設定時不會被裁切或捲出畫面），下方獨立捲動設定區 */}
+        {!card ? (
+          <div className="flex-1 overflow-y-auto px-4 py-4">
+            {error ? <ErrorList message={error} /> : <Skeleton rows={4} />}
+          </div>
+        ) : (
+          <>
+            {/* 隱藏的 1080×1920 算圖畫布 */}
+            <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
 
-              {/* 9:16 即時預覽（以 <img> 呈現，讓 iOS Safari 可直接長按儲存到相簿） */}
-              <div className="flex flex-col items-center">
-                <div
-                  className="relative aspect-[9/16] h-[340px] overflow-hidden rounded-2xl border border-line shadow-lg"
-                  style={
-                    options.transparent
-                      ? {
-                          backgroundColor: "#1e1e24",
-                          backgroundImage:
-                            "linear-gradient(45deg, #2b2b34 25%, transparent 25%), linear-gradient(-45deg, #2b2b34 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #2b2b34 75%), linear-gradient(-45deg, transparent 75%, #2b2b34 75%)",
-                          backgroundSize: "18px 18px",
-                          backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0",
-                        }
-                      : { backgroundColor: "#0a0a0b" }
-                  }
-                >
-                  {previewUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={previewUrl}
-                      alt={`${card.dayName} 訓練打卡分享圖預覽`}
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-xs text-muted">
-                      產生預覽中…
-                    </div>
-                  )}
-                  {rendering && (
-                    <span className="absolute right-2 top-2 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">
-                      更新中
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1.5 text-[11px] tabular-nums text-muted">
-                  1080 × 1920 PNG・{options.transparent ? "透明貼紙模式" : photo ? "自選照片背景" : "內建背景"}
-                  {durationLabel ? `・${durationLabel}` : ""}
-                </p>
+            {/* 固定 9:16 即時預覽區（明確固定寬高比例，以 <img> 呈現供 iOS 長按儲存） */}
+            <div className="flex shrink-0 flex-col items-center border-b border-line bg-sub/45 px-4 py-2.5">
+              <div
+                className="relative h-[288px] w-[162px] shrink-0 overflow-hidden rounded-2xl border border-line shadow-lg sm:h-[320px] sm:w-[180px]"
+                style={
+                  options.transparent
+                    ? {
+                        backgroundColor: "#1e1e24",
+                        backgroundImage:
+                          "linear-gradient(45deg, #2b2b34 25%, transparent 25%), linear-gradient(-45deg, #2b2b34 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #2b2b34 75%), linear-gradient(-45deg, transparent 75%, #2b2b34 75%)",
+                        backgroundSize: "18px 18px",
+                        backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0",
+                      }
+                    : { backgroundColor: "#0a0a0b" }
+                }
+              >
+                {previewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={previewUrl}
+                    alt={`${card.dayName} 訓練打卡分享圖預覽`}
+                    className="block h-full w-full object-contain"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-xs text-muted">
+                    產生預覽中…
+                  </div>
+                )}
+                {rendering && (
+                  <span className="absolute right-2 top-2 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">
+                    更新中
+                  </span>
+                )}
               </div>
+              <p className="mt-1.5 text-[11px] tabular-nums text-muted">
+                1080 × 1920 PNG・{options.transparent ? "透明貼紙模式" : photo ? "自選照片背景" : "內建背景"}
+                {durationLabel ? `・${durationLabel}` : ""}
+              </p>
+            </div>
 
+            {/* 可捲動的版型、背景與數據設定區 */}
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
               {/* 1. 版型切換 */}
               <div className="space-y-1.5">
                 <p className="text-xs font-extrabold text-ink">版型風格</p>
@@ -599,9 +598,9 @@ export function ShareCardModal({
                   {shareHint}
                 </p>
               )}
-            </>
-          )}
-        </div>
+            </div>
+          </>
+        )}
 
         {/* 底部常駐操作列 */}
         {card && (

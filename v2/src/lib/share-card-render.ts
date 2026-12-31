@@ -294,84 +294,66 @@ function drawPresetBackground(ctx: CanvasRenderingContext2D, preset: ShareCardBg
   ctx.restore();
 }
 
-/** 繪製參考圖風格的小槓鈴＋REALM BREAKER 標誌（當官方 SVG 未載入時或作為小橫幅使用）。 */
-function drawFallbackWordmark(
+/**
+ * 繪製參考圖風格的置中字標：白色粗體大寫「REALM」疊在「BREAKER」上方，
+ * 左右兩側對稱配置白色小槓鈴圖示（供參考圖版與透明貼紙使用）。
+ */
+function drawReferenceWordmark(
   ctx: CanvasRenderingContext2D,
   cx: number,
   topY: number,
   scale = 1,
-) {
+): number {
   ctx.save();
   ctx.translate(cx, topY);
   ctx.scale(scale, scale);
 
   ctx.fillStyle = "#ffffff";
   ctx.strokeStyle = "#ffffff";
-  ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+  ctx.shadowColor = "rgba(0, 0, 0, 0.58)";
   ctx.shadowBlur = 14;
+  ctx.shadowOffsetX = 0;
   ctx.shadowOffsetY = 3;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  // REALM
-  ctx.font = fontSpec(900, 38);
-  ctx.fillText("REALM", 0, 20);
+  // 兩行粗體大寫字標：REALM 疊在 BREAKER 上方
+  ctx.font = fontSpec(900, 44);
+  ctx.fillText("REALM", 0, 22);
+  ctx.fillText("BREAKER", 0, 68);
 
-  // 中段細橫槓＋兩側小槓片
-  ctx.lineWidth = 4;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(-116, 48);
-  ctx.lineTo(-92, 48);
-  ctx.moveTo(92, 48);
-  ctx.lineTo(116, 48);
-  ctx.stroke();
+  // 左右兩側小槓鈴圖示（位於兩行文字正中高度）
+  const barY = 45;
+  const drawMiniBarbellSide = (sign: -1 | 1) => {
+    ctx.save();
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
 
-  const drawSmallPlates = (sign: -1 | 1) => {
+    // 內側短連接桿與外側套筒端
+    ctx.beginPath();
+    ctx.moveTo(sign * 108, barY);
+    ctx.lineTo(sign * 144, barY);
+    ctx.stroke();
+
+    // 3 片由內往外遞減的白色圓角小槓片
     const plates = [
-      { dx: 96, w: 6, h: 30 },
-      { dx: 105, w: 5, h: 22 },
-      { dx: 113, w: 4, h: 14 },
+      { offset: 112, w: 6, h: 34 },
+      { offset: 121, w: 5.5, h: 26 },
+      { offset: 129.5, w: 4.5, h: 17 },
     ];
     for (const p of plates) {
-      const px = sign === -1 ? -p.dx - p.w : p.dx;
-      roundRectPath(ctx, px, 48 - p.h / 2, p.w, p.h, 2);
+      const x = sign === 1 ? p.offset : -(p.offset + p.w);
+      roundRectPath(ctx, x, barY - p.h / 2, p.w, p.h, 2);
       ctx.fill();
     }
+    ctx.restore();
   };
-  drawSmallPlates(-1);
-  drawSmallPlates(1);
 
-  // BREAKER
-  ctx.font = fontSpec(900, 38);
-  ctx.fillText("BREAKER", 0, 74);
+  drawMiniBarbellSide(-1);
+  drawMiniBarbellSide(1);
   ctx.restore();
-}
 
-/** 繪製置中頂部品牌標誌（優先使用官方 /rb-logo.svg）。 */
-function drawTopBrandMark(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  topY: number,
-  logo: HTMLImageElement | ImageBitmap | null | undefined,
-  maxHeight = 190,
-) {
-  if (logo) {
-    const { width, height } = sourceDimensions(logo);
-    if (width > 0 && height > 0) {
-      const drawH = maxHeight;
-      const drawW = (width / height) * drawH;
-      ctx.save();
-      ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
-      ctx.shadowBlur = 18;
-      ctx.shadowOffsetY = 4;
-      ctx.drawImage(logo, cx - drawW / 2, topY, drawW, drawH);
-      ctx.restore();
-      return topY + drawH;
-    }
-  }
-  drawFallbackWordmark(ctx, cx, topY + 20, 1.08);
-  return topY + 124;
+  return topY + Math.round(98 * scale);
 }
 
 /** 繪製橫向精簡品牌標誌（供極簡底列與大數字版使用）。 */
@@ -424,8 +406,8 @@ function drawInlineBrandMark(
 }
 
 /**
- * 繪製 3D 透視橘色線條風格槓鈴（致敬參考圖，以離屏畫布 destination-out 處理前後遮擋，
- * 讓槓片內部鏤空可真實透出背景照片或保持透明貼紙背景）。
+ * 繪製正面對稱風格的橘色線條槓鈴（貼近參考圖：直橫槓、兩側乾淨大槓片輪廓、無雜亂重疊），
+ * 以離屏畫布 destination-out 處理遮擋，確保槓片內部鏤空可真實透出背景照片或維持透明貼紙背景。
  */
 export function drawOrangeBarbell(
   ctx: CanvasRenderingContext2D,
@@ -433,8 +415,8 @@ export function drawOrangeBarbell(
   cy: number,
   scale = 1,
 ) {
-  const offW = 920;
-  const offH = 440;
+  const offW = 880;
+  const offH = 360;
   const off = document.createElement("canvas");
   off.width = offW;
   off.height = offH;
@@ -443,135 +425,69 @@ export function drawOrangeBarbell(
 
   const ox = offW / 2;
   const oy = offH / 2;
-  const tilt = 0.088; // 約 5 度微微向右傾斜，營造參考圖透視感
-  const cos = Math.cos(tilt);
-  const sin = Math.sin(tilt);
 
-  // 沿槓鈴中心軸的座標轉換（t 為軸向位置，n 為垂直偏移）
-  const axisPt = (t: number, n = 0): [number, number] => [
-    ox + t * cos - n * sin,
-    oy + t * sin + n * cos,
-  ];
-
-  // 畫單片 3D 槓片（先用 destination-out 清空後層線條，再畫清晰橘色輪廓）
-  const drawPlate = (
-    t: number,
+  const drawRingPlate = (
+    x: number,
     rx: number,
     ry: number,
-    thickness: number,
     lineWidth: number,
-    detail: "plain" | "left-inner" | "right-front",
+    innerStyle: "none" | "hub" | "collar-hub",
   ) => {
-    const [bx, by] = axisPt(t - thickness, 0);
-    const [fx, fy] = axisPt(t, 0);
-
-    // 1. 清除槓片覆蓋區域內的後景線條（維持真正透明）
+    // 清除此片內側先前的後景線條（維持真正透明）
     g.save();
     g.globalCompositeOperation = "destination-out";
     g.fillStyle = "#000000";
     g.beginPath();
-    g.ellipse(bx, by, rx, ry, tilt, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.ellipse(fx, fy, rx, ry, tilt, 0, Math.PI * 2);
-    g.fill();
-    g.beginPath();
-    g.moveTo(bx - sin * ry, by - cos * ry);
-    g.lineTo(fx - sin * ry, fy - cos * ry);
-    g.lineTo(fx + sin * ry, fy + cos * ry);
-    g.lineTo(bx + sin * ry, by + cos * ry);
-    g.closePath();
+    g.ellipse(x, oy, rx, ry, 0, 0, Math.PI * 2);
     g.fill();
     g.restore();
 
-    // 2. 繪製橘色線條（外緣厚度弧＋正面外框）
+    // 乾淨的橘色外框線
     g.save();
     g.strokeStyle = BRAND_ORANGE;
     g.lineWidth = lineWidth;
-    g.lineJoin = "round";
     g.lineCap = "round";
-
-    // 左側弧（厚度背面輪廓）
+    g.lineJoin = "round";
     g.beginPath();
-    g.ellipse(bx, by, rx, ry, tilt, Math.PI * 0.5, Math.PI * 1.5);
+    g.ellipse(x, oy, rx, ry, 0, 0, Math.PI * 2);
     g.stroke();
 
-    // 上下緣連接切線
-    const [btX, btY] = axisPt(t - thickness, -ry);
-    const [ftX, ftY] = axisPt(t, -ry);
-    const [bbX, bbY] = axisPt(t - thickness, ry);
-    const [fbX, fbY] = axisPt(t, ry);
-    g.beginPath();
-    g.moveTo(btX, btY);
-    g.lineTo(ftX, ftY);
-    g.moveTo(bbX, bbY);
-    g.lineTo(fbX, fbY);
-    g.stroke();
-
-    // 正面外橢圓
-    g.beginPath();
-    g.ellipse(fx, fy, rx, ry, tilt, 0, Math.PI * 2);
-    g.stroke();
-
-    if (detail === "left-inner") {
-      // 左側最內層槓片：內環與套筒卡榫
-      g.lineWidth = lineWidth * 0.85;
+    if (innerStyle === "hub" || innerStyle === "collar-hub") {
+      g.lineWidth = lineWidth * 0.82;
       g.beginPath();
-      g.ellipse(fx, fy, rx * 0.62, ry * 0.62, tilt, 0, Math.PI * 2);
+      g.ellipse(x, oy, rx * 0.62, ry * 0.62, 0, 0, Math.PI * 2);
       g.stroke();
+    }
+    if (innerStyle === "collar-hub") {
       g.lineWidth = lineWidth * 0.72;
       g.beginPath();
-      g.ellipse(fx, fy, rx * 0.28, ry * 0.28, tilt, 0, Math.PI * 2);
-      g.stroke();
-    } else if (detail === "right-front") {
-      // 右側最前片（離鏡頭最近）：雙層內凹輪緣＋金屬軸心環＋結構線
-      g.lineWidth = lineWidth * 0.86;
-      g.beginPath();
-      g.ellipse(fx, fy, rx * 0.72, ry * 0.72, tilt, 0, Math.PI * 2);
-      g.stroke();
-      g.lineWidth = lineWidth * 0.75;
-      g.beginPath();
-      g.ellipse(fx, fy, rx * 0.44, ry * 0.44, tilt, 0, Math.PI * 2);
-      g.stroke();
-      g.beginPath();
-      g.ellipse(fx, fy, rx * 0.22, ry * 0.22, tilt, 0, Math.PI * 2);
+      g.ellipse(x, oy, rx * 0.28, ry * 0.28, 0, 0, Math.PI * 2);
       g.stroke();
     }
     g.restore();
   };
 
-  // 畫圓柱體（槓身或兩側套筒），同樣以 destination-out 處理前層遮擋
-  const drawCylinder = (
-    tStart: number,
-    tEnd: number,
-    radius: number,
+  const drawHorizontalTube = (
+    x1: number,
+    x2: number,
+    halfH: number,
     lineWidth: number,
-    endCap: "left" | "right" | "none",
+    cap: "left" | "right" | "none",
   ) => {
-    const [sTopX, sTopY] = axisPt(tStart, -radius);
-    const [eTopX, eTopY] = axisPt(tEnd, -radius);
-    const [eBotX, eBotY] = axisPt(tEnd, radius);
-    const [sBotX, sBotY] = axisPt(tStart, radius);
+    const left = Math.min(x1, x2);
+    const width = Math.abs(x2 - x1);
 
     g.save();
     g.globalCompositeOperation = "destination-out";
     g.fillStyle = "#000000";
-    g.beginPath();
-    g.moveTo(sTopX, sTopY);
-    g.lineTo(eTopX, eTopY);
-    g.lineTo(eBotX, eBotY);
-    g.lineTo(sBotX, sBotY);
-    g.closePath();
-    g.fill();
-    if (endCap === "right") {
-      const [ex, ey] = axisPt(tEnd, 0);
+    g.fillRect(left, oy - halfH, width, halfH * 2);
+    if (cap === "right") {
       g.beginPath();
-      g.ellipse(ex, ey, radius * 0.48, radius, tilt, 0, Math.PI * 2);
+      g.ellipse(x2, oy, halfH * 0.45, halfH, 0, 0, Math.PI * 2);
       g.fill();
-    } else if (endCap === "left") {
-      const [sx, sy] = axisPt(tStart, 0);
+    } else if (cap === "left") {
       g.beginPath();
-      g.ellipse(sx, sy, radius * 0.48, radius, tilt, 0, Math.PI * 2);
+      g.ellipse(x1, oy, halfH * 0.45, halfH, 0, 0, Math.PI * 2);
       g.fill();
     }
     g.restore();
@@ -582,70 +498,52 @@ export function drawOrangeBarbell(
     g.lineCap = "round";
     g.lineJoin = "round";
     g.beginPath();
-    g.moveTo(sTopX, sTopY);
-    g.lineTo(eTopX, eTopY);
-    g.moveTo(sBotX, sBotY);
-    g.lineTo(eBotX, eBotY);
+    g.moveTo(x1, oy - halfH);
+    g.lineTo(x2, oy - halfH);
+    g.moveTo(x1, oy + halfH);
+    g.lineTo(x2, oy + halfH);
     g.stroke();
 
-    if (endCap === "right") {
-      const [ex, ey] = axisPt(tEnd, 0);
+    if (cap === "right") {
       g.beginPath();
-      g.ellipse(ex, ey, radius * 0.48, radius, tilt, 0, Math.PI * 2);
+      g.ellipse(x2, oy, halfH * 0.45, halfH, 0, 0, Math.PI * 2);
       g.stroke();
-    } else if (endCap === "left") {
-      const [sx, sy] = axisPt(tStart, 0);
+    } else if (cap === "left") {
       g.beginPath();
-      g.ellipse(sx, sy, radius * 0.48, radius, tilt, Math.PI * 0.5, Math.PI * 1.5);
+      g.ellipse(x1, oy, halfH * 0.45, halfH, 0, Math.PI * 0.5, Math.PI * 1.5);
       g.stroke();
     }
     g.restore();
   };
 
-  // === 由左至右（由遠至近）依序繪製，精準呈現 3D 遮擋 ===
-  // 1. 左端套筒突出
-  drawCylinder(-328, -264, 15, 7, "left");
+  // === 正面對稱佈局：左端套筒 -> 左側 3 片大槓片 -> 筆直中央橫槓 -> 右側 3 片大槓片 -> 右端卡環與套筒 ===
+  // 1. 左端套筒突出（對稱長度）
+  drawHorizontalTube(ox - 344, ox - 266, 15, 8.5, "left");
 
-  // 2. 左側 4 片槓片（透視較小）
-  drawPlate(-256, 46, 108, 16, 7.5, "plain");
-  drawPlate(-228, 48, 111, 16, 7.5, "plain");
-  drawPlate(-198, 50, 114, 16, 8, "plain");
-  drawPlate(-168, 52, 117, 17, 8, "left-inner");
+  // 2. 左側 3 片大槓片（間距舒展、線條俐落）
+  drawRingPlate(ox - 262, 54, 118, 9, "none");
+  drawRingPlate(ox - 224, 54, 118, 9, "none");
+  drawRingPlate(ox - 186, 54, 118, 9.5, "collar-hub");
 
-  // 3. 左側內卡環＋中段槓身（連到右側槓片組）
-  drawCylinder(-166, -138, 22, 7.5, "right");
-  drawCylinder(-140, 116, 13, 8, "none");
+  // 3. 左側內卡環＋筆直水平中央橫槓
+  drawHorizontalTube(ox - 186, ox - 154, 21, 8.5, "right");
+  drawHorizontalTube(ox - 154, ox + 154, 12, 9, "none");
 
-  // 中央滾花裝飾細線（微亮橘色，增加精準鐵器細節）
-  g.save();
-  g.strokeStyle = BRAND_ORANGE_BRIGHT;
-  g.lineWidth = 4;
-  for (const tk of [-72, -16, 16, 72]) {
-    const [x1, y1] = axisPt(tk, -11);
-    const [x2, y2] = axisPt(tk, 11);
-    g.beginPath();
-    g.moveTo(x1, y1);
-    g.lineTo(x2, y2);
-    g.stroke();
-  }
-  g.restore();
+  // 4. 右側 3 片大槓片（與左側正面對稱）
+  drawRingPlate(ox + 186, 54, 118, 9, "none");
+  drawRingPlate(ox + 224, 54, 118, 9, "none");
+  drawRingPlate(ox + 262, 54, 118, 9.5, "collar-hub");
 
-  // 4. 右側 4 片槓片（透視較大、更靠近鏡頭）
-  drawPlate(124, 62, 134, 18, 8.5, "plain");
-  drawPlate(158, 65, 139, 18, 8.5, "plain");
-  drawPlate(192, 68, 144, 19, 9, "plain");
-  drawPlate(228, 72, 150, 20, 9.5, "right-front");
+  // 5. 右端卡環與套筒突出（與左端對稱）
+  drawHorizontalTube(ox + 262, ox + 292, 22, 8.5, "right");
+  drawHorizontalTube(ox + 290, ox + 344, 15, 8.5, "right");
 
-  // 5. 右端卡環（鎖扣）與套筒突出
-  drawCylinder(232, 266, 26, 8.5, "right");
-  drawCylinder(264, 344, 17, 8.5, "right");
-
-  // 將離屏畫布合上主畫布（加上淡淡暗影，讓線條在亮背景與透明貼紙都清晰）
+  // 合上主畫布並加上柔和暗影，確保亮照片背景與透明貼紙都清晰
   ctx.save();
-  ctx.shadowColor = "rgba(0, 0, 0, 0.52)";
-  ctx.shadowBlur = 20;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.5)";
+  ctx.shadowBlur = 18;
   ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = 6;
+  ctx.shadowOffsetY = 5;
   const dw = offW * scale;
   const dh = offH * scale;
   ctx.drawImage(off, cx - dw / 2, cy - dh / 2, dw, dh);
@@ -722,12 +620,11 @@ function drawPrPill(
   ctx.restore();
 }
 
-/** 版型 1：參考圖版（置中標誌、總噸位、橘色線條槓鈴、執行時間、選配數據列）。 */
+/** 版型 1：參考圖版（置中 REALM / BREAKER 字標加左右小槓鈴、總噸位、正面橘色線條槓鈴、執行時間、選配數據列）。 */
 function renderClassicLayout(
   ctx: CanvasRenderingContext2D,
   card: ShareCardData,
   options: ShareCardOptions,
-  logo: HTMLImageElement | ImageBitmap | null | undefined,
 ) {
   const cx = SHARE_CARD_WIDTH / 2;
   const vol = activeVolumeStats(card, options.includeWarmup);
@@ -740,11 +637,11 @@ function renderClassicLayout(
     ? `NEW PR · ${card.prRecords[0].exercise} ${formatKgNumber(card.prRecords[0].loadKg)} kg × ${card.prRecords[0].reps}`
     : "";
 
-  // 1. 頂部置中 REALM BREAKER 標誌
-  const afterLogoY = drawTopBrandMark(ctx, cx, 118, logo, 186);
+  // 1. 頂部置中參考圖風格字標：REALM / BREAKER 兩行粗體白字加左右小槓鈴
+  const afterLogoY = drawReferenceWordmark(ctx, cx, 176, 1.12);
 
   // 頂部選配資訊（日期 / 訓練日名稱 / 姓名 / PR 徽章）
-  let metaCursorY = afterLogoY + 34;
+  let metaCursorY = afterLogoY + 46;
   if (metaLine) {
     const metaSize = fitFontSize(ctx, metaLine, 700, 30, 22, 900);
     ctx.font = fontSpec(700, metaSize);
@@ -752,7 +649,7 @@ function renderClassicLayout(
       color: "rgba(255, 255, 255, 0.88)",
       shadowBlur: 12,
     });
-    metaCursorY += 46;
+    metaCursorY += 48;
   }
   if (hasPr) {
     const pillLabel = prSummary.length <= 26 ? prSummary : "NEW PR 突破紀錄";
@@ -761,7 +658,7 @@ function renderClassicLayout(
 
   // 根據底部選配數據數量微調中段高度，避免重疊或太擠
   const hasExtras = extras.length > 0;
-  const shiftUp = hasExtras ? (extras.length > 2 ? -34 : -10) : -12;
+  const shiftUp = hasExtras ? (extras.length > 2 ? -24 : 0) : 6;
 
   // 2. 總噸位
   const tonnageLabelY = 532 + shiftUp;
@@ -780,11 +677,11 @@ function renderClassicLayout(
     shadowOffsetY: 6,
   });
 
-  // 3. 中央橘色線條槓鈴
-  drawOrangeBarbell(ctx, cx, 872 + shiftUp, 0.95);
+  // 3. 中央正面對稱橘色線條槓鈴
+  drawOrangeBarbell(ctx, cx, 858 + shiftUp, 0.98);
 
   // 4. 執行時間
-  const timeLabelY = 1138 + shiftUp;
+  const timeLabelY = 1110 + shiftUp;
   if (durationText) {
     ctx.font = fontSpec(800, 44);
     drawTextShadowed(ctx, "執行時間", cx, timeLabelY, {
@@ -1222,7 +1119,7 @@ export function renderShareCard({ canvas, card, options, photo, logo }: RenderSh
   } else if (options.layout === "big-number") {
     renderBigNumberLayout(ctx, card, options, logo);
   } else {
-    renderClassicLayout(ctx, card, options, logo);
+    renderClassicLayout(ctx, card, options);
   }
 }
 
