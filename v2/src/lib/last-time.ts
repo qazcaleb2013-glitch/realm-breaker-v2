@@ -1,5 +1,5 @@
 import { addDays, weekStart } from "@/lib/dates";
-import { programLabel, sameWeekDays } from "@/lib/program";
+import { dayStatus, programLabel, sameWeekDays } from "@/lib/program";
 import type { Database, Effort, SetLog } from "@/lib/types";
 
 /** 回顧用的一組：只留顯示需要的欄位。 */
@@ -54,7 +54,7 @@ export interface ReviewItem {
   exercise: string; isMain: boolean; sets: number; reps: number; effort: Effort; targetRpe: number; targetRir: number | null;
   loadMinKg: number; loadMaxKg: number; logged: PastSet[];
 }
-export interface ReviewDay { date: string; label: string; title: string; items: ReviewItem[]; note: string }
+export interface ReviewDay { dayId: string; isDone: boolean; date: string; label: string; title: string; items: ReviewItem[]; note: string }
 
 /** 上一個日曆週（以 date 所在週的前一週）的課表與學員記錄，唯讀回顧用。 */
 export function reviewLastWeek(db: Database, studentId: string, date: string): { weekStart: string; days: ReviewDay[] } {
@@ -63,6 +63,8 @@ export function reviewLastWeek(db: Database, studentId: string, date: string): {
   return {
     weekStart: ws,
     days: days.map((d) => ({
+      dayId: d.id,
+      isDone: !d.skipped && (Boolean(d.completedAt) || dayStatus(db, d).status === "done"),
       date: d.date, label: programLabel(db, studentId, d.date), title: d.title, note: d.studentNote ?? "",
       items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order).map((p) => ({
         exercise: p.exercise, isMain: p.isMain, sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe,
