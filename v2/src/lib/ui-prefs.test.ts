@@ -8,7 +8,7 @@ describe("parsePrefs", () => {
     expect(parsePrefs('{"theme":"neon","size":"xxl"}')).toEqual(DEFAULT_PREFS);
   });
   it("讀得到合法值", () => {
-    expect(parsePrefs('{"theme":"dark","size":"l","accent":"blue"}')).toEqual({ theme: "dark", size: "l", accent: "blue", style: "lab", gym: false, haptics: true, darkTheme: "realm" });
+    expect(parsePrefs('{"theme":"dark","size":"l","accent":"blue"}')).toEqual({ theme: "dark", size: "l", accent: "blue", style: "lab", gym: false, logMode: false, haptics: true, darkTheme: "realm" });
     expect(parsePrefs('{"darkTheme":"frost"}').darkTheme).toBe("frost");
   });
   it("深色主題預設 Realm Breaker，非法值回預設", () => {
@@ -38,9 +38,13 @@ describe("parsePrefs", () => {
     expect(parsePrefs(null).style).toBe("lab");
     expect(parsePrefs('{"style":"classic"}').style).toBe("classic");
   });
-  it("健身房模式只接受 true", () => {
+  it("健身房模式與日誌模式只接受 true，預設皆關閉", () => {
+    expect(DEFAULT_PREFS.gym).toBe(false);
+    expect(DEFAULT_PREFS.logMode).toBe(false);
     expect(parsePrefs('{"gym":true}').gym).toBe(true);
     expect(parsePrefs('{"gym":"yes"}').gym).toBe(false);
+    expect(parsePrefs('{"logMode":true}').logMode).toBe(true);
+    expect(parsePrefs('{"logMode":"yes"}').logMode).toBe(false);
     expect(parsePrefs('{"haptics":false}').haptics).toBe(false);
     expect(parsePrefs('{"haptics":"no"}').haptics).toBe(true);
   });

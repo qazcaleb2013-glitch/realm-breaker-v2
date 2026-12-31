@@ -1,38 +1,121 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Btn, Card, ErrorList, Field, inputCls } from "@/components/shell";
+import { Btn, Card, ErrorList } from "@/components/shell";
 import { sendOrQueue } from "@/lib/outbox";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { addDays, todayTaipei } from "@/lib/dates";
-import { ReadinessLightCard } from "@/components/readiness-light";
 import { READINESS_FIELDS, SUBJECTIVE_FIELDS } from "@/lib/readiness";
 import type { Readiness as ReadinessRow } from "@/lib/types";
 
 type NumKey = keyof typeof READINESS_FIELDS;
-const START: Record<NumKey, number> = { sleepHours: 7, hrv: 60, restingHr: 60, gripKg: 40, steps: 6000, bodyweightKg: 70, waistCm: 80, proteinG: 120, carbsG: 250 };
-const FACES = { soreness: ["😌", "🙂", "😐", "😣", "😫"], stress: ["😌", "🙂", "😐", "😟", "😰"], mood: ["😞", "😕", "😐", "🙂", "😄"], bodyFeel: ["🥱", "😕", "😐", "🙂", "💪"] } as const;
+type SubjKey = keyof typeof SUBJECTIVE_FIELDS;
 
-/** 數字欄位：−／＋ 按鈕（空白時從上次的值開始），一手就能調。超範圍即時紅框＋欄位旁錯誤。 */
-function Stepper({ k, value, last, error, onChange }: { k: NumKey; value: string; last: number | null; error?: string; onChange: (v: string) => void }) {
+const START: Record<NumKey, number> = {
+  sleepHours: 7,
+  hrv: 60,
+  restingHr: 60,
+  gripKg: 40,
+  steps: 6000,
+  bodyweightKg: 70,
+  waistCm: 80,
+  proteinG: 120,
+  carbsG: 250,
+};
+
+/** 1 至 5 分量表端點說明與語意方向（lowerGood = true 代表分數低狀態佳，false 代表分數高狀態佳） */
+const SUBJ_META: Record<SubjKey, { title: string; legend: string; lowerGood: boolean }> = {
+  soreness: { title: "肌肉痠痛", legend: "1 無感 / 5 非常痠", lowerGood: true },
+  stress: { title: "生活壓力", legend: "1 輕鬆 / 5 高壓", lowerGood: true },
+  mood: { title: "整體心情", legend: "1 低落 / 5 很好", lowerGood: false },
+  bodyFeel: { title: "今日訓練體感", legend: "1 疲倦 / 5 絕佳", lowerGood: false },
+};
+
+function scaleActiveCls(n: number, lowerGood: boolean): string {
+  if (lowerGood) {
+    if (n <= 2) return "border-ok/45 bg-ok/15 text-ok";
+    if (n === 3) return "border-warn/45 bg-warn/15 text-warn";
+    return "border-[#ef4444]/45 bg-[#ef4444]/15 text-danger";
+  }
+  if (n >= 4) return "border-ok/45 bg-ok/15 text-ok";
+  if (n === 3) return "border-warn/45 bg-warn/15 text-warn";
+  return "border-[#ef4444]/45 bg-[#ef4444]/15 text-danger";
+}
+
+/** 精簡步進輸入卡（對照 mockup 02-student-checkin.html）：− [數值] ＋ 一手可調。 */
+function MetricStepper({
+  k,
+  label,
+  value,
+  last,
+  error,
+  onChange,
+}: {
+  k: NumKey;
+  label?: string;
+  value: string;
+  last: number | null;
+  error?: string;
+  onChange: (v: string) => void;
+}) {
   const f = READINESS_FIELDS[k];
-  const step = k === "steps" ? 500 : k === "proteinG" || k === "carbsG" ? 10 : f.step < 1 ? (k === "sleepHours" ? 0.5 : 0.1) : 1;
+  const step =
+    k === "steps"
+      ? 500
+      : k === "proteinG" || k === "carbsG"
+        ? 10
+        : f.step < 1
+          ? k === "sleepHours"
+            ? 0.5
+            : 0.1
+          : 1;
   const bump = (d: number) => {
-    // 空白時第一下先跳到上次的值（沒有上次就用常見值），不會從 0 開始按
     if (value === "") return onChange(String(last ?? START[k]));
     const base = Number(value);
     const n = Math.min(f.max, Math.max(f.min, Math.round((base + d * step) * 100) / 100));
     onChange(String(n));
   };
+
   return (
-    <Field label={f.label}>
-      <div className="flex items-stretch gap-1">
-        <button type="button" className="w-9 shrink-0 rounded-lg border border-line bg-card text-lg" aria-label={`${f.label} 減少`} onClick={() => bump(-1)}>−</button>
-        <input aria-invalid={!!error} className={`${inputCls} min-w-0 text-center ${error ? "border-red-500" : ""}`} inputMode="decimal" placeholder={last !== null ? `上次 ${last}` : f.hint} value={value} onChange={(e) => onChange(e.target.value)} />
-        <button type="button" className="w-9 shrink-0 rounded-lg border border-line bg-card text-lg" aria-label={`${f.label} 增加`} onClick={() => bump(1)}>＋</button>
+    <div className={`rounded-xl border bg-bg px-2.5 py-2 ${error ? "border-[#ef4444]" : "border-line"}`}>
+      <div className="flex items-center justify-between gap-1 text-[11px]">
+        <span className="font-bold text-ink">{label ?? f.label}</span>
+        {last !== null && <span className="tabular-nums text-muted">上次 {last}</span>}
       </div>
-      {error && <p className="mt-1 text-xs text-red-600" role="alert">{error}</p>}
-    </Field>
+      <div className="mt-1.5 flex items-center justify-between gap-1.5">
+        <button
+          type="button"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-sub text-lg font-bold text-ink"
+          aria-label={`${f.label} 減少`}
+          onClick={() => bump(-1)}
+        >
+          −
+        </button>
+        <input
+          aria-label={f.label}
+          aria-invalid={!!error}
+          className="min-w-0 flex-1 bg-transparent text-center text-xl font-extrabold tabular-nums text-ink outline-none placeholder:text-xs placeholder:font-normal placeholder:text-muted"
+          inputMode="decimal"
+          placeholder={last !== null ? String(last) : "未記錄"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <button
+          type="button"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-sub text-lg font-bold text-ink"
+          aria-label={`${f.label} 增加`}
+          onClick={() => bump(1)}
+        >
+          ＋
+        </button>
+      </div>
+      {error && (
+        <p className="mt-1 text-center text-[11px] font-medium text-danger" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -46,9 +129,12 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
-  const val = (k: string) => (k in form ? form[k] : existing ? (existing[k as keyof ReadinessRow] ?? "")?.toString() ?? "" : "");
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const val = (k: string) =>
+    k in form ? form[k] : existing ? (existing[k as keyof ReadinessRow] ?? "")?.toString() ?? "" : "";
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }));
-  /** S5：打字超範圍即時報錯（READINESS_FIELDS 的 min/max），空白不算錯。 */
+
   const fieldError = (k: NumKey): string | undefined => {
     const raw = val(k);
     if (raw === "") return undefined;
@@ -60,28 +146,49 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
   };
 
   async function save() {
-    setMsg(""); setError("");
-    const bad = (Object.keys(READINESS_FIELDS) as NumKey[]).map((k) => fieldError(k)).filter((e): e is string => !!e);
+    setMsg("");
+    setError("");
+    const bad = (Object.keys(READINESS_FIELDS) as NumKey[])
+      .map((k) => fieldError(k))
+      .filter((e): e is string => !!e);
     if (bad.length) return void setError(bad.join("；"));
     const body: Record<string, string> = {};
     for (const k of [...Object.keys(READINESS_FIELDS), ...Object.keys(SUBJECTIVE_FIELDS)]) body[k] = val(k);
     try {
-      const r = await sendOrQueue({ key: `readiness:${date}`, method: "POST", url: "/api/student/readiness", body: { ...body, date } });
-      setForm({}); setMsg(r.queued ? "已存在手機，連上網路後自動上傳" : "已儲存"); reload(); onSaved?.();
-    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗，請再按一次"); }
+      const r = await sendOrQueue({
+        key: `readiness:${date}`,
+        method: "POST",
+        url: "/api/student/readiness",
+        body: { ...body, date },
+      });
+      setForm({});
+      setMsg(r.queued ? "已存在手機，連上網路後自動上傳" : "已儲存");
+      reload();
+      onSaved?.();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "儲存失敗，請再按一次");
+    }
   }
-  function pick(d: string) { setDate(d); setForm({}); setMsg(""); setError(""); }
-  const dayLabel = (d: string) => (d === today ? "今天" : d === addDays(today, -1) ? "昨天" : d.slice(5).replace("-", "/"));
 
+  function pick(d: string) {
+    setDate(d);
+    setForm({});
+    setMsg("");
+    setError("");
+  }
+
+  const dayLabel = (d: string) => (d === today ? "今天" : d === addDays(today, -1) ? "昨天" : d.slice(5).replace("-", "/"));
   const last = [...rows].filter((r) => r.date < date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const lastOf = (k: NumKey) => (last?.[k] ?? null) as number | null;
-  /** S5：「空白的沿用上次」同時補 3 個感覺，不只數字欄。 */
+
   function copyLast() {
     if (!last) return;
     setForm((f) => {
       const n = { ...f };
-      for (const k of Object.keys(READINESS_FIELDS) as NumKey[]) if (!val(k) && lastOf(k) !== null) n[k] = String(lastOf(k));
-      for (const k of Object.keys(SUBJECTIVE_FIELDS) as (keyof typeof SUBJECTIVE_FIELDS)[]) {
+      for (const k of Object.keys(READINESS_FIELDS) as NumKey[]) {
+        if (!val(k) && lastOf(k) !== null) n[k] = String(lastOf(k));
+      }
+      for (const k of Object.keys(SUBJECTIVE_FIELDS) as SubjKey[]) {
         // 體感代表當天當下的整體感受，不沿用前次
         if (k !== "bodyFeel" && !val(k) && last[k] != null) n[k] = String(last[k]);
       }
@@ -90,88 +197,256 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
   }
 
   const recentRows = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
+  const previewChips = [
+    { label: "HRV", val: val("hrv") ? `${val("hrv")} ms` : "未記錄" },
+    { label: "靜態心跳", val: val("restingHr") ? `${val("restingHr")}` : "未記錄" },
+    { label: "握力", val: val("gripKg") ? `${val("gripKg")} kg` : "未記錄" },
+    { label: "步數", val: val("steps") ? Number(val("steps")).toLocaleString() : "未記錄" },
+  ];
+
   return (
-    <Card>
-      <h2 className="font-bold">{date === today ? "今天" : dayLabel(date)}的狀態</h2>
-      <p className="text-xs text-muted">客觀數據為主，全部選填。只做紀錄，不會自動改重量。填錯或漏填都可以選日期補上、修改（近 14 天）。</p>
-      <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label="選擇日期">
-        {Array.from({ length: 14 }, (_, i) => addDays(today, -i)).map((d) => {
-          const has = rows.some((r) => r.date === d);
+    <div className="space-y-3">
+      {/* 日期切換列 + 沿用上次 */}
+      <div className="flex items-center gap-2">
+        <div
+          className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto"
+          role="radiogroup"
+          aria-label="選擇日期"
+        >
+          {Array.from({ length: 14 }, (_, i) => addDays(today, -i)).map((d) => {
+            const has = rows.some((r) => r.date === d);
+            const on = d === date;
+            return (
+              <button
+                key={d}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => pick(d)}
+                className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold ${
+                  on
+                    ? "border-brand/55 bg-sub text-ink"
+                    : "border-line bg-card text-muted"
+                }`}
+              >
+                <span>{dayLabel(d)}</span>
+                {has && <span className="text-ok" aria-label="已記錄">✓</span>}
+              </button>
+            );
+          })}
+        </div>
+        {last && (
+          <button
+            type="button"
+            onClick={copyLast}
+            className="shrink-0 text-xs font-bold text-ink underline decoration-line underline-offset-4 hover:text-brand"
+          >
+            沿用上次
+          </button>
+        )}
+      </div>
+
+      {/* 卡片 1：基礎數據（全部選填） */}
+      <Card className="p-3">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-extrabold">基礎數據</h2>
+          <span className="text-[11px] text-muted">皆為選填・只作紀錄不改重量</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <MetricStepper
+            k="sleepHours"
+            label="睡眠 (小時)"
+            value={val("sleepHours")}
+            last={lastOf("sleepHours")}
+            error={fieldError("sleepHours")}
+            onChange={(v) => set("sleepHours", v)}
+          />
+          <MetricStepper
+            k="bodyweightKg"
+            label="空腹體重 (kg)"
+            value={val("bodyweightKg")}
+            last={lastOf("bodyweightKg")}
+            error={fieldError("bodyweightKg")}
+            onChange={(v) => set("bodyweightKg", v)}
+          />
+        </div>
+      </Card>
+
+      {/* 卡片 2：主觀 1 至 5 分數字量表（清楚標明兩端定義，取代方向混淆的 Emoji） */}
+      <Card className="space-y-2.5 p-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-sm font-extrabold">主觀體感</h2>
+          <span className="text-[11px] text-muted">點一下選取，再點取消</span>
+        </div>
+        {(Object.keys(SUBJECTIVE_FIELDS) as SubjKey[]).map((k) => {
+          const meta = SUBJ_META[k];
+          const cur = val(k);
           return (
-            <button key={d} type="button" role="radio" aria-checked={d === date} onClick={() => pick(d)}
-              className={`shrink-0 rounded-lg border px-3 py-1.5 text-sm ${d === date ? "border-brand bg-brand-soft font-bold" : "border-line bg-card text-muted"}`}>
-              {dayLabel(d)}<span className={`ml-1 text-[10px] ${has ? "text-ok" : "text-muted"}`}>{has ? "✓" : "未記錄"}</span>
-            </button>
+            <div key={k} className="space-y-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-bold text-ink">{meta.title}</span>
+                <span className="text-[11px] text-muted">{meta.legend}</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={meta.title}>
+                {[1, 2, 3, 4, 5].map((n) => {
+                  const selected = cur === String(n);
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={`${meta.title} ${n} 分`}
+                      onClick={() => set(k, selected ? "" : String(n))}
+                      className={`h-9 rounded-lg border text-sm font-extrabold tabular-nums transition ${
+                        selected
+                          ? scaleActiveCls(n, meta.lowerGood)
+                          : "border-line bg-bg text-muted hover:border-brand/40 hover:text-ink"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           );
         })}
-      </div>
-      {existing && date === today && <div className="mt-3"><ReadinessLightCard version={existing.id + JSON.stringify(existing).length} /></div>}
-      {last && (
-        <button type="button" className="mt-2 text-xs text-brand underline" onClick={copyLast}>空白的沿用上次（{last.date.slice(5).replace("-", "/")}，含感覺）</button>
-      )}
-      {/* S5 第一步：3 個感覺＋睡眠／體重，先填最常用的 */}
-      <p className="mt-4 text-xs text-muted">感覺（點一下選，再點一下取消）</p>
-      <div className="mt-2 space-y-2">
-        {(Object.keys(SUBJECTIVE_FIELDS) as (keyof typeof SUBJECTIVE_FIELDS)[]).map((k) => (
-          <div key={k} className="flex items-center gap-2">
-            <span className="w-10 text-sm">{SUBJECTIVE_FIELDS[k].label}</span>
-            <div className="flex flex-1 justify-between gap-1">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" aria-label={`${SUBJECTIVE_FIELDS[k].label} ${n}`} onClick={() => set(k, val(k) === String(n) ? "" : String(n))}
-                  className={`flex-1 rounded-lg border py-1.5 text-xl ${val(k) === String(n) ? "border-brand bg-brand-soft" : "border-line bg-card opacity-60"}`}>
-                  {FACES[k][n - 1]}
-                </button>
+      </Card>
+
+      {/* 卡片 3：進階指標與飲食（預設收合並顯示摘要預覽） */}
+      <div className="surface rounded-xl border border-line p-3">
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          className="flex w-full items-center justify-between gap-2 text-left"
+        >
+          <span className="text-xs font-extrabold text-ink">進階指標與飲食</span>
+          <span className="text-xs font-semibold text-muted">
+            {moreOpen ? "收起 ▴" : "展開編輯 ▾"}
+          </span>
+        </button>
+
+        {!moreOpen && (
+          <div className="mt-2 flex flex-wrap gap-1.5 tabular-nums">
+            {previewChips.map((chip) => (
+              <span
+                key={chip.label}
+                className="rounded-md border border-line bg-bg px-2 py-0.5 text-[11px] text-muted"
+              >
+                {chip.label} <b className={chip.val === "未記錄" ? "font-semibold text-muted" : "text-ink"}>{chip.val}</b>
+              </span>
+            ))}
+          </div>
+        )}
+
+        {moreOpen && (
+          <div className="mt-3 space-y-3 border-t border-line pt-3">
+            <div className="grid grid-cols-2 gap-2">
+              {(["hrv", "restingHr", "gripKg", "steps"] as NumKey[]).map((k) => (
+                <MetricStepper
+                  key={k}
+                  k={k}
+                  value={val(k)}
+                  last={lastOf(k)}
+                  error={fieldError(k)}
+                  onChange={(v) => set(k, v)}
+                />
               ))}
             </div>
+            <div>
+              <p className="text-xs font-bold text-ink">體重控制與飲食</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                腰圍晨起空腹量；蛋白質與碳水填當日克數，睡前或隔天早上補填皆可。
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {(["waistCm", "proteinG", "carbsG"] as NumKey[]).map((k) => (
+                  <MetricStepper
+                    key={k}
+                    k={k}
+                    value={val(k)}
+                    last={lastOf(k)}
+                    error={fieldError(k)}
+                    onChange={(v) => set(k, v)}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
-        ))}
-        <p className="text-[11px] text-muted">痠痛、壓力：左邊輕、右邊重；心情：左邊低落、右邊很好；體感（今天整個人的感覺）：左邊差、右邊好。</p>
+        )}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        {(["sleepHours", "bodyweightKg"] as NumKey[]).map((k) => (
-          <Stepper key={k} k={k} value={val(k)} last={lastOf(k)} error={fieldError(k)} onChange={(v) => set(k, v)} />
-        ))}
+
+      {/* 主操作列：一屏可見 */}
+      <div className="flex gap-2">
+        <Link
+          href="/student"
+          className="flex min-h-12 w-28 shrink-0 items-center justify-center rounded-xl border border-line bg-sub text-sm font-bold text-ink"
+        >
+          回課表
+        </Link>
+        <Btn onClick={save} className="min-h-12 flex-1 text-base font-extrabold">
+          {existing ? `更新${dayLabel(date)}狀態` : `儲存${dayLabel(date)}狀態`}
+        </Btn>
       </div>
-      {/* S5 第二步：其餘數字收合在「更多數據」裡 */}
-      <button type="button" onClick={() => setMoreOpen(!moreOpen)} aria-expanded={moreOpen}
-        className="mt-4 w-full rounded-xl border border-line bg-card px-4 py-2.5 text-left text-sm font-medium">
-        {moreOpen ? "▾ 收起更多數據" : "▸ 更多數據（HRV、心跳、握力、步數、腰圍、飲食）"}
-      </button>
-      {moreOpen && (
-        <>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            {(["hrv", "restingHr", "gripKg", "steps"] as NumKey[]).map((k) => (
-              <Stepper key={k} k={k} value={val(k)} last={lastOf(k)} error={fieldError(k)} onChange={(v) => set(k, v)} />
-            ))}
-          </div>
-          <p className="mt-4 text-sm font-medium">體重控制</p>
-          <p className="text-xs text-muted">體重與腰圍晨起空腹量；蛋白質、碳水填今天吃了多少克（睡前或隔天早上補填都可以）。</p>
-          <div className="mt-2 grid grid-cols-2 gap-3">
-            {(["waistCm", "proteinG", "carbsG"] as NumKey[]).map((k) => (
-              <Stepper key={k} k={k} value={val(k)} last={lastOf(k)} error={fieldError(k)} onChange={(v) => set(k, v)} />
-            ))}
-          </div>
-        </>
+
+      {msg && (
+        <p className="text-center text-xs font-bold text-ok" role="status">
+          ✓ {msg}
+        </p>
       )}
-      <div className="mt-3 flex items-center gap-3"><Btn onClick={save}>{existing ? `更新${dayLabel(date)}` : "儲存"}</Btn><span className="text-sm text-muted">{msg}</span></div>
       <ErrorList message={error} />
+
+      {/* 近 7 天紀錄（預設收合，點開可快速回填修改任一天） */}
       {recentRows.length > 0 && (
-        <div className="mt-4 overflow-x-auto">
-          <p className="mb-1 text-[11px] text-muted">點一列就能修改那天</p>
-          <table className="w-full text-xs">
-            <thead className="text-left text-muted"><tr><th>日期</th><th>睡眠</th><th>HRV</th><th>靜態HR</th><th>握力</th><th>步數</th><th>體重</th><th>腰圍</th><th>蛋白</th><th>碳水</th><th>痠痛</th><th>壓力</th><th>心情</th><th>體感</th></tr></thead>
-            <tbody>
-              {recentRows.map((r) => (
-                <tr key={r.id} onClick={() => pick(r.date)} className={`cursor-pointer border-t border-line ${r.date === date ? "bg-brand-soft/40" : ""}`}>
-                  <td className="py-1">{r.date.slice(5)}</td><td>{r.sleepHours ?? "－"}</td><td>{r.hrv ?? "－"}</td><td>{r.restingHr ?? "－"}</td>
-                  <td>{r.gripKg ?? "－"}</td><td>{r.steps?.toLocaleString() ?? "－"}</td><td>{r.bodyweightKg ?? "－"}</td><td>{r.waistCm ?? "－"}</td><td>{r.proteinG ?? "－"}</td><td>{r.carbsG ?? "－"}</td><td>{r.soreness ?? "－"}</td><td>{r.stress ?? "－"}</td><td>{r.mood ?? "－"}</td><td>{r.bodyFeel ?? "－"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="surface rounded-xl border border-line px-3 py-2.5">
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((v) => !v)}
+            aria-expanded={historyOpen}
+            className="flex w-full items-center justify-between text-left text-xs font-bold text-muted"
+          >
+            <span>近 {recentRows.length} 天狀態紀錄（點一列可修改）</span>
+            <span>{historyOpen ? "收起 ▴" : "展開 ▾"}</span>
+          </button>
+          {historyOpen && (
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full text-xs tabular-nums">
+                <thead className="text-left text-muted">
+                  <tr>
+                    <th className="py-1 pr-2">日期</th>
+                    <th className="py-1 pr-2">睡眠</th>
+                    <th className="py-1 pr-2">體重</th>
+                    <th className="py-1 pr-2">HRV</th>
+                    <th className="py-1 pr-2">痠痛</th>
+                    <th className="py-1 pr-2">壓力</th>
+                    <th className="py-1 pr-2">心情</th>
+                    <th className="py-1">體感</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentRows.map((r) => (
+                    <tr
+                      key={r.id}
+                      onClick={() => pick(r.date)}
+                      className={`cursor-pointer border-t border-line ${r.date === date ? "bg-brand-soft/40 font-bold" : ""}`}
+                    >
+                      <td className="py-1.5 pr-2">{r.date.slice(5)}</td>
+                      <td className="py-1.5 pr-2">{r.sleepHours ?? "無"}</td>
+                      <td className="py-1.5 pr-2">{r.bodyweightKg ?? "無"}</td>
+                      <td className="py-1.5 pr-2">{r.hrv ?? "無"}</td>
+                      <td className="py-1.5 pr-2">{r.soreness ?? "無"}</td>
+                      <td className="py-1.5 pr-2">{r.stress ?? "無"}</td>
+                      <td className="py-1.5 pr-2">{r.mood ?? "無"}</td>
+                      <td className="py-1.5">{r.bodyFeel ?? "無"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
-    </Card>
+    </div>
   );
 }
-
