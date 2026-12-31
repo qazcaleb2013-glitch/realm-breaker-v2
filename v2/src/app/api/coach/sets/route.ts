@@ -6,6 +6,7 @@ import { validatePrescriptionLoadKg } from "@/lib/input-validation";
 import { insertSetAt, readInsertAt } from "@/lib/set-insert";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
+import { syncStudentWeeklyReport } from "@/lib/student-weekly-report";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
 
 /**
@@ -81,7 +82,10 @@ export async function POST(req: Request) {
     };
     const err = insertSetAt(db, set, insertAt);
     if (err) return { error: err };
-    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
+    const adjustments = syncAdjustments(db, rx);
+    const pr = recordPr(db, set, rx);
+    syncStudentWeeklyReport(db, rx.studentId, rx.dayId);
+    return { set, adjustments, pr };
   });
   if (!result) return fail("找不到這個動作", 404);
   if ("error" in result) return fail(result.error);
@@ -111,7 +115,10 @@ export async function PATCH(req: Request) {
     if (typeof body?.isWorking === "boolean") set.isWorking = body.isWorking;
     if (set.isWorking && typeof body?.isTest === "boolean") set.isTest = body.isTest;
     set.coachModifiedAt = new Date().toISOString();
-    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
+    const adjustments = syncAdjustments(db, rx);
+    const pr = recordPr(db, set, rx);
+    syncStudentWeeklyReport(db, rx.studentId, rx.dayId);
+    return { set, adjustments, pr };
   });
   if (!result) return fail("找不到這一組", 404);
   if ("error" in result) return fail(result.error);
@@ -130,7 +137,9 @@ export async function DELETE(req: Request) {
     db.sets = db.sets.filter((s) => s.id !== id);
     db.prs = (db.prs ?? []).filter((p) => p.setId !== id);
     const rx = db.prescriptions.find((p) => p.id === set.prescriptionId);
-    return { adjustments: rx ? syncAdjustments(db, rx) : [] };
+    const adjustments = rx ? syncAdjustments(db, rx) : [];
+    if (rx) syncStudentWeeklyReport(db, set.studentId, rx.dayId);
+    return { adjustments };
   });
   return result ? NextResponse.json(result) : fail("找不到這一組", 404);
 }

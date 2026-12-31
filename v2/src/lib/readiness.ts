@@ -19,6 +19,7 @@ export const SUBJECTIVE_FIELDS = {
   soreness: { label: "痠痛", hint: "1 幾乎沒有 · 5 很痠" },
   stress: { label: "壓力", hint: "1 很輕鬆 · 5 很大" },
   mood: { label: "心情", hint: "1 很低落 · 5 很好" },
+  bodyFeel: { label: "體感", hint: "1 很差 · 5 很好" },
 } as const;
 
 type NumericKey = keyof typeof READINESS_FIELDS;
@@ -36,7 +37,7 @@ function parseNumber(raw: unknown, min: number, max: number, label: string): { v
 export interface ReadinessInput {
   sleepHours: number | null; hrv: number | null; restingHr: number | null; gripKg: number | null; steps: number | null; bodyweightKg: number | null;
   waistCm: number | null; proteinG: number | null; carbsG: number | null;
-  soreness: number | null; stress: number | null; mood: number | null;
+  soreness: number | null; stress: number | null; mood: number | null; bodyFeel: number | null;
 }
 
 /** 解析使用者送來的狀態資料。全部欄位都可以留空；至少要填一項，才算有效紀錄。 */

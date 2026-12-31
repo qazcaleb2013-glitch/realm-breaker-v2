@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { mutateDb, readDb } from "@/lib/db";
 import { daySummary } from "@/lib/day-summary";
 import { fail, jsonBody, num, str } from "@/lib/http";
+import { syncStudentWeeklyReport } from "@/lib/student-weekly-report";
 
 export async function GET(req: Request) {
   const gate = await requireRole("student");
@@ -31,6 +32,7 @@ export async function PUT(req: Request) {
     if (feeling !== null) day.feeling = feeling;
     if (srpe !== null) day.sessionRpe = srpe;
     if (minutes !== null) day.sessionMinutes = Math.round(minutes);
+    syncStudentWeeklyReport(db, gate.user.profileId, day.id);
     return true;
   });
   return ok ? NextResponse.json({ ok: true }) : fail("找不到這一天", 404);

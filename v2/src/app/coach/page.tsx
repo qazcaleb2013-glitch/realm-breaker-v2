@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { StudentPicker, useStudents } from "@/components/student-picker";
@@ -196,6 +197,7 @@ function StudentName({ studentId, name, lastActivity, onSaved }: { studentId: st
   return (
     <h1 className="text-xl font-bold">{name}
       <button className="ml-2 text-sm font-normal text-muted underline-offset-2 hover:text-brand hover:underline" onClick={() => { setValue(name); setEditing(true); }}>改名</button>
+      <Link href={`/coach/report?studentId=${studentId}`} className="ml-3 text-sm font-semibold text-brand underline-offset-2 hover:underline">學員週報</Link>
       <span className="ml-2 text-sm font-normal text-muted">{lastActivity ? `最近紀錄 ${lastActivity.slice(0, 10)}` : "尚無紀錄"}</span>
     </h1>
   );
@@ -279,6 +281,7 @@ const READINESS_COLS: { key: keyof Readiness; label: string; unit?: string; fmt?
   { key: "soreness", label: "痠痛", unit: "/5" },
   { key: "stress", label: "壓力", unit: "/5" },
   { key: "mood", label: "心情", unit: "/5" },
+  { key: "bodyFeel", label: "體感", unit: "/5" },
   { key: "gripKg", label: "握力", unit: "kg" },
   { key: "bodyweightKg", label: "體重", unit: "kg" },
   { key: "waistCm", label: "腰圍", unit: "cm" },
