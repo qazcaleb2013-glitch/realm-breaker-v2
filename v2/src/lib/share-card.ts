@@ -6,7 +6,15 @@ import { studentE1rm } from "@/lib/rpe-table";
 import { BREAK_SEC, dayTiming } from "@/lib/session-timing";
 import type { Database, Prescription, SetLog } from "@/lib/types";
 
-export type ShareCardLayout = "classic" | "minimal-bar" | "big-number";
+export type ShareCardLayout =
+  | "classic"
+  | "minimal-bar"
+  | "big-number"
+  | "medal"
+  | "ticket"
+  | "split-poster"
+  | "bold-orange"
+  | "corner-minimal";
 export type ShareCardBgPreset = "dark-forge" | "brand-pattern" | "ember-slate";
 
 export interface ShareCardBestSet {
@@ -89,9 +97,14 @@ export const DEFAULT_SHARE_CARD_OPTIONS: ShareCardOptions = {
 };
 
 export const SHARE_CARD_LAYOUTS: { id: ShareCardLayout; label: string; desc: string }[] = [
-  { id: "classic", label: "參考圖版", desc: "經典橘色槓鈴" },
-  { id: "minimal-bar", label: "極簡底列", desc: "照片大幅留白" },
-  { id: "big-number", label: "大數字版", desc: "海報儀表數據" },
+  { id: "classic", label: "經典槓鈴", desc: "置中數據與橘色槓鈴" },
+  { id: "minimal-bar", label: "極簡底列", desc: "照片留白與底部數據" },
+  { id: "big-number", label: "海報大字", desc: "超大數字與儀表數據" },
+  { id: "medal", label: "完賽徽章", desc: "馬拉松獎牌圓環徽章" },
+  { id: "ticket", label: "訓練票券", desc: "收據明細與條碼票根" },
+  { id: "split-poster", label: "分割數據", desc: "模組化分割海報格線" },
+  { id: "bold-orange", label: "熾橘衝擊", desc: "品牌橘撞色高對比風" },
+  { id: "corner-minimal", label: "角落極簡", desc: "無框純文字保留照片" },
 ];
 
 export const SHARE_CARD_BG_PRESETS: { id: ShareCardBgPreset; label: string }[] = [

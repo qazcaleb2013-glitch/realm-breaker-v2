@@ -95,6 +95,43 @@ export function ShareCardModal({
   const readyFileRef = useRef<File | null>(null);
   const previewUrlRef = useRef<string | null>(null);
   const photoCleanupRef = useRef<(() => void) | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const layoutBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const layoutIndex = Math.max(
+    0,
+    SHARE_CARD_LAYOUTS.findIndex((item) => item.id === options.layout),
+  );
+  const currentLayout = SHARE_CARD_LAYOUTS[layoutIndex] ?? SHARE_CARD_LAYOUTS[0];
+
+  function selectLayout(id: ShareCardOptions["layout"]) {
+    haptic("tap");
+    setOptions((prev) => ({ ...prev, layout: id }));
+    layoutBtnRefs.current[id]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }
+
+  function stepLayout(delta: -1 | 1) {
+    const nextIdx = (layoutIndex + delta + SHARE_CARD_LAYOUTS.length) % SHARE_CARD_LAYOUTS.length;
+    selectLayout(SHARE_CARD_LAYOUTS[nextIdx].id);
+  }
+
+  function onPreviewTouchStart(e: React.TouchEvent) {
+    if (e.touches.length !== 1) {
+      swipeStartRef.current = null;
+      return;
+    }
+    swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }
+
+  function onPreviewTouchEnd(e: React.TouchEvent) {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || e.changedTouches.length === 0) return;
+    const dx = e.changedTouches[0].clientX - start.x;
+    const dy = e.changedTouches[0].clientY - start.y;
+    if (Math.abs(dx) < 38 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+    stepLayout(dx < 0 ? 1 : -1);
+  }
 
   useEffect(() => {
     let active = true;
@@ -376,72 +413,122 @@ export function ShareCardModal({
             {/* 隱藏的 1080×1920 算圖畫布 */}
             <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
 
-            {/* 固定 9:16 即時預覽區（明確固定寬高比例，以 <img> 呈現供 iOS 長按儲存） */}
-            <div className="flex shrink-0 flex-col items-center border-b border-line bg-sub/45 px-4 py-2.5">
+            {/* 固定 9:16 即時預覽區（支援左右滑動或箭頭切換 8 種風格，明確鎖定 9:16 比例不裁切） */}
+            <div className="flex shrink-0 flex-col items-center border-b border-line bg-sub/45 px-3 py-2.5">
               <div
-                className="relative h-[288px] w-[162px] shrink-0 overflow-hidden rounded-2xl border border-line shadow-lg sm:h-[320px] sm:w-[180px]"
-                style={
-                  options.transparent
-                    ? {
-                        backgroundColor: "#1e1e24",
-                        backgroundImage:
-                          "linear-gradient(45deg, #2b2b34 25%, transparent 25%), linear-gradient(-45deg, #2b2b34 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #2b2b34 75%), linear-gradient(-45deg, transparent 75%, #2b2b34 75%)",
-                        backgroundSize: "18px 18px",
-                        backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0",
-                      }
-                    : { backgroundColor: "#0a0a0b" }
-                }
+                className="flex w-full items-center justify-center gap-3"
+                onTouchStart={onPreviewTouchStart}
+                onTouchEnd={onPreviewTouchEnd}
               >
-                {previewUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={previewUrl}
-                    alt={`${card.dayName} 訓練打卡分享圖預覽`}
-                    className="block h-full w-full object-contain"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-xs text-muted">
-                    產生預覽中…
-                  </div>
-                )}
-                {rendering && (
-                  <span className="absolute right-2 top-2 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">
-                    更新中
-                  </span>
-                )}
+                <button
+                  type="button"
+                  onClick={() => stepLayout(-1)}
+                  aria-label="上一個打卡圖風格"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-card text-lg font-bold text-ink shadow-sm hover:border-brand/60 hover:text-brand"
+                >
+                  ‹
+                </button>
+                <div
+                  className="relative h-[276px] w-[155px] shrink-0 overflow-hidden rounded-2xl border border-line shadow-lg sm:h-[312px] sm:w-[176px]"
+                  style={
+                    options.transparent
+                      ? {
+                          backgroundColor: "#1e1e24",
+                          backgroundImage:
+                            "linear-gradient(45deg, #2b2b34 25%, transparent 25%), linear-gradient(-45deg, #2b2b34 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #2b2b34 75%), linear-gradient(-45deg, transparent 75%, #2b2b34 75%)",
+                          backgroundSize: "18px 18px",
+                          backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0",
+                        }
+                      : { backgroundColor: "#0a0a0b" }
+                  }
+                >
+                  {previewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={previewUrl}
+                      alt={`${card.dayName} 訓練打卡分享圖預覽`}
+                      className="block h-full w-full object-contain"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-xs text-muted">
+                      產生預覽中…
+                    </div>
+                  )}
+                  {rendering && (
+                    <span className="absolute right-2 top-2 rounded-full bg-black/75 px-2 py-0.5 text-[10px] font-bold text-white">
+                      更新中
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => stepLayout(1)}
+                  aria-label="下一個打卡圖風格"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-card text-lg font-bold text-ink shadow-sm hover:border-brand/60 hover:text-brand"
+                >
+                  ›
+                </button>
               </div>
-              <p className="mt-1.5 text-[11px] tabular-nums text-muted">
-                1080 × 1920 PNG・{options.transparent ? "透明貼紙模式" : photo ? "自選照片背景" : "內建背景"}
-                {durationLabel ? `・${durationLabel}` : ""}
+
+              {/* 頁點指示與規格資訊 */}
+              <div className="mt-2 flex items-center gap-1.5" aria-label="風格頁碼">
+                {SHARE_CARD_LAYOUTS.map((item) => {
+                  const active = item.id === options.layout;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => selectLayout(item.id)}
+                      aria-label={`切換為${item.label}`}
+                      aria-current={active ? "true" : undefined}
+                      className={`h-1.5 rounded-full transition-all ${
+                        active ? "w-5 bg-brand" : "w-1.5 bg-line hover:bg-muted"
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+              <p className="mt-1 text-[11px] tabular-nums text-muted">
+                <span className="font-bold text-ink">{currentLayout.label}</span>（{layoutIndex + 1}/{SHARE_CARD_LAYOUTS.length}）·{" "}
+                {options.transparent ? "透明貼紙 PNG" : photo ? "自選照片背景" : "內建背景"}
+                {durationLabel ? ` · ${durationLabel}` : ""}
               </p>
             </div>
 
             {/* 可捲動的版型、背景與數據設定區 */}
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
-              {/* 1. 版型切換 */}
+              {/* 1. 橫向滑動風格選擇列（8 種風格） */}
               <div className="space-y-1.5">
-                <p className="text-xs font-extrabold text-ink">版型風格</p>
-                <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label="打卡圖版型">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-extrabold text-ink">打卡風格（{SHARE_CARD_LAYOUTS.length} 款）</p>
+                  <span className="text-[10.5px] text-muted">左右滑動預覽或橫向挑選</span>
+                </div>
+                <div
+                  data-noswipe
+                  className="no-scrollbar -mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 pb-0.5"
+                  role="radiogroup"
+                  aria-label="打卡圖風格"
+                >
                   {SHARE_CARD_LAYOUTS.map((item) => {
                     const active = options.layout === item.id;
                     return (
                       <button
                         key={item.id}
+                        ref={(el) => {
+                          layoutBtnRefs.current[item.id] = el;
+                        }}
                         type="button"
                         role="radio"
                         aria-checked={active}
-                        onClick={() => {
-                          haptic("tap");
-                          setOptions((prev) => ({ ...prev, layout: item.id }));
-                        }}
-                        className={`min-h-11 rounded-xl border px-2 py-1.5 text-center transition ${
+                        onClick={() => selectLayout(item.id)}
+                        className={`min-h-12 min-w-[104px] shrink-0 snap-center rounded-xl border px-2.5 py-1.5 text-left transition ${
                           active
                             ? "border-brand bg-brand-soft text-brand"
                             : "border-line bg-bg text-ink hover:border-brand/50"
                         }`}
                       >
                         <span className="block text-xs font-extrabold">{item.label}</span>
-                        <span className="mt-0.5 block truncate text-[10px] text-muted">{item.desc}</span>
+                        <span className="mt-0.5 block whitespace-nowrap text-[10px] text-muted">{item.desc}</span>
                       </button>
                     );
                   })}

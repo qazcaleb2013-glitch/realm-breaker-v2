@@ -3,6 +3,7 @@ import { daySummary } from "@/lib/day-summary";
 import { studentE1rm } from "@/lib/rpe-table";
 import {
   DEFAULT_SHARE_CARD_OPTIONS,
+  SHARE_CARD_LAYOUTS,
   activeVolumeStats,
   buildShareCardData,
   formatBestSet,
@@ -481,5 +482,18 @@ describe("share-card data calculations", () => {
     const card = buildShareCardData(db, "s1", "d3")!;
     expect(shareCardFilename(card, false)).toBe("realm-breaker-20260417-checkin.png");
     expect(shareCardFilename(card, true)).toBe("realm-breaker-20260417-sticker.png");
+  });
+
+  it("提供 8 款自然中文打卡風格，名稱唯一且不含破折號與內部術語", () => {
+    expect(SHARE_CARD_LAYOUTS.length).toBe(8);
+    const ids = new Set(SHARE_CARD_LAYOUTS.map((l) => l.id));
+    expect(ids.size).toBe(8);
+    expect(ids.has(DEFAULT_SHARE_CARD_OPTIONS.layout)).toBe(true);
+    for (const item of SHARE_CARD_LAYOUTS) {
+      expect(item.label.length).toBeGreaterThanOrEqual(2);
+      expect(item.label).not.toContain("參考圖");
+      expect(item.label).not.toMatch(/[—–]/);
+      expect(item.desc).not.toMatch(/[—–]/);
+    }
   });
 });
