@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { api, useRemote } from "@/lib/client";
 import { isUnseen, useSeenAlerts, type AlertRow } from "@/lib/coach-alerts";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { ThemePicker } from "@/components/theme-picker";
 import { TapFeedback } from "@/components/tap-feedback";
 import { SyncManager } from "@/components/sync-manager";
 import { PullToRefresh } from "@/components/pull-to-refresh";
@@ -69,6 +70,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
     ...(LEADERBOARD_ENABLED ? [{ href: "/coach/leaderboard", label: "排行", en: "RANKING", icon: ICONS.leaderboard, active: path.startsWith("/coach/leaderboard") }] : []),
   ];
   const [drawer, setDrawer] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
   useEdgeSwipe(useCallback(() => setDrawer(true), []));
   return (
     <div className="rb-app mx-auto min-h-dvh max-w-2xl pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
@@ -110,7 +112,36 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
           })}
         </ul>
       </nav>
-      {role === "coach" && <AppDrawer open={drawer} onClose={() => setDrawer(false)} items={coachDrawer} title="教練" onLogout={logout} tools={<ThemeToggle />} />}
+      {role === "coach" && (
+        <AppDrawer
+          open={drawer}
+          onClose={() => setDrawer(false)}
+          items={coachDrawer}
+          title="教練"
+          onLogout={logout}
+          tools={
+            <div className="w-full space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setThemeOpen((v) => !v)}
+                  aria-expanded={themeOpen}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#383844] px-2.5 text-xs font-bold text-[#d4d4dc] hover:border-brand hover:text-white"
+                >
+                  <span>外觀主題 (11 組)</span>
+                  <span aria-hidden="true">{themeOpen ? "▴" : "▾"}</span>
+                </button>
+                <ThemeToggle />
+              </div>
+              {themeOpen && (
+                <div className="max-h-48 overflow-y-auto rounded-lg border border-[#2a2a32] bg-[#141417] p-2">
+                  <ThemePicker />
+                </div>
+              )}
+            </div>
+          }
+        />
+      )}
     </div>
   );
 }
