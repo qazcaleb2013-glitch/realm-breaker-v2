@@ -12,7 +12,7 @@ import { usePrefs } from "@/lib/use-prefs";
 import { ThemePicker } from "@/components/theme-picker";
 
 const STYLES: [Style, string][] = [["lab", "科學"], ["classic", "經典"]];
-const THEMES: [Theme, string][] = [["system", "跟隨手機"], ["light", "淺色"], ["dark", "深色"]];
+const THEMES: [Theme, string][] = [["system", "跟隨手機"], ["light", "淺色日光"], ["dark", "深色"]];
 const SIZES: [Size, string][] = [["s", "小"], ["m", "標準"], ["l", "大"], ["xl", "特大"]];
 const ACCENTS: [Accent, string, string][] = [["red", "品牌紅", "#c8102e"], ["blue", "藍", "#1f6feb"], ["green", "綠", "#1f8a4c"], ["gold", "金", "#b7791f"], ["purple", "紫", "#6e40c9"]];
 
@@ -63,14 +63,19 @@ export default function SettingsPage() {
           <div><p className="mb-1 text-sm">風格</p><Seg value={p.style} options={STYLES} onChange={(style) => update({ style })} /></div>
           <div><p className="mb-1 text-sm">主題</p><Seg value={p.theme} options={THEMES} onChange={(theme) => update({ theme })} /></div>
           <div>
-            <p className="mb-2 text-sm">深色主題（10 種，點了馬上換）</p>
+            <p className="mb-2 text-sm">深色主題（11 組，點了馬上換）</p>
             <ThemePicker />
           </div>
           <div><p className="mb-1 text-sm">文字大小</p><Seg value={p.size} options={SIZES} onChange={(size) => update({ size })} /></div>
           <div>
-            <p className="mb-1 text-sm">健身房模式</p>
+            <p className="mb-1 text-sm">今日課表版面（日誌模式）</p>
+            <Seg value={p.logMode ? "on" : "off"} options={[["off", "標準卡片（預設）"], ["on", "日誌模式（表格）"]]} onChange={(v) => update({ logMode: v === "on" })} />
+            <p className="mt-1 text-xs text-muted">日誌模式改用高密度表格，一屏對照上週組數、原地改組並預覽後續動作；預設維持標準卡片版。</p>
+          </div>
+          <div>
+            <p className="mb-1 text-sm">健身房模式（大字大鍵）</p>
             <Seg value={p.gym ? "on" : "off"} options={[["off", "關"], ["on", "開"]]} onChange={(v) => update({ gym: v === "on" })} />
-            <p className="mt-1 text-xs text-muted">字更大、對比更高、按鈕更大，流汗或戴手套也好按。頂部左上角的「大字」也能快速切換。</p>
+            <p className="mt-1 text-xs text-muted">字更大、純黑高對比、按鈕更大，流汗或戴手套也好按。頂部右上角的「大字」也能快速切換。</p>
           </div>
           <RestPushSetting />
           <div>

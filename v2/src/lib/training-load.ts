@@ -10,7 +10,7 @@ export function trainingLoad(db: Database, studentId: string, today: string): Tr
   const weeks: LoadWeek[] = Array.from({ length: 8 }, (_, i) => {
     const week = addDays(cur, -7 * (7 - i));
     const end = addDays(week, 6);
-    const load = db.days.filter((d) => d.studentId === studentId && d.date >= week && d.date <= end && d.sessionRpe && d.sessionMinutes)
+    const load = db.days.filter((d) => d.studentId === studentId && d.date >= week && d.date <= end && typeof d.sessionRpe === "number" && d.sessionRpe >= 0 && typeof d.sessionMinutes === "number" && d.sessionMinutes > 0)
       .reduce((a, d) => a + (d.sessionRpe as number) * (d.sessionMinutes as number), 0);
     return { week, load: Math.round(load) };
   });

@@ -21,7 +21,7 @@ const NONE: never[] = [];
 
 export interface InboxItem {
   key: string;
-  kind: "video" | "rpe" | "question" | "adjustment" | "stall" | "competition" | "feeling" | "plan" | "pr" | "deload" | "pain";
+  kind: "video" | "rpe" | "question" | "adjustment" | "stall" | "competition" | "feeling" | "plan" | "pr" | "deload" | "pain" | "weekly-report";
   studentId: string;
   text: string;
   /** 事件時間（ISO），用來排序與顯示「多久前」 */
@@ -51,6 +51,7 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
   const prsBy = groupBy(db.prs, (p) => p.studentId);
   const threadsBy = groupBy(db.threads, (t) => t.studentId);
   const compsBy = groupBy(db.competitions, (c) => c.studentId);
+  const reportsBy = groupBy(db.studentWeeklyReports, (r) => r.studentId);
   const dayById = new Map<string, Database["days"][number]>();
   for (const d of db.days) if (!dayById.has(d.id)) dayById.set(d.id, d); // 同 id 取第一筆，和 find 一致
   const setsByRx = groupBy(db.sets, (x) => x.prescriptionId);
@@ -69,6 +70,20 @@ export function coachInbox(db: Database, coachId: string, today: string, now = n
       const trend = p.trend === "better" ? "，在好轉" : p.trend === "worse" ? "，在變嚴重" : "";
       items.push({ key: `pain:${s.id}:${p.area}:${p.side ?? ""}:${weekStart(today)}`, kind: "pain", studentId: s.id, at: `${p.lastDate}T12:00:00.000Z`, href: data, tag: p.lastLevel >= 6 ? "注意" : undefined,
         text: `🩹 ${s.name} ${p.label}不適 ${p.days} 天（最近 ${p.lastLevel}/10${trend}）${p.exercises.length ? `・近一週做過 ${p.exercises.join("、")}` : ""}` });
+    }
+    for (const r of reportsBy.get(s.id) ?? NONE) {
+      if (!r.report.completion.isComplete) continue;
+      const at = r.firstCompletedAt ?? r.generatedAt;
+      if (at.slice(0, 10) < since) continue;
+      items.push({
+        key: `weekly-report:${s.id}:${r.week}`,
+        kind: "weekly-report",
+        studentId: s.id,
+        at,
+        href: `/coach/report?studentId=${s.id}&week=${r.week}`,
+        tag: "週報",
+        text: `📊 ${s.name} 完成 ${r.report.weekLabel} 課表，學員週報已出爐（${r.report.completion.doneDays}/${r.report.completion.plannedDays} 天）`,
+      });
     }
     for (const p of prsBy.get(s.id) ?? NONE) {
       if (p.at.slice(0, 10) < since) continue;

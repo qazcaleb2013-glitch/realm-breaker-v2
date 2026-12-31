@@ -7,12 +7,12 @@ import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, typ
 import { MODE_LABEL, profileText, setsText } from "@/lib/progression-mode";
 
 const TONE: Record<CurveStatus, string> = {
-  on_track: "bg-emerald-50 text-emerald-700",
-  room: "bg-amber-50 text-warn",
-  over: "bg-brand text-white",
-  fatigue: "bg-brand text-white",
-  stall: "bg-zinc-100 text-zinc-700",
-  no_data: "bg-zinc-100 text-muted",
+  on_track: "border border-ok/35 bg-ok/15 text-ok",
+  room: "border border-warn/40 bg-warn/15 text-warn",
+  over: "border border-[#ef4444]/45 bg-[#ef4444]/15 text-danger",
+  fatigue: "border border-[#ef4444]/45 bg-[#ef4444]/15 text-danger",
+  stall: "border border-line bg-sub text-muted",
+  no_data: "border border-line bg-sub text-muted",
 };
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
 const md = (iso: string) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;

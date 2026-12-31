@@ -9,12 +9,14 @@ import { inputCls } from "@/components/shell";
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
 
 /** PR 與 3 / 5 / 8 / 10RM。自動由訓練紀錄統計，學員與教練都可以手動修正或補登。 */
-export function RecordsPanel({ studentId }: { studentId?: string }) {
+export function RecordsPanel({ studentId, startAdding = false }: { studentId?: string; startAdding?: boolean }) {
   const q = studentId ? `?studentId=${studentId}` : "";
   const { data, error, reload } = useRemote(() => api<{ records: ExerciseRecords[] }>(`/api/records${q}`), `records|${studentId ?? "me"}`);
   const [picked, setPicked] = useState<string | null>(null);
-  const [edit, setEdit] = useState<{ exercise: string; reps: RmReps; kg: string; date: string } | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [edit, setEdit] = useState<{ exercise: string; reps: RmReps; kg: string; date: string } | null>(() =>
+    startAdding ? { exercise: "", reps: 1, kg: "", date: today() } : null,
+  );
+  const [adding, setAdding] = useState(startAdding);
   const [showAll, setShowAll] = useState(false);
   const [msg, setMsg] = useState("");
   if (!data) return (error ? <Card className="text-sm text-muted">{error}</Card> : <Skeleton rows={1} />);
@@ -45,7 +47,7 @@ export function RecordsPanel({ studentId }: { studentId?: string }) {
         <div className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
           {list.map((r) => (
             <button key={r.exercise} onClick={() => { setPicked(r.exercise); setEdit(null); }}
-              className={`shrink-0 rounded-full border px-3 py-1 text-sm ${r.exercise === cur?.exercise ? "border-brand bg-brand text-white" : "border-line bg-white"}`}>{r.exercise}</button>
+              className={`shrink-0 rounded-full border px-3 py-1 text-sm ${r.exercise === cur?.exercise ? "btn-primary border-transparent" : "border-line bg-bg text-ink"}`}>{r.exercise}</button>
           ))}
         </div>
       )}

@@ -9,7 +9,17 @@ export type FieldErrors = Record<string, string | undefined>;
 
 export const LOAD_KG = { min: 0, max: 700 } as const;
 export const REPS = { min: 1, max: 100 } as const;
-export const RPE = { min: 1, max: 10, step: 0.5 } as const;
+export const RPE = { min: 4, max: 10, step: 0.5 } as const;
+export const SESSION_RPE = { min: 4, max: 10, step: 0.5 } as const;
+/** 全站統一 RPE 量表：0（低於 4 / 極輕鬆）＋ 4 至 10（級距 0.5）。 */
+export const RPE_SCALE_VALUES = [0, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10] as const;
+
+/** 是否為合法 RPE 數值：0，或 4 至 10 且為 0.5 的倍數。 */
+export function isValidRpeValue(n: number): boolean {
+  if (!Number.isFinite(n)) return false;
+  if (n === 0) return true;
+  return n >= RPE.min && n <= RPE.max && Math.round(n * 2) === n * 2;
+}
 export const RIR = { min: 0, max: 10 } as const;
 export const MANUAL_MINUTES = { min: 1, max: 600 } as const;
 export const PLAN_SETS = { min: 1, max: 20 } as const;
@@ -74,7 +84,7 @@ export function validateRpe(raw: string | number | null | undefined): string | u
   if (raw === "" || raw === null || raw === undefined) return "請選 RPE";
   const n = typeof raw === "string" ? Number(raw) : raw;
   if (!Number.isFinite(n)) return "RPE 需要是數字";
-  if (n < RPE.min || n > RPE.max) return `RPE 需在 ${RPE.min}–${RPE.max}`;
+  if (n !== 0 && (n < RPE.min || n > RPE.max)) return `RPE 需為 0 或 ${RPE.min} 至 ${RPE.max} 之間`;
   if (Math.round(n * 2) !== n * 2) return "RPE 以 0.5 為單位";
   return undefined;
 }
@@ -91,6 +101,29 @@ export function validateManualMinutes(raw: string | number | null | undefined): 
   if (!Number.isFinite(n)) return "時長需要是數字";
   if (n < MANUAL_MINUTES.min || n > MANUAL_MINUTES.max)
     return `時長需在 ${MANUAL_MINUTES.min}–${MANUAL_MINUTES.max} 分鐘`;
+  return undefined;
+}
+/** 完成課表必填：單次 RPE（0 或 4 至 10，以 0.5 為單位）。 */
+export function validateSessionRpe(raw: unknown): string | undefined {
+  if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === ""))
+    return "請選擇單次 RPE（0 或 4 至 10）";
+  if (typeof raw !== "number" && typeof raw !== "string") return "單次 RPE 需要是數字";
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!Number.isFinite(n)) return "單次 RPE 需要是數字";
+  if (n !== 0 && (n < SESSION_RPE.min || n > SESSION_RPE.max))
+    return `單次 RPE 需為 0 或 ${SESSION_RPE.min} 至 ${SESSION_RPE.max} 之間`;
+  if (Math.round(n * 2) !== n * 2) return "單次 RPE 以 0.5 為單位";
+  return undefined;
+}
+/** 完成課表訓練時長驗證（1 至 600 分鐘，不含破折號）。 */
+export function validateSessionMinutes(raw: unknown): string | undefined {
+  if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === ""))
+    return "請輸入訓練時長（1 至 600 分鐘）";
+  if (typeof raw !== "number" && typeof raw !== "string") return "訓練時長需要是數字";
+  const n = typeof raw === "string" ? Number(raw) : raw;
+  if (!Number.isFinite(n)) return "訓練時長需要是數字";
+  if (n < MANUAL_MINUTES.min || n > MANUAL_MINUTES.max)
+    return `訓練時長需在 ${MANUAL_MINUTES.min} 至 ${MANUAL_MINUTES.max} 分鐘之間`;
   return undefined;
 }
 /** 排課標題選填（編號 D 幾由系統自動排，標題只是自訂名稱）；只擋太長。 */

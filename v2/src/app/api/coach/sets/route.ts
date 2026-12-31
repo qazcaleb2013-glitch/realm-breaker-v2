@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { mutateDb, newId } from "@/lib/db";
 import { fail, jsonBody, num, str } from "@/lib/http";
-import { validatePrescriptionLoadKg } from "@/lib/input-validation";
+import { validatePrescriptionLoadKg, validateRpe } from "@/lib/input-validation";
 import { insertSetAt, readInsertAt } from "@/lib/set-insert";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
+import { syncStudentWeeklyReport } from "@/lib/student-weekly-report";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
 
 /**
@@ -29,7 +30,8 @@ function readEffort(rx: Prescription, body: Record<string, unknown> | null): { e
   }
   const v = num(body?.rpe);
   if (v === null) return { error: "請填 RPE" };
-  if (v < 1 || v > 10 || (v * 2) % 1 !== 0) return { error: "RPE 需在 1–10，以 0.5 為單位" };
+  const rpeErr = validateRpe(v);
+  if (rpeErr) return { error: rpeErr };
   return { rpe: v, rir: null, mrs: null };
 }
 
@@ -81,7 +83,10 @@ export async function POST(req: Request) {
     };
     const err = insertSetAt(db, set, insertAt);
     if (err) return { error: err };
-    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
+    const adjustments = syncAdjustments(db, rx);
+    const pr = recordPr(db, set, rx);
+    syncStudentWeeklyReport(db, rx.studentId, rx.dayId, { allowTrigger: false });
+    return { set, adjustments, pr };
   });
   if (!result) return fail("找不到這個動作", 404);
   if ("error" in result) return fail(result.error);
@@ -111,7 +116,10 @@ export async function PATCH(req: Request) {
     if (typeof body?.isWorking === "boolean") set.isWorking = body.isWorking;
     if (set.isWorking && typeof body?.isTest === "boolean") set.isTest = body.isTest;
     set.coachModifiedAt = new Date().toISOString();
-    return { set, adjustments: syncAdjustments(db, rx), pr: recordPr(db, set, rx) };
+    const adjustments = syncAdjustments(db, rx);
+    const pr = recordPr(db, set, rx);
+    syncStudentWeeklyReport(db, rx.studentId, rx.dayId, { allowTrigger: false });
+    return { set, adjustments, pr };
   });
   if (!result) return fail("找不到這一組", 404);
   if ("error" in result) return fail(result.error);
@@ -130,7 +138,9 @@ export async function DELETE(req: Request) {
     db.sets = db.sets.filter((s) => s.id !== id);
     db.prs = (db.prs ?? []).filter((p) => p.setId !== id);
     const rx = db.prescriptions.find((p) => p.id === set.prescriptionId);
-    return { adjustments: rx ? syncAdjustments(db, rx) : [] };
+    const adjustments = rx ? syncAdjustments(db, rx) : [];
+    if (rx) syncStudentWeeklyReport(db, set.studentId, rx.dayId, { allowTrigger: false });
+    return { adjustments };
   });
   return result ? NextResponse.json(result) : fail("找不到這一組", 404);
 }

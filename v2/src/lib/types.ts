@@ -19,6 +19,20 @@ export interface Coach {
   name: string;
 }
 
+export interface CustomExerciseEntry {
+  id?: string;
+  coachId: string;
+  name: string;
+  en?: string;
+  aliases?: string[];
+  equipmentGroup?: import("@/lib/exercise-catalog").EquipmentGroupKey;
+  equipment?: string;
+  patterns?: import("@/lib/exercise-catalog").CatalogPatternKey[];
+  role?: "main" | "accessory";
+  lastUsedAt: string;
+  count: number;
+}
+
 export interface Student {
   id: string;
   coachId: string;
@@ -129,7 +143,7 @@ export interface Day {
   skipped?: boolean;
   /** 練完後學員點的感覺 1–5（😫…🔥），給教練看 */
   feeling?: number | null;
-  /** 整堂課的感覺（session RPE 1–10）與時長（分鐘）；相乘 = 當天訓練負荷 */
+  /** 整堂課的感覺（session RPE 4 至 10，級距 0.5；歷史舊資料可能含小於 4 的數值）與時長（分鐘）；相乘 = 當天訓練負荷 */
   sessionRpe?: number | null;
   sessionMinutes?: number | null;
 }
@@ -235,6 +249,8 @@ export interface Readiness {
   soreness: number | null;
   stress: number | null;
   mood: number | null;
+  /** 晨檢整體體感 1 至 5，越高越好（練前填寫，與練後 Day.feeling 不同）；舊資料無此欄 */
+  bodyFeel?: number | null;
 }
 
 export interface Thread {
@@ -262,6 +278,8 @@ export interface Database {
   repRecords?: RepRecord[];
   /** 動作庫（沒設定就用預設）。 */
   exerciseLibrary?: import("@/lib/exercise-library").ExerciseDef[];
+  /** 教練在排課中輸入過的自訂動作名稱（不在內建動作庫內者），依最近使用排序提供自動完成。 */
+  customExercises?: CustomExerciseEntry[];
   /** 學員自己設的替代動作（每個課表動作最多一筆）。 */
   substitutions?: Substitution[];
   /** 比賽日期（學員自己輸入，教練也能改）。 */
@@ -278,6 +296,23 @@ export interface Database {
   pains?: PainReport[];
   /** 推播通知：VAPID 金鑰（私鑰加密保存）、各帳號的訂閱、休息倒數的排程代號 */
   push?: PushState;
+  /** 學員週報（每位學員每週存一筆，重算時原地覆蓋並遞增版次） */
+  studentWeeklyReports?: import("@/lib/student-weekly-report").StudentWeeklyReportRecord[];
+  /** Antigravity AI 週評估與週期完成評估（每位學員 × 週次 × 事件存一筆，重送時原地覆蓋） */
+  studentWeeklyEvaluations?: StudentWeeklyEvaluationRecord[];
+}
+
+export type WeeklyEvaluationEvent = "weekly_report_ready" | "cycle_complete";
+
+export interface StudentWeeklyEvaluationRecord {
+  id: string;
+  studentId: string;
+  week: string;
+  event: WeeklyEvaluationEvent;
+  model: string;
+  markdown: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PushSub { userId: string; endpoint: string; keys: { p256dh: string; auth: string }; createdAt: string }

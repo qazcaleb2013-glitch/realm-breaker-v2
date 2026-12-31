@@ -107,15 +107,17 @@ export function studentE1rm(db: Database, studentId: string) {
   const student = db.students.find((s) => s.id === studentId);
   const grids = new Map(TABLE_LIFTS.map((l) => [l, tableFor(student, l).grid]));
   const lib = libraryFor(db, studentId);
-  /** exercise：動作名稱；回傳換成比賽動作的 e1RM（輔助項就是這個動作本身的） */
+  /** exercise：動作名稱；回傳換成比賽動作的 e1RM（輔助項就是這個動作本身的）。RPE 為 0（低於 4 / 極輕鬆）不推算 e1RM。 */
   const forExercise = (exercise: string, kg: number, reps: number, rpe: number): { lift: TableLift | null; e1rm: number | null } => {
     const conv = toCompetitionKg(lib, exercise, kg);
     const lift = (conv?.lift ?? liftOf(exercise)) as TableLift | null;
+    if (!(rpe > 0)) return { lift, e1rm: null };
     const compKg = conv ? conv.kg : kg;
     return { lift, e1rm: lift ? byLift(lift, compKg, reps, rpe) : genericE1rm(kg, reps, rpe) };
   };
-  /** 已經換成比賽動作公斤數時用 */
+  /** 已經換成比賽動作公斤數時用。RPE 為 0（低於 4 / 極輕鬆）回傳 null。 */
   const byLift = (lift: TableLift, kg: number, reps: number, rpe: number): number | null => {
+    if (!(rpe > 0)) return null;
     const grid = grids.get(lift);
     const est = grid ? e1rmByTable(grid, kg, reps, rpe) : null;
     return est !== null ? Math.round(est * 10) / 10 : genericE1rm(kg, reps, rpe);

@@ -1,6 +1,6 @@
 /**
- * RB RTS 主觀響應式訓練法的 RPE 評分量表（4～10），學員端所有 RPE 提示都用這一份。
- * 判定標準看槓速與能不能主動加速；剩餘次數只放在描述最後，不當主要判準。
+ * RB RTS 主觀響應式訓練法的 RPE 評分量表（0 或 4 至 10），學員端所有 RPE 提示都用這一份。
+ * 0 代表低於 4 的非常輕鬆體感；判定標準看槓速與能不能主動加速，剩餘次數只放在描述最後。
  */
 export const RPE_DEFINITIONS: Record<number, string> = {
   10: "完全力竭，沒有任何保留",
@@ -10,6 +10,7 @@ export const RPE_DEFINITIONS: Record<number, string> = {
   6: "速度型訓練，不需要高度專注",
   5: "熱身邊緣的強度",
   4: "幾乎沒有壓力，次數可做很多，但仍可能造成延遲性痠痛",
+  0: "低於 4 / 極輕鬆（熱身或極低負荷，不計入 e1RM 與 RPE 偏差）",
 };
 
 /** 某個 RPE（含半格）的說明。半格回傳「介於 X 與 X+1 之間」加上兩邊的定義。沒有定義就回 null。 */
@@ -27,7 +28,7 @@ export function rpeHint(value: number): { title: string; lines: string[] } | nul
 }
 
 /** 完整定義列表（由高到低），給「RPE 定義」展開用。 */
-export const RPE_LEVELS = [10, 9, 8, 7, 6, 5, 4] as const;
+export const RPE_LEVELS = [10, 9, 8, 7, 6, 5, 4, 0] as const;
 
 /**
  * 一行（或多行）的 RPE 白話說明，給學員端每個顯示 RPE 的地方共用。

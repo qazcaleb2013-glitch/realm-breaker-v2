@@ -1,5 +1,6 @@
 import { addDays, isDateKey, weekStart } from "@/lib/dates";
 import { newId } from "@/lib/db";
+import { isValidRpeValue } from "@/lib/input-validation";
 import type { Database, Day, Effort, Prescription } from "@/lib/types";
 
 export interface PlanItemInput {
@@ -47,7 +48,7 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
       let targetRpe = isNum(x.targetRpe) ? x.targetRpe : NaN;
       let targetRir: number | undefined;
       if (effort === "rpe") {
-        if (!(targetRpe >= 1 && targetRpe <= 10)) return void errors.push(`${where}：目標 RPE 需在 1–10`);
+        if (!isValidRpeValue(targetRpe)) return void errors.push(`${where}：目標 RPE 需為 0 或 4 至 10（以 0.5 為單位）`);
       } else if (effort === "rir") {
         if (!isNum(x.targetRir) || !Number.isInteger(x.targetRir) || x.targetRir < 0 || x.targetRir > 10) return void errors.push(`${where}：目標 RIR 需是 0–10 的整數`);
         targetRir = x.targetRir; targetRpe = 10 - x.targetRir;
@@ -69,9 +70,9 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
         const backoffPct = isNum(x.backoffPct) ? x.backoffPct : NaN;
         if (!Number.isInteger(topSetReps) || topSetReps < 1 || topSetReps > 10) return void errors.push(`${where}：Top set 次數需是 1–10 的整數`);
         if (!(backoffPct >= 50 && backoffPct <= 100)) return void errors.push(`${where}：回拉百分比需在 50–100`);
-        // 回拉 RPE 沒填就沿用目標 RPE；填了要在 1–10
+        // 回拉 RPE 沒填就沿用目標 RPE；填了要為 0 或 4 至 10（以 0.5 為單位）
         const backoffRpe = x.backoffRpe === undefined || x.backoffRpe === null || x.backoffRpe === "" ? targetRpe : Number(x.backoffRpe);
-        if (!(backoffRpe >= 1 && backoffRpe <= 10)) return void errors.push(`${where}：回拉目標 RPE 需在 1–10`);
+        if (!isValidRpeValue(backoffRpe)) return void errors.push(`${where}：回拉目標 RPE 需為 0 或 4 至 10（以 0.5 為單位）`);
         topset = { scheme: "topset", topSetReps, backoffPct: Math.round(backoffPct), backoffRpe };
       }
       items.push({

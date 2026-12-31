@@ -23,7 +23,7 @@ export function CycleChart({ cycleId, weekNo, version }: { cycleId: string; week
             <CartesianGrid stroke="var(--color-line)" vertical={false} />
             <XAxis dataKey="label" tick={{ fontSize: 10, fill: "var(--color-muted)" }} interval={0} />
             <YAxis yAxisId="v" tick={{ fontSize: 10, fill: "var(--color-muted)" }} />
-            <YAxis yAxisId="r" orientation="right" domain={[5, 10]} hide />
+            <YAxis yAxisId="r" orientation="right" domain={[(dataMin: number) => Math.min(4, Math.floor(dataMin)), 10]} hide />
             <Tooltip formatter={(v, n) => (n === "tons" ? [`${v} 噸`, "主項量"] : [v, "平均 RPE"])} />
             <Bar yAxisId="v" dataKey="tons" fill="var(--color-brand)" radius={[3, 3, 0, 0]}
               shape={(p: { x?: number; y?: number; width?: number; height?: number; index?: number }) => (
