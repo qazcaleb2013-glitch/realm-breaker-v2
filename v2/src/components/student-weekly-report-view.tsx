@@ -268,99 +268,79 @@ export function StudentWeeklyReportView({
   const aiBusy = shouldFetchAi;
 
   return (
-    <div className="space-y-3.5">
-      {/* 學員與週次選擇列 */}
-      <Card className="space-y-3">
-        <div>
-          <p className="text-[11px] font-semibold text-muted">選擇學員</p>
-          <div className="no-scrollbar -mx-1 mt-1.5 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
-            {data.students.map((s) => {
-              const on = s.id === resolvedSid;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => selectStudent(s.id)}
-                  className={`shrink-0 rounded-lg border px-3 py-1.5 text-sm font-bold transition ${
-                    on
-                      ? "border-brand bg-brand text-[#0a0a0b]"
-                      : "border-line bg-bg text-ink hover:border-brand/60"
-                  }`}
-                >
-                  {s.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
+    <div className="space-y-3">
+      {/* 精簡單列選擇器：學員下拉 + 週次切換 + 重新產生圖示鈕（大幅釋放首屏空間） */}
+      <div className="space-y-1.5">
         <div className="flex items-center gap-1.5">
-          <Btn
-            variant="ghost"
-            className="px-3 py-2 text-base"
-            aria-label="上一週"
-            onClick={() => selectWeek(addDays(resolvedWeek, -7))}
+          <select
+            aria-label="選擇學員"
+            value={resolvedSid ?? ""}
+            onChange={(e) => selectStudent(e.target.value)}
+            className="h-9 max-w-[118px] shrink-0 rounded-lg border border-line bg-card px-2.5 text-xs font-extrabold text-ink outline-none focus:border-brand"
           >
-            ‹
-          </Btn>
-          <WeekSelect
-            currentWeek={resolvedWeek}
-            options={data.availableWeeks}
-            onChange={selectWeek}
-          />
-          <Btn
-            variant="ghost"
-            className="px-3 py-2 text-base"
-            aria-label="下一週"
-            onClick={() => selectWeek(addDays(resolvedWeek, 7))}
-          >
-            ›
-          </Btn>
-        </div>
+            {data.students.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
 
-        {/* 存檔狀態與手動重算 */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
-          <div className="min-w-0 space-y-0.5">
-            {stored ? (
-              <p className="text-muted">
-                <span className="font-bold text-ink">
-                  {stored.trigger === "auto" ? "完課自動結算" : "教練手動產生"} · 第 {stored.version} 版
-                </span>
-                <span className="ml-1.5">更新於 {fmtTime(stored.generatedAt)}</span>
-                {stored.stale && (
-                  <span className="ml-1.5 rounded bg-warn/20 px-1.5 py-0.5 text-[10px] font-bold text-warn">
-                    課表或紀錄有更新
-                  </span>
-                )}
-              </p>
-            ) : (
-              <p className="text-muted">即時試算預覽（學員完成本週最後一堂課時會自動建檔並通知）</p>
-            )}
+          <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-0.5 rounded-lg border border-line bg-card px-1">
+            <button
+              type="button"
+              aria-label="上一週"
+              onClick={() => selectWeek(addDays(resolvedWeek, -7))}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base font-bold text-muted hover:bg-sub hover:text-ink"
+            >
+              ‹
+            </button>
+            <WeekSelect
+              currentWeek={resolvedWeek}
+              options={data.availableWeeks}
+              onChange={selectWeek}
+            />
+            <button
+              type="button"
+              aria-label="下一週"
+              onClick={() => selectWeek(addDays(resolvedWeek, 7))}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base font-bold text-muted hover:bg-sub hover:text-ink"
+            >
+              ›
+            </button>
           </div>
-          <Btn
-            variant={stored && !stored.stale ? "ghost" : "primary"}
-            className="px-3 py-1.5 text-xs"
+
+          <button
+            type="button"
             onClick={regenerate}
             disabled={regenerating}
+            aria-label={stored ? "重新產生週報" : "產生並儲存週報"}
+            title={stored ? "重新產生週報" : "產生並儲存週報"}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-extrabold transition disabled:opacity-50 ${
+              !stored || stored.stale
+                ? "border-brand/55 bg-brand-soft text-brand"
+                : "border-line bg-card text-ink hover:border-brand/55 hover:text-brand"
+            }`}
           >
-            {regenerating ? "產生中…" : stored ? "重新產生週報" : "產生並儲存週報"}
-          </Btn>
+            <span className={regenerating ? "inline-block animate-spin" : ""}>↻</span>
+          </button>
         </div>
 
-        {resolvedSid && (
-          <div className="flex flex-wrap gap-3 border-t border-line pt-2 text-xs">
-            <Link className="font-bold text-brand hover:underline" href={`/coach/plan?studentId=${resolvedSid}`}>
-              排下週課表 →
-            </Link>
-            <Link className="text-muted hover:text-brand" href={`/coach?studentId=${resolvedSid}&tab=week`}>
-              看逐組紀錄
-            </Link>
-            <Link className="text-muted hover:text-brand" href={`/coach?studentId=${resolvedSid}&tab=data`}>
-              看長期數據
-            </Link>
-          </div>
-        )}
-      </Card>
+        {/* 單行存檔版本資訊 */}
+        <div className="flex flex-wrap items-center justify-between gap-1 px-0.5 text-[11px] text-muted">
+          {stored ? (
+            <span className="truncate">
+              {stored.trigger === "auto" ? "完課自動結算" : "教練手動產生"}・第 {stored.version} 版・更新於 {fmtTime(stored.generatedAt)}
+            </span>
+          ) : (
+            <span className="truncate">即時試算預覽（完課自動建檔，或點右側 ↻ 手動存檔）</span>
+          )}
+          {stored?.stale && (
+            <span className="shrink-0 rounded border border-warn/40 bg-warn/15 px-1.5 py-0.5 text-[10px] font-bold text-warn">
+              紀錄有更新，建議重算
+            </span>
+          )}
+        </div>
+      </div>
 
       <ErrorList message={error} />
 
@@ -369,6 +349,7 @@ export function StudentWeeklyReportView({
       ) : (
         <ReportBody
           report={report}
+          stored={stored}
           aiSummary={activeAi}
           aiLoading={aiBusy}
           evaluations={data.evaluations ?? []}
@@ -401,7 +382,7 @@ function WeekSelect({
       aria-label="選擇週次"
       value={currentWeek}
       onChange={(e) => onChange(e.target.value)}
-      className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-3 py-2 text-center text-sm font-bold text-ink"
+      className="min-w-0 flex-1 truncate bg-transparent text-center text-xs font-extrabold tabular-nums text-ink outline-none"
     >
       {!hasCurrent && currentWeek && (
         <option value={currentWeek}>
@@ -411,8 +392,7 @@ function WeekSelect({
       {options.map((o) => (
         <option key={o.week} value={o.week}>
           {o.label}
-          {o.isComplete ? " · 已完課" : ""}
-          {o.hasStored && !o.isComplete ? " · 已存檔" : ""}
+          {o.isComplete ? " ✓" : ""}
         </option>
       ))}
     </select>
@@ -421,6 +401,7 @@ function WeekSelect({
 
 function ReportBody({
   report,
+  stored,
   aiSummary,
   aiLoading,
   evaluations,
@@ -434,6 +415,7 @@ function ReportBody({
   onChangeOverrunPct,
 }: {
   report: StudentWeeklyReport;
+  stored: StoredReportMeta | null;
   aiSummary: CachedWeeklyAiSummary | null;
   aiLoading: boolean;
   evaluations: StudentWeeklyEvaluationRecord[];
@@ -447,41 +429,72 @@ function ReportBody({
   onChangeOverrunPct: (n: number) => void;
 }) {
   const comp = report.completion;
-  const donePct = comp.plannedDays > 0 ? Math.round((comp.doneDays / comp.plannedDays) * 100) : 0;
+  const sixFlag: ReportFlag =
+    report.sixPatterns.balance.flag === "red" || report.sixPatterns.developmentFlag === "red"
+      ? "red"
+      : report.sixPatterns.balance.flag === "yellow" || report.sixPatterns.developmentFlag === "yellow"
+        ? "yellow"
+        : report.sixPatterns.balance.flag;
 
-  const radarTiles: { id: string; label: string; value: string; flag: ReportFlag }[] = [
+  const radarTiles: { id: string; no: string; label: string; value: string; sub: string; flag: ReportFlag }[] = [
     {
       id: "sec-rpe",
+      no: "01",
       label: "整體 RPE",
-      value: report.rpe.drift !== null ? `${report.rpe.reportedAvg} (${signed(report.rpe.drift)})` : "無紀錄",
+      value: report.rpe.reportedAvg !== null ? String(report.rpe.reportedAvg) : "無紀錄",
+      sub: report.rpe.drift !== null ? `偏差 ${signed(report.rpe.drift)}` : `${report.rpe.totalWorkingSets} 組`,
       flag: report.rpe.flag,
     },
     {
       id: "sec-sleep",
+      no: "02",
       label: "睡眠評估",
-      value: report.sleep.avgHours !== null ? `${report.sleep.avgHours} 小時` : "未記錄",
+      value: report.sleep.avgHours !== null ? `${report.sleep.avgHours} 時` : "未記錄",
+      sub:
+        report.sleep.shortNights > 0
+          ? `${report.sleep.shortNights} 晚偏短`
+          : report.sleep.daysLogged > 0
+            ? `${report.sleep.daysLogged} 天紀錄`
+            : "待補填",
       flag: report.sleep.flag,
     },
     {
       id: "sec-load",
+      no: "03",
       label: "負荷推進",
       value:
         report.loadProgression.tonnageChangePct !== null
-          ? `噸位 ${signed(report.loadProgression.tonnageChangePct)}%`
+          ? `${signed(report.loadProgression.tonnageChangePct)}%`
           : `${report.loadProgression.totalTonnageKg.toLocaleString()} kg`,
+      sub:
+        report.loadProgression.tonnageChangePct !== null
+          ? report.loadProgression.tonnageChangePct >= 20
+            ? "噸位急升"
+            : report.loadProgression.tonnageChangePct <= -15
+              ? "減量調整"
+              : "穩定推進"
+          : "本週總噸位",
       flag: report.loadProgression.flag,
     },
     {
       id: "sec-e1rm",
+      no: "04",
       label: "主項 e1RM",
       value:
         report.e1rm.lifts.filter((l) => l.currentKg !== null).length > 0
           ? `${report.e1rm.lifts.filter((l) => l.currentKg !== null).length} 項有效`
           : "無紀錄",
+      sub:
+        report.e1rm.lifts.some((l) => l.deltaKg !== null && l.deltaKg > 0)
+          ? "有主項創高"
+          : report.e1rm.flag === "green"
+            ? "走勢穩定"
+            : "需留意走勢",
       flag: report.e1rm.flag,
     },
     {
       id: "sec-srpe",
+      no: "05",
       label: "sRPE 負荷",
       value:
         report.srpe.acwr !== null
@@ -489,19 +502,32 @@ function ReportBody({
           : report.srpe.weeklyLoadAu !== null
             ? `${report.srpe.weeklyLoadAu} AU`
             : "無紀錄",
+      sub:
+        report.srpe.acwr !== null
+          ? report.srpe.acwr >= 1.5
+            ? "高負荷區"
+            : report.srpe.acwr <= 0.8
+              ? "低負荷區"
+              : "適當區間"
+          : "本週負荷",
       flag: report.srpe.flag,
     },
     {
       id: "sec-duration",
+      no: "06",
       label: "訓練時長",
-      value:
-        report.duration.avgActualMinutes !== null
-          ? `均 ${report.duration.avgActualMinutes} 分`
-          : "無紀錄",
+      value: report.duration.avgActualMinutes !== null ? `均 ${report.duration.avgActualMinutes} 分` : "無紀錄",
+      sub:
+        report.duration.overrunCount > 0
+          ? `${report.duration.overrunCount} 堂超時`
+          : report.duration.avgActualMinutes !== null
+            ? "節奏穩定"
+            : "未記錄",
       flag: report.duration.flag,
     },
     {
       id: "sec-recovery",
+      no: "07",
       label: "恢復整合",
       value:
         report.recovery.pains.length > 0
@@ -509,133 +535,173 @@ function ReportBody({
           : report.recovery.readinessDaysLogged > 0
             ? `${report.recovery.readinessDaysLogged} 天晨檢`
             : "未記錄",
+      sub:
+        report.recovery.pains.length > 0
+          ? "需關注不適"
+          : report.recovery.flag === "red"
+            ? "恢復偏低"
+            : report.recovery.flag === "yellow"
+              ? "局部留意"
+              : "狀態正常",
       flag: report.recovery.flag,
     },
     {
       id: "sec-acc",
+      no: "08",
       label: "輔助項",
       value:
         report.accessories.items.length > 0
           ? `進 ${report.accessories.counts.up} / 退 ${report.accessories.counts.down}`
           : "無紀錄",
+      sub:
+        report.accessories.counts.down > 0
+          ? "部分退步"
+          : report.accessories.items.length > 0
+            ? "穩定推進"
+            : "尚無資料",
       flag: report.accessories.flag,
     },
     {
       id: "sec-six",
+      no: "09",
       label: "六大動作",
       value:
         report.sixPatterns.totalHardSets > 0
-          ? `推${report.sixPatterns.balance.upperPushSets}:拉${report.sixPatterns.balance.upperPullSets}`
+          ? `推 ${report.sixPatterns.balance.upperPushSets} : 拉 ${report.sixPatterns.balance.upperPullSets}`
           : "無紀錄",
-      flag:
-        report.sixPatterns.balance.flag === "red" || report.sixPatterns.developmentFlag === "red"
-          ? "red"
-          : report.sixPatterns.balance.flag === "yellow" || report.sixPatterns.developmentFlag === "yellow"
-            ? "yellow"
-            : report.sixPatterns.balance.flag,
+      sub:
+        sixFlag === "red"
+          ? "比例失衡"
+          : sixFlag === "yellow"
+            ? "比例留意"
+            : report.sixPatterns.totalHardSets > 0
+              ? "結構平衡"
+              : "尚無資料",
+      flag: sixFlag,
     },
   ];
 
+  const tileTopCls: Record<ReportFlag, string> = {
+    red: "border-t-[#ef4444]",
+    yellow: "border-t-warn",
+    green: "border-t-ok",
+    none: "border-t-line",
+  };
+  const tileSubCls: Record<ReportFlag, string> = {
+    red: "text-danger",
+    yellow: "text-warn",
+    green: "text-ok",
+    none: "text-muted",
+  };
+
   return (
-    <div className="space-y-3.5">
-      {/* 總評卡＋AI 非同步摘要＋九項燈號導覽 */}
-      <Card className={`space-y-3 border-l-4 ${
-        report.overall.flag === "red"
-          ? "border-l-[#ff4d4f]"
-          : report.overall.flag === "yellow"
-            ? "border-l-warn"
-            : report.overall.flag === "green"
-              ? "border-l-ok"
-              : "border-l-brand"
-      }`}>
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold text-brand">{report.weekLabel}</p>
-            <h2 className="mt-0.5 text-lg font-black">
-              {report.studentName} · {md(report.week)} 至 {md(report.end)}
-            </h2>
-          </div>
-          <FlagBadge flag={report.overall.flag} text={OVERALL_FLAG_TEXT[report.overall.flag]} />
-        </div>
-
-        {/* 完課進度條 */}
-        <div>
-          <div className="flex justify-between text-xs">
-            <span className="text-muted">
-              完課 {comp.doneDays}/{comp.plannedDays} 天
-              {comp.skippedDays > 0 ? `（${comp.skippedDays} 天沒練）` : ""}
-            </span>
-            <span className="font-mono font-bold">
-              正式組 {comp.doneSets}/{comp.plannedSets} 組
-            </span>
-          </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-sub">
-            <div
-              className={`h-full rounded-full ${comp.isComplete ? "bg-ok" : "bg-brand"}`}
-              style={{ width: `${Math.min(100, donePct)}%` }}
-            />
-          </div>
-        </div>
-
-        {/* 選用 Gemini 摘要（非同步載入，絕不阻塞） */}
-        {aiSummary ? (
-          <div className="rounded-lg border border-brand/35 bg-brand-soft p-3 text-sm leading-relaxed">
-            <div className="mb-1 flex items-center justify-between text-[11px] font-bold text-brand">
-              <span>AI 總評與下週重點</span>
-              <span className="font-mono opacity-75">{aiSummary.model}</span>
+    <div className="space-y-3">
+      {/* 總評與下週調整重點卡（對照 mockup 05） */}
+      <Card
+        className={`space-y-2.5 border-l-[3px] p-3 ${
+          report.overall.flag === "red"
+            ? "border-l-[#ef4444]"
+            : report.overall.flag === "yellow"
+              ? "border-l-warn"
+              : report.overall.flag === "green"
+                ? "border-l-ok"
+                : "border-l-brand"
+        }`}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-bold tabular-nums text-muted">
+              {report.weekLabel}
+              {stored ? `・第 ${stored.version} 版` : ""}
+            </p>
+            <div className="mt-1">
+              <FlagBadge flag={report.overall.flag} text={OVERALL_FLAG_TEXT[report.overall.flag]} />
             </div>
-            <p className="text-ink">{aiSummary.text}</p>
           </div>
-        ) : (
-          <div className="rounded-lg border border-line bg-bg/70 p-3 text-sm">
-            <p className="font-bold text-ink">{report.overall.headline}</p>
-            {aiLoading && (
-              <p className="mt-1 text-[11px] text-brand">AI 摘要背景整理中，下方完整數據可先檢視…</p>
-            )}
+          <div className="shrink-0 text-right tabular-nums">
+            <p className={`text-xs font-extrabold ${comp.isComplete ? "text-ok" : "text-ink"}`}>
+              {comp.doneDays}/{comp.plannedDays} 天完課
+            </p>
+            <p className="text-[11px] text-muted">
+              {comp.doneSets}/{comp.plannedSets} 組
+            </p>
           </div>
-        )}
+        </div>
+
+        {/* 總評與下週重點摘要框 */}
+        <div className="space-y-2 rounded-xl border border-line bg-bg p-2.5">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-extrabold text-brand">總評與下週重點</span>
+            <span className="font-mono text-muted">
+              {aiSummary ? aiSummary.model : aiLoading ? "AI 整理中…" : "規則引擎彙整"}
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-ink">{aiSummary ? aiSummary.text : report.overall.headline}</p>
+          {report.overall.nextWeekActions.length > 0 && (
+            <ul className="space-y-1 border-t border-line/80 pt-2 text-[11.5px] leading-snug text-ink/90">
+              {report.overall.nextWeekActions.map((act) => (
+                <li key={act} className="flex items-start gap-1.5">
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
+                  <span>{act}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
 
         {report.prs.length > 0 && (
-          <div className="rounded-lg border border-ok/30 bg-ok/10 px-3 py-2 text-xs font-bold text-ok">
-            🏆 本週新紀錄：{report.prs.join("、")}
+          <div className="rounded-lg border border-ok/35 bg-ok/10 px-2.5 py-1.5 text-xs font-bold text-ok">
+            本週新紀錄：{report.prs.join("、")}
           </div>
         )}
+      </Card>
 
-        {/* 下週建議調整重點 */}
-        <div>
-          <p className="text-xs font-bold text-muted">下週建議關注與調整</p>
-          <ul className="mt-1.5 space-y-1 text-sm">
-            {report.overall.nextWeekActions.map((act) => (
-              <li key={act} className="flex items-start gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" aria-hidden />
-                <span>{act}</span>
-              </li>
-            ))}
-          </ul>
+      {/* 九大維度速覽 3x3 矩陣（頂部 3px 語意色條，點擊跳至明細） */}
+      <div className="space-y-1.5">
+        <div className="flex items-baseline justify-between px-0.5">
+          <h2 className="text-xs font-extrabold text-ink">九大維度速覽</h2>
+          <span className="text-[11px] text-muted">點擊格子跳至明細</span>
         </div>
-
-        {/* 九大指標一覽快跳格 */}
-        <div className="grid grid-cols-3 gap-1.5 pt-1">
+        <div className="grid grid-cols-3 gap-1.5 tabular-nums">
           {radarTiles.map((t) => {
             const st = FLAG_STYLE[t.flag];
             return (
               <a
                 key={t.id}
                 href={`#${t.id}`}
-                className={`rounded-lg border bg-bg/80 px-2 py-1.5 transition hover:border-brand ${st.border}`}
+                className={`surface flex flex-col gap-0.5 rounded-xl border border-line border-t-[3px] px-2 py-2 transition hover:border-brand/60 ${tileTopCls[t.flag]}`}
               >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="truncate text-[11px] text-muted">{t.label}</span>
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${st.dot}`} />
+                <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-muted">
+                  <span className="truncate">
+                    {t.no} {t.label}
+                  </span>
+                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${st.dot}`} aria-hidden="true" />
                 </div>
-                <p className="mt-0.5 truncate font-mono text-xs font-extrabold tabular-nums">{t.value}</p>
+                <p className="truncate text-[13px] font-extrabold leading-tight text-ink">{t.value}</p>
+                <p className={`truncate text-[10px] font-bold ${tileSubCls[t.flag]}`}>{t.sub}</p>
               </a>
             );
           })}
         </div>
-      </Card>
+      </div>
 
-      {/* AI 週評估（Antigravity Agent 評估報告與重新評估觸發） */}
+      {/* 高顯著性底部行動列（首屏可見，直接銜接逐組紀錄與排下週課表） */}
+      <div className="flex gap-2">
+        <Link
+          href={`/coach?studentId=${report.studentId}&tab=week`}
+          className="flex min-h-11 w-28 shrink-0 items-center justify-center rounded-xl border border-line bg-sub text-xs font-extrabold text-ink hover:border-brand/50"
+        >
+          逐組紀錄
+        </Link>
+        <Link
+          href={`/coach/plan?studentId=${report.studentId}`}
+          className="btn-primary flex min-h-11 flex-1 items-center justify-center rounded-xl text-sm font-extrabold"
+        >
+          依週報排下週課表 →
+        </Link>
+      </div>
+
+      {/* AI 週評估（完整保留 PR #22 的 Antigravity Agent 評估報告與重新評估觸發） */}
       <AiWeeklyEvaluationCard
         evaluations={evaluations}
         evalWebhookSentAt={evalWebhookSentAt}

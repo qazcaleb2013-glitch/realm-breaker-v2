@@ -137,27 +137,27 @@ function CoachReportContent() {
   };
 
   return (
-    <div className="space-y-4 pb-6">
-      <div className="flex flex-wrap items-end justify-between gap-2 pt-1">
+    <div className="space-y-3 pb-6">
+      <div className="flex items-end justify-between gap-2 pt-1">
         <div>
           <p className="rb-kicker">WEEKLY REPORT</p>
-          <h1 className="text-2xl font-black">學員週報</h1>
+          <h1 className="text-xl font-extrabold leading-tight">學員週報</h1>
         </div>
-        <div className="flex rounded-lg border border-line bg-card p-1 text-xs">
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-card p-1 text-xs">
           <button
             type="button"
             onClick={() => setMode("student")}
-            className={`rounded-md px-3 py-1.5 font-bold ${
-              mode === "student" ? "bg-brand text-[#0a0a0b]" : "text-muted"
+            className={`h-7 rounded-lg px-2.5 font-extrabold transition ${
+              mode === "student" ? "btn-primary" : "text-muted hover:text-ink"
             }`}
           >
-            個別學員週報
+            個別週報
           </button>
           <button
             type="button"
             onClick={() => setMode("team")}
-            className={`rounded-md px-3 py-1.5 font-bold ${
-              mode === "team" ? "bg-brand text-[#0a0a0b]" : "text-muted"
+            className={`h-7 rounded-lg px-2.5 font-extrabold transition ${
+              mode === "team" ? "btn-primary" : "text-muted hover:text-ink"
             }`}
           >
             全隊總表
