@@ -5,7 +5,7 @@ import { dropIndex, moveItem } from "@/lib/reorder";
 import { usePersonalModel } from "@/components/rpe-table-card";
 import { prescribeKg, type PersonalModel } from "@/lib/personal-model";
 import { liftOf } from "@/lib/analytics";
-import { StudentPicker, useStudents } from "@/components/student-picker";
+import { useStudents } from "@/components/student-picker";
 import { Btn, Card, ErrorList, Fold, inputCls, Skeleton } from "@/components/shell";
 import { weekStart } from "@/lib/dates";
 import { api, ApiError, useRemote } from "@/lib/client";
@@ -346,49 +346,128 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
   };
 
   return (
-    <div className="space-y-4 pb-6">
-      {!embedded && students && <StudentPicker students={students} value={studentId} onChange={requestPick} />}
-      <CompetitionBanner key={`cb-${studentId}`} studentId={studentId} week={cur || undefined} />
-      <datalist id="exercise-library">{lib.map((e) => <option key={e.id} value={e.name} />)}</datalist>
-      {cycle && (
-        <div className="flex items-center justify-between">
-          <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => requestWeek(addDays(cur, -7))}>‹ 上一週</Btn>
-          <div className="text-center">
-            <b className="text-lg">W{cycle.weekNo}</b><span className="text-sm text-muted"> / {cycle.weeks}</span>
-            <p className="text-xs text-muted">{cycle.name}</p>
-            {cur && <p className="text-xs text-muted">{weekRange(cur, today)}</p>}
+    <div className="space-y-3 pb-6">
+      {/* 1. 排課頁精簡頂部控制列（學員切換 + 週次導覽 + 開新週期） */}
+      {!embedded && students && (
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center gap-1.5">
+            <select
+              aria-label="選擇學員"
+              value={studentId}
+              onChange={(e) => requestPick(e.target.value)}
+              className="h-9 max-w-[118px] shrink-0 rounded-lg border border-line bg-card px-2.5 text-xs font-extrabold text-ink outline-none focus:border-brand"
+            >
+              {students.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+
+            {cycle ? (
+              <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-0.5 rounded-lg border border-line bg-card px-1">
+                <button
+                  type="button"
+                  aria-label="上一週"
+                  disabled={cycle.weekNo <= 1}
+                  onClick={() => requestWeek(addDays(cur, -7))}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base font-bold text-muted hover:bg-sub hover:text-ink disabled:opacity-30"
+                >
+                  ‹
+                </button>
+                <div className="min-w-0 truncate text-center text-xs font-extrabold tabular-nums text-ink">
+                  W{cycle.weekNo}/{cycle.weeks}
+                  {cur ? <span className="ml-1 font-semibold text-muted">・{weekRange(cur, today)}</span> : null}
+                </div>
+                <button
+                  type="button"
+                  aria-label="下一週"
+                  disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)}
+                  onClick={() => requestWeek(addDays(cur, 7))}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base font-bold text-muted hover:bg-sub hover:text-ink disabled:opacity-30"
+                >
+                  ›
+                </button>
+              </div>
+            ) : (
+              <div className="flex h-9 min-w-0 flex-1 items-center justify-center rounded-lg border border-line bg-card px-2 text-xs text-muted">
+                尚未建立訓練週期
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={requestNewCycle}
+              className="flex h-9 shrink-0 items-center rounded-lg border border-line bg-card px-2.5 text-xs font-bold text-ink hover:border-brand/50 hover:text-brand"
+            >
+              ＋週期
+            </button>
           </div>
-          <Btn variant="ghost" disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)} onClick={() => requestWeek(addDays(cur, 7))}>下一週 ›</Btn>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[11px] text-muted">
+            <span className="truncate">
+              {cycle ? cycle.name : "先建立週期即可開始排課"}
+            </span>
+            <div className="flex items-center gap-2">
+              {cycle && isLastCycleWeek(cycle.weekNo, cycle.weeks) && (
+                <button
+                  type="button"
+                  disabled={extending}
+                  onClick={requestExtend}
+                  className="font-bold text-brand hover:underline disabled:opacity-50"
+                >
+                  {extending ? "延長中…" : "延長一週"}
+                </button>
+              )}
+              {cycleList && cycleList.length > 1 && (
+                <select
+                  aria-label="跳到週期"
+                  value={cycle?.id ?? ""}
+                  onChange={(e) => {
+                    const t = cycleList.find((c) => c.id === e.target.value);
+                    if (t) requestWeek(t.startWeek);
+                  }}
+                  className="rounded-md border border-line bg-bg px-2 py-0.5 text-[11px] font-semibold text-ink"
+                >
+                  {!cycle && <option value="">選擇週期</option>}
+                  {[...cycleList].reverse().map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {cycleOptionLabel(c, today)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
         </div>
       )}
-      {!embedded && cycleList && cycleList.length > 1 && (
-        <label className="block text-xs text-muted">跳到週期
-          <select className={`${inputCls} mt-1`} value={cycle?.id ?? ""}
-            onChange={(e) => { const t = cycleList.find((c) => c.id === e.target.value); if (t) requestWeek(t.startWeek); }}>
-            {!cycle && <option value="">（這週不在任何週期裡）</option>}
-            {[...cycleList].reverse().map((c) => <option key={c.id} value={c.id}>{cycleOptionLabel(c, today)}</option>)}
-          </select>
-        </label>
+
+      {/* 學員頁「本週」內嵌模式維持精簡週次導覽 */}
+      {embedded && cycle && (
+        <div className="flex items-center justify-between gap-2">
+          <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => requestWeek(addDays(cur, -7))} className="px-3 py-1.5 text-xs">
+            ‹ 上一週
+          </Btn>
+          <div className="text-center">
+            <b className="text-base tabular-nums">W{cycle.weekNo}</b>
+            <span className="text-xs text-muted"> / {cycle.weeks}・{cycle.name}</span>
+            {cur && <p className="text-[11px] text-muted">{weekRange(cur, today)}</p>}
+          </div>
+          <Btn variant="ghost" disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)} onClick={() => requestWeek(addDays(cur, 7))} className="px-3 py-1.5 text-xs">
+            下一週 ›
+          </Btn>
+        </div>
       )}
-      {/* 學員頁的「本週」只看課、改課；開新週期、推進策略、週期設定都在排課頁 */}
+
+      <CompetitionBanner key={`cb-${studentId}`} studentId={studentId} week={cur || undefined} />
+      <datalist id="exercise-library">{lib.map((e) => <option key={e.id} value={e.name} />)}</datalist>
+
       {embedded && (
         <a href={`/coach/plan?studentId=${studentId}`} className="block text-xs text-muted underline-offset-2 hover:text-brand hover:underline">
           開新週期、延長週期、推進策略、週期設定 → 到「排課」頁
         </a>
       )}
-      {/* 開新週期入口固定在頂部，任何時候都看得到；按鈕列獨立一排，手機不擠壓週次導覽 */}
-      {!embedded && <div className="flex flex-wrap items-center gap-2">
-        <Btn onClick={requestNewCycle}>＋ 開新週期</Btn>
-        {cycle && isLastCycleWeek(cycle.weekNo, cycle.weeks) && (
-          <>
-            <span className="text-sm text-muted">已是最後一週</span>
-            <Btn variant="ghost" disabled={extending} onClick={requestExtend}>
-              {extending ? "延長中…" : "延長一週（複製本週課表）"}
-            </Btn>
-          </>
-        )}
-      </div>}
-      {extendError && <p role="alert" className="text-sm text-brand">{extendError}</p>}
+      {extendError && <p role="alert" className="text-sm text-danger">{extendError}</p>}
       {creatingCycle && (
         <CycleCard
           key={`new-${studentId}|${cycle?.id ?? "none"}`}
@@ -406,9 +485,22 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
         />
       )}
       {!embedded && data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} cycles={cycleList ?? []} onChanged={(startWeek) => { setWeek(startWeek ?? null); setCycleVer((v) => v + 1); reload(); }} />}
-      {!embedded && cycle && cur && <StrategyPanel key={`sp-${studentId}-${cur}`} report={curve} weekLabel={`W${cycle.weekNo}`} />}
-      {!embedded && cycle && cur && cycle.weekNo < cycle.weeks && <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />}
-      {data?.response && cycle && (data.response.recovery.length > 0 || data.response.lifts.length > 0 || embedded) && <WeekResponseCard r={data.response} />}
+
+      {/* 2. 精簡三項推進建議條（取代原本兩張長文字卡，點開看完整推進策略與本週反應） */}
+      {cycle && cur && (
+        <PlanInsightStrip
+          key={`ins-${studentId}-${cur}`}
+          weekLabel={`W${cycle.weekNo}`}
+          report={curve}
+          response={data?.response}
+          embedded={embedded}
+          deloadNode={
+            !embedded && cycle.weekNo < cycle.weeks ? (
+              <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />
+            ) : null
+          }
+        />
+      )}
       <StrategyCtx.Provider value={{ report: curve ?? null, lib }}>
         {!data ? (error ? <p className="text-center text-muted">{error}</p> : <Skeleton />) : !cycle ? (
           <Card className="text-sm text-muted">{embedded ? "這週不在任何訓練週期裡。到「排課」頁先建立週期（例如 12 週），才能排每一週的課。" : "先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。"}</Card>
@@ -482,6 +574,111 @@ function ModeLine({ curve }: { curve: LiftCurve }) {
 /** 他自己的推進輪廓（過去的週期），收在一行小字。 */
 function ProfileLine({ curve }: { curve: LiftCurve }) {
   return <p className="text-[11px] text-muted">依據：{profileText(curve.profile).join("・")}</p>;
+}
+
+/** 精簡三項建議條（對照 mockup 13-coach-plan.html）：收斂長文字卡，點開看完整推進策略與本週反應。 */
+function PlanInsightStrip({
+  weekLabel,
+  report,
+  response,
+  embedded,
+  deloadNode,
+}: {
+  weekLabel: string;
+  report: CurveReport | null | undefined;
+  response?: WeekResponse;
+  embedded: boolean;
+  deloadNode?: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const lifts = report?.lifts ?? [];
+  const hasResponse = Boolean(response && (response.recovery.length > 0 || response.lifts.length > 0));
+  if (lifts.length === 0 && !hasResponse) return null;
+
+  const uniqueWarnCount = new Set([
+    ...(report?.recovery.filter((r) => r.tone === "warn").map((r) => r.text.slice(0, 6)) ?? []),
+    ...(response?.recovery.filter((r) => r.tone === "warn").map((r) => r.label) ?? []),
+  ]).size;
+
+  const chipBorder = (st: CurveStatus) =>
+    st === "fatigue"
+      ? "border-t-[#ef4444]"
+      : st === "over" || st === "stall"
+        ? "border-t-warn"
+        : st === "on_track" || st === "room"
+          ? "border-t-ok"
+          : "border-t-line";
+
+  const chipActionColor = (st: CurveStatus) =>
+    st === "fatigue"
+      ? "text-danger"
+      : st === "over" || st === "stall"
+        ? "text-warn"
+        : st === "on_track" || st === "room"
+          ? "text-ok"
+          : "text-muted";
+
+  return (
+    <div className="space-y-2">
+      <div className="surface rounded-xl border border-line px-3 py-2">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          className="flex w-full items-center justify-between gap-2 text-left text-xs"
+        >
+          <span className="min-w-0 truncate font-extrabold text-ink">
+            {weekLabel} 推進建議・
+            <span className={uniqueWarnCount > 0 ? "text-warn" : "text-ok"}>
+              {uniqueWarnCount > 0 ? `留意 ${uniqueWarnCount} 項恢復` : "恢復正常"}
+            </span>
+          </span>
+          <span className="shrink-0 font-semibold text-muted">{open ? "收起 ▴" : "展開完整反應 ▾"}</span>
+        </button>
+
+        {lifts.length > 0 && (
+          <div className="mt-2 grid grid-cols-3 gap-1.5 tabular-nums">
+            {lifts.map((l) => {
+              const s = l.suggestion;
+              const rateStr =
+                s && s.ratePct !== 0
+                  ? `${s.ratePct > 0 ? "+" : ""}${s.ratePct}%`
+                  : s
+                    ? "0%"
+                    : "";
+              const modeTxt = l.mode.kind !== "unknown" ? MODE_LABEL[l.mode.kind] : "";
+              const actionText = s
+                ? `${rateStr}${modeTxt ? ` ${modeTxt}` : ""}`.trim()
+                : "尚無紀錄";
+              return (
+                <div
+                  key={l.lift}
+                  className={`rounded-lg border border-line border-t-2 bg-bg px-2 py-1.5 ${chipBorder(l.status)}`}
+                >
+                  <p className="truncate text-[10px] font-bold text-muted">
+                    {LIFT_LABEL[l.lift]}・{CURVE_STATUS_LABEL[l.status].replace("在推進曲線上", "曲線上")}
+                  </p>
+                  <p className={`mt-0.5 truncate text-xs font-extrabold ${chipActionColor(l.status)}`}>
+                    {actionText}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {open && (
+        <div className="space-y-2.5">
+          {!embedded && <StrategyPanel report={report} weekLabel={weekLabel} />}
+          {deloadNode}
+          {response && (response.recovery.length > 0 || response.lifts.length > 0 || embedded) && (
+            <WeekResponseCard r={response} />
+          )}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** 排課最上方：三個主項各一行，狀態＋推進模式＋下週頂組建議，一眼看完。 */
@@ -803,7 +1000,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
           </ul>
         </div>
       )}
-      <WeekGlance days={days} lib={lib} />
+      <WeekGlance days={days} lib={lib} activeDate={editing} />
       {!embedded && (
         <WeightAdjust days={days} original={initial} onSave={() => void saveChangedDays()}
           onChange={(date, idx, r) => setDays((ds) => ds.map((d) => d.date !== date ? d : { ...d, items: d.items.map((it, n) => n !== idx ? it : { ...it, loadMinKg: r.min, loadMaxKg: r.max, plannedKg: (r.min + r.max) / 2 }) }))} />
@@ -959,7 +1156,7 @@ function itemSummary(item: ItemDraft): string {
   if (item.isMain && item.scheme === "topset") {
     return `${name}　Top ${item.topSetReps ?? 3} 下 ＋ 回拉 ${Math.max(0, item.sets - 1)}×${item.reps}（${item.backoffPct ?? 85}%）${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
   }
-  if (item.isMain) return `${name}　${item.sets}×${item.reps}　RPE ${item.targetRpe}　${item.loadMinKg}–${item.loadMaxKg} kg${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
+  if (item.isMain) return `${name}　${item.sets}×${item.reps}　RPE ${item.targetRpe}　${item.loadMinKg} 至 ${item.loadMaxKg} kg${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
   return `${name}　${item.sets}×${item.reps}　${targetLabel(item.effort, item.targetRpe, item.targetRir)}${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
 }
 
@@ -1100,7 +1297,7 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
               </select>))}
           </div>
           <p className="text-[11px] text-muted">
-            第 1 組 {item.topSetReps ?? 3} 下（區間內自己選），第 2–{item.sets} 組 {item.reps} 下，重量約 Top 的 {item.backoffPct ?? 85}%。回拉 RPE 留空就沿用 Top 的目標 RPE。{item.volumeMode === "unlimited" ? " 無限加回拉：Top 做完後學員可以一直按「➕」加回拉組（疲勞點）。" : ""}
+            第 1 組 {item.topSetReps ?? 3} 下（區間內自己選），第 2 至 {item.sets} 組 {item.reps} 下，重量約 Top 的 {item.backoffPct ?? 85}%。回拉 RPE 留空就沿用 Top 的目標 RPE。{item.volumeMode === "unlimited" ? " 無限加回拉：Top 做完後學員可以一直按「➕」加回拉組（疲勞點）。" : ""}
           </p>
         </div>
       ) : item.isMain ? (
