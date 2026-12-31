@@ -724,33 +724,33 @@ function renderClassicLayout(
   const metaLine = buildMetaLine(card, options);
   const hasPr = options.showPrBadge && card.prRecords.length > 0;
 
-  // 1. 頂部置中官方標誌（清楚可辨，不被裁切）
+  // 1. 頂部置中官方標誌（放大至 270px，手機限動上標誌與文字依然清楚可辨）
   const logoBox = drawOfficialLogo(ctx, logo, {
     x: cx,
-    y: 112,
-    height: 214,
+    y: 84,
+    height: 270,
     align: "center",
     color: "#ffffff",
     shadow: true,
   });
 
   // 頂部選配資訊
-  let metaCursorY = logoBox.bottomY + 34;
+  let metaCursorY = logoBox.bottomY + 30;
   if (metaLine) {
     const metaSize = fitFontSize(ctx, metaLine, 700, 30, 22, 900);
     ctx.font = fontSpec(700, metaSize);
     drawTextShadowed(ctx, metaLine, cx, metaCursorY, { color: "rgba(255, 255, 255, 0.88)", shadowBlur: 12 });
-    metaCursorY += 46;
+    metaCursorY += 48;
   }
   if (hasPr) {
     drawPrPill(ctx, cx, metaCursorY + 6, prPillText(card), { align: "center" });
   }
 
   const hasExtras = extras.length > 0;
-  const shiftUp = hasExtras ? (extras.length > 2 ? -18 : 4) : 26;
+  const shiftUp = hasExtras ? (extras.length > 2 ? -10 : 8) : 28;
 
   // 2. 總噸位
-  const tonnageLabelY = 548 + shiftUp;
+  const tonnageLabelY = 562 + shiftUp;
   ctx.font = fontSpec(800, 44);
   drawTextShadowed(ctx, options.includeWarmup ? "總噸位（含熱身）" : "總噸位", cx, tonnageLabelY, {
     color: "rgba(255, 255, 255, 0.94)",
@@ -759,7 +759,7 @@ function renderClassicLayout(
 
   const tonnageSize = fitFontSize(ctx, tonnageText, 900, 122, 74, 940);
   ctx.font = fontSpec(900, tonnageSize);
-  drawTextShadowed(ctx, tonnageText, cx, tonnageLabelY + 124, {
+  drawTextShadowed(ctx, tonnageText, cx, tonnageLabelY + 122, {
     color: "#ffffff",
     shadowBlur: 24,
     shadowAlpha: 0.65,
@@ -767,15 +767,15 @@ function renderClassicLayout(
   });
 
   // 3. 中央正面對稱橘色線條槓鈴
-  drawOrangeBarbell(ctx, cx, 872 + shiftUp, 0.96);
+  drawOrangeBarbell(ctx, cx, 882 + shiftUp, 0.95);
 
   // 4. 執行時間
-  const timeLabelY = 1120 + shiftUp;
+  const timeLabelY = 1126 + shiftUp;
   ctx.font = fontSpec(800, 44);
   drawTextShadowed(ctx, dur.label, cx, timeLabelY, { color: "rgba(255, 255, 255, 0.94)", shadowBlur: 14 });
   const durSize = fitFontSize(ctx, dur.value, 900, 114, 70, 920);
   ctx.font = fontSpec(900, durSize);
-  drawTextShadowed(ctx, dur.value, cx, timeLabelY + 118, {
+  drawTextShadowed(ctx, dur.value, cx, timeLabelY + 116, {
     color: "#ffffff",
     shadowBlur: 24,
     shadowAlpha: 0.65,
@@ -786,7 +786,7 @@ function renderClassicLayout(
   if (hasExtras) {
     drawExtrasGrid(ctx, extras, {
       x: 80,
-      y: extras.length > 2 ? 1396 : 1446,
+      y: extras.length > 2 ? 1408 : 1460,
       width: 920,
       cellH: 114,
       transparent: options.transparent,
@@ -811,17 +811,17 @@ function renderMinimalBarLayout(
   const metaLine = buildMetaLine(card, options);
   const hasPr = options.showPrBadge && card.prRecords.length > 0;
 
-  // 頂部左側官方標誌（尺寸清楚可辨）＋右側 PR 標籤
+  // 頂部左側官方標誌（放大至 248px，手機限動清晰可讀）＋右側 PR 標籤
   drawOfficialLogo(ctx, logo, {
     x: padX,
-    y: 116,
-    height: 176,
+    y: 96,
+    height: 248,
     align: "left",
     color: "#ffffff",
     shadow: true,
   });
   if (hasPr) {
-    drawPrPill(ctx, SHARE_CARD_WIDTH - padX, 162, "NEW PR", { align: "right" });
+    drawPrPill(ctx, SHARE_CARD_WIDTH - padX, 174, "NEW PR", { align: "right" });
   }
 
   // 底部資訊列
@@ -944,17 +944,17 @@ function renderBigNumberLayout(
   const extras = collectExtras(card, options);
   const hasPr = options.showPrBadge && card.prRecords.length > 0;
 
-  // 1. 頂部列：左側大尺寸官方標誌、右側日期與訓練日資訊
+  // 1. 頂部列：左側放大官方標誌（248px）、右側日期與訓練日資訊
   const logoBox = drawOfficialLogo(ctx, logo, {
     x: padX,
-    y: 116,
-    height: 184,
+    y: 94,
+    height: 248,
     align: "left",
     color: "#ffffff",
     shadow: true,
   });
 
-  let rightY = 156;
+  let rightY = 152;
   if (options.showDate && card.date) {
     ctx.font = fontSpec(800, 28);
     drawTextShadowed(ctx, formatShareDate(card.date), SHARE_CARD_WIDTH - padX, rightY, {
@@ -979,11 +979,11 @@ function renderBigNumberLayout(
     rightY += 50;
   }
   if (hasPr) {
-    drawPrPill(ctx, SHARE_CARD_WIDTH - padX, Math.max(rightY + 10, 258), prPillText(card, true), { align: "right" });
+    drawPrPill(ctx, SHARE_CARD_WIDTH - padX, Math.max(rightY + 12, 260), prPillText(card, true), { align: "right" });
   }
 
   // 2. 超大總噸位主角區
-  const heroTopY = 426;
+  const heroTopY = 434;
   ctx.font = fontSpec(800, 34);
   drawTextShadowed(ctx, options.includeWarmup ? "總噸位 · 含熱身組" : "總噸位", padX, heroTopY, {
     align: "left",
@@ -1053,9 +1053,9 @@ function renderMedalLayout(
   const hasPr = options.showPrBadge && card.prRecords.length > 0;
 
   const hasExtras = extras.length > 0;
-  const medalY = hasExtras ? (extras.length > 2 ? 730 : 770) : 860;
-  const outerR = 428;
-  const innerR = 382;
+  const medalY = hasExtras ? (extras.length > 2 ? 644 : 694) : 784;
+  const outerR = 414;
+  const innerR = 370;
 
   // 獎牌底盤與雙層精準儀表圓環
   ctx.save();
@@ -1101,11 +1101,11 @@ function renderMedalLayout(
   }
   ctx.restore();
 
-  // 徽章內頂部：官方標誌（清晰居中）
+  // 徽章內頂部：官方標誌（清晰居中放大至 214px）
   const logoBox = drawOfficialLogo(ctx, logo, {
     x: cx,
-    y: medalY - 332,
-    height: 192,
+    y: medalY - 336,
+    height: 214,
     align: "center",
     color: "#ffffff",
     shadow: true,
@@ -1113,18 +1113,18 @@ function renderMedalLayout(
 
   // 完課短標
   ctx.font = fontSpec(800, 26);
-  drawTextShadowed(ctx, options.includeWarmup ? "總噸位 · 含熱身" : "完課總噸位", cx, logoBox.bottomY + 38, {
+  drawTextShadowed(ctx, options.includeWarmup ? "總噸位 · 含熱身" : "完課總噸位", cx, logoBox.bottomY + 34, {
     color: BRAND_ORANGE_BRIGHT,
     shadowBlur: 10,
   });
 
   // 核心大字：總噸位
-  const tSize = fitFontSize(ctx, tonnageText, 900, 96, 60, 680);
+  const tSize = fitFontSize(ctx, tonnageText, 900, 94, 58, 660);
   ctx.font = fontSpec(900, tSize);
-  drawTextShadowed(ctx, tonnageText, cx, logoBox.bottomY + 132, { color: "#ffffff", shadowBlur: 20 });
+  drawTextShadowed(ctx, tonnageText, cx, logoBox.bottomY + 124, { color: "#ffffff", shadowBlur: 20 });
 
   // 精簡分隔線
-  const divY = logoBox.bottomY + 168;
+  const divY = logoBox.bottomY + 158;
   ctx.save();
   ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
   ctx.lineWidth = 2;
@@ -1136,36 +1136,40 @@ function renderMedalLayout(
 
   // 執行時間
   ctx.font = fontSpec(800, 26);
-  drawTextShadowed(ctx, dur.label, cx, divY + 46, { color: "rgba(255, 255, 255, 0.78)", shadowBlur: 10 });
-  const dSize = fitFontSize(ctx, dur.value, 900, 74, 48, 620);
+  drawTextShadowed(ctx, dur.label, cx, divY + 44, { color: "rgba(255, 255, 255, 0.78)", shadowBlur: 10 });
+  const dSize = fitFontSize(ctx, dur.value, 900, 74, 48, 600);
   ctx.font = fontSpec(900, dSize);
-  drawTextShadowed(ctx, dur.value, cx, divY + 124, { color: "#ffffff", shadowBlur: 18 });
+  drawTextShadowed(ctx, dur.value, cx, divY + 120, { color: "#ffffff", shadowBlur: 18 });
 
-  // 獎牌下緣綬帶（顯示訓練日與日期，或 PR 標籤）
-  const ribbonY = medalY + outerR - 4;
+  // 圓環下方獨立資訊區（與橘色外框保留明確間距，完全不蓋住圓環）
+  const circleBottomY = medalY + outerR + 5;
+  let belowY = circleBottomY + 44;
+
   if (hasPr) {
-    drawPrPill(ctx, cx, ribbonY, prPillText(card), { align: "center", fontSize: 28, height: 56 });
+    drawPrPill(ctx, cx, belowY + 26, prPillText(card), { align: "center", fontSize: 27, height: 54 });
+    belowY += 86;
     if (metaLine) {
       const mSize = fitFontSize(ctx, metaLine, 700, 28, 20, 880);
       ctx.font = fontSpec(700, mSize);
-      drawTextShadowed(ctx, metaLine, cx, ribbonY + 72, { color: "rgba(255, 255, 255, 0.88)", shadowBlur: 12 });
+      drawTextShadowed(ctx, metaLine, cx, belowY + 14, { color: "rgba(255, 255, 255, 0.88)", shadowBlur: 12 });
+      belowY += 46;
     }
   } else if (metaLine) {
-    drawPrPill(ctx, cx, ribbonY, metaLine.length <= 28 ? metaLine : card.dayName || formatShareDate(card.date), {
+    drawPrPill(ctx, cx, belowY + 26, metaLine.length <= 28 ? metaLine : card.dayName || formatShareDate(card.date), {
       align: "center",
       bg: BRAND_ORANGE,
       fg: DARK_INK,
       fontSize: 26,
-      height: 54,
+      height: 52,
     });
+    belowY += 84;
   }
 
-  // 徽章下方選配數據格
+  // 徽章下方選配數據格（嚴格接在 PR 與日期下方並留白）
   if (hasExtras) {
-    const startY = ribbonY + (hasPr && metaLine ? 104 : 68);
     drawExtrasGrid(ctx, extras, {
       x: 80,
-      y: Math.min(startY, extras.length > 2 ? 1420 : 1500),
+      y: belowY + 20,
       width: 920,
       cellH: 112,
       transparent: options.transparent,
@@ -1254,18 +1258,18 @@ function renderTicketLayout(
   const innerRight = ticketX + ticketW - 58;
   const innerW = innerRight - innerX;
 
-  // 1. 票券上方：官方標誌（淺紙上用純黑、透明貼紙用純白）
+  // 1. 票券上方：官方標誌（淺紙上用純黑、透明貼紙用純白，232px 清楚可讀）
   const logoBox = drawOfficialLogo(ctx, logo, {
     x: cx,
-    y: ticketY + 56,
-    height: 210,
+    y: ticketY + 42,
+    height: 232,
     align: "center",
     color: transparent ? "#ffffff" : DARK_INK,
     shadow: transparent,
   });
 
   ctx.font = fontSpec(800, 24, FONT_MONO);
-  drawTextShadowed(ctx, "WORKOUT CHECK-IN PASS", cx, logoBox.bottomY + 38, {
+  drawTextShadowed(ctx, "WORKOUT CHECK-IN PASS", cx, logoBox.bottomY + 32, {
     color: BRAND_ORANGE,
     shadowAlpha: textShadowAlpha,
     shadowBlur: 10,
@@ -1278,7 +1282,7 @@ function renderTicketLayout(
     const line = metaParts.join("  ·  ");
     const mSize = fitFontSize(ctx, line, 800, 32, 22, innerW);
     ctx.font = fontSpec(800, mSize);
-    drawTextShadowed(ctx, line, cx, logoBox.bottomY + 86, {
+    drawTextShadowed(ctx, line, cx, logoBox.bottomY + 78, {
       color: inkPrimary,
       shadowAlpha: textShadowAlpha,
       shadowBlur: 12,
@@ -1441,17 +1445,17 @@ function renderSplitPosterLayout(
     }
   };
 
-  // 1. 頂部左右分割：左區塊放官方標誌、右區塊放日期／訓練日／PR
-  const topY = 148;
-  const topH = 244;
-  const leftTopW = 290;
+  // 1. 頂部左右分割：左區塊放官方標誌（226px）、右區塊放日期／訓練日／PR
+  const topY = 132;
+  const topH = 272;
+  const leftTopW = 304;
   const rightTopW = contentW - leftTopW - gap;
 
   drawTile(padX, topY, leftTopW, topH, false);
   drawOfficialLogo(ctx, logo, {
     x: padX + leftTopW / 2,
-    y: topY + 26,
-    height: 192,
+    y: topY + 23,
+    height: 226,
     align: "center",
     color: "#ffffff",
     shadow: true,
@@ -1613,9 +1617,9 @@ function renderBoldOrangeLayout(
   ctx.restore();
 
   const logoBox = drawOfficialLogo(ctx, logo, {
-    x: padX + 38,
-    y: bannerY + 26,
-    height: 214,
+    x: padX + 34,
+    y: bannerY + 20,
+    height: 226,
     align: "left",
     color: transparent ? "#ffffff" : DARK_INK,
     shadow: transparent,
@@ -1746,11 +1750,11 @@ function renderCornerMinimalLayout(
   const extras = collectExtras(card, options);
   const hasPr = options.showPrBadge && card.prRecords.length > 0;
 
-  // 右上角：清楚可辨的白色官方標誌
+  // 右上角：清楚可辨的白色官方標誌（244px）
   const logoBox = drawOfficialLogo(ctx, logo, {
     x: SHARE_CARD_WIDTH - padX,
-    y: 122,
-    height: 196,
+    y: 96,
+    height: 244,
     align: "right",
     color: "#ffffff",
     shadow: true,
