@@ -1392,17 +1392,17 @@ function renderSplitPosterLayout(
     }
   };
 
-  // 1. 頂部左右分割：左區塊放官方標誌、右區塊放日期／訓練日／姓名
+  // 1. 頂部左右分割：左區塊放官方標誌、右區塊放日期／訓練日／比上週（或訓練狀態標籤），讓左右視覺飽滿平衡
   const topY = 128;
-  const topH = 268;
+  const topH = 264;
   const leftTopW = 304;
   const rightTopW = contentW - leftTopW - gap;
 
   drawTile(padX, topY, leftTopW, topH, false);
   drawOfficialLogo(ctx, logo, {
     x: padX + leftTopW / 2,
-    y: topY + 21,
-    height: 226,
+    y: topY + 20,
+    height: 224,
     align: "center",
     color: "#ffffff",
     shadow: true,
@@ -1410,62 +1410,74 @@ function renderSplitPosterLayout(
 
   const rightX = padX + leftTopW + gap;
   drawTile(rightX, topY, rightTopW, topH, false);
-  let ry = topY + 72;
-  if (options.showDate && card.date) {
-    ctx.font = fontSpec(800, 26, FONT_MONO);
-    drawTextShadowed(ctx, formatShareDate(card.date), rightX + 32, ry, {
-      align: "left",
-      color: BRAND_ORANGE_BRIGHT,
-      shadowBlur: 10,
-    });
-    ry += 54;
-  }
-  const dayLine = options.showDayName && card.dayName ? card.dayName : "訓練打卡完成";
-  const dlSize = fitFontSize(ctx, dayLine, 900, 44, 26, rightTopW - 60);
-  ctx.font = fontSpec(900, dlSize);
-  drawTextShadowed(ctx, truncateText(ctx, dayLine, rightTopW - 60), rightX + 32, ry, {
-    align: "left",
-    color: "#ffffff",
-    shadowBlur: 14,
-  });
-  ry += 48;
-  if (options.showStudentName && card.studentName) {
-    ctx.font = fontSpec(700, 26);
-    drawTextShadowed(ctx, card.studentName, rightX + 32, ry, {
-      align: "left",
-      color: "rgba(255, 255, 255, 0.8)",
-      shadowBlur: 10,
-    });
-  }
+  const rightInnerX = rightX + 34;
+  const rightMaxW = rightTopW - 68;
 
-  // 2. 主角全寬區塊：總噸位（含比上週標籤）
-  const heroY = topY + topH + gap;
-  const heroH = vs ? 388 : 344;
-  drawTile(padX, heroY, contentW, heroH, true);
+  const topMetaParts: string[] = [];
+  if (options.showDate && card.date) topMetaParts.push(formatShareDate(card.date));
+  if (options.showStudentName && card.studentName) topMetaParts.push(card.studentName);
+  const topMetaLine = topMetaParts.length > 0 ? topMetaParts.join("  ·  ") : "SESSION LOG";
 
-  ctx.font = fontSpec(800, 34);
-  drawTextShadowed(ctx, heading, padX + 38, heroY + 68, {
+  ctx.font = fontSpec(800, 26, FONT_MONO);
+  drawTextShadowed(ctx, truncateText(ctx, topMetaLine, rightMaxW), rightInnerX, topY + 60, {
     align: "left",
     color: BRAND_ORANGE_BRIGHT,
     shadowBlur: 10,
   });
 
-  const bigSize = fitFontSize(ctx, `${tonnageDigits} 公斤`, 900, 146, 84, contentW - 76);
+  const dayLine = options.showDayName && card.dayName ? card.dayName : "訓練打卡完成";
+  const dlSize = fitFontSize(ctx, dayLine, 900, 44, 26, rightMaxW);
+  ctx.font = fontSpec(900, dlSize);
+  drawTextShadowed(ctx, truncateText(ctx, dayLine, rightMaxW), rightInnerX, topY + 124, {
+    align: "left",
+    color: "#ffffff",
+    shadowBlur: 14,
+  });
+
+  // 右區塊下半：優先放「比上週 +X%」膠囊（避免下方重複顯示）；若未開啟比上週則放口徑與完課條，維持視覺完整
+  if (vs) {
+    drawDeltaPill(ctx, rightInnerX, topY + topH - 58, vs.text, vs.comp.deltaPct, {
+      align: "left",
+      fontSize: 26,
+      height: 50,
+      transparent,
+    });
+  } else {
+    ctx.save();
+    ctx.fillStyle = BRAND_ORANGE;
+    roundRectPath(ctx, rightInnerX, topY + topH - 76, 48, 5, 3);
+    ctx.fill();
+    ctx.restore();
+
+    const scopeBadge =
+      options.volumeScope === "main" ? "主項容量紀錄 · COMPLETED" : "完整訓練紀錄 · COMPLETED";
+    ctx.font = fontSpec(800, 22, FONT_MONO);
+    drawTextShadowed(ctx, truncateText(ctx, scopeBadge, rightMaxW), rightInnerX, topY + topH - 42, {
+      align: "left",
+      color: "rgba(255, 255, 255, 0.72)",
+      shadowBlur: 10,
+    });
+  }
+
+  // 2. 主角全寬區塊：總噸位（比上週已移至右上區塊，避免重複顯示）
+  const heroY = topY + topH + gap;
+  const heroH = 332;
+  drawTile(padX, heroY, contentW, heroH, true);
+
+  ctx.font = fontSpec(800, 34);
+  drawTextShadowed(ctx, heading, padX + 38, heroY + 66, {
+    align: "left",
+    color: BRAND_ORANGE_BRIGHT,
+    shadowBlur: 10,
+  });
+
+  const bigSize = fitFontSize(ctx, `${tonnageDigits} 公斤`, 900, 148, 84, contentW - 76);
   ctx.font = fontSpec(900, bigSize);
-  drawTextShadowed(ctx, `${tonnageDigits} 公斤`, padX + 38, heroY + 236, {
+  drawTextShadowed(ctx, `${tonnageDigits} 公斤`, padX + 38, heroY + 234, {
     align: "left",
     color: "#ffffff",
     shadowBlur: 24,
   });
-
-  if (vs) {
-    drawDeltaPill(ctx, padX + 38, heroY + 314, vs.text, vs.comp.deltaPct, {
-      align: "left",
-      fontSize: 28,
-      height: 52,
-      transparent,
-    });
-  }
 
   ctx.save();
   ctx.fillStyle = BRAND_ORANGE;

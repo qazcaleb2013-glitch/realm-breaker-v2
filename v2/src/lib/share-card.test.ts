@@ -450,11 +450,53 @@ describe("share-card data calculations", () => {
       expect(item.desc).not.toMatch(/[—–]/);
     }
 
-    // 影片格式與尺寸輔助函式
-    expect(pickVideoExportMime((m) => m === "video/mp4;codecs=avc1.42E01E,mp4a.40.2")).toBe(
-      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-    );
-    expect(pickVideoExportMime((m) => m.startsWith("video/webm"))).toBe("video/webm;codecs=vp9,opus");
+    // 影片格式與尺寸輔助函式：
+    // 1. 明確支援 MP4 + AAC（Safari 18+、macOS / Windows Chrome）：選 MP4 + AAC
+    expect(
+      pickVideoExportMime(
+        (m) => m === "video/mp4;codecs=avc1.42E01E,mp4a.40.2" || m.startsWith("video/webm"),
+        { hasAudio: true },
+      ),
+    ).toBe("video/mp4;codecs=avc1.42E01E,mp4a.40.2");
+
+    // 2. Chrome Linux / Android（不支援 mp4a，但 video/mp4 與 avc1,opus 回傳 true，且支援 WebM）：
+    //    有音軌時改輸出 WebM（VP9 + Opus），絕不產出 MP4 + Opus
+    expect(
+      pickVideoExportMime(
+        (m) =>
+          m === "video/mp4" ||
+          m === "video/mp4;codecs=avc1.42E01E" ||
+          m === "video/mp4;codecs=avc1,opus" ||
+          m === "video/webm;codecs=vp9,opus" ||
+          m === "video/webm",
+        { hasAudio: true },
+      ),
+    ).toBe("video/webm;codecs=vp9,opus");
+
+    // 3. iOS Safari 17（不支援 WebM 與 avc1,opus，僅泛用 video/mp4 回傳 true，預設為 H.264 + AAC）：
+    //    保留 MP4，不讓 iPhone 退回 WebM
+    expect(
+      pickVideoExportMime((m) => m === "video/mp4", { hasAudio: true }),
+    ).toBe("video/mp4");
+
+    // 4. Firefox（不支援 MP4，支援 WebM VP8 + Opus）
+    expect(
+      pickVideoExportMime((m) => m === "video/webm;codecs=vp8,opus" || m === "video/webm", { hasAudio: true }),
+    ).toBe("video/webm;codecs=vp8,opus");
+
+    // 5. 無音軌影片（hasAudio: false）：不需 AAC，優先 H.264 MP4
+    expect(
+      pickVideoExportMime(
+        (m) => m === "video/mp4;codecs=avc1.42E01E" || m === "video/mp4" || m === "video/webm;codecs=vp9,opus",
+        { hasAudio: false },
+      ),
+    ).toBe("video/mp4;codecs=avc1.42E01E");
+
+    // 6. 僅支援 MP4 + Opus 且完全不支援 WebM 的極端環境：有音軌時拒絕輸出 MP4 + Opus
+    expect(
+      pickVideoExportMime((m) => m === "video/mp4" || m === "video/mp4;codecs=avc1,opus", { hasAudio: true }),
+    ).toBeNull();
+
     expect(pickVideoExportMime(() => false)).toBeNull();
     expect(resolveVideoExportSize(1080, 1920)).toEqual({ width: 1080, height: 1920 });
     expect(resolveVideoExportSize(1920, 1080)).toEqual({ width: 1080, height: 1920 });
