@@ -432,7 +432,7 @@ function ReportBody({
     {
       id: "sec-sleep",
       label: "睡眠評估",
-      value: report.sleep.avgHours !== null ? `${report.sleep.avgHours} 小時` : "無紀錄",
+      value: report.sleep.avgHours !== null ? `${report.sleep.avgHours} 小時` : "未記錄",
       flag: report.sleep.flag,
     },
     {
@@ -479,7 +479,9 @@ function ReportBody({
       value:
         report.recovery.pains.length > 0
           ? `不適 ${report.recovery.pains.length} 處`
-          : `${report.recovery.readinessDaysLogged} 天晨檢`,
+          : report.recovery.readinessDaysLogged > 0
+            ? `${report.recovery.readinessDaysLogged} 天晨檢`
+            : "未記錄",
       flag: report.recovery.flag,
     },
     {
@@ -697,7 +699,7 @@ function ReportBody({
             sub={
               report.sleep.minHours !== null
                 ? `範圍 ${report.sleep.minHours} 至 ${report.sleep.maxHours} 小時`
-                : "晨檢未填"
+                : "未記錄"
             }
           />
           <MetricBox
@@ -1014,7 +1016,7 @@ function ReportBody({
                   ) : s.sessionRpe !== null ? (
                     `RPE ${s.sessionRpe}（缺有效時長）`
                   ) : (
-                    "未填課後 sRPE"
+                    "未記錄單次 RPE"
                   )}
                 </span>
               </div>

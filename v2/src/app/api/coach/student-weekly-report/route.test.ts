@@ -68,18 +68,31 @@ describe("學員完課觸發路由與教練週報 API", () => {
     hoisted.pushCalls = 0;
   });
 
-  it("學員完成本週最後一天時自動建立週報，且測試環境絕不發送真實 Web Push", async () => {
+  it("學員按「完成課表」需通過單次 RPE 與時長檢查，完成最後一天時自動建立週報且測試環境不發真實 Web Push", async () => {
     hoisted.role = "student";
     hoisted.profileId = "s1";
-    const res = await postDayStatus(
+
+    // 未填單次 RPE 時伺服器拒絕標記完成
+    const badRes = await postDayStatus(
       new Request("http://localhost/api/student/day-status", {
         method: "POST",
         body: JSON.stringify({ dayId: "d2", action: "complete" }),
       }),
     );
+    expect(badRes.status).toBe(400);
+    expect(hoisted.db.studentWeeklyReports ?? []).toHaveLength(0);
+
+    // 填妥單次 RPE 與訓練時長後完成本週最後一天，自動建立週報
+    const res = await postDayStatus(
+      new Request("http://localhost/api/student/day-status", {
+        method: "POST",
+        body: JSON.stringify({ dayId: "d2", action: "complete", sessionRpe: 8, sessionMinutes: 70 }),
+      }),
+    );
     expect(res.status).toBe(200);
     expect(hoisted.db.studentWeeklyReports).toHaveLength(1);
     expect(hoisted.db.studentWeeklyReports![0].trigger).toBe("auto");
+    expect(hoisted.db.studentWeeklyReports![0].report.srpe.weeklyLoadAu).toBe(560);
     expect(hoisted.pushCalls).toBe(0);
 
     // 教練端讀取該週報

@@ -5,6 +5,7 @@ import { coachInbox } from "@/lib/inbox";
 import {
   buildStudentWeeklyReport,
   isStudentWeekComplete,
+  isStudentWeekTriggerComplete,
   saveManualStudentWeeklyReport,
   syncStudentWeeklyReport,
 } from "@/lib/student-weekly-report";
@@ -329,8 +330,9 @@ describe("buildStudentWeeklyReport 九大指標計算與唯讀安全", () => {
     expect(report.accessories.counts.up).toBe(2);
     expect(report.accessories.flag).toBe("green");
 
-    // 9. 六大動作模式：蹲、鉸鏈、水平推、水平拉、垂直拉皆有紀錄，推拉平衡綠燈
+    // 9. 六大動作模式：蹲、鉸鏈、水平推、水平拉、垂直拉皆有紀錄，推拉平衡綠燈，且說明文字無假設或未定義字眼
     expect(report.sixPatterns.balance.flag).toBe("green");
+    expect(report.sixPatterns.classificationNote).not.toMatch(/假設|未定義|尚未另/);
 
     // 確認所有產生的前台文字皆不含破折號（em-dash / en-dash）
     const serialized = JSON.stringify(report);
@@ -395,13 +397,15 @@ describe("週報完課觸發、不按順序完成、沒練處理、教練手動�
     };
   }
 
-  it("學員跳著練（先 D1、再 D3、最後 D2 標記沒練或完成）時，只在最後一天處理完才觸發", () => {
+  it("僅逐組記滿組數不會自動觸發週報；必須按下「完成課表」（或「這天沒練」）處理完最後一天才觸發", () => {
     const db = weekDb();
-    // 完成 D1
+    // D1 按「完成課表」並填妥單次 RPE 與時長
     db.days[0].completedAt = "2026-12-21T10:00:00Z";
+    db.days[0].sessionRpe = 7.5;
+    db.days[0].sessionMinutes = 60;
     expect(syncStudentWeeklyReport(db, "s1", "d1").triggered).toBe(false);
 
-    // 跳過 D2 先把 D3 組數做滿（自動完成 D3）
+    // 跳過 D2 先把 D3 組數做滿，但尚未按「完成課表」（completedAt 為空）
     db.sets.push({
       id: "set3",
       prescriptionId: "p3",
@@ -414,12 +418,24 @@ describe("週報完課觸發、不按順序完成、沒練處理、教練手動�
       note: "",
       at: "2026-12-24T10:00:00Z",
     });
-    expect(isStudentWeekComplete(db, "s1", "2026-12-21")).toBe(false);
-    expect(syncStudentWeeklyReport(db, "s1", "d3").triggered).toBe(false);
+    expect(syncStudentWeeklyReport(db, "s1", "d3", { allowTrigger: false }).triggered).toBe(false);
 
-    // 最後把中間的 D2 標記為「這天沒練」（已有 D1、D3 完成，D2 沒練 => 整週所有排定課表處理完畢！）
+    // 把中間的 D2 標記為「這天沒練」：因為 D3 雖記滿組數但尚未按「完成課表」，此時仍不應提前觸發週報！
     db.days[1].skipped = true;
-    const hit = syncStudentWeeklyReport(db, "s1", "d2", {
+    expect(isStudentWeekTriggerComplete(db, "s1", "2026-12-21")).toBe(false);
+    const notYet = syncStudentWeeklyReport(db, "s1", "d2", {
+      today: "2026-12-25",
+      now: new Date("2026-12-25T11:30:00Z"),
+    });
+    expect(notYet.triggered).toBe(false);
+    expect(db.studentWeeklyReports ?? []).toHaveLength(0);
+
+    // 學員回到 D3 按下「完成課表」並送出單次 RPE 與時長：最後一天正式完成，立即觸發並寫入週報
+    db.days[2].completedAt = "2026-12-25T12:00:00Z";
+    db.days[2].sessionRpe = 8;
+    db.days[2].sessionMinutes = 65;
+    expect(isStudentWeekTriggerComplete(db, "s1", "2026-12-21")).toBe(true);
+    const hit = syncStudentWeeklyReport(db, "s1", "d3", {
       today: "2026-12-25",
       now: new Date("2026-12-25T12:00:00Z"),
     });
@@ -427,17 +443,18 @@ describe("週報完課觸發、不按順序完成、沒練處理、教練手動�
     expect(db.studentWeeklyReports).toHaveLength(1);
     expect(hit.record?.version).toBe(1);
     expect(hit.record?.report.completion).toMatchObject({ doneDays: 2, skippedDays: 1, todoDays: 0, isComplete: true });
+    // D1 (7.5*60=450) + D3 (8*65=520) = 970 AU，首次產出即完整包含單次 RPE 與時長
+    expect(hit.record?.report.srpe.weeklyLoadAu).toBe(970);
 
-    // 緊接著學員在總結視窗補填 sRPE 與時長：原地更新同一筆週報，不會重複觸發首次通知，也不會產生第二筆
-    db.days[2].sessionRpe = 8;
-    db.days[2].sessionMinutes = 65;
+    // 後續修改課後感覺或組數：原地更新同一筆週報，不重複觸發首次通知，也不產生第二筆
+    db.days[2].feeling = 4;
     const followUp = syncStudentWeeklyReport(db, "s1", "d3", {
       today: "2026-12-25",
       now: new Date("2026-12-25T12:01:00Z"),
+      allowTrigger: false,
     });
     expect(followUp.triggered).toBe(false);
     expect(db.studentWeeklyReports).toHaveLength(1);
-    expect(db.studentWeeklyReports![0].report.srpe.weeklyLoadAu).toBe(520);
 
     // 教練待辦收件匣出現週報通知，點處理完即隱藏
     const inbox = coachInbox(db, "c1", "2026-12-25", "2026-12-25T12:05:00Z");
@@ -452,6 +469,23 @@ describe("週報完課觸發、不按順序完成、沒練處理、教練手動�
     expect(regen?.version).toBe(2);
     expect(regen?.trigger).toBe("manual");
     expect(db.studentWeeklyReports).toHaveLength(1);
+  });
+
+  it("舊資料相容：過往僅靠記滿正式組數完課（無 completedAt 與 sessionRpe）的歷史週次仍可正常算完課與產出報表", () => {
+    const db = weekDb();
+    db.sets.push(
+      { id: "s1", prescriptionId: "p1", studentId: "s1", setNo: 1, isWorking: true, loadKg: 100, reps: 5, rpe: 8, rpeSource: "picked", note: "", at: "2026-12-21T10:00:00Z" },
+      { id: "s2", prescriptionId: "p2", studentId: "s1", setNo: 1, isWorking: true, loadKg: 80, reps: 5, rpe: 8, rpeSource: "picked", note: "", at: "2026-12-23T10:00:00Z" },
+      { id: "s3", prescriptionId: "p3", studentId: "s1", setNo: 1, isWorking: true, loadKg: 120, reps: 5, rpe: 8, rpeSource: "picked", note: "", at: "2026-12-25T10:00:00Z" },
+    );
+    // 不觸發新機制自動推播，但歷史完課判定與手動報表數據完全保留
+    expect(isStudentWeekTriggerComplete(db, "s1", "2026-12-21")).toBe(false);
+    expect(isStudentWeekComplete(db, "s1", "2026-12-21")).toBe(true);
+    const frozen = deepFreeze(db);
+    const report = buildStudentWeeklyReport(frozen, "s1", "2026-12-21", "2026-12-28");
+    expect(report.completion).toMatchObject({ plannedDays: 3, doneDays: 3, todoDays: 0, isComplete: true });
+    expect(report.loadProgression.totalTonnageKg).toBe(1500);
+    expect(report.srpe.weeklyLoadAu).toBeNull();
   });
 
   it("整週全部標記沒練（0 天完成）時不自動觸發週報", () => {

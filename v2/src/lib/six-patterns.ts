@@ -8,9 +8,8 @@ import type { Database } from "@/lib/types";
 export type ReportFlag = "green" | "yellow" | "red" | "none";
 
 /**
- * 六大動作模式（教材與程式尚未另訂「六大動作」專有名詞，依肌力訓練與本系統動作分類整合為以下六類）：
- * 深蹲、髖鉸鏈、水平推、垂直推、水平拉、垂直拉。
- * 核心、單關節孤立與無法辨識的動作另外統計，不硬猜歸入六大模式。
+ * 六大動作模式：深蹲、髖鉸鏈、水平推、垂直推、水平拉、垂直拉。
+ * 核心、單關節孤立與未分類動作另外統計。
  */
 export type SixPattern = "squat" | "hinge" | "hpush" | "vpush" | "hpull" | "vpull";
 export type ExtraPattern = "core" | "single" | "unknown";
@@ -34,7 +33,7 @@ export const EXTRA_PATTERN_LABEL: Record<ExtraPattern, string> = {
 };
 
 export const SIX_PATTERN_CLASSIFICATION_NOTE =
-  "依深蹲、髖鉸鏈、水平推、垂直推、水平拉、垂直拉六大基礎動作模式分類；核心與單關節孤立動作另計。";
+  "六大動作模式：深蹲、髖鉸鏈、水平推、垂直推、水平拉、垂直拉；核心與單關節孤立動作另計。";
 
 // 比對順序有意義：例如「直臂下壓」屬於單關節而非下拉、「伏地挺身」屬於水平推而非挺身、「臀推／腿推」分別歸髖鉸鏈與深蹲而非上肢推。
 const CATEGORY_RULES: [MovementCategory, RegExp][] = [

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import "./login-v5.css";
 import { api, ApiError } from "@/lib/client";
-import { servedFromCache, useConnection } from "@/lib/offline-cache";
+import { useConnection } from "@/lib/offline-cache";
 
 /** 上次登入用的 Email：登出也保留，下次只要輸入密碼。 */
 const LAST_EMAIL = "sl2_last_email";
@@ -30,7 +30,7 @@ export default function LoginPage() {
       passwordRef.current?.focus({ preventScroll: true });
     }
     api<{ role: "student" | "coach" }>("/api/me")
-      .then((me) => window.location.replace(me.role === "coach" ? "/coach" : servedFromCache() ? "/student" : "/student/checkin"))
+      .then((me) => window.location.replace(me.role === "coach" ? "/coach" : "/student"))
       .catch(() => undefined);
   }, []);
 
@@ -47,7 +47,7 @@ export default function LoginPage() {
     try {
       const { user } = await api<{ user: { role: "student" | "coach" } }>("/api/auth/login", { body: { email, password, remember } });
       try { window.localStorage.setItem(LAST_EMAIL, email.toLowerCase()); } catch { /* 無痕模式 */ }
-      window.location.href = user.role === "coach" ? "/coach" : "/student/checkin";
+      window.location.href = user.role === "coach" ? "/coach" : "/student";
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "連不上伺服器，請確認網路後再試一次。");
       if (err instanceof ApiError && err.status >= 500) {

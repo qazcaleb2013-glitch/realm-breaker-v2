@@ -374,11 +374,10 @@ function resolveDayDuration(
 }
 
 /**
- * 判斷學員在某週（週一 week）是否已達「完成本週課表」觸發條件：
+ * 判斷學員在某週（週一 week）是否已完成該週排定訓練（供歷史週次、週選單與舊資料相容顯示）：
  * 1. 該週至少排有 1 個訓練日；
- * 2. 該週所有訓練日的狀態皆非 "todo"（意即全部皆為 "done" 完成或 "skipped" 標記沒練；空白未排動作的日會維持 todo 因此不會誤觸發）；
- * 3. 至少有 1 天實際完成（"done"），若整週全部標記沒練則不自動觸發完成週報（教練仍可手動開啟）。
- * 學員不需照順序練，只要最後一個待做訓練日完成（或標記沒練且已有其他完成日）即視為本週完課。
+ * 2. 該週所有訓練日的 dayStatus 皆非 "todo"（含按下「完成課表」、舊資料記滿正式組數或「這天沒練」）；
+ * 3. 至少有 1 天實際完成（"done"）。
  */
 export function isStudentWeekComplete(db: Database, studentId: string, week: string): boolean {
   const ws = weekStart(week);
@@ -392,6 +391,29 @@ export function isStudentWeekComplete(db: Database, studentId: string, week: str
     if (st === "done") doneCount += 1;
   }
   return doneCount >= 1;
+}
+
+/**
+ * 判斷學員在某週（週一 week）是否已達「自動觸發完課週報」條件：
+ * 1. 該週至少排有 1 個訓練日；
+ * 2. 該週所有排定訓練日皆由學員明確按下「完成課表」（Boolean(d.completedAt)）或「這天沒練」（Boolean(d.skipped)）；
+ *    僅逐組記滿組數但尚未按「完成課表」的訓練日，不會自動觸發完課週報；
+ * 3. 至少有 1 天實際按下「完成課表」（Boolean(d.completedAt)）；整週全部標記沒練時不自動觸發。
+ */
+export function isStudentWeekTriggerComplete(db: Database, studentId: string, week: string): boolean {
+  const ws = weekStart(week);
+  const days = sameWeekDays(db, studentId, ws);
+  if (days.length === 0) return false;
+  let confirmedDone = 0;
+  for (const d of days) {
+    if (d.skipped) continue;
+    if (d.completedAt) {
+      confirmedDone += 1;
+      continue;
+    }
+    return false;
+  }
+  return confirmedDone >= 1;
 }
 
 /** 列出這位學員有排課、有紀錄或已存有週報的所有週（週一 YYYY-MM-DD，由新到舊）。 */
@@ -708,7 +730,7 @@ export function buildStudentWeeklyReport(
 
   const sleepSummary =
     sleepAvg === null
-      ? "本週未填寫睡眠時數。"
+      ? "本週睡眠時數未記錄。"
       : `本週記錄 ${weekSleepVals.length} 天，平均 ${sleepAvg} 小時${sleepSd !== null ? `（波動 ±${sleepSd} 小時）` : "（僅 1 天無波動值）"}${sleepDeltaVsBase !== null ? `，較個人基準 ${signed(sleepDeltaVsBase)} 小時` : ""}。`;
 
   const sleepSection: SleepSection = {
@@ -968,11 +990,14 @@ export function buildStudentWeeklyReport(
   weekDays.forEach((d, i) => {
     const dayNo = i + 1;
     const st = dayStatus(db, d, idx).status;
+    const isDone = st === "done";
     const title = displayDayTitle(d.title);
     const label = `D${dayNo}${title ? ` ${title}` : ""}`;
     const dur = resolveDayDuration(db, d, idx);
-    const srpeVal = typeof d.sessionRpe === "number" && d.sessionRpe > 0 ? d.sessionRpe : null;
-    const loadAu = srpeVal !== null && dur.minutes !== null ? Math.round(srpeVal * dur.minutes) : null;
+    const effMinutes = isDone ? dur.minutes : null;
+    const effSource = isDone ? dur.source : null;
+    const srpeVal = isDone && typeof d.sessionRpe === "number" && d.sessionRpe > 0 ? d.sessionRpe : null;
+    const loadAu = srpeVal !== null && effMinutes !== null ? Math.round(srpeVal * effMinutes) : null;
 
     srpeSessions.push({
       dayId: d.id,
@@ -980,32 +1005,32 @@ export function buildStudentWeeklyReport(
       label,
       status: st,
       sessionRpe: srpeVal,
-      minutes: dur.minutes,
-      durationSource: dur.source,
+      minutes: effMinutes,
+      durationSource: effSource,
       loadAu,
     });
 
     const refMin = typicalMinutes;
     const overrunPct =
-      dur.minutes !== null && refMin !== null && refMin > 0
-        ? r1(((dur.minutes - refMin) / refMin) * 100)
+      effMinutes !== null && refMin !== null && refMin > 0
+        ? r1(((effMinutes - refMin) / refMin) * 100)
         : null;
     const isOver = overrunPct !== null && overrunPct > overrunThresholdPct;
 
     const dayRxs = weekRxs.filter((p) => p.dayId === d.id);
-    const longRestAccessories = dayRxs
-      .filter((p) => !p.isMain && restStat(db, p.id, false, idx)?.long)
-      .map((p) => p.exercise);
+    const longRestAccessories = isDone
+      ? dayRxs.filter((p) => !p.isMain && restStat(db, p.id, false, idx)?.long).map((p) => p.exercise)
+      : [];
 
     durationSessions.push({
       dayId: d.id,
       dayNo,
       label,
       status: st,
-      actualMinutes: dur.minutes,
-      source: dur.source,
-      hasBreak: dur.hasBreak,
-      batchLogged: dur.batchLogged,
+      actualMinutes: effMinutes,
+      source: effSource,
+      hasBreak: isDone ? dur.hasBreak : false,
+      batchLogged: isDone ? dur.batchLogged : false,
       referenceMinutes: refMin,
       referenceKind: refMin !== null ? "typical" : null,
       overrunPct,
@@ -1014,12 +1039,13 @@ export function buildStudentWeeklyReport(
     });
   });
 
-  // 8 週 sRPE 歷史（使用一致的 sessionRpe × 有效時長）
+  // 8 週 sRPE 歷史（使用一致的 sessionRpe × 有效時長，僅計已完成訓練日）
   const weekSrpeLoad = (ws: string): number => {
     const we = addDays(ws, 6);
     let sum = 0;
     for (const d of myDays) {
       if (d.date < ws || d.date > we) continue;
+      if (dayStatus(db, d, idx).status !== "done") continue;
       if (!(typeof d.sessionRpe === "number" && d.sessionRpe > 0)) continue;
       const dur = resolveDayDuration(db, d, idx);
       if (dur.minutes !== null) sum += d.sessionRpe * dur.minutes;
@@ -1064,7 +1090,7 @@ export function buildStudentWeeklyReport(
     }
   }
 
-  let srpeSummary = "本週未記錄整堂課感覺（session RPE）與對應時長，無法計算 sRPE 負荷。";
+  let srpeSummary = "本週未記錄單次 RPE 與對應時長，無法計算 sRPE 負荷。";
   if (weeklyLoadAu !== null) {
     const partial = doneDays > recordedSrpe.length ? `（僅 ${recordedSrpe.length}/${doneDays} 堂有完整紀錄）` : "";
     const acwrText =
@@ -1322,7 +1348,7 @@ export function buildStudentWeeklyReport(
     reasons: recReasons,
     summary:
       recoveryFlag === "none"
-        ? "本週未填寫晨檢與疼痛回報，無法整合評估恢復狀態。"
+        ? "本週晨檢與疼痛回報皆未記錄。"
         : `${recoveryStatusLabel}${recReasons.length ? `（${recReasons.slice(0, 3).join("；")}）` : ""}。`,
   };
 
@@ -1494,14 +1520,14 @@ export function buildStudentWeeklyReport(
   // =========================================================================
   const dataGaps: string[] = [];
   if (rpeSection.sets === 0) dataGaps.push("主項實際 RPE（未勾選或無主項紀錄）");
-  if (sleepSection.daysLogged === 0) dataGaps.push("睡眠時數（晨檢未填寫）");
-  if (srpeSection.recordedDays === 0) dataGaps.push("整堂課 sRPE（課後未點選整堂課疲勞度 1 至 10）");
-  else if (doneDays > srpeSection.recordedDays) dataGaps.push(`部分訓練日缺少整堂課 sRPE（僅記錄 ${srpeSection.recordedDays}/${doneDays} 堂）`);
+  if (sleepSection.daysLogged === 0) dataGaps.push("睡眠時數（未記錄）");
+  if (srpeSection.recordedDays === 0) dataGaps.push("單次 sRPE（未記錄單次 RPE 1 至 10）");
+  else if (doneDays > srpeSection.recordedDays) dataGaps.push(`部分訓練日缺少單次 sRPE（僅記錄 ${srpeSection.recordedDays}/${doneDays} 堂）`);
   if (srpeSection.recordedDays > 0 && srpeSection.acwr === null) dataGaps.push("急慢性負荷比 ACWR（歷史 sRPE 未滿 2 週）");
-  if (durationSection.recordedSessions === 0) dataGaps.push("單堂訓練時長（未填課後分鐘數，或組數為同時間批次補登）");
+  if (durationSection.recordedSessions === 0) dataGaps.push("單堂訓練時長（未記錄分鐘數，或組數為同時間批次補登）");
   else if (durationSection.typicalMinutes === null) dataGaps.push("個人平常訓練時長基準（歷史時長未滿 2 堂，且系統未強制填寫計畫時長）");
   for (const m of recoverySection.missingMetrics) {
-    if (m !== "睡眠") dataGaps.push(`晨檢${m}`);
+    if (m !== "睡眠") dataGaps.push(`晨檢${m}（未記錄）`);
   }
 
   const highlights: string[] = [];
@@ -1613,16 +1639,17 @@ export function buildStudentWeeklyReport(
 }
 
 /**
- * 在學員完成訓練日、標記沒練、記錄／修改組數或補填課後摘要（sRPE／時長）時呼叫：
- * - 若該週所有排定訓練日皆已處理完（且至少 1 天實際完成），自動產生並寫入週報；
- * - 若該週先前已產生過週報，原地刷新確定性數據快照（例如剛補填了課後 sRPE 與時長），不重複發送首次通知；
- * - 若學員取消完成標記使該週回到未完成，同步更新已存週報的 isComplete 狀態。
+ * 在學員按下「完成課表」或「這天沒練」時觸發（allowTrigger 預設 true），
+ * 或在記錄／修改組數與修改課後摘要時僅刷新已存在的週報快照（allowTrigger = false）：
+ * - 只有當該週所有排定訓練日皆已按下「完成課表」或「這天沒練」（且至少 1 天按「完成課表」）時，才自動建立週報並通知教練；
+ * - 僅逐組記滿組數不會自動觸發建立週報；
+ * - 若該週先前已建立週報，後續修改組數或課後紀錄會原地刷新快照，不重複發送通知。
  */
 export function syncStudentWeeklyReport(
   db: Database,
   studentId: string,
   dayId: string,
-  opts: { today?: string; now?: Date } = {},
+  opts: { today?: string; now?: Date; allowTrigger?: boolean } = {},
 ): { triggered: boolean; record: StudentWeeklyReportRecord | null } {
   const day = db.days.find((d) => d.id === dayId && d.studentId === studentId);
   if (!day) return { triggered: false, record: null };
@@ -1630,12 +1657,13 @@ export function syncStudentWeeklyReport(
   const now = opts.now ?? new Date();
   const nowIso = now.toISOString();
   const today = opts.today ?? todayTaipei(now);
-  const complete = isStudentWeekComplete(db, studentId, week);
+  const allowTrigger = opts.allowTrigger !== false;
+  const triggerReady = allowTrigger && isStudentWeekTriggerComplete(db, studentId, week);
 
   const list = db.studentWeeklyReports ?? (db.studentWeeklyReports = []);
   const existing = list.find((r) => r.studentId === studentId && r.week === week) ?? null;
 
-  if (!complete) {
+  if (!triggerReady) {
     if (existing) {
       const report = buildStudentWeeklyReport(db, studentId, week, today);
       const hash = reportInputHash(report);

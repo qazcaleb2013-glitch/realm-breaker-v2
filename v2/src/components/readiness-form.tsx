@@ -55,7 +55,7 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
     const n = Number(raw);
     const f = READINESS_FIELDS[k];
     if (!Number.isFinite(n)) return `${f.label}需要是數字`;
-    if (n < f.min || n > f.max) return `${f.label}需在 ${f.min}–${f.max} 之間`;
+    if (n < f.min || n > f.max) return `${f.label}需在 ${f.min} 至 ${f.max} 之間`;
     return undefined;
   };
 
@@ -100,7 +100,7 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
           return (
             <button key={d} type="button" role="radio" aria-checked={d === date} onClick={() => pick(d)}
               className={`shrink-0 rounded-lg border px-3 py-1.5 text-sm ${d === date ? "border-brand bg-brand-soft font-bold" : "border-line bg-card text-muted"}`}>
-              {dayLabel(d)}<span className={`ml-1 text-[10px] ${has ? "text-ok" : "text-warn"}`}>{has ? "✓" : "未填"}</span>
+              {dayLabel(d)}<span className={`ml-1 text-[10px] ${has ? "text-ok" : "text-muted"}`}>{has ? "✓" : "未記錄"}</span>
             </button>
           );
         })}

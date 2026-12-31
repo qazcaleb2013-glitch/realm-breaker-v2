@@ -14,8 +14,9 @@ import { techLiftFor } from "@/lib/technique";
 import { CoachTip, VideoFeedbackCard } from "@/components/video-feedback";
 import type { FeedbackItem } from "@/lib/video-review";
 import { DailyMax } from "@/components/daily-max";
-import { DaySummaryOverlay } from "@/components/day-summary";
+import { DaySummaryOverlay, type DayCompletionInitial } from "@/components/day-summary";
 import { ReviewWeek } from "@/components/review-week";
+import { todayTaipei, weekStart } from "@/lib/dates";
 import { PainReportCard } from "@/components/pain-panel";
 import { rangePosition, type Zone } from "@/lib/range-position";
 import { api, ApiError, kg, useRemote } from "@/lib/client";
@@ -54,11 +55,12 @@ interface DayData {
   /** 「現在這一天」怎麼選的：本週還沒排課（no-week）、本週都練完下週還沒排（week-done）時加一行提示 */
   openReason?: "this-week" | "next-week" | "week-done" | "no-week";
   status?: { status: DayStatus; doneOn: string | null };
+  timing?: { startAt: string; endAt: string; minutes: number; hasBreak: boolean; capped: boolean } | null;
   prescriptions?: Prescription[];
   sets?: SetLog[];
   adjustments?: Adjustment[];
   cycle?: { name: string; weekNo: number; weeks: number } | null;
-  weekDays?: { id: string; dayNo: number; title: string; status: DayStatus; doneOn: string | null }[];
+  weekDays?: { id: string; date?: string; dayNo: number; title: string; completedAt?: string | null; skipped?: boolean; status: DayStatus; doneOn: string | null }[];
   prevWeekDayId?: string | null;
   nextWeekDayId?: string | null;
   videos?: Record<string, RxVideos>;
@@ -80,7 +82,7 @@ interface WeekPlanItem {
   exercise: string; isMain: boolean; sets: number; reps: number; effort: Effort; targetRpe: number; targetRir: number | null;
   scheme: string; topSetReps: number | null; backoffPct: number | null; loadMinKg: number; loadMaxKg: number;
 }
-interface WeekPlanDay { id: string; dayNo: number; title: string; status: DayStatus; doneOn: string | null; items: WeekPlanItem[] }
+interface WeekPlanDay { id: string; dayNo: number; title: string; completedAt?: string | null; skipped?: boolean; status: DayStatus; doneOn: string | null; items: WeekPlanItem[] }
 
 /** 學員按過「開始訓練」的天（記在這支手機）；已經有記錄或已完成／沒練的天也算開始了。 */
 const startedKey = (dayId: string) => `sl2_started:${dayId}`;
@@ -147,6 +149,8 @@ export default function StudentToday() {
   };
 
   const [finishedDay, setFinishedDay] = useState<string | null>(null);
+  const [completeModal, setCompleteModal] = useState<{ dayId: string; mode: "complete" | "edit" } | null>(null);
+  const [completeQueuedMsg, setCompleteQueuedMsg] = useState("");
   /** 這次在畫面上按了「開始訓練」的天（手機不給存 localStorage 時也照樣能進入） */
   const [startedNow, setStartedNow] = useState<Set<string>>(() => new Set());
 
@@ -155,16 +159,41 @@ export default function StudentToday() {
   const started = !!day && (startedNow.has(day.id) || wasStarted(day.id) || (data.sets ?? []).length > 0 || (data.status?.status ?? "todo") !== "todo");
   const startDay = () => {
     if (!day) return;
+    setDayId(day.id);
     markStarted(day.id);
     setStartedNow((p) => new Set(p).add(day.id));
     haptic("tap");
     const first = (data.prescriptions ?? [])[0];
     setTimeout(() => document.getElementById(first ? `rx-${first.id}` : "day-status")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
   };
+  const openCompleteModal = (mode: "complete" | "edit" = "complete") => {
+    if (!day) return;
+    setFinishedDay(null);
+    setCompleteModal({ dayId: day.id, mode });
+  };
+  const completionInitial: DayCompletionInitial | undefined = day
+    ? {
+        label: data.label,
+        sessionRpe: day.sessionRpe ?? null,
+        sessionMinutes: day.sessionMinutes ?? null,
+        feeling: day.feeling ?? null,
+        measuredMinutes: data.timing?.minutes ?? null,
+        minutesHasBreak: data.timing?.hasBreak ?? false,
+        minutesCapped: data.timing?.capped ?? false,
+      }
+    : undefined;
 
   return (
     <div className="space-y-4 pb-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      {day && <TodayHero data={data} currentRxId={currentRxId} started={started} onStart={startDay} />}
+      {day && (
+        <TodayHero
+          data={data}
+          currentRxId={currentRxId}
+          started={started}
+          onStart={startDay}
+          onOpenComplete={() => openCompleteModal("complete")}
+        />
+      )}
       {day && <WeekPicker data={data} onPick={setDayId} />}
       {day && (data.weekPlan ?? []).length > 0 && (
         <WeekPlanCard key={`wp-${day.id}-${started}`} days={data.weekPlan ?? []} selectedId={day.id} defaultOpen={!started} onPick={setDayId} />
@@ -213,9 +242,12 @@ export default function StudentToday() {
               substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
               coachStep={data.loadSteps?.[rx.id] ?? null}
               onLogged={(isMain) => {
+                if (day) setDayId(day.id);
                 setRest(startRest(isMain));
-                // 這一組是今天最後一組正式組 → 跳出完成畫面
-                if (day && remainingSets(data) === 1 && working.length < rx.sets) setFinishedDay(day.id);
+                // 這一組是今天最後一組正式組：尚未按「完成課表」時跳出底部完成課表提示，不自動跳天
+                if (day && !day.completedAt && !day.skipped && remainingSets(data) === 1 && working.length < rx.sets) {
+                  setFinishedDay(day.id);
+                }
               }}
               reload={reload} />
             </CollapsibleExercise>
@@ -225,13 +257,49 @@ export default function StudentToday() {
           </div>
           <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
           <PainReportCard />
-          <DayStatusButtons key={`st-${day.id}`} dayId={day.id} status={data.status?.status ?? "todo"} onDone={(next) => { if (next) setDayId(null); void reload(); }} />
+          <DayStatusButtons
+            key={`st-${day.id}`}
+            day={day}
+            date={data.date}
+            status={data.status?.status ?? "todo"}
+            queuedNotice={completeQueuedMsg}
+            onOpenComplete={() => openCompleteModal("complete")}
+            onOpenEdit={() => openCompleteModal("edit")}
+            onDone={(next) => {
+              setCompleteQueuedMsg("");
+              if (next) setDayId(null);
+              void reload();
+            }}
+          />
         </>
       )}
       <RestTimer rest={rest} onChange={setRest} />
-      {/* 最後一組記完，這天會自動算完成、畫面換到下一天；完成提示照樣留著 */}
-      {finishedDay && (
-        <AllDoneBar dayId={finishedDay} onHide={() => setFinishedDay(null)} onDone={() => { setFinishedDay(null); setDayId(null); void reload(); }} />
+      {/* 最後一組記完時提醒學員按「完成課表」填寫單次 RPE */}
+      {finishedDay && day && finishedDay === day.id && !day.completedAt && !day.skipped && (
+        <AllDoneBar
+          onHide={() => setFinishedDay(null)}
+          onOpenComplete={() => openCompleteModal("complete")}
+        />
+      )}
+      {completeModal && (
+        <DaySummaryOverlay
+          dayId={completeModal.dayId}
+          mode={completeModal.mode}
+          initial={completionInitial}
+          onClose={() => setCompleteModal(null)}
+          onCompleted={({ queued }) => {
+            const wasCompleteAction = completeModal.mode === "complete";
+            setCompleteModal(null);
+            setFinishedDay(null);
+            if (queued) {
+              setCompleteQueuedMsg("已存在手機，連上網路後會自動完成課表並同步單次 RPE。");
+              return;
+            }
+            setCompleteQueuedMsg("");
+            if (wasCompleteAction) setDayId(null);
+            void reload();
+          }}
+        />
       )}
     </div>
   );
@@ -252,41 +320,20 @@ function neighbourDay(data: DayData, dir: 1 | -1): string | null {
   return (dir === 1 ? data.nextWeekDayId : data.prevWeekDayId) ?? null;
 }
 
-/** 最後一組記完時從底部彈出：看今天的總結（總量、新紀錄、本週進度），關掉後換到下一天。 */
-function AllDoneBar({ dayId, onHide, onDone }: { dayId: string; onHide: () => void; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [summary, setSummary] = useState(false);
-  const [queued, setQueued] = useState(false);
-  async function complete() {
-    setBusy(true); setError("");
-    try {
-      const r = await sendOrQueue({ key: `day-status:${dayId}`, method: "POST", url: "/api/student/day-status", body: { dayId, action: "complete" } });
-      haptic("success");
-      if (r.queued) { setQueued(true); setTimeout(onHide, 4000); } // 沒網路：不跳總結（要連線才算得出來），連上後自動完成這天
-      else setSummary(true);
-    } catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗，請再按一次。"); }
-    setBusy(false);
-  }
-  if (summary) return <DaySummaryOverlay dayId={dayId} onClose={() => { setSummary(false); onDone(); }} />;
-  if (queued) return (
-    <div className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-line bg-card p-3 text-sm shadow-xl" role="status">
-      ✓ 已記下。目前沒有網路，連上後會自動完成這一天，今天的總結到時再看。
-    </div>
-  );
+/** 最後一組記完時從底部彈出：引導學員按「完成課表」填寫單次 RPE 與時長。 */
+function AllDoneBar({ onHide, onOpenComplete }: { onHide: () => void; onOpenComplete: () => void }) {
   return (
-    <div className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-ok/40 bg-card p-3 shadow-xl" role="status">
+    <div className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-brand/50 bg-card p-3.5 shadow-xl" role="status">
       <div className="flex items-center gap-3">
         <span className="text-3xl" aria-hidden="true">🎉</span>
         <div className="min-w-0 flex-1">
-          <p className="font-bold">今天的組數全部完成！</p>
-          <p className="text-xs text-muted">看看今天的總量、新紀錄和本週進度。</p>
+          <p className="font-bold">今天的組數全部記錄完成！</p>
+          <p className="text-xs text-muted">請按「完成課表」填寫單次 RPE 與時長，正式完成今天訓練。</p>
         </div>
       </div>
-      {error && <p className="mt-2 text-xs text-brand">{error}</p>}
       <div className="mt-3 flex gap-2">
-        <Btn onClick={complete} disabled={busy} className="flex-1 py-2.5">{busy ? "整理中…" : "看今天總結"}</Btn>
-        <Btn variant="ghost" onClick={onHide} className="py-2.5">還要加練</Btn>
+        <Btn onClick={onOpenComplete} className="min-h-11 flex-1 py-2.5 text-base font-bold">完成課表</Btn>
+        <Btn variant="ghost" onClick={onHide} className="min-h-11 py-2.5">還要加練</Btn>
       </div>
     </div>
   );
@@ -403,27 +450,54 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
 /** 這一週的 D1、D2…，想先練哪天都可以；‹ › 切換上一週／下一週。 */
 function WeekPicker({ data, onPick }: { data: DayData; onPick: (id: string) => void }) {
   const days = data.weekDays ?? [];
+  const curWeek = weekStart(todayTaipei());
+  const isPastWeek = Boolean(data.date && weekStart(data.date) < curWeek);
+  const badgeOf = (d: NonNullable<DayData["weekDays"]>[number]) => {
+    if (d.skipped || d.status === "skipped") return STATUS_MARK.skipped;
+    if (d.completedAt) return STATUS_MARK.done;
+    if (d.status === "done") return isPastWeek ? STATUS_MARK.done : "待完課";
+    return "";
+  };
+  const handledCount = days.filter((d) =>
+    isPastWeek ? d.status !== "todo" : Boolean(d.completedAt || d.skipped),
+  ).length;
+  const pendingConfirmDay = !isPastWeek
+    ? days.find((d) => d.id !== data.day?.id && !d.completedAt && !d.skipped && d.status === "done")
+    : undefined;
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
         <button onClick={() => data.prevWeekDayId && onPick(data.prevWeekDayId)} disabled={!data.prevWeekDayId} aria-label="上一週"
           className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">‹</button>
         <div data-noswipe className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
-          {days.map((d) => (
-            <button key={d.id} onClick={() => onPick(d.id)}
-              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${d.id === data.day?.id ? "btn-primary border-transparent text-white" : "border-line bg-card"}`}>
-              D{d.dayNo}{STATUS_MARK[d.status] ? ` ${STATUS_MARK[d.status]}` : ""}
-            </button>
-          ))}
+          {days.map((d) => {
+            const mark = badgeOf(d);
+            return (
+              <button key={d.id} onClick={() => onPick(d.id)}
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-sm ${d.id === data.day?.id ? "btn-primary border-transparent text-white" : mark === "待完課" ? "border-brand/60 bg-brand-soft text-brand font-semibold" : "border-line bg-card"}`}>
+                D{d.dayNo}{mark ? ` ${mark}` : ""}
+              </button>
+            );
+          })}
         </div>
         <button onClick={() => data.nextWeekDayId && onPick(data.nextWeekDayId)} disabled={!data.nextWeekDayId} aria-label="下一週"
           className="shrink-0 rounded-full border border-line bg-card px-3 py-1.5 text-sm disabled:opacity-30">›</button>
       </div>
       <p className="px-1 text-xs text-muted">
-        {data.cycle ? `第 ${data.cycle.weekNo} 週` : "本週"}　{days.filter((d) => d.status !== "todo").length}/{days.length} 天已處理
+        {data.cycle ? `第 ${data.cycle.weekNo} 週` : "本週"}　{handledCount}/{days.length} 天已完課
         {data.isCurrent ? "　· 現在這一天" : "　· 不是現在這一天"}
         <span className="float-right">← 左右滑動換天 →</span>
       </p>
+      {pendingConfirmDay && (
+        <button
+          type="button"
+          onClick={() => onPick(pendingConfirmDay.id)}
+          className="flex w-full items-center justify-between rounded-lg border border-brand/40 bg-brand-soft px-3 py-2 text-left text-xs font-semibold text-brand"
+        >
+          <span>D{pendingConfirmDay.dayNo} 組數已記完，還差按「完成課表」填寫單次 RPE</span>
+          <span className="shrink-0">前往 D{pendingConfirmDay.dayNo} →</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -449,42 +523,113 @@ function CollapsibleExercise({ rx, done, working, current, children }: { rx: Pre
   );
 }
 
-/** 做完這天、或這天沒練。處理完會自動換到下一天（這週都處理完就換下一週）。 */
-function DayStatusButtons({ dayId, status, onDone }: { dayId: string; status: DayStatus; onDone: (advanced: boolean) => void }) {
+/** 完成課表、或這天沒練。按「完成課表」會開啟單次 RPE 與時長確認視窗；處理完自動換到下一天。 */
+function DayStatusButtons({
+  day,
+  date,
+  status,
+  queuedNotice,
+  onOpenComplete,
+  onOpenEdit,
+  onDone,
+}: {
+  day: Day;
+  date?: string;
+  status: DayStatus;
+  queuedNotice?: string;
+  onOpenComplete: () => void;
+  onOpenEdit: () => void;
+  onDone: (advanced: boolean) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [summary, setSummary] = useState(false);
   const [note, setNote] = useState("");
-  async function act(action: "complete" | "skip" | "reopen") {
-    setBusy(true); setError(""); setNote("");
+  const confirmedDone = Boolean(day.completedAt);
+  const isSkipped = Boolean(day.skipped) || status === "skipped";
+  const isHistoricalLoggedOnly =
+    !confirmedDone &&
+    !isSkipped &&
+    status === "done" &&
+    Boolean(date && weekStart(date) < weekStart(todayTaipei()));
+
+  async function act(action: "skip" | "reopen") {
+    setBusy(true);
+    setError("");
+    setNote("");
     try {
-      const r = await sendOrQueue({ key: `day-status:${dayId}`, method: "POST", url: "/api/student/day-status", body: { dayId, action } });
-      if (r.queued) setNote("✓ 已記下。目前沒有網路，連上後會自動完成這個動作。");
-      // 完成這天：先跳出當天總結，關掉才換到下一天
-      else if (action === "complete") setSummary(true); else onDone(action !== "reopen");
+      const r = await sendOrQueue({
+        key: `day-status:${day.id}`,
+        method: "POST",
+        url: "/api/student/day-status",
+        body: { dayId: day.id, action },
+      });
+      if (r.queued) setNote("✓ 已記下。目前沒有網路，連上後會自動同步這個狀態。");
+      else onDone(action !== "reopen");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "儲存失敗，請再按一次。");
     }
-    catch (e) { setError(e instanceof ApiError ? e.message : "儲存失敗，請再按一次。"); }
     setBusy(false);
   }
+
   return (
-    <Card id="day-status">
-      {summary && <DaySummaryOverlay dayId={dayId} onClose={() => { setSummary(false); onDone(true); }} />}
-      <h2 className="font-bold">這一天</h2>
-      {status === "todo" ? (
+    <Card id="day-status" className={!confirmedDone && !isSkipped && !isHistoricalLoggedOnly ? "border-brand/40" : ""}>
+      <h2 className="font-bold">本日課表結算</h2>
+      {confirmedDone ? (
+        <div className="mt-2 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-bold text-ok">✓ 已完成課表</p>
+            <p className="font-mono text-xs text-muted">
+              單次 RPE {day.sessionRpe ?? "未記錄"}
+              {day.sessionMinutes ? ` · ${day.sessionMinutes} 分鐘` : ""}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Btn variant="ghost" onClick={onOpenEdit} disabled={busy} className="min-h-11 flex-1">
+              修改課後紀錄
+            </Btn>
+            <Btn variant="ghost" onClick={() => void act("reopen")} disabled={busy} className="min-h-11">
+              取消完成
+            </Btn>
+          </div>
+        </div>
+      ) : isSkipped ? (
+        <div className="mt-2 flex items-center justify-between">
+          <p className="text-sm text-muted">這天沒練</p>
+          <Btn variant="ghost" onClick={() => void act("reopen")} disabled={busy} className="min-h-11">
+            取消標記
+          </Btn>
+        </div>
+      ) : isHistoricalLoggedOnly ? (
+        <div className="mt-2 space-y-2.5">
+          <p className="text-xs text-muted">
+            ✓ 歷史課表組數已完整記錄；若需補填單次 RPE 與訓練時長，可按下方「完成課表」。
+          </p>
+          <Btn onClick={onOpenComplete} disabled={busy} className="min-h-11 w-full font-bold">
+            完成課表（補填紀錄）
+          </Btn>
+        </div>
+      ) : (
         <>
-          <p className="text-xs text-muted">練完按「完成這天」；今天沒辦法練，就按「這天沒練」。處理完會自動換到下一天。</p>
+          <p className="mt-1 text-xs text-muted">
+            {status === "done"
+              ? "組數已全部記錄！請按「完成課表」填寫單次 RPE 與時長，才算正式完成這一天並計入週報觸發。"
+              : "練完請按「完成課表」填寫單次 RPE 與時長；今天沒辦法練請按「這天沒練」。"}
+          </p>
           <div className="mt-3 flex gap-2">
-            <Btn onClick={() => act("complete")} disabled={busy} className="flex-1">完成這天</Btn>
-            <Btn variant="ghost" onClick={() => act("skip")} disabled={busy} className="flex-1">這天沒練</Btn>
+            <Btn onClick={onOpenComplete} disabled={busy} className="min-h-12 flex-1 text-base font-bold">
+              完成課表
+            </Btn>
+            <Btn variant="ghost" onClick={() => void act("skip")} disabled={busy} className="min-h-12 flex-1">
+              這天沒練
+            </Btn>
           </div>
         </>
-      ) : (
-        <div className="mt-2 flex items-center justify-between">
-          <p className="text-sm">{status === "done" ? "✓ 已完成" : "－ 這天沒練"}</p>
-          <Btn variant="ghost" onClick={() => act("reopen")} disabled={busy}>取消標記</Btn>
-        </div>
       )}
-      {note && <p className="mt-2 text-sm text-ok" role="status">{note}</p>}
+      {(note || queuedNotice) && (
+        <p className="mt-2 text-sm text-ok" role="status">
+          {note || queuedNotice}
+        </p>
+      )}
       <ErrorList message={error} />
     </Card>
   );
@@ -1397,8 +1542,20 @@ function RpeOverTag({ rpe, target }: { rpe: number; target: number }) {
   return <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-bold ${d >= 1 ? "bg-brand text-white" : "bg-amber-50 text-warn"}`}>RPE 超標 +{d}</span>;
 }
 
-/** 今天優先：今天的課、整堂組數進度條、一顆大按鈕直接帶到正在做的動作。 */
-function TodayHero({ data, currentRxId, started, onStart }: { data: DayData; currentRxId: string | null; started: boolean; onStart: () => void }) {
+/** 今天優先：今天的課、整堂組數進度條、一顆大按鈕直接帶到正在做的動作或按「完成課表」。 */
+function TodayHero({
+  data,
+  currentRxId,
+  started,
+  onStart,
+  onOpenComplete,
+}: {
+  data: DayData;
+  currentRxId: string | null;
+  started: boolean;
+  onStart: () => void;
+  onOpenComplete: () => void;
+}) {
   const day = data.day as Day;
   const rxs = data.prescriptions ?? [];
   const sets = data.sets ?? [];
@@ -1415,6 +1572,13 @@ function TodayHero({ data, currentRxId, started, onStart }: { data: DayData; cur
   const doneN = segs.filter((x) => x === "done").length;
   const current = rxs.find((r) => r.id === currentRxId) ?? null;
   const status = data.status?.status ?? "todo";
+  const confirmedDone = Boolean(day.completedAt);
+  const isSkipped = Boolean(day.skipped) || status === "skipped";
+  const isHistoricalLoggedOnly =
+    !confirmedDone &&
+    !isSkipped &&
+    status === "done" &&
+    Boolean(data.date && weekStart(data.date) < weekStart(todayTaipei()));
   const go = () => {
     const el = document.getElementById(current ? `rx-${current.id}` : "day-status");
     el?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -1427,8 +1591,10 @@ function TodayHero({ data, currentRxId, started, onStart }: { data: DayData; cur
         </p>
         <h1 className="text-2xl font-bold">D{data.dayNo}{day.title && !/^D(AY)?\s*\d+$/i.test(day.title.trim()) ? `・${day.title}` : ""}</h1>
         <p className="mt-0.5 text-sm text-muted">{rxs.length} 個動作・{segs.length} 組正式組
-          {status === "done" && data.status?.doneOn ? `・✓ ${data.status.doneOn.slice(5).replace("-", "/")} 完成` : ""}
-          {status === "skipped" ? "・這天沒練" : ""}
+          {confirmedDone && day.completedAt ? `・✓ ${day.completedAt.slice(5, 10).replace("-", "/")} 已完成課表` : ""}
+          {isHistoricalLoggedOnly && data.status?.doneOn ? `・✓ ${data.status.doneOn.slice(5).replace("-", "/")} 歷史組數已記` : ""}
+          {!confirmedDone && !isSkipped && !isHistoricalLoggedOnly && status === "done" ? "・組數已記完，待按完成課表" : ""}
+          {isSkipped ? "・這天沒練" : ""}
         </p>
       </div>
       {segs.length > 0 && (
@@ -1441,9 +1607,13 @@ function TodayHero({ data, currentRxId, started, onStart }: { data: DayData; cur
           <p className="mt-1 text-right text-xs tabular-nums text-muted">{doneN} / {segs.length} 組</p>
         </div>
       )}
-      {status === "todo" && rxs.length > 0 && (
-        <button type="button" onClick={started ? go : onStart} className="btn-primary min-h-14 w-full rounded-xl text-lg font-bold text-white">
-          {current ? (doneN === 0 ? "開始訓練" : `繼續：${current.exercise}`) : "練完了，完成這天"}
+      {!confirmedDone && !isSkipped && !isHistoricalLoggedOnly && rxs.length > 0 && (
+        <button
+          type="button"
+          onClick={current ? (started ? go : onStart) : onOpenComplete}
+          className="btn-primary min-h-14 w-full rounded-xl text-lg font-bold text-white"
+        >
+          {current ? (doneN === 0 ? "開始訓練" : `繼續：${current.exercise}`) : "完成課表"}
         </button>
       )}
     </Card>
@@ -1475,7 +1645,15 @@ function WeekPlanCard({ days, selectedId, defaultOpen, onPick }: { days: WeekPla
               <button type="button" onClick={() => onPick(d.id)} className="flex w-full items-center justify-between gap-2 text-left">
                 <span className="min-w-0 break-words font-semibold">D{d.dayNo}{d.title ? `・${d.title}` : ""}</span>
                 <span className="shrink-0 text-xs text-muted">
-                  {d.status === "done" ? "✓ 完成" : d.status === "skipped" ? "沒練" : d.id === selectedId ? "現在看的這天" : "點開這天"}
+                  {d.skipped || d.status === "skipped"
+                    ? "沒練"
+                    : d.completedAt
+                      ? "✓ 已完成課表"
+                      : d.status === "done"
+                        ? "組數已記・待完課"
+                        : d.id === selectedId
+                          ? "現在看的這天"
+                          : "點開這天"}
                 </span>
               </button>
               {d.items.length === 0 ? <p className="mt-1 text-xs text-muted">這天還沒有動作</p> : (

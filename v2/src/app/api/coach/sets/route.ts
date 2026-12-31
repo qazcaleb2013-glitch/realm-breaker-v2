@@ -84,7 +84,7 @@ export async function POST(req: Request) {
     if (err) return { error: err };
     const adjustments = syncAdjustments(db, rx);
     const pr = recordPr(db, set, rx);
-    syncStudentWeeklyReport(db, rx.studentId, rx.dayId);
+    syncStudentWeeklyReport(db, rx.studentId, rx.dayId, { allowTrigger: false });
     return { set, adjustments, pr };
   });
   if (!result) return fail("找不到這個動作", 404);
@@ -117,7 +117,7 @@ export async function PATCH(req: Request) {
     set.coachModifiedAt = new Date().toISOString();
     const adjustments = syncAdjustments(db, rx);
     const pr = recordPr(db, set, rx);
-    syncStudentWeeklyReport(db, rx.studentId, rx.dayId);
+    syncStudentWeeklyReport(db, rx.studentId, rx.dayId, { allowTrigger: false });
     return { set, adjustments, pr };
   });
   if (!result) return fail("找不到這一組", 404);
@@ -138,7 +138,7 @@ export async function DELETE(req: Request) {
     db.prs = (db.prs ?? []).filter((p) => p.setId !== id);
     const rx = db.prescriptions.find((p) => p.id === set.prescriptionId);
     const adjustments = rx ? syncAdjustments(db, rx) : [];
-    if (rx) syncStudentWeeklyReport(db, set.studentId, rx.dayId);
+    if (rx) syncStudentWeeklyReport(db, set.studentId, rx.dayId, { allowTrigger: false });
     return { adjustments };
   });
   return result ? NextResponse.json(result) : fail("找不到這一組", 404);

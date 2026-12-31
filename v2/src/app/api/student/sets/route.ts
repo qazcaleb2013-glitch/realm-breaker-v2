@@ -6,8 +6,7 @@ import { validatePrescriptionLoadKg } from "@/lib/input-validation";
 import { insertSetAt, readInsertAt } from "@/lib/set-insert";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
-import { syncStudentWeeklyReport, type StudentWeeklyReportRecord } from "@/lib/student-weekly-report";
-import { coachUserIdForStudent, notifyCoachWeeklyReport } from "@/lib/weekly-report-notify";
+import { syncStudentWeeklyReport } from "@/lib/student-weekly-report";
 import type { Adjustment, Prescription, SetLog } from "@/lib/types";
 
 /** 依這個動作的強度指標（RPE／RIR／MRS）檢查並取出要記的值。 */
@@ -71,9 +70,6 @@ export async function POST(req: Request) {
         adjustments: Adjustment[];
         pr?: PrEvent | null;
         duplicate?: true;
-        reportTriggered?: boolean;
-        reportRecord?: StudentWeeklyReportRecord | null;
-        coachUserId?: string | null;
       }
     | null;
   const result = await mutateDb((db): Result => {
@@ -107,15 +103,12 @@ export async function POST(req: Request) {
     } else db.sets.push(set);
     const adjustments = syncAdjustments(db, rx);
     const pr = recordPr(db, set, rx);
-    const synced = syncStudentWeeklyReport(db, sid, rx.dayId);
-    const coachUserId = synced.triggered ? coachUserIdForStudent(db, sid) : null;
+    // 逐組記滿正式組數不自動觸發週報（需按「完成課表」），僅在週報已存在時同步快照
+    syncStudentWeeklyReport(db, sid, rx.dayId, { allowTrigger: false });
     return {
       set,
       adjustments,
       pr,
-      reportTriggered: synced.triggered,
-      reportRecord: synced.record,
-      coachUserId,
     };
   }, {
     // 找不到動作、資料有誤、重送的重複組：資料沒變，不用把整份 db.json 再寫一次
@@ -123,7 +116,6 @@ export async function POST(req: Request) {
   });
   if (!result) return fail("找不到這個動作", 404);
   if ("error" in result) return fail(result.error);
-  if (result.reportTriggered) notifyCoachWeeklyReport(req, result.coachUserId ?? null, result.reportRecord ?? null);
   return NextResponse.json({ set: result.set, adjustments: result.adjustments, ...(result.pr !== undefined ? { pr: result.pr } : {}) });
 }
 
@@ -144,9 +136,6 @@ export async function PATCH(req: Request) {
         adjustments: Adjustment[];
         pr?: PrEvent | null;
         duplicate?: true;
-        reportTriggered?: boolean;
-        reportRecord?: StudentWeeklyReportRecord | null;
-        coachUserId?: string | null;
       }
     | null;
   const result = await mutateDb((db): Result => {
@@ -166,22 +155,15 @@ export async function PATCH(req: Request) {
     if (set.isWorking && typeof body?.isTest === "boolean") set.isTest = body.isTest;
     const adjustments = syncAdjustments(db, rx);
     const pr = recordPr(db, set, rx);
-    const synced = syncStudentWeeklyReport(db, sid, rx.dayId);
-    const coachUserId = synced.triggered ? coachUserIdForStudent(db, sid) : null;
+    syncStudentWeeklyReport(db, sid, rx.dayId, { allowTrigger: false });
     return {
       set,
       adjustments,
       pr,
-      reportTriggered: synced.triggered,
-      reportRecord: synced.record,
-      coachUserId,
     };
   });
   if (!result) return fail("找不到這一組", 404);
   if ("error" in result) return fail(result.error);
-  if ("reportTriggered" in result && result.reportTriggered) {
-    notifyCoachWeeklyReport(req, (result.coachUserId as string | null) ?? null, (result.reportRecord as StudentWeeklyReportRecord | null) ?? null);
-  }
   return NextResponse.json({ set: result.set, adjustments: result.adjustments, ...(result.pr !== undefined ? { pr: result.pr } : {}) });
 }
 
@@ -197,7 +179,7 @@ export async function DELETE(req: Request) {
     db.prs = (db.prs ?? []).filter((p) => p.setId !== id);
     const rx = db.prescriptions.find((p) => p.id === set.prescriptionId);
     const adjustments = rx ? syncAdjustments(db, rx) : [];
-    if (rx) syncStudentWeeklyReport(db, sid, rx.dayId);
+    if (rx) syncStudentWeeklyReport(db, sid, rx.dayId, { allowTrigger: false });
     return { adjustments };
   });
   return result ? NextResponse.json(result) : fail("找不到這一組", 404);
