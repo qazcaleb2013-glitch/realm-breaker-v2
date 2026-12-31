@@ -33,7 +33,7 @@ const norm = (s: string) => s.trim().replace(/\s+/g, "").toLowerCase();
 export function ExerciseCombobox({
   value,
   disabled = false,
-  placeholder = "搜尋動作或模式（例：深蹲、垂直拉）",
+  placeholder = "搜尋動作或模式",
   customNames = [],
   onChange,
   onSelectEntry,
@@ -222,41 +222,47 @@ export function ExerciseCombobox({
           aria-label="動作庫搜尋結果"
         >
           {/* 快速動作模式篩選列：單手點一下即可看整個模式的動作 */}
-          <div className="flex items-center gap-1.5 overflow-x-auto border-b border-line bg-sub px-2.5 py-2 [scrollbar-width:none]">
-            {chipPattern && (
-              <button
-                type="button"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  setChipPattern(null);
-                  setActiveIdx(0);
-                }}
-                className="shrink-0 rounded-full border border-brand bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand"
-              >
-                {CATALOG_PATTERN_LABEL[chipPattern]} ✕
-              </button>
-            )}
-            {quickChips.map((pat) => {
-              const active = chipPattern === pat.key || (!chipPattern && norm(value) === norm(pat.label));
-              return (
+          <div className="relative border-b border-line bg-sub">
+            <div className="flex items-center gap-1.5 overflow-x-auto px-2.5 py-2 pr-10 [scrollbar-width:none]">
+              {chipPattern && (
                 <button
-                  key={pat.key}
                   type="button"
                   onPointerDown={(e) => {
                     e.preventDefault();
-                    setChipPattern((cur) => (cur === pat.key ? null : pat.key));
+                    setChipPattern(null);
                     setActiveIdx(0);
                   }}
-                  className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
-                    active
-                      ? "border-brand bg-brand text-white"
-                      : "border-line bg-card text-muted hover:border-brand/50 hover:text-ink"
-                  }`}
+                  className="shrink-0 rounded-full border border-brand bg-brand-soft px-2.5 py-1 text-[11px] font-semibold text-brand"
                 >
-                  {pat.shortLabel}
+                  {CATALOG_PATTERN_LABEL[chipPattern]} ✕
                 </button>
-              );
-            })}
+              )}
+              {quickChips.map((pat) => {
+                const active = chipPattern === pat.key || (!chipPattern && norm(value) === norm(pat.label));
+                return (
+                  <button
+                    key={pat.key}
+                    type="button"
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      setChipPattern((cur) => (cur === pat.key ? null : pat.key));
+                      setActiveIdx(0);
+                    }}
+                    className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      active
+                        ? "border-brand bg-brand text-white"
+                        : "border-line bg-card text-muted hover:border-brand/50 hover:text-ink"
+                    }`}
+                  >
+                    {pat.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-9 bg-linear-to-l from-sub via-sub/85 to-transparent"
+            />
           </div>
 
           {/* 依動作模式分組的搜尋結果清單 */}

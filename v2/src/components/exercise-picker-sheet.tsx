@@ -130,7 +130,7 @@ export function ExercisePickerSheet({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="搜尋名稱、英文、別名或模式（例：深蹲、垂直拉）"
+              placeholder="搜尋動作、英文或模式"
               aria-label="在動作庫中搜尋"
               className={`${inputCls} pr-9 text-sm`}
             />
@@ -149,38 +149,44 @@ export function ExercisePickerSheet({
             )}
           </div>
 
-          {/* 器材分頁 */}
-          <div
-            role="tablist"
-            aria-label="選擇器材分類"
-            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]"
-          >
-            {tabs.map((tab) => {
-              const active = equipTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setEquipTab(tab.key)}
-                  className={`flex min-h-9 shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                    active
-                      ? "border-brand bg-brand text-white"
-                      : "border-line bg-bg text-muted hover:border-brand/40 hover:text-ink"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                      active ? "bg-white/20 text-white" : "bg-sub text-muted"
+          {/* 器材分頁（右側淡出提示可橫向捲動） */}
+          <div className="relative">
+            <div
+              role="tablist"
+              aria-label="選擇器材分類"
+              className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pr-10 [scrollbar-width:none]"
+            >
+              {tabs.map((tab) => {
+                const active = equipTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setEquipTab(tab.key)}
+                    className={`flex min-h-9 shrink-0 items-center gap-1 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? "border-brand bg-brand text-white"
+                        : "border-line bg-bg text-muted hover:border-brand/40 hover:text-ink"
                     }`}
                   >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                        active ? "bg-white/20 text-white" : "bg-sub text-muted"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-card via-card/85 to-transparent"
+            />
           </div>
 
           {activeEquipMeta?.desc && (
@@ -188,38 +194,44 @@ export function ExercisePickerSheet({
           )}
 
           {/* 動作模式篩選 */}
-          <div
-            aria-label="依動作模式篩選"
-            className="flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none]"
-          >
-            <button
-              type="button"
-              onClick={() => setPatternFilter("all")}
-              className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                patternFilter === "all"
-                  ? "border-brand bg-brand-soft text-brand"
-                  : "border-line bg-bg text-muted hover:text-ink"
-              }`}
+          <div className="relative">
+            <div
+              aria-label="依動作模式篩選"
+              className="flex items-center gap-1.5 overflow-x-auto pr-10 [scrollbar-width:none]"
             >
-              全部模式
-            </button>
-            {CATALOG_PATTERNS.map((pat) => {
-              const active = patternFilter === pat.key;
-              return (
-                <button
-                  key={pat.key}
-                  type="button"
-                  onClick={() => setPatternFilter((cur) => (cur === pat.key ? "all" : pat.key))}
-                  className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    active
-                      ? "border-brand bg-brand-soft text-brand"
-                      : "border-line bg-bg text-muted hover:text-ink"
-                  }`}
-                >
-                  {pat.shortLabel}
-                </button>
-              );
-            })}
+              <button
+                type="button"
+                onClick={() => setPatternFilter("all")}
+                className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  patternFilter === "all"
+                    ? "border-brand bg-brand-soft text-brand"
+                    : "border-line bg-bg text-muted hover:text-ink"
+                }`}
+              >
+                全部模式
+              </button>
+              {CATALOG_PATTERNS.map((pat) => {
+                const active = patternFilter === pat.key;
+                return (
+                  <button
+                    key={pat.key}
+                    type="button"
+                    onClick={() => setPatternFilter((cur) => (cur === pat.key ? "all" : pat.key))}
+                    className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                      active
+                        ? "border-brand bg-brand-soft text-brand"
+                        : "border-line bg-bg text-muted hover:text-ink"
+                    }`}
+                  >
+                    {pat.shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-card via-card/85 to-transparent"
+            />
           </div>
         </div>
 
