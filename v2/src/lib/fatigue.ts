@@ -57,7 +57,7 @@ export function studentFatigue(db: Database, studentId: string, name: string, we
     const gap = gapOf(rx, s);
     if (gap !== null) gaps[i].push(gap);
   }
-  const sessions = weeks.map((ws) => mean(days.filter((d) => d.sessionRpe && inWeek(d.date, ws)).map((d) => d.sessionRpe as number)));
+  const sessions = weeks.map((ws) => mean(days.filter((d) => typeof d.sessionRpe === "number" && d.sessionRpe >= 0 && inWeek(d.date, ws)).map((d) => d.sessionRpe as number)));
 
   const reasons: string[] = [];
   if (gaps[0].length >= 3) {

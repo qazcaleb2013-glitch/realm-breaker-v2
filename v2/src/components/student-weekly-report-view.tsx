@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Btn, Card, ErrorList, Skeleton } from "@/components/shell";
+import { FLAG_TONE_STYLE, FlagBadge as SharedFlagBadge } from "@/components/flag-badge";
 import { SafeMarkdown } from "@/components/safe-markdown";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { addDays } from "@/lib/dates";
@@ -19,30 +20,10 @@ import type {
 import type { StudentWeeklyEvaluationRecord } from "@/lib/types";
 
 const FLAG_STYLE: Record<ReportFlag, { badge: string; dot: string; label: string; border: string }> = {
-  green: {
-    badge: "border border-ok/35 bg-ok/15 text-ok",
-    dot: "bg-ok",
-    label: "正常",
-    border: "border-ok/30",
-  },
-  yellow: {
-    badge: "border border-warn/40 bg-warn/15 text-warn",
-    dot: "bg-warn",
-    label: "留意",
-    border: "border-warn/35",
-  },
-  red: {
-    badge: "border border-[#ff4d4f]/40 bg-[#ff4d4f]/15 text-[#ff6b6b]",
-    dot: "bg-[#ff4d4f]",
-    label: "警示",
-    border: "border-[#ff4d4f]/40",
-  },
-  none: {
-    badge: "border border-line bg-sub text-muted",
-    dot: "bg-muted/50",
-    label: "缺資料",
-    border: "border-line",
-  },
+  green: { ...FLAG_TONE_STYLE.green, label: "正常" },
+  yellow: { ...FLAG_TONE_STYLE.yellow, label: "留意" },
+  red: { ...FLAG_TONE_STYLE.red, label: "警示" },
+  none: { ...FLAG_TONE_STYLE.none, label: "缺資料" },
 };
 
 const OVERALL_FLAG_TEXT: Record<ReportFlag, string> = {
@@ -106,13 +87,7 @@ function fetchReportAi(studentId: string, week: string, versionKey: string): Pro
 }
 
 function FlagBadge({ flag, text }: { flag: ReportFlag; text?: string }) {
-  const st = FLAG_STYLE[flag];
-  return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${st.badge}`}>
-      <span className={`h-2 w-2 rounded-full ${st.dot}`} aria-hidden />
-      {text ?? st.label}
-    </span>
-  );
+  return <SharedFlagBadge tone={flag} label={text ?? FLAG_STYLE[flag].label} />;
 }
 
 function SectionHead({
@@ -1028,7 +1003,7 @@ function ReportBody({
           <MetricBox
             label="平均整堂課 RPE"
             value={report.srpe.avgSessionRpe !== null ? String(report.srpe.avgSessionRpe) : "未記錄"}
-            sub={report.srpe.lastWeekLoadAu !== null ? `上週 ${report.srpe.lastWeekLoadAu} AU` : "1 至 10 分量表"}
+            sub={report.srpe.lastWeekLoadAu !== null ? `上週 ${report.srpe.lastWeekLoadAu} AU` : "0 或 4 至 10 分量表"}
           />
         </div>
         {/* 8 週 sRPE 長條圖 */}

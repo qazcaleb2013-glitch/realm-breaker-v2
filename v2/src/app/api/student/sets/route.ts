@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { mutateDb, newId } from "@/lib/db";
 import { fail, jsonBody, num, str } from "@/lib/http";
-import { validatePrescriptionLoadKg } from "@/lib/input-validation";
+import { validatePrescriptionLoadKg, validateRpe } from "@/lib/input-validation";
 import { insertSetAt, readInsertAt } from "@/lib/set-insert";
 import { syncAdjustments } from "@/lib/service";
 import { trainingPr, type PrEvent } from "@/lib/pr";
@@ -23,7 +23,8 @@ function readEffort(rx: Prescription, body: Record<string, unknown> | null): { e
   }
   const v = num(body?.rpe);
   if (v === null) return { error: "請填 RPE" };
-  if (v < 1 || v > 10 || (v * 2) % 1 !== 0) return { error: "RPE 需在 1–10，以 0.5 為單位" };
+  const rpeErr = validateRpe(v);
+  if (rpeErr) return { error: rpeErr };
   return { rpe: v, rir: null, mrs: null };
 }
 

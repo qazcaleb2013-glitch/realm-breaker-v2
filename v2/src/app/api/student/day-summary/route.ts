@@ -14,7 +14,7 @@ export async function GET(req: Request) {
   return summary ? NextResponse.json({ summary }) : fail("找不到這一天", 404);
 }
 
-/** 學員修改課後感覺（1 至 5）、單次 RPE（1 至 10）或訓練時長（1 至 600 分鐘）。 */
+/** 學員修改課後感覺（1 至 5）、單次 RPE（0 或 4 至 10，級距 0.5）或訓練時長（1 至 600 分鐘）。 */
 export async function PUT(req: Request) {
   const gate = await requireRole("student");
   if (gate.error) return gate.error;

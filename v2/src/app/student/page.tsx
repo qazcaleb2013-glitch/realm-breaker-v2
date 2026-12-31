@@ -28,7 +28,7 @@ import { backoffKg } from "@/lib/progression";
 import { haptic } from "@/lib/haptics";
 import { RPE_DEFINITIONS, RPE_LEVELS } from "@/lib/rpe-definitions";
 import {
-  DEFAULT_WEIGHT_STEP, MRS_EXPLAIN, WEIGHT_STEPS, rpeDefinition, stepLoad,
+  DEFAULT_WEIGHT_STEP, MRS_EXPLAIN, RPE_SCALE_VALUES, WEIGHT_STEPS, rpeDefinition, stepLoad,
   validateLoadKg, validateReps, validateRir, validateRpe,
   type WeightStep,
 } from "@/lib/input-validation";
@@ -1225,7 +1225,7 @@ function ExerciseNav({ data, currentRxId }: { data: DayData; currentRxId: string
   const total = rxs.reduce((n, rx) => n + rx.sets, 0);
   const doneTotal = rxs.reduce((n, rx) => n + Math.min(rx.sets, (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length), 0);
   return (
-    <div className="sticky top-2 z-10 -mx-1 rounded-2xl border border-line bg-card/95 px-2 py-2 shadow-sm backdrop-blur">
+    <div className="sticky rb-sticky-below-top z-10 -mx-1 rounded-2xl border border-line bg-card/95 px-2 py-2 shadow-sm backdrop-blur">
       <div className="flex items-center justify-between px-1 text-xs text-muted">
         <span className="font-semibold text-ink">動作導覽</span>
         <span className="tabular-nums">整堂 {doneTotal}/{total} 組</span>
@@ -1424,7 +1424,7 @@ function RangeMeter({ kg: weight, min, max }: { kg: number; min: number; max: nu
   );
 }
 
-const RPE_OPTIONS = ["4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
+const RPE_OPTIONS = RPE_SCALE_VALUES.map(String);
 const RIR_OPTIONS = ["0", "1", "2", "3", "4", "5"];
 
 /** 重量步進選擇（A2）：存在手機，下次還記得；預設 2.5 kg，絕對不要鎖死。 */
@@ -1490,44 +1490,52 @@ function ChipPicker({ label, options, value, onChange, cols, target, targetDefin
 }) {
   const [allOpen, setAllOpen] = useState(false);
   const selectedDefinition = definition?.(value);
+  const sameAsTarget = target !== undefined && value !== "" && Number(value) === target;
   return (
     <div className="mt-3">
-      <p className="mb-1 text-xs text-muted">{label}{target !== undefined ? <> ・ <b className="text-ink">目標 {target}</b></> : null}</p>
-      {target !== undefined && targetDefinition && (
-        <p className="mb-1.5 whitespace-pre-line rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted">
-          目標 {target}：{targetDefinition}
-        </p>
-      )}
+      <p className="mb-1.5 text-xs text-muted">{label}{target !== undefined ? <> ・ <b className="text-ink">目標 {target}</b></> : null}</p>
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
         {options.map((o) => {
           const on = Number(value) === Number(o);
+          const isZeroRpe = Boolean(definition) && o === "0";
           return (
             <button key={o} type="button" role="radio" aria-checked={on}
+              aria-label={isZeroRpe ? "RPE 0（低於 4 / 極輕鬆）" : undefined}
               onClick={() => onChange(o)}
-              className={`h-11 rounded-lg border text-sm font-semibold tabular-nums ${on ? "border-transparent btn-primary text-white" : target !== undefined && Number(o) === target ? "border-brand bg-card ring-2 ring-brand/30" : "border-line bg-card"}`}>{o}</button>
+              className={`h-11 rounded-lg border text-sm font-bold tabular-nums ${on ? "border-transparent btn-primary text-white" : target !== undefined && Number(o) === target ? "border-brand/60 bg-card ring-1 ring-brand/40" : "border-line bg-bg text-ink"}`}>
+              {isZeroRpe ? (
+                <span className="flex flex-col items-center leading-tight">
+                  <span>0</span>
+                  <span className={`text-[9px] font-semibold ${on ? "opacity-85" : "text-muted"}`}>&lt;4</span>
+                </span>
+              ) : o}
+            </button>
           );
         })}
       </div>
       {selectedDefinition && (
-        <p className="mt-1.5 whitespace-pre-line rounded-lg bg-zinc-50 px-2.5 py-1.5 text-xs leading-5 text-muted" role="status">
-          {value}：{selectedDefinition}
-        </p>
+        <div className="mt-2 whitespace-pre-line rounded-lg border border-line bg-sub px-2.5 py-2 text-xs leading-5 text-ink" role="status">
+          <span className="font-bold text-brand">RPE {value}{sameAsTarget ? "（目標）" : ""}</span>：{selectedDefinition}
+          {!sameAsTarget && target !== undefined && targetDefinition && (
+            <p className="mt-1 border-t border-line pt-1 text-[11px] text-muted">目標 {target}：{targetDefinition}</p>
+          )}
+        </div>
       )}
-      {error && <p className="mt-1 text-xs font-medium text-red-600" role="alert">{error}</p>}
+      {error && <p className="mt-1 text-xs font-medium text-danger" role="alert">{error}</p>}
       {definition && (
-        <button type="button" className="mt-1.5 text-xs text-brand" aria-expanded={allOpen} onClick={() => setAllOpen((v) => !v)}>
-          {allOpen ? "ⓘ 收起 RPE 定義" : "ⓘ RPE 定義（4～10）"}
+        <button type="button" className="mt-1.5 text-xs font-semibold text-brand" aria-expanded={allOpen} onClick={() => setAllOpen((v) => !v)}>
+          {allOpen ? "ⓘ 收起 RPE 定義" : "ⓘ RPE 定義（0 或 4 至 10）"}
         </button>
       )}
       {definition && allOpen && (
-        <ul className="mt-1 space-y-1 rounded-lg bg-zinc-50 px-2.5 py-2 text-xs leading-5">
+        <ul className="mt-1.5 space-y-1 rounded-lg border border-line bg-sub px-2.5 py-2 text-xs leading-5 text-ink">
           {RPE_LEVELS.map((n) => (
-            <li key={n} className={target !== undefined && Math.round(target) === n ? "font-semibold" : undefined}><b className="mr-1.5 tabular-nums">{n}</b>{RPE_DEFINITIONS[n]}</li>
+            <li key={n} className={target !== undefined && Math.round(target) === n ? "font-semibold text-brand" : undefined}><b className="mr-1.5 tabular-nums">{n}</b>{RPE_DEFINITIONS[n]}</li>
           ))}
         </ul>
       )}
       {target !== undefined && Number(value) > target && (
-        <p role="alert" className={`mt-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium ${Number(value) - target >= 1 ? "bg-brand text-white" : "bg-amber-50 text-warn"}`}>
+        <p role="alert" className={`mt-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-semibold ${Number(value) - target >= 1 ? "border-[#ef4444]/45 bg-[#ef4444]/15 text-danger" : "border-warn/40 bg-warn/15 text-warn"}`}>
           ⚠ RPE {value} 高於目標 {target}（+{Math.round((Number(value) - target) * 10) / 10}）
         </p>
       )}
@@ -1535,11 +1543,11 @@ function ChipPicker({ label, options, value, onChange, cols, target, targetDefin
   );
 }
 
-/** 已記錄那一組的 RPE 超過目標：高 0.5 橘色提醒，高 1 以上紅色示警。 */
+/** 已記錄那一組的 RPE 超過目標：高 0.5 黃色提醒，高 1 以上紅色示警。 */
 function RpeOverTag({ rpe, target }: { rpe: number; target: number }) {
   const d = Math.round((rpe - target) * 10) / 10;
   if (!(d > 0)) return null;
-  return <span className={`ml-2 rounded px-1.5 py-0.5 text-[11px] font-bold ${d >= 1 ? "bg-brand text-white" : "bg-amber-50 text-warn"}`}>RPE 超標 +{d}</span>;
+  return <span className={`ml-2 rounded-full border px-2 py-0.5 text-[11px] font-bold ${d >= 1 ? "border-[#ef4444]/45 bg-[#ef4444]/15 text-danger" : "border-warn/40 bg-warn/15 text-warn"}`}>RPE 超標 +{d}</span>;
 }
 
 /** 今天優先：今天的課、整堂組數進度條、一顆大按鈕直接帶到正在做的動作或按「完成課表」。 */

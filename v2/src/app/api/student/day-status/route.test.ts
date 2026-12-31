@@ -104,12 +104,12 @@ describe("POST /api/student/day-status「完成課表」驗證與週報觸發", 
     hoisted.skippedWrite = false;
   });
 
-  it("未提供單次 RPE 或超出 1 至 10 範圍時伺服器拒絕完成課表，不寫入 completedAt 亦不觸發週報", async () => {
+  it("未提供單次 RPE 或超出 0 與 4 至 10 範圍時伺服器拒絕完成課表，不寫入 completedAt 亦不觸發週報", async () => {
     const missing = await postDayStatus(statusReq({ dayId: "d2", action: "complete", sessionMinutes: 60 }));
     expect(missing.status).toBe(400);
-    expect((await missing.json()).error).toBe("請選擇單次 RPE（1 至 10）");
+    expect((await missing.json()).error).toBe("請選擇單次 RPE（0 或 4 至 10）");
 
-    for (const invalidRpe of [0, 11, 7.3, "abc", true]) {
+    for (const invalidRpe of [-1, 0.5, 1, 2.5, 3.5, 11, 7.3, "abc", true]) {
       const r = await postDayStatus(
         statusReq({ dayId: "d2", action: "complete", sessionRpe: invalidRpe, sessionMinutes: 60 }),
       );
@@ -119,6 +119,25 @@ describe("POST /api/student/day-status「完成課表」驗證與週報觸發", 
     const d2 = hoisted.db.days.find((d) => d.id === "d2")!;
     expect(d2.completedAt).toBeUndefined();
     expect(hoisted.db.studentWeeklyReports ?? []).toHaveLength(0);
+  });
+
+  it("單次 RPE 選擇 0（低於 4 / 極輕鬆）時允許完成課表並正確計算 sRPE 為 0 AU", async () => {
+    const res = await postDayStatus(
+      statusReq({ dayId: "d2", action: "complete", sessionRpe: 0, sessionMinutes: 45 }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.weekTriggered).toBe(true);
+
+    const d2 = hoisted.db.days.find((d) => d.id === "d2")!;
+    expect(d2.completedAt).toBeTruthy();
+    expect(d2.sessionRpe).toBe(0);
+    expect(d2.sessionMinutes).toBe(45);
+    // D1: 7 * 60 = 420, D2: 0 * 45 = 0 => 420 AU, avgSessionRpe = (7 + 0) / 2 = 3.5
+    const report = hoisted.db.studentWeeklyReports![0].report;
+    expect(report.srpe.recordedDays).toBe(2);
+    expect(report.srpe.weeklyLoadAu).toBe(420);
+    expect(report.srpe.avgSessionRpe).toBe(3.5);
   });
 
   it("無組間實測時長（例如未記組或同時間一次補登 < 5 分鐘）且未填訓練時長時，伺服器拒絕完成", async () => {

@@ -42,7 +42,7 @@ export function dailyLoads(db: Database, studentId: string): { loads: Map<string
     const date = s.at.slice(0, 10);
     const cur = byDay.get(dayId) ?? { date, est: 0 };
     if (date < cur.date) cur.date = date;
-    cur.est += MIN_PER_SET * (s.rpe >= 1 && s.rpe <= 10 ? s.rpe : 7);
+    cur.est += MIN_PER_SET * (s.rpe === 0 ? 0 : s.rpe >= 1 && s.rpe <= 10 ? s.rpe : 7);
     byDay.set(dayId, cur);
   }
   for (const d of db.days) {
@@ -51,7 +51,7 @@ export function dailyLoads(db: Database, studentId: string): { loads: Map<string
     const date = logged?.date ?? (d.completedAt ? d.completedAt.slice(0, 10) : null);
     if (!date) continue;
     let load: number;
-    if (d.sessionRpe && d.sessionMinutes) load = d.sessionRpe * d.sessionMinutes;
+    if (typeof d.sessionRpe === "number" && d.sessionRpe >= 0 && typeof d.sessionMinutes === "number" && d.sessionMinutes > 0) load = d.sessionRpe * d.sessionMinutes;
     else if (logged) { load = logged.est; estimated.add(date); }
     else continue;
     loads.set(date, (loads.get(date) ?? 0) + load);

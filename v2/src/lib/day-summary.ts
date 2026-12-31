@@ -44,7 +44,8 @@ export function daySummary(db: Database, studentId: string, dayId: string): DayS
   const prevDay = db.days.find((d) => d.studentId === studentId && d.date === addDays(day.date, -7));
   const prev = prevDay ? dayVolume(db, prevDay.id) : null;
 
-  const rpes = sets.filter((s) => (rxById.get(s.prescriptionId)?.effort ?? "rpe") === "rpe").map((s) => s.rpe);
+  // RPE 0 代表低於 4 / 極輕鬆，不計入當日平均 RPE，避免拉低平均
+  const rpes = sets.filter((s) => (rxById.get(s.prescriptionId)?.effort ?? "rpe") === "rpe" && s.rpe > 0).map((s) => s.rpe);
 
   // 紀錄：只跟「這天之前」的正式組比（同動作名稱，替代動作不算）
   const dayIdsBefore = new Set(db.days.filter((d) => d.studentId === studentId && d.date < day.date).map((d) => d.id));

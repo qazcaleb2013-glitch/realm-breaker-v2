@@ -198,7 +198,7 @@ function LiftCard({ lift, thisWeek }: { lift: LiftPanel; thisWeek: string }) {
           <LineChart data={pts} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
             <CartesianGrid stroke={GRID} vertical={false} />
             <XAxis dataKey="label" tick={AXIS} interval="preserveStartEnd" />
-            <YAxis tick={AXIS} domain={[5, 10]} ticks={[5, 6, 7, 8, 9, 10]} width={44} />
+            <YAxis tick={AXIS} domain={[(dataMin: number) => Math.min(4, Math.floor(dataMin)), 10]} ticks={[4, 5, 6, 7, 8, 9, 10]} width={44} />
             <Tooltip contentStyle={tooltipStyle} formatter={(v, n) => [v ?? "－", n === "target" ? "目標 RPE" : "實際 RPE"]} />
             <Legend verticalAlign="top" height={22} iconType="plainline" wrapperStyle={{ fontSize: 11 }} formatter={(v) => (v === "target" ? "目標" : "實際")} />
             <Line type="monotone" dataKey="target" stroke={TARGET} strokeWidth={2} strokeDasharray="5 4" dot={{ r: 3 }} connectNulls isAnimationActive={false} />

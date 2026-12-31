@@ -35,7 +35,7 @@ function setFocus(f: Focus) {
 /** 頂部固定的項目切換：選了某一項，下面的圖表都只看那一項。 */
 function FocusBar({ value }: { value: Focus }) {
   return (
-    <div className="sticky top-0 z-10 -mx-4 bg-bg/95 px-4 py-2 backdrop-blur">
+    <div className="sticky rb-sticky-below-top z-10 -mx-4 bg-bg/95 px-4 py-2 backdrop-blur">
       <div className="flex rounded-xl border border-line bg-card p-1 text-sm" role="radiogroup" aria-label="只看哪一項">
         {FOCUS.map(([f, l]) => (
           <button key={f} type="button" role="radio" aria-checked={value === f} onClick={() => setFocus(f)}
