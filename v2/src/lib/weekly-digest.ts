@@ -188,7 +188,7 @@ export function buildWeeklyDigest(db: Database, today: string, now = new Date())
       const past = [1, 2, 3, 4].map((i) => volumeOf(db, s.id, addDays(week, -7 * i), addDays(week, -7 * i + 6), lib).totalKg).filter((x) => x > 0);
       const avg4 = past.length >= 2 ? Math.round(past.reduce((a, b) => a + b, 0) / past.length) : null;
 
-      const sessions = days.filter((d) => d.sessionRpe);
+      const sessions = days.filter((d) => typeof d.sessionRpe === "number" && d.sessionRpe >= 0);
       const minutes = days.reduce((a, d) => a + (d.sessionMinutes ?? 0), 0);
 
       // 推進曲線：排「下週」時評估「本週」，和教練排課頁同一套判斷

@@ -116,10 +116,13 @@ export function rowsOf(db: Database, studentId: string): Row[] {
     const compKg = conv ? conv.kg : s.loadKg;
     // 比賽動作本身（不是變化式）才算進「做過最重的一組」
     const isComp = plain === lift && (!conv || conv.def.ratio === 1);
+    const fromHistory = isHistId(day.id);
+    // 匯入的舊課表沒填 RPE 存成 0，沿用保守做法（當作 RIR 0 / RPE 10）；網站正式紀錄的 RPE 0 代表低於 4 / 極輕鬆，排除於 e1RM
+    const effRpe = fromHistory && s.rpe === 0 ? 10 : s.rpe;
     out.push({
       lift, isComp, date: day.date, week: weekStart(day.date), dayId: day.id, kg: s.loadKg, compKg, reps: s.reps,
-      e1rm: s.reps <= 12 ? est.byLift(lift as TableLift, compKg, s.reps, s.rpe) : null,
-      fromHistory: isHistId(day.id), exercise: p.exercise,
+      e1rm: s.reps <= 12 && effRpe > 0 ? est.byLift(lift as TableLift, compKg, s.reps, effRpe) : null,
+      fromHistory, exercise: p.exercise,
     });
   }
   return out;

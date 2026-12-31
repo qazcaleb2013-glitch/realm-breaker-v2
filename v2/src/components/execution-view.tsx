@@ -11,7 +11,7 @@ import { VIDEO_ENABLED } from "@/lib/features";
 import { mmss } from "@/lib/session-timing";
 import { effortLabel, targetLabel } from "@/lib/effort";
 import {
-  rpeDefinition, stepLoad, validateLoadKg, validateReps, validateRir, validateRpe,
+  RPE_SCALE_VALUES, rpeDefinition, stepLoad, validateLoadKg, validateReps, validateRir, validateRpe,
   WEIGHT_STEPS, type FieldErrors, type WeightStep,
 } from "@/lib/input-validation";
 import type { ExecDay, ExecItem, ExecSet, ExecVideo } from "@/lib/execution";
@@ -24,8 +24,8 @@ const clock = (iso: string) => {
   const t = Date.parse(iso);
   return Number.isNaN(t) ? "" : new Date(t + 8 * 3600e3).toISOString().slice(11, 16);
 };
-/** RPE 選項與學生端同一套（4–10，0.5 一格）。 */
-const RPE_OPTIONS = ["4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
+/** RPE 選項與學生端同一套（0 或 4 至 10，0.5 一格）。 */
+const RPE_OPTIONS = RPE_SCALE_VALUES.map(String);
 const RIR_OPTIONS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
 
 /**
@@ -390,7 +390,7 @@ function DayCard({ d, open, onToggle, onChanged }: { d: ExecDay; open: boolean; 
           <span className="font-mono tabular-nums">{d.setsDone}/{d.setsPlanned} 組</span>
           <span>
             {d.feeling ? `感覺 ${FACES[d.feeling]}` : ""}
-            {d.sessionRpe ? `　整堂 RPE ${d.sessionRpe}` : ""}
+            {d.sessionRpe != null ? `　整堂 RPE ${d.sessionRpe}` : ""}
             {d.timing ? `　全程 ${d.timing.minutes}${d.timing.capped ? "+" : ""} 分${d.timing.hasBreak ? "（含中斷）" : ""}` : d.sessionMinutes ? `　${d.sessionMinutes} 分` : ""}
             {d.doneOn && d.doneOn !== d.date ? `　${d.doneOn.slice(5)} 完成` : ""}
           </span>

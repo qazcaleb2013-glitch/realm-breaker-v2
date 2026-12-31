@@ -29,8 +29,9 @@ export interface DayCompletionInitial {
 
 /**
  * 按「完成課表」時彈出的完課確認與當日總結視窗：
- * - 單次 RPE（4 至 10，級距 0.5）為必填，未選擇時不可完成課表；
- * - 歷史資料若已有小於 4 的單次 RPE，讀取與顯示不報錯，修改送出時改選 4 至 10；
+ * - 單次 RPE（0 或 4 至 10，級距 0.5）為必填，未選擇時不可完成課表；
+ * - 0 代表低於 4 的非常輕鬆體感（sRPE 記為 0 AU）；
+ * - 歷史資料若已有 0.5 至 3.5 的舊單次 RPE，讀取與顯示不報錯，修改送出時改選 0 或 4 至 10；
  * - 訓練時長（1 至 600 分鐘）優先自動帶入已存值或首組至末組實測分鐘數（>= 5 分鐘且未封頂），無實測值時由學員輸入或點選；
  * - 課後主觀感覺（1 至 5）維持選填。
  */
@@ -165,16 +166,16 @@ export function DaySummaryOverlay({
             : "可隨時更新本堂課的單次 RPE、訓練時長與課後感覺。"}
         </p>
 
-        {/* 1. 必填：單次 RPE（4 至 10，級距 0.5） */}
+        {/* 1. 必填：單次 RPE（0 或 4 至 10，級距 0.5） */}
         <div className="mt-3 rounded-xl border border-line bg-card p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-bold">單次 RPE（整堂課疲勞度）</p>
             <span className="rounded-full border border-[#ef4444]/45 bg-[#ef4444]/15 px-2.5 py-0.5 text-[11px] font-bold text-danger">
-              必填 4 至 10
+              必填 0 或 4 至 10
             </span>
           </div>
-          <p className="mt-0.5 text-xs text-muted">4 為幾乎無壓力熱身，10 為極限竭盡全力（級距 0.5）</p>
-          <div className="mt-2.5 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="單次 RPE 4 至 10">
+          <p className="mt-0.5 text-xs text-muted">0 為低於 4 / 極輕鬆，4 至 10 級距 0.5（10 為極限竭盡全力）</p>
+          <div className="mt-2.5 grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="單次 RPE 0 或 4 至 10">
             {RPE_SCALE_VALUES.map((n) => {
               const on = effectiveSrpe === n;
               return (
@@ -183,7 +184,7 @@ export function DaySummaryOverlay({
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  aria-label={`單次 RPE ${n}`}
+                  aria-label={n === 0 ? "單次 RPE 0（低於 4 / 極輕鬆）" : `單次 RPE ${n}`}
                   onClick={() => setSrpeDraft(n)}
                   className={`min-h-11 rounded-lg border text-sm font-extrabold tabular-nums transition ${
                     on
@@ -191,19 +192,26 @@ export function DaySummaryOverlay({
                       : "border-line bg-bg text-ink hover:border-brand/60"
                   }`}
                 >
-                  {n}
+                  {n === 0 ? (
+                    <span className="flex flex-col items-center leading-tight">
+                      <span>0</span>
+                      <span className={`text-[9px] font-semibold ${on ? "opacity-85" : "text-muted"}`}>&lt;4</span>
+                    </span>
+                  ) : (
+                    n
+                  )}
                 </button>
               );
             })}
           </div>
-          {effectiveSrpe !== null && effectiveSrpe >= 4 && effectiveSrpe <= 10 && (
+          {effectiveSrpe !== null && (effectiveSrpe === 0 || (effectiveSrpe >= 4 && effectiveSrpe <= 10)) && (
             <p className="mt-2 whitespace-pre-line rounded-lg border border-line bg-sub px-2.5 py-1.5 text-xs leading-5 text-ink">
               <span className="font-bold text-brand">RPE {effectiveSrpe}</span>：{rpeDefinition(effectiveSrpe)}
             </p>
           )}
-          {effectiveSrpe !== null && effectiveSrpe < 4 && (
+          {effectiveSrpe !== null && effectiveSrpe > 0 && effectiveSrpe < 4 && (
             <p className="mt-2 rounded-lg border border-warn/40 bg-warn/15 px-2.5 py-1.5 text-xs text-warn">
-              歷史紀錄為 RPE {effectiveSrpe}，更新時請改選 4 至 10 的數值。
+              歷史紀錄為 RPE {effectiveSrpe}，更新時請改選 0 或 4 至 10 的數值。
             </p>
           )}
           {showRpeError && (

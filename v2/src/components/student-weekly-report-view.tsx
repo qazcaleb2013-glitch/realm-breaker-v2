@@ -1003,7 +1003,7 @@ function ReportBody({
           <MetricBox
             label="平均整堂課 RPE"
             value={report.srpe.avgSessionRpe !== null ? String(report.srpe.avgSessionRpe) : "未記錄"}
-            sub={report.srpe.lastWeekLoadAu !== null ? `上週 ${report.srpe.lastWeekLoadAu} AU` : "4 至 10 分量表"}
+            sub={report.srpe.lastWeekLoadAu !== null ? `上週 ${report.srpe.lastWeekLoadAu} AU` : "0 或 4 至 10 分量表"}
           />
         </div>
         {/* 8 週 sRPE 長條圖 */}

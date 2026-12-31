@@ -28,7 +28,7 @@ import { backoffKg } from "@/lib/progression";
 import { haptic } from "@/lib/haptics";
 import { RPE_DEFINITIONS, RPE_LEVELS } from "@/lib/rpe-definitions";
 import {
-  DEFAULT_WEIGHT_STEP, MRS_EXPLAIN, WEIGHT_STEPS, rpeDefinition, stepLoad,
+  DEFAULT_WEIGHT_STEP, MRS_EXPLAIN, RPE_SCALE_VALUES, WEIGHT_STEPS, rpeDefinition, stepLoad,
   validateLoadKg, validateReps, validateRir, validateRpe,
   type WeightStep,
 } from "@/lib/input-validation";
@@ -1424,7 +1424,7 @@ function RangeMeter({ kg: weight, min, max }: { kg: number; min: number; max: nu
   );
 }
 
-const RPE_OPTIONS = ["4", "4.5", "5", "5.5", "6", "6.5", "7", "7.5", "8", "8.5", "9", "9.5", "10"];
+const RPE_OPTIONS = RPE_SCALE_VALUES.map(String);
 const RIR_OPTIONS = ["0", "1", "2", "3", "4", "5"];
 
 /** 重量步進選擇（A2）：存在手機，下次還記得；預設 2.5 kg，絕對不要鎖死。 */
@@ -1497,10 +1497,19 @@ function ChipPicker({ label, options, value, onChange, cols, target, targetDefin
       <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }} role="radiogroup" aria-label={label}>
         {options.map((o) => {
           const on = Number(value) === Number(o);
+          const isZeroRpe = Boolean(definition) && o === "0";
           return (
             <button key={o} type="button" role="radio" aria-checked={on}
+              aria-label={isZeroRpe ? "RPE 0（低於 4 / 極輕鬆）" : undefined}
               onClick={() => onChange(o)}
-              className={`h-11 rounded-lg border text-sm font-bold tabular-nums ${on ? "border-transparent btn-primary text-white" : target !== undefined && Number(o) === target ? "border-brand/60 bg-card ring-1 ring-brand/40" : "border-line bg-bg text-ink"}`}>{o}</button>
+              className={`h-11 rounded-lg border text-sm font-bold tabular-nums ${on ? "border-transparent btn-primary text-white" : target !== undefined && Number(o) === target ? "border-brand/60 bg-card ring-1 ring-brand/40" : "border-line bg-bg text-ink"}`}>
+              {isZeroRpe ? (
+                <span className="flex flex-col items-center leading-tight">
+                  <span>0</span>
+                  <span className={`text-[9px] font-semibold ${on ? "opacity-85" : "text-muted"}`}>&lt;4</span>
+                </span>
+              ) : o}
+            </button>
           );
         })}
       </div>
@@ -1515,7 +1524,7 @@ function ChipPicker({ label, options, value, onChange, cols, target, targetDefin
       {error && <p className="mt-1 text-xs font-medium text-danger" role="alert">{error}</p>}
       {definition && (
         <button type="button" className="mt-1.5 text-xs font-semibold text-brand" aria-expanded={allOpen} onClick={() => setAllOpen((v) => !v)}>
-          {allOpen ? "ⓘ 收起 RPE 定義" : "ⓘ RPE 定義（4 至 10）"}
+          {allOpen ? "ⓘ 收起 RPE 定義" : "ⓘ RPE 定義（0 或 4 至 10）"}
         </button>
       )}
       {definition && allOpen && (

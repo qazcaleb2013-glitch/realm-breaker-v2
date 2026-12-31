@@ -22,10 +22,10 @@ export function liftOf(exercise: string): Lift | null {
   return null;
 }
 
-/** e1RM = 重量 ×（1 +（次數 + 保留次數）/ 30）。保留次數 = 10 − RPE。超過 12 次不估。 */
+/** e1RM = 重量 ×（1 +（次數 + 保留次數）/ 30）。保留次數 = 10 − RPE。超過 12 次或 RPE 為 0（低於 4 / 極輕鬆）不估。 */
 export function e1rm(loadKg: number, reps: number, rpe: number): number | null {
-  if (!(loadKg > 0) || reps < 1 || reps > 12) return null;
-  const reserve = rpe > 0 ? Math.max(0, 10 - rpe) : 0;
+  if (!(loadKg > 0) || reps < 1 || reps > 12 || !(rpe > 0)) return null;
+  const reserve = Math.max(0, 10 - rpe);
   const total = reps + reserve;
   if (total <= 1) return Math.round(loadKg * 10) / 10;
   return Math.round(loadKg * (1 + total / 30) * 10) / 10;
@@ -67,8 +67,8 @@ export function weeklyProgress(db: Database, studentId: string): WeekPoint[] {
     // 變化式（高槓、SSB、窄推…）依動作庫比例折回比賽動作；不在庫裡的本體動作直接算；替代動作不算
     const conv = set.substitute ? null : toComp(rx.exercise, set.loadKg);
     const lift = set.substitute ? null : conv?.lift ?? liftOf(rx.exercise);
-    // 三大項用這位學員的個人 RPE 表估（跟建議重量、今日 1RM 同一套）
-    const est = lift ? est1rm.byLift(lift, conv ? conv.kg : set.loadKg, set.reps, set.rpe) : null;
+    // 三大項用這位學員的個人 RPE 表估（跟建議重量、今日 1RM 同一套）；RPE 0（低於 4 / 極輕鬆）排除於 e1RM
+    const est = lift && set.rpe > 0 ? est1rm.byLift(lift, conv ? conv.kg : set.loadKg, set.reps, set.rpe) : null;
     if (lift && est !== null && (point[lift] === null || est > (point[lift] as number))) point[lift] = est;
     weeks.set(key, point);
   }
