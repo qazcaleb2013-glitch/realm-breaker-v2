@@ -1,3 +1,4 @@
+import { EXERCISE_CATALOG_DATA } from "@/lib/exercise-catalog-data";
 import type { MovementCategory } from "@/lib/six-patterns";
 
 /**
@@ -21,15 +22,26 @@ export type CatalogPatternKey =
 
 export type CatalogRole = "main" | "accessory";
 
+/** 動作庫六大器材分類 */
+export type EquipmentGroupKey =
+  | "barbell"
+  | "machine"
+  | "cable"
+  | "dumbbell"
+  | "kettlebell"
+  | "other";
+
 export type CatalogEquipment =
   | "槓鈴"
+  | "器械"
+  | "Cable"
   | "啞鈴"
-  | "繩索"
-  | "機械"
-  | "徒手"
   | "壺鈴"
+  | "徒手"
+  | "彈力帶"
+  | "史密斯"
   | "特殊槓"
-  | "彈力帶";
+  | "雪橇";
 
 export interface CatalogEntry {
   id: string;
@@ -43,7 +55,9 @@ export interface CatalogEntry {
   role: CatalogRole;
   /** 是否為比賽主項（選擇時若教練尚未手動切換主項，可帶入主項預設） */
   isCompetition?: boolean;
-  /** 器材 */
+  /** 所屬六大器材大類（槓鈴 / 器械 / Cable / 啞鈴 / 壺鈴 / 其他） */
+  equipmentGroup: EquipmentGroupKey;
+  /** 細項器材標籤（例如：槓鈴、器械、Cable、史密斯、特殊槓、徒手、彈力帶） */
   equipment: CatalogEquipment;
   /** 主要分組模式（供下拉分組顯示） */
   primaryPattern: CatalogPatternKey;
@@ -52,6 +66,42 @@ export interface CatalogEntry {
   /** 對應週報 six-patterns.ts 的分類結果 */
   reportCategory: MovementCategory;
 }
+
+export interface EquipmentGroupMeta {
+  key: EquipmentGroupKey;
+  label: string;
+  shortLabel: string;
+  desc?: string;
+  keywords: string[];
+}
+
+export const EQUIPMENT_GROUPS: readonly EquipmentGroupMeta[] = [
+  { key: "barbell", label: "槓鈴", shortLabel: "槓鈴", keywords: ["槓鈴", "barbell", "bb"] },
+  { key: "machine", label: "器械", shortLabel: "器械", keywords: ["器械", "機械", "machine"] },
+  { key: "cable", label: "Cable（滑輪）", shortLabel: "Cable", keywords: ["cable", "滑輪", "繩索", "纜繩"] },
+  { key: "dumbbell", label: "啞鈴", shortLabel: "啞鈴", keywords: ["啞鈴", "dumbbell", "db"] },
+  { key: "kettlebell", label: "壺鈴", shortLabel: "壺鈴", keywords: ["壺鈴", "kettlebell", "kb"] },
+  {
+    key: "other",
+    label: "其他",
+    shortLabel: "其他",
+    desc: "自體重、彈力帶、史密斯、特殊槓、雪橇",
+    keywords: ["其他", "徒手", "自體重", "彈力帶", "史密斯", "特殊槓", "雪橇", "smith", "band", "bodyweight"],
+  },
+] as const;
+
+export const EQUIPMENT_GROUP_LABEL: Record<EquipmentGroupKey, string> = Object.fromEntries(
+  EQUIPMENT_GROUPS.map((g) => [g.key, g.label]),
+) as Record<EquipmentGroupKey, string>;
+
+export const EQUIPMENT_GROUP_DEFAULT_DETAIL: Record<EquipmentGroupKey, CatalogEquipment> = {
+  barbell: "槓鈴",
+  machine: "器械",
+  cable: "Cable",
+  dumbbell: "啞鈴",
+  kettlebell: "壺鈴",
+  other: "徒手",
+};
 
 export interface CatalogPatternMeta {
   key: CatalogPatternKey;
@@ -85,727 +135,7 @@ const PATTERN_ORDER: Record<CatalogPatternKey, number> = Object.fromEntries(
   CATALOG_PATTERNS.map((p, idx) => [p.key, idx]),
 ) as Record<CatalogPatternKey, number>;
 
-export const EXERCISE_CATALOG: readonly CatalogEntry[] = [
-  // === 深蹲（squat） ===
-  {
-    id: "sq-low-bar", name: "低槓深蹲", en: "Low Bar Squat",
-    aliases: ["低槓", "LBBS", "低槓背蹲", "比賽深蹲", "賽蹲"],
-    role: "main", isCompetition: true, equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-high-bar", name: "高槓深蹲", en: "High Bar Squat",
-    aliases: ["高槓", "HBBS", "高槓背蹲"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-back", name: "背蹲", en: "Back Squat",
-    aliases: ["槓鈴深蹲", "BS", "SQ"],
-    role: "main", isCompetition: true, equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-front", name: "前蹲", en: "Front Squat",
-    aliases: ["前蹲舉", "槓鈴前蹲", "FS"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-ssb", name: "安全槓深蹲", en: "Safety Bar Squat",
-    aliases: ["SSB深蹲", "SSB", "安全槓", "安全深蹲槓"],
-    role: "main", equipment: "特殊槓",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-pause", name: "暫停深蹲", en: "Pause Squat",
-    aliases: ["底部暫停深蹲", "停頓深蹲", "Paused Squat"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-box", name: "箱蹲", en: "Box Squat",
-    aliases: ["箱式深蹲", "坐箱深蹲"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-heel-elevated", name: "腳跟墊高深蹲", en: "Heel Elevated Squat",
-    aliases: ["墊高深蹲", "高腳跟深蹲", "Cyclist Squat"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-tempo", name: "節奏深蹲", en: "Tempo Squat",
-    aliases: ["慢速離心深蹲", "離心控制深蹲"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-beltless", name: "無腰帶深蹲", en: "Beltless Squat",
-    aliases: ["無帶深蹲", "不繫腰帶深蹲"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-pin", name: "針式深蹲", en: "Pin Squat",
-    aliases: ["銷釘深蹲", "底點啟動深蹲"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-leg-press", name: "腿推", en: "Leg Press",
-    aliases: ["腿推機", "坐姿腿推", "45度腿推", "倒蹬"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-hack", name: "哈克深蹲", en: "Hack Squat",
-    aliases: ["哈克機深蹲", "機械哈克蹲"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-pendulum", name: "鐘擺深蹲", en: "Pendulum Squat",
-    aliases: ["擺錘深蹲"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-  {
-    id: "sq-goblet", name: "酒杯深蹲", en: "Goblet Squat",
-    aliases: ["高腳杯深蹲", "啞鈴酒杯蹲"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "squat", patterns: ["squat"], reportCategory: "squat",
-  },
-
-  // === 單腳 / 弓步（unilateral） ===
-  {
-    id: "uni-bulgarian", name: "保加利亞分腿蹲", en: "Bulgarian Split Squat",
-    aliases: ["保加利亞蹲", "後腳抬高分腿蹲", "BSS", "RFESS"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "unilateral", patterns: ["unilateral", "squat"], reportCategory: "squat",
-  },
-  {
-    id: "uni-split-squat", name: "分腿蹲", en: "Split Squat",
-    aliases: ["靜態分腿蹲", "啞鈴分腿蹲"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "unilateral", patterns: ["unilateral", "squat"], reportCategory: "squat",
-  },
-  {
-    id: "uni-walking-lunge", name: "啞鈴弓步蹲", en: "Dumbbell Lunge",
-    aliases: ["行走弓步", "箭步蹲", "弓步走", "Walking Lunge"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "unilateral", patterns: ["unilateral", "squat"], reportCategory: "squat",
-  },
-  {
-    id: "uni-reverse-lunge", name: "後跨弓步蹲", en: "Reverse Lunge",
-    aliases: ["向後弓步", "後撤箭步蹲"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "unilateral", patterns: ["unilateral", "squat"], reportCategory: "squat",
-  },
-  {
-    id: "uni-step-up", name: "登階", en: "Step Up",
-    aliases: ["負重登階", "箱上登階", "啞鈴登階"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "unilateral", patterns: ["unilateral", "squat"], reportCategory: "squat",
-  },
-  {
-    id: "uni-single-leg-press", name: "單腿腿推", en: "Single Leg Press",
-    aliases: ["單腳腿推"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "unilateral", patterns: ["unilateral", "squat"], reportCategory: "squat",
-  },
-  {
-    id: "uni-sl-rdl", name: "單腿羅馬尼亞硬舉", en: "Single Leg RDL",
-    aliases: ["單腳RDL", "單腿硬舉", "SLRDL"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "unilateral", patterns: ["unilateral", "hinge"], reportCategory: "hinge",
-  },
-
-  // === 髖鉸鏈（hinge） ===
-  {
-    id: "dl-conv", name: "傳統硬舉", en: "Conventional Deadlift",
-    aliases: ["傳統", "傳統硬拉", "CVDL", "DL", "硬舉"],
-    role: "main", isCompetition: true, equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "dl-sumo", name: "相撲硬舉", en: "Sumo Deadlift",
-    aliases: ["相撲", "相撲硬拉", "Sumo DL"],
-    role: "main", isCompetition: true, equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "dl-rdl", name: "羅馬尼亞硬舉", en: "Romanian Deadlift",
-    aliases: ["RDL", "槓鈴RDL", "羅馬尼亞"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "dl-deficit", name: "赤字硬舉", en: "Deficit Deadlift",
-    aliases: ["墊高硬舉", "赤字傳統硬舉"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "dl-rack-pull", name: "架上拉", en: "Rack Pull",
-    aliases: ["架上硬舉", "區塊拉", "Block Pull", "墊片硬舉"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "dl-pause", name: "暫停硬舉", en: "Pause Deadlift",
-    aliases: ["過膝暫停硬舉", "停頓硬舉", "Paused Deadlift"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "dl-stiff-leg", name: "直腿硬舉", en: "Stiff Leg Deadlift",
-    aliases: ["SLDL", "直腿", "直腿硬拉"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "dl-trap-bar", name: "六角槓硬舉", en: "Trap Bar Deadlift",
-    aliases: ["六角槓", "Hex Bar Deadlift"],
-    role: "main", equipment: "特殊槓",
-    primaryPattern: "hinge", patterns: ["hinge", "squat"], reportCategory: "hinge",
-  },
-  {
-    id: "hinge-db-rdl", name: "啞鈴羅馬尼亞硬舉", en: "Dumbbell RDL",
-    aliases: ["啞鈴RDL", "DB RDL"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "hinge-good-morning", name: "早安運動", en: "Good Morning",
-    aliases: ["槓鈴早安", "早安式體前屈", "SSB早安"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "hinge-hip-thrust", name: "槓鈴臀推", en: "Barbell Hip Thrust",
-    aliases: ["臀推", "髖推", "Hip Thrust"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "hinge-glute-bridge", name: "臀橋", en: "Glute Bridge",
-    aliases: ["槓鈴臀橋", "橋式"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "hinge-back-ext", name: "羅馬椅背屈伸", en: "Back Extension",
-    aliases: ["45度背屈伸", "背伸展", "羅馬椅挺身", "Hyperextension"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "hinge-reverse-hyper", name: "反向背屈伸", en: "Reverse Hyperextension",
-    aliases: ["反向挺身", "Reverse Hyper"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-  {
-    id: "hinge-kb-swing", name: "壺鈴擺盪", en: "Kettlebell Swing",
-    aliases: ["壺鈴甩盪", "KB Swing"],
-    role: "accessory", equipment: "壺鈴",
-    primaryPattern: "hinge", patterns: ["hinge"], reportCategory: "hinge",
-  },
-
-  // === 水平推（hpush） ===
-  {
-    id: "bp-comp", name: "競技臥推", en: "Competition Bench Press",
-    aliases: ["賽推", "比賽臥推", "比賽推", "Comp Bench", "BP"],
-    role: "main", isCompetition: true, equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-barbell", name: "槓鈴臥推", en: "Barbell Bench Press",
-    aliases: ["平板臥推", "臥推", "觸胸臥推", "TNG臥推"],
-    role: "main", isCompetition: true, equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-close", name: "窄握臥推", en: "Close Grip Bench Press",
-    aliases: ["窄距臥推", "窄推", "CGBP"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush", "arms"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-medium", name: "中距臥推", en: "Medium Grip Bench Press",
-    aliases: ["中握臥推", "中握距臥推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-wide", name: "寬握臥推", en: "Wide Grip Bench Press",
-    aliases: ["寬距臥推", "寬推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-pause", name: "暫停臥推", en: "Pause Bench Press",
-    aliases: ["長暫停臥推", "停頓臥推", "2秒暫停臥推", "3秒暫停臥推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-floor", name: "地板臥推", en: "Floor Press",
-    aliases: ["地板推", "槓鈴地板推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush", "arms"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-incline", name: "上斜臥推", en: "Incline Bench Press",
-    aliases: ["上斜槓鈴臥推", "上斜推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-spoto", name: "Spoto 臥推", en: "Spoto Press",
-    aliases: ["Spoto推", "懸空暫停臥推", "胸前懸停臥推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-larsen", name: "無腿臥推", en: "Larsen Press",
-    aliases: ["拉森臥推", "舉腳臥推", "無腳驅動臥推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-tempo", name: "節奏臥推", en: "Tempo Bench Press",
-    aliases: ["慢速離心臥推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-db-flat", name: "啞鈴平板臥推", en: "Dumbbell Bench Press",
-    aliases: ["啞鈴臥推", "DB Bench", "平躺啞鈴推胸"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-db-incline", name: "啞鈴上斜臥推", en: "Incline Dumbbell Press",
-    aliases: ["上斜啞鈴臥推", "上斜啞鈴胸推"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-machine", name: "機械胸推", en: "Machine Chest Press",
-    aliases: ["坐姿胸推機", "推胸機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-dip", name: "雙槓撐體", en: "Dip",
-    aliases: ["雙槓臂屈伸", "負重雙槓撐體", "胸式雙槓", "Dips"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "hpush", patterns: ["hpush", "arms"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-pushup", name: "伏地挺身", en: "Push Up",
-    aliases: ["掌上壓", "俯臥撐", "負重伏地挺身"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "hpush",
-  },
-  {
-    id: "bp-pec-deck", name: "蝴蝶機夾胸", en: "Pec Deck Fly",
-    aliases: ["機械夾胸", "胸肌飛鳥"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "single",
-  },
-  {
-    id: "bp-cable-fly", name: "繩索夾胸", en: "Cable Chest Fly",
-    aliases: ["滑輪夾胸", "繩索胸飛鳥"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "hpush", patterns: ["hpush"], reportCategory: "single",
-  },
-
-  // === 垂直推（vpush） ===
-  {
-    id: "vp-ohp", name: "槓鈴肩推", en: "Overhead Press",
-    aliases: ["實力推", "站姿肩推", "軍事推舉", "OHP", "軍推", "過頭推"],
-    role: "main", equipment: "槓鈴",
-    primaryPattern: "vpush", patterns: ["vpush", "shoulders"], reportCategory: "vpush",
-  },
-  {
-    id: "vp-seated-bb", name: "坐姿槓鈴肩推", en: "Seated Barbell Overhead Press",
-    aliases: ["坐姿實力推", "坐姿軍推"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "vpush", patterns: ["vpush", "shoulders"], reportCategory: "vpush",
-  },
-  {
-    id: "vp-seated-db", name: "坐姿啞鈴肩推", en: "Seated Dumbbell Shoulder Press",
-    aliases: ["啞鈴肩推", "坐姿啞鈴推舉", "DB OHP"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "vpush", patterns: ["vpush", "shoulders"], reportCategory: "vpush",
-  },
-  {
-    id: "vp-standing-db", name: "站姿啞鈴肩推", en: "Standing Dumbbell Shoulder Press",
-    aliases: ["單臂啞鈴肩推"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "vpush", patterns: ["vpush", "shoulders"], reportCategory: "vpush",
-  },
-  {
-    id: "vp-arnold", name: "阿諾推舉", en: "Arnold Press",
-    aliases: ["阿諾肩推"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "vpush", patterns: ["vpush", "shoulders"], reportCategory: "vpush",
-  },
-  {
-    id: "vp-push-press", name: "借力推舉", en: "Push Press",
-    aliases: ["上挺推舉", "爆發力肩推"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "vpush", patterns: ["vpush"], reportCategory: "vpush",
-  },
-  {
-    id: "vp-landmine", name: "地雷管單臂推舉", en: "Landmine Press",
-    aliases: ["地雷管肩推", "砲管推舉"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "vpush", patterns: ["vpush", "shoulders"], reportCategory: "vpush",
-  },
-  {
-    id: "vp-machine", name: "機械肩推", en: "Machine Shoulder Press",
-    aliases: ["肩推機", "坐姿肩推機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "vpush", patterns: ["vpush", "shoulders"], reportCategory: "vpush",
-  },
-
-  // === 水平拉（hpull） ===
-  {
-    id: "hp-bb-row", name: "槓鈴划船", en: "Barbell Row",
-    aliases: ["俯身槓鈴划船", "曲體划船", "Bent Over Row"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-pendlay", name: "潘德雷划船", en: "Pendlay Row",
-    aliases: ["落地槓鈴划船", "爆發力划船"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-seal", name: "海豹划船", en: "Seal Row",
-    aliases: ["俯臥椅划船", "胸靠槓鈴划船"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-db-row", name: "單臂啞鈴划船", en: "Single Arm Dumbbell Row",
-    aliases: ["單手啞鈴划船", "啞鈴划船", "單手划船", "DB Row"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-cable-row", name: "坐姿繩索划船", en: "Seated Cable Row",
-    aliases: ["繩索划船", "滑輪划船", "坐姿划船", "Cable Row"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-wide-cable-row", name: "寬距坐姿划船", en: "Wide Grip Seated Row",
-    aliases: ["寬握划船", "上背繩索划船"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-tbar", name: "T 槓划船", en: "T-Bar Row",
-    aliases: ["T槓划船", "地雷管划船", "胸靠T槓划船"],
-    role: "accessory", equipment: "特殊槓",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-chest-supported", name: "胸靠機械划船", en: "Chest Supported Machine Row",
-    aliases: ["機械划船", "坐姿胸靠划船", "划船機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-inverted", name: "反向划船", en: "Inverted Row",
-    aliases: ["澳式引體", "仰臥划船", "TRX划船"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "hpull", patterns: ["hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-face-pull", name: "繩索面拉", en: "Face Pull",
-    aliases: ["臉拉", "滑輪面拉", "面拉"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "hpull", patterns: ["hpull", "shoulders"], reportCategory: "hpull",
-  },
-  {
-    id: "hp-rear-delt-fly", name: "俯身啞鈴反向飛鳥", en: "Bent Over Rear Delt Fly",
-    aliases: ["後三角飛鳥", "俯身飛鳥", "反向飛鳥"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "hpull", patterns: ["hpull", "shoulders"], reportCategory: "hpull",
-  },
-
-  // === 垂直拉（vpull） ===
-  {
-    id: "vp-pullup", name: "引體向上", en: "Pull Up",
-    aliases: ["正握引體", "拉單槓", "寬握引體", "Pull-up"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "vpull", patterns: ["vpull"], reportCategory: "vpull",
-  },
-  {
-    id: "vp-lat-pulldown", name: "滑輪下拉", en: "Lat Pulldown",
-    aliases: ["高位下拉", "背闊下拉", "正握下拉", "Pulldown"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "vpull", patterns: ["vpull"], reportCategory: "vpull",
-  },
-  {
-    id: "vp-chinup", name: "反握引體向上", en: "Chin Up",
-    aliases: ["反手引體", "二頭引體", "Chin-up"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "vpull", patterns: ["vpull", "arms"], reportCategory: "vpull",
-  },
-  {
-    id: "vp-neutral-pullup", name: "對握引體向上", en: "Neutral Grip Pull Up",
-    aliases: ["平行握引體", "中性握引體"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "vpull", patterns: ["vpull"], reportCategory: "vpull",
-  },
-  {
-    id: "vp-weighted-pullup", name: "負重引體向上", en: "Weighted Pull Up",
-    aliases: ["加負重引體", "負重拉單槓"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "vpull", patterns: ["vpull"], reportCategory: "vpull",
-  },
-  {
-    id: "vp-wide-pulldown", name: "寬距滑輪下拉", en: "Wide Grip Lat Pulldown",
-    aliases: ["寬握下拉"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "vpull", patterns: ["vpull"], reportCategory: "vpull",
-  },
-  {
-    id: "vp-neutral-pulldown", name: "窄握對握下拉", en: "Close Neutral Grip Pulldown",
-    aliases: ["V把下拉", "窄距下拉", "對握下拉"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "vpull", patterns: ["vpull"], reportCategory: "vpull",
-  },
-  {
-    id: "vp-single-pulldown", name: "單臂滑輪下拉", en: "Single Arm Lat Pulldown",
-    aliases: ["單手下拉", "跪姿單臂下拉"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "vpull", patterns: ["vpull"], reportCategory: "vpull",
-  },
-  {
-    id: "vp-assisted-pullup", name: "機械輔助引體", en: "Assisted Pull Up",
-    aliases: ["輔助引體機", "機械下拉"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "vpull", patterns: ["vpull"], reportCategory: "vpull",
-  },
-
-  // === 核心（core） ===
-  {
-    id: "core-ab-wheel", name: "腹肌滾輪", en: "Ab Wheel Rollout",
-    aliases: ["健腹輪", "滾輪", "Ab Wheel"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-  {
-    id: "core-plank", name: "平板支撐", en: "Plank",
-    aliases: ["棒式", "負重棒式"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-  {
-    id: "core-side-plank", name: "側棒式", en: "Side Plank",
-    aliases: ["側平板支撐"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-  {
-    id: "core-dead-bug", name: "死蟲式", en: "Dead Bug",
-    aliases: ["死蟲核心", "抗伸展核心"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-  {
-    id: "core-hlr", name: "懸吊舉腿", en: "Hanging Leg Raise",
-    aliases: ["吊單槓舉腿", "懸吊抬腿", "HLR"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-  {
-    id: "core-pallof", name: "帕洛夫抗旋轉推舉", en: "Pallof Press",
-    aliases: ["抗旋轉推舉", "繩索抗旋轉", "Pallof"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-  {
-    id: "core-cable-crunch", name: "繩索捲腹", en: "Cable Crunch",
-    aliases: ["跪姿繩索捲腹", "滑輪捲腹"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-  {
-    id: "core-copenhagen", name: "哥本哈根內收棒式", en: "Copenhagen Plank",
-    aliases: ["哥本哈根側棒", "內收肌棒式"],
-    role: "accessory", equipment: "徒手",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-  {
-    id: "core-farmers-walk", name: "農夫走路", en: "Farmer's Walk",
-    aliases: ["農夫行走", "單邊農夫走路", "負重行走", "手提箱行走"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "core", patterns: ["core"], reportCategory: "core",
-  },
-
-  // === 手臂（arms） ===
-  {
-    id: "arm-bb-curl", name: "槓鈴二頭彎舉", en: "Barbell Bicep Curl",
-    aliases: ["槓鈴彎舉", "二頭彎舉", "W槓彎舉", "EZ Bar Curl"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-db-curl", name: "啞鈴二頭彎舉", en: "Dumbbell Bicep Curl",
-    aliases: ["啞鈴彎舉", "交替彎舉", "DB Curl"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-hammer-curl", name: "啞鈴錘式彎舉", en: "Hammer Curl",
-    aliases: ["錘式彎舉", "鎚式彎舉"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-incline-curl", name: "斜板啞鈴彎舉", en: "Incline Dumbbell Curl",
-    aliases: ["上斜彎舉"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-preacher-curl", name: "牧師椅彎舉", en: "Preacher Curl",
-    aliases: ["傳教士彎舉", "機械二頭彎舉"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-tricep-pushdown", name: "繩索三頭下壓", en: "Cable Tricep Pushdown",
-    aliases: ["三頭下壓", "滑輪下壓", "繩索下壓", "Tricep Pushdown"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-oh-cable-ext", name: "過頭繩索三頭伸展", en: "Overhead Cable Tricep Extension",
-    aliases: ["過頭三頭伸展", "法式繩索伸展", "三頭過頭伸展"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-skull-crusher", name: "仰臥槓鈴臂屈伸", en: "Skull Crusher",
-    aliases: ["碎顱者", "法式推舉", "躺姿三頭伸展", "EZ槓臂屈伸"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-db-oh-ext", name: "啞鈴過頭三頭伸展", en: "Dumbbell Overhead Tricep Extension",
-    aliases: ["坐姿啞鈴頸後臂屈伸", "頸後三頭伸展"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "arms", patterns: ["arms"], reportCategory: "single",
-  },
-  {
-    id: "arm-straight-arm-pd", name: "直臂下壓", en: "Straight Arm Pulldown",
-    aliases: ["繩索直臂下壓", "直臂下拉"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "arms", patterns: ["arms", "vpull"], reportCategory: "single",
-  },
-
-  // === 肩膀 / 後三角（shoulders） ===
-  {
-    id: "sh-db-lat-raise", name: "啞鈴側平舉", en: "Dumbbell Lateral Raise",
-    aliases: ["側平舉", "中束側平舉", "Lateral Raise"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "shoulders", patterns: ["shoulders"], reportCategory: "single",
-  },
-  {
-    id: "sh-cable-lat-raise", name: "繩索側平舉", en: "Cable Lateral Raise",
-    aliases: ["滑輪側平舉", "單手繩索側平舉"],
-    role: "accessory", equipment: "繩索",
-    primaryPattern: "shoulders", patterns: ["shoulders"], reportCategory: "single",
-  },
-  {
-    id: "sh-machine-lat-raise", name: "機械側平舉", en: "Machine Lateral Raise",
-    aliases: ["側平舉機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "shoulders", patterns: ["shoulders"], reportCategory: "single",
-  },
-  {
-    id: "sh-front-raise", name: "啞鈴前平舉", en: "Dumbbell Front Raise",
-    aliases: ["前平舉"],
-    role: "accessory", equipment: "啞鈴",
-    primaryPattern: "shoulders", patterns: ["shoulders"], reportCategory: "single",
-  },
-  {
-    id: "sh-reverse-pec", name: "反向蝴蝶機飛鳥", en: "Reverse Pec Deck",
-    aliases: ["蝴蝶機後飛鳥", "機械後三角", "後飛鳥機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "shoulders", patterns: ["shoulders", "hpull"], reportCategory: "hpull",
-  },
-  {
-    id: "sh-shrug", name: "槓鈴聳肩", en: "Barbell Shrug",
-    aliases: ["聳肩", "啞鈴聳肩", "斜方聳肩"],
-    role: "accessory", equipment: "槓鈴",
-    primaryPattern: "shoulders", patterns: ["shoulders"], reportCategory: "single",
-  },
-
-  // === 小腿（calves） ===
-  {
-    id: "calf-standing", name: "站姿提踵", en: "Standing Calf Raise",
-    aliases: ["站姿小腿提踵", "史密斯提踵"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "calves", patterns: ["calves"], reportCategory: "single",
-  },
-  {
-    id: "calf-seated", name: "坐姿提踵", en: "Seated Calf Raise",
-    aliases: ["坐姿小腿提踵"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "calves", patterns: ["calves"], reportCategory: "single",
-  },
-  {
-    id: "calf-leg-press", name: "腿推機提踵", en: "Leg Press Calf Raise",
-    aliases: ["小腿推舉"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "calves", patterns: ["calves"], reportCategory: "single",
-  },
-
-  // === 下肢孤立（leg_iso） ===
-  {
-    id: "leg-ext", name: "坐姿腿屈伸", en: "Leg Extension",
-    aliases: ["腿伸展", "股四頭伸展", "腿屈伸機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "leg_iso", patterns: ["leg_iso"], reportCategory: "single",
-  },
-  {
-    id: "leg-curl-lying", name: "俯臥腿彎舉", en: "Lying Leg Curl",
-    aliases: ["趴姿腿彎舉", "俯臥腿後勾"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "leg_iso", patterns: ["leg_iso"], reportCategory: "single",
-  },
-  {
-    id: "leg-curl-seated", name: "坐姿腿彎舉", en: "Seated Leg Curl",
-    aliases: ["坐姿腿後勾", "腿彎舉機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "leg_iso", patterns: ["leg_iso"], reportCategory: "single",
-  },
-  {
-    id: "leg-abduction", name: "機械髖外展", en: "Hip Abduction Machine",
-    aliases: ["坐姿髖外展", "外展機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "leg_iso", patterns: ["leg_iso"], reportCategory: "single",
-  },
-  {
-    id: "leg-adduction", name: "機械髖內收", en: "Hip Adduction Machine",
-    aliases: ["坐姿髖內收", "內收機"],
-    role: "accessory", equipment: "機械",
-    primaryPattern: "leg_iso", patterns: ["leg_iso"], reportCategory: "single",
-  },
-];
+export const EXERCISE_CATALOG: readonly CatalogEntry[] = EXERCISE_CATALOG_DATA;
 
 const norm = (s: string) => s.trim().replace(/\s+/g, "").toLowerCase();
 
@@ -858,6 +188,18 @@ export function lookupCatalogCategory(exercise: string, allowSubstring = false):
   return best?.cat ?? null;
 }
 
+/** 教練自訂動作的結構化輸入（向下相容純字串）。 */
+export interface CustomExerciseInput {
+  id?: string;
+  name: string;
+  en?: string;
+  aliases?: string[];
+  equipmentGroup?: EquipmentGroupKey;
+  equipment?: string;
+  patterns?: CatalogPatternKey[];
+  role?: CatalogRole;
+}
+
 export interface SearchResultItem {
   id: string;
   name: string;
@@ -865,7 +207,8 @@ export interface SearchResultItem {
   aliases?: string[];
   role: CatalogRole;
   isCompetition?: boolean;
-  equipment?: CatalogEquipment;
+  equipmentGroup?: EquipmentGroupKey;
+  equipment?: string;
   primaryPattern: CatalogPatternKey | "custom";
   patterns: CatalogPatternKey[];
   isCustom: boolean;
@@ -881,6 +224,17 @@ export interface SearchResultGroup {
   groupKey: CatalogPatternKey | "custom";
   groupLabel: string;
   items: SearchResultItem[];
+}
+
+export interface BrowseCatalogOptions {
+  /** 器材篩選："all" 全部、"custom" 僅教練自訂，或六大器材之一 */
+  equipmentGroup?: EquipmentGroupKey | "all" | "custom";
+  /** 動作模式篩選："all" 全部，或指定單一動作模式／類別 */
+  pattern?: CatalogPatternKey | "all";
+  /** 教練自訂動作清單（可傳純字串陣列或結構化自訂動作） */
+  customEntries?: readonly (string | CustomExerciseInput)[];
+  /** 空查詢且無篩選時是否僅回傳精選（行內下拉用 true，動作庫頁與底部選擇器用 false） */
+  featuredOnlyOnEmpty?: boolean;
 }
 
 /** 找出查詢字串精確或部分對應到的動作模式（例如輸入「垂直拉」、「深蹲」、「核心」、「單腳」）。 */
@@ -900,11 +254,49 @@ export function matchPatternKeys(rawQuery: string): { exact: CatalogPatternKey[]
   return { exact, partial };
 }
 
+/** 找出查詢字串是否對應六大器材關鍵字（例如「槓鈴」、「Cable」、「壺鈴」、「器械」）。 */
+export function matchEquipmentKeys(rawQuery: string): EquipmentGroupKey[] {
+  const q = norm(rawQuery);
+  if (q.length < 2) return [];
+  const hits: EquipmentGroupKey[] = [];
+  for (const meta of EQUIPMENT_GROUPS) {
+    const kws = [meta.label, meta.shortLabel, ...meta.keywords].map(norm);
+    if (kws.some((kw) => kw === q || kw.startsWith(q) || kw.includes(q))) {
+      hits.push(meta.key);
+    }
+  }
+  return hits;
+}
+
+function normalizeCustomEntries(rawList: readonly (string | CustomExerciseInput)[]): CustomExerciseInput[] {
+  const out: CustomExerciseInput[] = [];
+  const seen = new Set<string>();
+  for (const raw of rawList) {
+    const obj: CustomExerciseInput = typeof raw === "string" ? { name: raw } : raw;
+    const trimmed = obj.name.trim();
+    const nk = norm(trimmed);
+    if (!trimmed || !nk || trimmed === "新動作" || seen.has(nk) || EXACT_INDEX.has(nk)) continue;
+    seen.add(nk);
+    out.push({
+      id: obj.id,
+      name: trimmed,
+      en: obj.en?.trim() || undefined,
+      aliases: obj.aliases?.map((a) => a.trim()).filter(Boolean),
+      equipmentGroup: obj.equipmentGroup,
+      equipment: obj.equipment?.trim() || (obj.equipmentGroup ? EQUIPMENT_GROUP_DEFAULT_DETAIL[obj.equipmentGroup] : undefined),
+      patterns: obj.patterns?.length ? obj.patterns : undefined,
+      role: obj.role ?? "accessory",
+    });
+  }
+  return out;
+}
+
 function scoreEntry(
   entry: CatalogEntry,
   q: string,
   exactPatterns: Set<CatalogPatternKey>,
   partialPatterns: Set<CatalogPatternKey>,
+  matchedEquip: Set<EquipmentGroupKey>,
 ): { score: number; matchedAlias?: string; matchedViaPattern?: CatalogPatternKey } | null {
   const nName = norm(entry.name);
   const nEn = norm(entry.en);
@@ -943,103 +335,171 @@ function scoreEntry(
   const hitPartialPat = entry.patterns.find((p) => partialPatterns.has(p));
   if (hitExactPat) {
     matchedViaPattern = hitExactPat;
-    // 若本身文字已直接命中，保留較高分並加權；若未文字命中，也給予高分讓該模式所有動作完整呈現
     base = Math.max(base, 480) + (entry.primaryPattern === hitExactPat ? 40 : 15);
   } else if (hitPartialPat) {
     matchedViaPattern = hitPartialPat;
     base = Math.max(base, 360) + (entry.primaryPattern === hitPartialPat ? 20 : 5);
   }
 
-  // 器材關鍵字比對（例如「啞鈴」、「繩索」、「壺鈴」）
-  if (base === 0 && q.length >= 2 && norm(entry.equipment).includes(q)) {
-    base = 300;
+  // 器材關鍵字比對（例如「Cable」、「啞鈴」、「壺鈴」、「史密斯」、「特殊槓」）
+  if (base === 0 && q.length >= 2) {
+    if (norm(entry.equipment).includes(q) || matchedEquip.has(entry.equipmentGroup)) {
+      base = 300;
+    }
   }
 
   if (base === 0) return null;
 
   // 同層級細分：比賽主項 > 一般主項 > 輔助項
-  const tieBoost = (entry.isCompetition ? 30 : 0) + (entry.role === "main" ? 15 : 0);
-  return { score: base + tieBoost, matchedAlias, matchedViaPattern };
+  const tieBoost = (entry.isCompetition ? 45 : 0) + (entry.role === "main" ? 20 : 0);
+  // 垂直拉常見基本動作（引體向上、滑輪下拉）維持在前列
+  const vpullBoost = entry.id === "bw-vp-pullup" || entry.id === "cb-vp-lat-pulldown" ? 25 : 0;
+  return { score: base + tieBoost + vpullBoost, matchedAlias, matchedViaPattern };
 }
 
-/**
- * 搜尋內建動作庫與教練常用自訂名稱，並依動作模式分組回傳。
- * - 空查詢時：回傳「教練常用自訂」（若有）加上常用主項分組，方便快速選取。
- * - 模式查詢時（例如「垂直拉」）：列出該模式所有動作並集中在該模式分組中。
- * - 名稱／別名查詢時：依精確 > 前綴 > 子字串 > 別名／英文 > 模式 排序並分組。
- */
-export function searchExerciseCatalog(
-  rawQuery: string,
-  customNames: readonly string[] = [],
-): SearchResultGroup[] {
-  const q = norm(rawQuery);
-  const cleanCustom: string[] = [];
-  const seenCustom = new Set<string>();
-  for (const raw of customNames) {
-    const trimmed = raw.trim();
-    const nk = norm(trimmed);
-    if (!trimmed || !nk || trimmed === "新動作" || seenCustom.has(nk) || EXACT_INDEX.has(nk)) continue;
-    seenCustom.add(nk);
-    cleanCustom.push(trimmed);
+function scoreCustomEntry(
+  custom: CustomExerciseInput,
+  q: string,
+  exactPatterns: Set<CatalogPatternKey>,
+  partialPatterns: Set<CatalogPatternKey>,
+  matchedEquip: Set<EquipmentGroupKey>,
+): { score: number; matchedAlias?: string } | null {
+  const nName = norm(custom.name);
+  const nEn = custom.en ? norm(custom.en) : "";
+  const aliases = custom.aliases ?? [];
+  let base = 0;
+  let matchedAlias: string | undefined;
+
+  if (nName === q) base = 960;
+  else if (aliases.some((a) => norm(a) === q) || (nEn && nEn === q)) {
+    base = 880;
+    matchedAlias = aliases.find((a) => norm(a) === q);
+  } else if (nName.startsWith(q)) base = 780;
+  else if (aliases.some((a) => norm(a).startsWith(q)) || (nEn && nEn.startsWith(q))) {
+    base = 700;
+    matchedAlias = aliases.find((a) => norm(a).startsWith(q));
+  } else if (nName.includes(q)) base = 620;
+  else if (aliases.some((a) => norm(a).includes(q)) || (nEn && nEn.includes(q))) {
+    base = 540;
+    matchedAlias = aliases.find((a) => norm(a).includes(q));
   }
 
-  // 空查詢：顯示教練近期自訂（最多 6 筆）＋ 核心三大主項與六大模式代表動作
+  const pats = custom.patterns ?? [];
+  if (pats.some((p) => exactPatterns.has(p))) base = Math.max(base, 460);
+  else if (pats.some((p) => partialPatterns.has(p))) base = Math.max(base, 350);
+
+  if (base === 0 && q.length >= 2) {
+    if ((custom.equipment && norm(custom.equipment).includes(q)) || (custom.equipmentGroup && matchedEquip.has(custom.equipmentGroup))) {
+      base = 290;
+    }
+  }
+  return base > 0 ? { score: base, matchedAlias } : null;
+}
+
+const FEATURED_IDS = new Set([
+  "bb-sq-low-bar", "bb-sq-high-bar", "bb-sq-front", "sp-sq-ssb",
+  "bb-bp-comp", "bb-bp-close", "bb-bp-pause", "bb-bp-incline",
+  "bb-dl-conv", "bb-dl-sumo", "bb-dl-rdl", "bb-dl-pause",
+  "bb-vp-ohp", "bb-hp-row", "bw-vp-pullup", "cb-vp-lat-pulldown",
+]);
+
+/**
+ * 依器材、動作模式與關鍵字瀏覽／搜尋動作庫與教練自訂動作，並依動作模式分組回傳。
+ * 供教練「動作庫」頁、排課「從動作庫選」底部抽屜、以及行內自動完成共用。
+ */
+export function browseExerciseCatalog(
+  rawQuery: string,
+  options: BrowseCatalogOptions = {},
+): SearchResultGroup[] {
+  const q = norm(rawQuery);
+  const equipFilter = options.equipmentGroup ?? "all";
+  const patternFilter = options.pattern ?? "all";
+  const featuredOnlyOnEmpty = options.featuredOnlyOnEmpty ?? false;
+  const cleanCustom = normalizeCustomEntries(options.customEntries ?? []);
+
+  const matchesEquip = (eg?: EquipmentGroupKey) =>
+    equipFilter === "all" ? true : equipFilter === "custom" ? false : eg === equipFilter;
+  const matchesPattern = (pats: readonly CatalogPatternKey[]) =>
+    patternFilter === "all" ? true : pats.includes(patternFilter);
+
+  const customMatchesEquip = (c: CustomExerciseInput) => {
+    if (equipFilter === "all" || equipFilter === "custom") return true;
+    return (c.equipmentGroup ?? "other") === equipFilter;
+  };
+  const customMatchesPattern = (c: CustomExerciseInput) => {
+    if (patternFilter === "all") return true;
+    return (c.patterns ?? []).includes(patternFilter);
+  };
+
+  // 空查詢情境
   if (!q) {
     const groups: SearchResultGroup[] = [];
-    if (cleanCustom.length > 0) {
+    const visibleCustom = cleanCustom.filter((c) => customMatchesEquip(c) && customMatchesPattern(c));
+    if (visibleCustom.length > 0) {
+      const limit = featuredOnlyOnEmpty && equipFilter === "all" && patternFilter === "all" ? 6 : visibleCustom.length;
       groups.push({
         groupKey: "custom",
         groupLabel: "教練常用自訂",
-        items: cleanCustom.slice(0, 6).map((name, idx) => ({
-          id: `custom-${idx}-${name}`,
-          name,
-          role: "accessory",
-          primaryPattern: "custom",
-          patterns: [],
+        items: visibleCustom.slice(0, limit).map((c, idx) => ({
+          id: c.id ?? `custom-${idx}-${c.name}`,
+          name: c.name,
+          en: c.en,
+          aliases: c.aliases,
+          role: c.role ?? "accessory",
+          equipmentGroup: c.equipmentGroup,
+          equipment: c.equipment,
+          primaryPattern: c.patterns?.[0] ?? "custom",
+          patterns: c.patterns ?? [],
           isCustom: true,
           score: 500 - idx,
         })),
       });
     }
-    const featuredIds = new Set([
-      "sq-low-bar", "sq-high-bar", "sq-front", "sq-ssb",
-      "bp-comp", "bp-close", "bp-pause", "bp-incline",
-      "dl-conv", "dl-sumo", "dl-rdl", "dl-pause",
-      "vp-ohp", "hp-bb-row", "vp-pullup", "vp-lat-pulldown",
-    ]);
-    const byPat = new Map<CatalogPatternKey, SearchResultItem[]>();
-    EXERCISE_CATALOG.forEach((entry, idx) => {
-      if (!featuredIds.has(entry.id)) return;
-      const list = byPat.get(entry.primaryPattern) ?? [];
-      list.push({
-        id: entry.id,
-        name: entry.name,
-        en: entry.en,
-        aliases: entry.aliases,
-        role: entry.role,
-        isCompetition: entry.isCompetition,
-        equipment: entry.equipment,
-        primaryPattern: entry.primaryPattern,
-        patterns: entry.patterns,
-        isCustom: false,
-        score: 400 - idx,
-        entry,
+
+    if (equipFilter !== "custom") {
+      const byPat = new Map<CatalogPatternKey, SearchResultItem[]>();
+      const useFeatured = featuredOnlyOnEmpty && equipFilter === "all" && patternFilter === "all";
+      EXERCISE_CATALOG.forEach((entry, idx) => {
+        if (useFeatured && !FEATURED_IDS.has(entry.id)) return;
+        if (!matchesEquip(entry.equipmentGroup)) return;
+        if (!matchesPattern(entry.patterns)) return;
+        const groupKey: CatalogPatternKey = patternFilter !== "all" ? patternFilter : entry.primaryPattern;
+        const list = byPat.get(groupKey) ?? [];
+        const vpullBoost = entry.id === "bw-vp-pullup" || entry.id === "cb-vp-lat-pulldown" ? 25 : 0;
+        const score = 400 + (entry.isCompetition ? 30 : 0) + (entry.role === "main" ? 15 : 0) + vpullBoost - idx * 0.01;
+        list.push({
+          id: entry.id,
+          name: entry.name,
+          en: entry.en,
+          aliases: entry.aliases,
+          role: entry.role,
+          isCompetition: entry.isCompetition,
+          equipmentGroup: entry.equipmentGroup,
+          equipment: entry.equipment,
+          primaryPattern: entry.primaryPattern,
+          patterns: entry.patterns,
+          isCustom: false,
+          score,
+          entry,
+        });
+        byPat.set(groupKey, list);
       });
-      byPat.set(entry.primaryPattern, list);
-    });
-    for (const pat of CATALOG_PATTERNS) {
-      const items = byPat.get(pat.key);
-      if (items?.length) {
-        groups.push({ groupKey: pat.key, groupLabel: pat.label, items });
+      for (const pat of CATALOG_PATTERNS) {
+        const items = byPat.get(pat.key);
+        if (items?.length) {
+          items.sort((a, b) => b.score - a.score);
+          groups.push({ groupKey: pat.key, groupLabel: pat.label, items });
+        }
       }
     }
     return groups;
   }
 
+  // 有搜尋關鍵字
   const { exact: exactPats, partial: partialPats } = matchPatternKeys(q);
   const exactSet = new Set(exactPats);
   const partialSet = new Set(partialPats);
-  // 若使用者直接打一個動作模式（例如「垂直拉」），把該模式所有動作收在同一個模式分組下
+  const matchedEquip = new Set(matchEquipmentKeys(q));
   const singleExactPattern = exactPats.length === 1 ? exactPats[0] : null;
 
   const grouped = new Map<CatalogPatternKey | "custom", { maxScore: number; items: SearchResultItem[] }>();
@@ -1050,48 +510,55 @@ export function searchExerciseCatalog(
     grouped.set(key, bucket);
   };
 
-  EXERCISE_CATALOG.forEach((entry, idx) => {
-    const res = scoreEntry(entry, q, exactSet, partialSet);
-    if (!res) return;
-    // 用微小索引差維持同分時的自然順序
-    const stableScore = res.score - idx * 0.001;
-    const groupKey: CatalogPatternKey =
-      singleExactPattern && entry.patterns.includes(singleExactPattern)
-        ? singleExactPattern
-        : entry.primaryPattern;
-    addToGroup(groupKey, {
-      id: entry.id,
-      name: entry.name,
-      en: entry.en,
-      aliases: entry.aliases,
-      role: entry.role,
-      isCompetition: entry.isCompetition,
-      equipment: entry.equipment,
-      primaryPattern: entry.primaryPattern,
-      patterns: entry.patterns,
-      isCustom: false,
-      score: stableScore,
-      matchedAlias: res.matchedAlias,
-      entry,
+  if (equipFilter !== "custom") {
+    EXERCISE_CATALOG.forEach((entry, idx) => {
+      if (!matchesEquip(entry.equipmentGroup)) return;
+      if (!matchesPattern(entry.patterns)) return;
+      const res = scoreEntry(entry, q, exactSet, partialSet, matchedEquip);
+      if (!res) return;
+      const stableScore = res.score - idx * 0.001;
+      const groupKey: CatalogPatternKey =
+        patternFilter !== "all"
+          ? patternFilter
+          : singleExactPattern && entry.patterns.includes(singleExactPattern)
+            ? singleExactPattern
+            : entry.primaryPattern;
+      addToGroup(groupKey, {
+        id: entry.id,
+        name: entry.name,
+        en: entry.en,
+        aliases: entry.aliases,
+        role: entry.role,
+        isCompetition: entry.isCompetition,
+        equipmentGroup: entry.equipmentGroup,
+        equipment: entry.equipment,
+        primaryPattern: entry.primaryPattern,
+        patterns: entry.patterns,
+        isCustom: false,
+        score: stableScore,
+        matchedAlias: res.matchedAlias,
+        entry,
+      });
     });
-  });
+  }
 
-  // 比對教練常用自訂名稱
-  cleanCustom.forEach((name, idx) => {
-    const nk = norm(name);
-    let score = 0;
-    if (nk === q) score = 960;
-    else if (nk.startsWith(q)) score = 780;
-    else if (nk.includes(q)) score = 620;
-    if (score === 0) return;
+  cleanCustom.forEach((c, idx) => {
+    if (!customMatchesEquip(c) || !customMatchesPattern(c)) return;
+    const res = scoreCustomEntry(c, q, exactSet, partialSet, matchedEquip);
+    if (!res) return;
     addToGroup("custom", {
-      id: `custom-${idx}-${name}`,
-      name,
-      role: "accessory",
-      primaryPattern: "custom",
-      patterns: [],
+      id: c.id ?? `custom-${idx}-${c.name}`,
+      name: c.name,
+      en: c.en,
+      aliases: c.aliases,
+      role: c.role ?? "accessory",
+      equipmentGroup: c.equipmentGroup,
+      equipment: c.equipment,
+      primaryPattern: c.patterns?.[0] ?? "custom",
+      patterns: c.patterns ?? [],
       isCustom: true,
-      score: score - idx * 0.001,
+      score: res.score - idx * 0.001,
+      matchedAlias: res.matchedAlias,
     });
   });
 
@@ -1107,4 +574,47 @@ export function searchExerciseCatalog(
       groupLabel: groupKey === "custom" ? "教練常用自訂" : CATALOG_PATTERN_LABEL[groupKey],
       items: bucket.items.sort((a, b) => b.score - a.score),
     }));
+}
+
+/** 計算各器材分組在動作庫（含自訂動作）中的數量，供器材分頁徽章顯示。 */
+export function countCatalogByEquipment(
+  customEntries: readonly (string | CustomExerciseInput)[] = [],
+  patternFilter: CatalogPatternKey | "all" = "all",
+): Record<EquipmentGroupKey | "all" | "custom", number> {
+  const cleanCustom = normalizeCustomEntries(customEntries);
+  const counts: Record<EquipmentGroupKey | "all" | "custom", number> = {
+    all: 0,
+    barbell: 0,
+    machine: 0,
+    cable: 0,
+    dumbbell: 0,
+    kettlebell: 0,
+    other: 0,
+    custom: 0,
+  };
+  for (const e of EXERCISE_CATALOG) {
+    if (patternFilter !== "all" && !e.patterns.includes(patternFilter)) continue;
+    counts[e.equipmentGroup] += 1;
+    counts.all += 1;
+  }
+  for (const c of cleanCustom) {
+    if (patternFilter !== "all" && !(c.patterns ?? []).includes(patternFilter)) continue;
+    counts.custom += 1;
+    counts[c.equipmentGroup ?? "other"] += 1;
+    counts.all += 1;
+  }
+  return counts;
+}
+
+/**
+ * 搜尋內建動作庫與教練常用自訂名稱（行內自動完成使用，空查詢僅呈現精選主項與常用自訂）。
+ */
+export function searchExerciseCatalog(
+  rawQuery: string,
+  customNames: readonly (string | CustomExerciseInput)[] = [],
+): SearchResultGroup[] {
+  return browseExerciseCatalog(rawQuery, {
+    customEntries: customNames,
+    featuredOnlyOnEmpty: true,
+  });
 }

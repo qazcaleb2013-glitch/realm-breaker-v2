@@ -29,7 +29,9 @@ import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
 import { CYCLE_PCT, isValidRpeValue, LOAD_KG, PLAN_SETS, REPS, RPE_SCALE_VALUES, validateCyclePct, validatePlanTitle } from "@/lib/input-validation";
 import { ExerciseCombobox } from "@/components/exercise-combobox";
+import { ExercisePickerSheet } from "@/components/exercise-picker-sheet";
 import type { SearchResultItem } from "@/lib/exercise-catalog";
+import type { CustomExerciseEntry } from "@/lib/types";
 import { findDef } from "@/lib/exercise-library";
 import { CURVE, CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport, type CurveStatus, type LiftCurve } from "@/lib/progression-curve";
 import { MODE_LABEL, profileText, setsText, type ModeKind } from "@/lib/progression-mode";
@@ -248,8 +250,8 @@ function IntInput({ value, onCommit, id, error, validate, onError }: {
   );
 }
 
-/** 教練常用自訂動作名稱（由 GET /api/coach/library 與 PUT /api/coach/plan 同步更新）。 */
-const CustomExercisesCtx = createContext<string[]>([]);
+/** 教練常用自訂動作清單（由 GET /api/coach/library 與 PUT /api/coach/plan 同步更新）。 */
+const CustomExercisesCtx = createContext<CustomExerciseEntry[]>([]);
 
 /** 統一 RPE 選擇器（0 代表低於 4，以及 4 至 10 級距 0.5）；若既有舊課表含小於 4 的數值，仍照常顯示不報錯。 */
 function RpeSelect({
@@ -300,12 +302,17 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
   const embedded = !!fixedStudentId;
   const { students } = useStudents();
   const [lib, setLib] = useState<ExerciseDef[]>([]);
-  const [customExercises, setCustomExercises] = useState<string[]>([]);
+  const [customExercises, setCustomExercises] = useState<CustomExerciseEntry[]>([]);
   useEffect(() => {
-    api<{ library: ExerciseDef[]; customExercises?: string[] }>("/api/coach/library")
+    api<{ library: ExerciseDef[]; customExercises?: string[]; customExerciseItems?: CustomExerciseEntry[] }>("/api/coach/library")
       .then((r) => {
         setLib(r.library);
-        if (Array.isArray(r.customExercises)) setCustomExercises(r.customExercises);
+        if (Array.isArray(r.customExerciseItems)) setCustomExercises(r.customExerciseItems);
+        else if (Array.isArray(r.customExercises)) {
+          setCustomExercises(
+            r.customExercises.map((name) => ({ coachId: "", name, lastUsedAt: "", count: 1 })),
+          );
+        }
       })
       .catch(() => undefined);
   }, []);
@@ -847,7 +854,7 @@ function actualText(item: ItemDraft): string {
  */
 function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded, onReload, onDirtyChange, onSaved }: {
   studentId: string; week: string; cycle: CycleInfo | null; initial: DayDraft[]; lib: ExerciseDef[]; embedded?: boolean;
-  onReload: () => void; onDirtyChange?: (dirty: boolean) => void; onSaved?: (customExercises?: string[]) => void;
+  onReload: () => void; onDirtyChange?: (dirty: boolean) => void; onSaved?: (customExercises?: CustomExerciseEntry[]) => void;
 }) {
   // 舊資料標題若只是「D2」這種編號，載入時清掉：編號由順序自動排，標題只留自訂名稱
   const [initial] = useState<DayDraft[]>(() => rawInitial.map((d) => ({ ...d, title: displayDayTitle(d.title), items: d.items.map(withUid) })));
@@ -964,7 +971,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
       return false;
     }
     try {
-      const savedRes = await api<{ ok: boolean; saved: number; customExercises?: string[] }>("/api/coach/plan", {
+      const savedRes = await api<{ ok: boolean; saved: number; customExercises?: string[]; customExerciseItems?: CustomExerciseEntry[] }>("/api/coach/plan", {
         method: "PUT",
         body: { studentId, week, days: [d], partial: true },
       });
@@ -977,7 +984,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
       clearTitleError(d.date);
       setEditing((e) => (e === d.date ? null : e));
       setDayMsg({ date: d.date, ok: true, text: `D${days.findIndex((x) => x.date === d.date) + 1} 已儲存，學員那邊已經看得到`, details: [] });
-      onSaved?.(savedRes?.customExercises);
+      onSaved?.(savedRes?.customExerciseItems);
       return true;
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
@@ -1231,6 +1238,8 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   const manualMainRef = useRef(item.exercise.trim().length > 0);
   // 新動作預設展開；輸入完按「收起」就只剩一行摘要
   const [open, setOpen] = useState(!item.exercise);
+  /** 「從動作庫選」底部抽屜開關 */
+  const [pickerOpen, setPickerOpen] = useState(false);
   /** C3：這個動作的欄位錯誤（欄位名 → 訊息），即時紅框＋欄位旁小字。 */
   const [errs, setErrs] = useState<Record<string, string>>({});
   /** C3：setRange 中點取到學員重量級距時的提示。 */
@@ -1356,6 +1365,28 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
         customNames={customExercises}
         onChange={(v) => set("exercise", v)}
         onSelectEntry={handleSelectEntry}
+      />
+      {!item.logged && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-brand/60 hover:text-brand"
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM20 19v3H6" />
+            </svg>
+            從動作庫選
+          </button>
+          <span className="text-[11px] text-muted">也可直接打字搜尋或自訂</span>
+        </div>
+      )}
+      <ExercisePickerSheet
+        key={pickerOpen ? "picker-open" : "picker-closed"}
+        open={pickerOpen}
+        customEntries={customExercises}
+        onClose={() => setPickerOpen(false)}
+        onSelect={handleSelectEntry}
       />
       <div className="mt-1"><LastWeekLine exercise={item.exercise} dayDate={dayDate} always /></div>
 

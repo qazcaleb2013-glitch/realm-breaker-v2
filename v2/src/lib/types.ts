@@ -20,8 +20,15 @@ export interface Coach {
 }
 
 export interface CustomExerciseEntry {
+  id?: string;
   coachId: string;
   name: string;
+  en?: string;
+  aliases?: string[];
+  equipmentGroup?: import("@/lib/exercise-catalog").EquipmentGroupKey;
+  equipment?: string;
+  patterns?: import("@/lib/exercise-catalog").CatalogPatternKey[];
+  role?: "main" | "accessory";
   lastUsedAt: string;
   count: number;
 }

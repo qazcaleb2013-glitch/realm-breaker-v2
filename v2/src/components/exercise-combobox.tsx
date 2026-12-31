@@ -8,6 +8,7 @@ import {
   matchPatternKeys,
   searchExerciseCatalog,
   type CatalogPatternKey,
+  type CustomExerciseInput,
   type SearchResultItem,
 } from "@/lib/exercise-catalog";
 
@@ -15,7 +16,7 @@ export interface ExerciseComboboxProps {
   value: string;
   disabled?: boolean;
   placeholder?: string;
-  customNames?: readonly string[];
+  customNames?: readonly (string | CustomExerciseInput)[];
   onChange: (value: string) => void;
   onSelectEntry?: (item: SearchResultItem) => void;
 }

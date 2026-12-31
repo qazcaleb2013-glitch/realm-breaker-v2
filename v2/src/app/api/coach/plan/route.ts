@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
-import { getCoachCustomExercises, recordCustomExercises } from "@/lib/custom-exercises";
+import { getCoachCustomExerciseEntries, recordCustomExercises } from "@/lib/custom-exercises";
 import { mutateDb, readDb } from "@/lib/db";
 import { addDays, isDateKey, todayTaipei, weekStart } from "@/lib/dates";
 import { fail, jsonBody, str } from "@/lib/http";
@@ -121,11 +121,12 @@ export async function PUT(req: Request) {
   const deleteDates = Array.isArray(body?.deleteDates) ? (body.deleteDates as unknown[]).filter(isDateKey).map(String) : [];
   const outcome = await mutateDb((db) => {
     const blockers = applyPlan(db, studentId, week, days, weekNo, { partial, deleteDates });
-    if (blockers.length) return { blockers, customExercises: [] as string[] };
+    if (blockers.length) return { blockers, customExercises: [] as string[], customExerciseItems: [] as ReturnType<typeof getCoachCustomExerciseEntries> };
     const usedNames = days.flatMap((d) => d.items.map((it) => it.exercise));
     recordCustomExercises(db, gate.user.profileId, usedNames);
-    return { blockers, customExercises: getCoachCustomExercises(db, gate.user.profileId) };
+    const customExerciseItems = getCoachCustomExerciseEntries(db, gate.user.profileId);
+    return { blockers, customExercises: customExerciseItems.map((e) => e.name), customExerciseItems };
   });
   if (outcome.blockers.length) return NextResponse.json({ error: "這天有學員已記錄的動作，不能改，沒有儲存。要排新的課請換到本週或開新週期", errors: outcome.blockers }, { status: 409 });
-  return NextResponse.json({ ok: true, saved: days.length, customExercises: outcome.customExercises });
+  return NextResponse.json({ ok: true, saved: days.length, customExercises: outcome.customExercises, customExerciseItems: outcome.customExerciseItems });
 }
