@@ -62,12 +62,15 @@ describe("validateRpe", () => {
   it("空白不行", () => {
     expect(validateRpe("")).toContain("請選 RPE");
   });
-  it("範圍外與非 0.5 單位不行", () => {
-    expect(validateRpe(0.5)).toContain("1–10");
-    expect(validateRpe(11)).toContain("1–10");
+  it("範圍外（小於 4 或大於 10）與非 0.5 單位不行", () => {
+    expect(validateRpe(0.5)).toContain("4 至 10");
+    expect(validateRpe(3.5)).toContain("4 至 10");
+    expect(validateRpe(11)).toContain("4 至 10");
     expect(validateRpe(8.3)).toContain("0.5");
   });
-  it("1–10 的 0.5 單位通過", () => {
+  it("4 至 10 的 0.5 單位通過", () => {
+    expect(validateRpe(4)).toBeUndefined();
+    expect(validateRpe(4.5)).toBeUndefined();
     expect(validateRpe(8)).toBeUndefined();
     expect(validateRpe("8.5")).toBeUndefined();
     expect(validateRpe(10)).toBeUndefined();
@@ -155,23 +158,26 @@ describe("WEIGHT_STEPS（A2：步進選擇器）", () => {
 });
 
 describe("validateSessionRpe / validateSessionMinutes（「完成課表」驗證）", () => {
-  it("單次 RPE 必填且需在 1 至 10（0.5 為單位），錯誤訊息不含破折號", () => {
-    expect(validateSessionRpe(null)).toBe("請選擇單次 RPE（1 至 10）");
-    expect(validateSessionRpe(undefined)).toBe("請選擇單次 RPE（1 至 10）");
-    expect(validateSessionRpe("")).toBe("請選擇單次 RPE（1 至 10）");
-    expect(validateSessionRpe("   ")).toBe("請選擇單次 RPE（1 至 10）");
+  it("單次 RPE 必填且需在 4 至 10（0.5 為單位），錯誤訊息不含破折號", () => {
+    expect(validateSessionRpe(null)).toBe("請選擇單次 RPE（4 至 10）");
+    expect(validateSessionRpe(undefined)).toBe("請選擇單次 RPE（4 至 10）");
+    expect(validateSessionRpe("")).toBe("請選擇單次 RPE（4 至 10）");
+    expect(validateSessionRpe("   ")).toBe("請選擇單次 RPE（4 至 10）");
     expect(validateSessionRpe(true)).toBe("單次 RPE 需要是數字");
     expect(validateSessionRpe("abc")).toBe("單次 RPE 需要是數字");
-    expect(validateSessionRpe(0)).toBe("單次 RPE 需在 1 至 10 之間");
-    expect(validateSessionRpe(10.5)).toBe("單次 RPE 需在 1 至 10 之間");
+    expect(validateSessionRpe(0)).toBe("單次 RPE 需在 4 至 10 之間");
+    expect(validateSessionRpe(1)).toBe("單次 RPE 需在 4 至 10 之間");
+    expect(validateSessionRpe(3.5)).toBe("單次 RPE 需在 4 至 10 之間");
+    expect(validateSessionRpe(10.5)).toBe("單次 RPE 需在 4 至 10 之間");
     expect(validateSessionRpe(7.3)).toBe("單次 RPE 以 0.5 為單位");
 
-    expect(validateSessionRpe(1)).toBeUndefined();
+    expect(validateSessionRpe(4)).toBeUndefined();
+    expect(validateSessionRpe(4.5)).toBeUndefined();
     expect(validateSessionRpe(8)).toBeUndefined();
     expect(validateSessionRpe("8.5")).toBeUndefined();
     expect(validateSessionRpe(10)).toBeUndefined();
 
-    for (const bad of [null, true, 0, 11, 7.3]) {
+    for (const bad of [null, true, 0, 3.5, 11, 7.3]) {
       expect(validateSessionRpe(bad)).not.toMatch(/[—–]/);
     }
   });

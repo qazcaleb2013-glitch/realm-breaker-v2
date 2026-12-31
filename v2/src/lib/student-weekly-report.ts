@@ -1525,7 +1525,7 @@ export function buildStudentWeeklyReport(
   const dataGaps: string[] = [];
   if (rpeSection.sets === 0) dataGaps.push("主項實際 RPE（未勾選或無主項紀錄）");
   if (sleepSection.daysLogged === 0) dataGaps.push("睡眠時數（未記錄）");
-  if (srpeSection.recordedDays === 0) dataGaps.push("單次 sRPE（未記錄單次 RPE 1 至 10）");
+  if (srpeSection.recordedDays === 0) dataGaps.push("單次 sRPE（未記錄單次 RPE 4 至 10）");
   else if (doneDays > srpeSection.recordedDays) dataGaps.push(`部分訓練日缺少單次 sRPE（僅記錄 ${srpeSection.recordedDays}/${doneDays} 堂）`);
   if (srpeSection.recordedDays > 0 && srpeSection.acwr === null) dataGaps.push("急慢性負荷比 ACWR（歷史 sRPE 未滿 2 週）");
   if (durationSection.recordedSessions === 0) dataGaps.push("單堂訓練時長（未記錄分鐘數，或組數為同時間批次補登）");

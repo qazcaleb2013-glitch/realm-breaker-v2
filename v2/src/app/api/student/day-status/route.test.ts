@@ -104,12 +104,12 @@ describe("POST /api/student/day-status「完成課表」驗證與週報觸發", 
     hoisted.skippedWrite = false;
   });
 
-  it("未提供單次 RPE 或超出 1 至 10 範圍時伺服器拒絕完成課表，不寫入 completedAt 亦不觸發週報", async () => {
+  it("未提供單次 RPE 或超出 4 至 10 範圍時伺服器拒絕完成課表，不寫入 completedAt 亦不觸發週報", async () => {
     const missing = await postDayStatus(statusReq({ dayId: "d2", action: "complete", sessionMinutes: 60 }));
     expect(missing.status).toBe(400);
-    expect((await missing.json()).error).toBe("請選擇單次 RPE（1 至 10）");
+    expect((await missing.json()).error).toBe("請選擇單次 RPE（4 至 10）");
 
-    for (const invalidRpe of [0, 11, 7.3, "abc", true]) {
+    for (const invalidRpe of [0, 1, 3.5, 11, 7.3, "abc", true]) {
       const r = await postDayStatus(
         statusReq({ dayId: "d2", action: "complete", sessionRpe: invalidRpe, sessionMinutes: 60 }),
       );

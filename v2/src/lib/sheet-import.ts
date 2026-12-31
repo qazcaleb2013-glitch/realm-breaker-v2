@@ -33,7 +33,7 @@ export function parseSheet(text: string, week: string): { days: PlanDayInput[]; 
     else if (!isMain && /^RIR\s*\d+$/.test(eff)) { const r = Number(eff.replace(/\D/g, "")); item = { ...item, effort: "rir", targetRir: r, targetRpe: 10 - r }; }
     else {
       const rpe = Number(eff.replace(/^RPE\s*/, "").replace(/@/, ""));
-      if (!(rpe >= 1 && rpe <= 10)) return void errors.push(`${where}：RPE 需在 1–10${isMain ? "" : "（輔助項也可以寫 RIR2 或 MRS）"}`);
+      if (!(rpe >= 4 && rpe <= 10) || Math.round(rpe * 2) !== rpe * 2) return void errors.push(`${where}：RPE 需在 4 至 10（以 0.5 為單位）${isMain ? "" : "（輔助項也可以寫 RIR2 或 MRS）"}`);
       item.targetRpe = rpe;
     }
     if (range) {

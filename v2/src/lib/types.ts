@@ -129,7 +129,7 @@ export interface Day {
   skipped?: boolean;
   /** 練完後學員點的感覺 1–5（😫…🔥），給教練看 */
   feeling?: number | null;
-  /** 整堂課的感覺（session RPE 1–10）與時長（分鐘）；相乘 = 當天訓練負荷 */
+  /** 整堂課的感覺（session RPE 4 至 10，級距 0.5；歷史舊資料可能含小於 4 的數值）與時長（分鐘）；相乘 = 當天訓練負荷 */
   sessionRpe?: number | null;
   sessionMinutes?: number | null;
 }
