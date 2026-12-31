@@ -282,6 +282,21 @@ export interface Database {
   push?: PushState;
   /** 學員週報（每位學員每週存一筆，重算時原地覆蓋並遞增版次） */
   studentWeeklyReports?: import("@/lib/student-weekly-report").StudentWeeklyReportRecord[];
+  /** Antigravity AI 週評估與週期完成評估（每位學員 × 週次 × 事件存一筆，重送時原地覆蓋） */
+  studentWeeklyEvaluations?: StudentWeeklyEvaluationRecord[];
+}
+
+export type WeeklyEvaluationEvent = "weekly_report_ready" | "cycle_complete";
+
+export interface StudentWeeklyEvaluationRecord {
+  id: string;
+  studentId: string;
+  week: string;
+  event: WeeklyEvaluationEvent;
+  model: string;
+  markdown: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface PushSub { userId: string; endpoint: string; keys: { p256dh: string; auth: string }; createdAt: string }

@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { cycleWeekOf } from "@/lib/cycles";
 import { addDays, isDateKey, todayTaipei, weekStart } from "@/lib/dates";
 import { mutateDb, readDb } from "@/lib/db";
+import { evalWebhookConfigured } from "@/lib/eval-webhook";
 import { geminiEnabled } from "@/lib/gemini";
 import { fail, jsonBody, num, str } from "@/lib/http";
 import {
@@ -16,6 +17,7 @@ import {
   type CachedWeeklyAiSummary,
   type StudentWeeklyReport,
 } from "@/lib/student-weekly-report";
+import type { StudentWeeklyEvaluationRecord } from "@/lib/types";
 
 export interface StudentWeekOption {
   week: string;
@@ -33,6 +35,8 @@ export interface StoredReportMeta {
   generatedAt: string;
   stale: boolean;
   aiSummary: CachedWeeklyAiSummary | null;
+  evalWebhookSentAt: string | null;
+  evalCycleWebhookSentAt: string | null;
 }
 
 export interface StudentWeeklyReportResponse {
@@ -43,6 +47,8 @@ export interface StudentWeeklyReportResponse {
   stored: StoredReportMeta | null;
   report: StudentWeeklyReport | null;
   aiAvailable: boolean;
+  evalWebhookConfigured: boolean;
+  evaluations: StudentWeeklyEvaluationRecord[];
 }
 
 const md = (d: string) => d.slice(5).replace("-", "/");
@@ -84,6 +90,8 @@ export async function GET(req: Request) {
         stored: null,
         report: null,
         aiAvailable: geminiEnabled(),
+        evalWebhookConfigured: evalWebhookConfigured(),
+        evaluations: [],
       };
     }
 
@@ -125,10 +133,15 @@ export async function GET(req: Request) {
             isDefaultOverrun && rec.aiSummary && rec.aiSummary.inputHash === rec.inputHash
               ? rec.aiSummary
               : null,
+          evalWebhookSentAt: rec.evalWebhookSentAt ?? null,
+          evalCycleWebhookSentAt: rec.evalCycleWebhookSentAt ?? null,
         }
       : null;
 
     const report = rec && isDefaultOverrun && !stored?.stale ? rec.report : liveReport;
+    const evaluations = [...(db.studentWeeklyEvaluations ?? [])]
+      .filter((ev) => ev.studentId === sid && ev.week === week)
+      .sort((a, b) => (a.event === b.event ? 0 : a.event === "weekly_report_ready" ? -1 : 1));
 
     return {
       students,
@@ -138,6 +151,8 @@ export async function GET(req: Request) {
       stored,
       report,
       aiAvailable: geminiEnabled(),
+      evalWebhookConfigured: evalWebhookConfigured(),
+      evaluations,
     };
   });
 
@@ -176,8 +191,11 @@ export async function POST(req: Request) {
       generatedAt: record.generatedAt,
       stale: false,
       aiSummary: record.aiSummary ?? null,
+      evalWebhookSentAt: record.evalWebhookSentAt ?? null,
+      evalCycleWebhookSentAt: record.evalCycleWebhookSentAt ?? null,
     } satisfies StoredReportMeta,
     report: record.report,
     aiAvailable: geminiEnabled(),
+    evalWebhookConfigured: evalWebhookConfigured(),
   });
 }

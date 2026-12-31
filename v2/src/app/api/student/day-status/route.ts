@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
+import { appOrigin } from "@/lib/app-origin";
 import { requireRole } from "@/lib/auth";
 import { mutateDb } from "@/lib/db";
+import {
+  buildEvalWebhookPayloads,
+  evalWebhookConfigured,
+  scheduleEvalWebhooks,
+  type EvalWebhookPayload,
+} from "@/lib/eval-webhook";
 import { fail, jsonBody, str } from "@/lib/http";
 import { MANUAL_MINUTES, validateSessionMinutes, validateSessionRpe } from "@/lib/input-validation";
 import { dayTiming } from "@/lib/session-timing";
@@ -63,13 +70,31 @@ export async function POST(req: Request) {
         triggered: boolean;
         record: StudentWeeklyReportRecord | null;
         coachUserId: string | null;
+        evalWebhooks: EvalWebhookPayload[];
       }
     | null;
+
+  const origin = appOrigin(req);
+  const webhookReady = evalWebhookConfigured();
 
   const res = await mutateDb(
     (db): MutateResult => {
       const day = db.days.find((d) => d.id === dayId && d.studentId === sid);
       if (!day) return null;
+
+      const buildFirstTimeWebhooks = (
+        triggered: boolean,
+        record: StudentWeeklyReportRecord | null,
+        nowIso: string,
+      ): EvalWebhookPayload[] => {
+        if (!triggered || !record || record.evalWebhookSentAt || !webhookReady) return [];
+        const payloads = buildEvalWebhookPayloads(db, record, origin);
+        record.evalWebhookSentAt = nowIso;
+        if (payloads.some((p) => p.event === "cycle_complete")) {
+          record.evalCycleWebhookSentAt = nowIso;
+        }
+        return payloads;
+      };
 
       if (action === "complete") {
         let finalMinutes = parsedMinutes;
@@ -96,29 +121,35 @@ export async function POST(req: Request) {
           return { error: "請輸入訓練時長（1 至 600 分鐘）" };
         }
 
-        day.completedAt = new Date().toISOString();
+        const now = new Date();
+        const nowIso = now.toISOString();
+        day.completedAt = nowIso;
         day.skipped = false;
         day.sessionRpe = parsedSrpe;
         day.sessionMinutes = finalMinutes;
         if (parsedFeeling !== null) day.feeling = parsedFeeling;
 
-        const synced = syncStudentWeeklyReport(db, sid, day.id);
+        const synced = syncStudentWeeklyReport(db, sid, day.id, { now });
         const coachUserId = synced.triggered ? coachUserIdForStudent(db, sid) : null;
-        return { ok: true, triggered: synced.triggered, record: synced.record, coachUserId };
+        const evalWebhooks = buildFirstTimeWebhooks(synced.triggered, synced.record, nowIso);
+        return { ok: true, triggered: synced.triggered, record: synced.record, coachUserId, evalWebhooks };
       }
 
       if (action === "skip") {
+        const now = new Date();
+        const nowIso = now.toISOString();
         day.completedAt = null;
         day.skipped = true;
-        const synced = syncStudentWeeklyReport(db, sid, day.id);
+        const synced = syncStudentWeeklyReport(db, sid, day.id, { now });
         const coachUserId = synced.triggered ? coachUserIdForStudent(db, sid) : null;
-        return { ok: true, triggered: synced.triggered, record: synced.record, coachUserId };
+        const evalWebhooks = buildFirstTimeWebhooks(synced.triggered, synced.record, nowIso);
+        return { ok: true, triggered: synced.triggered, record: synced.record, coachUserId, evalWebhooks };
       }
 
       day.completedAt = null;
       day.skipped = false;
       syncStudentWeeklyReport(db, sid, day.id, { allowTrigger: false });
-      return { ok: true, triggered: false, record: null, coachUserId: null };
+      return { ok: true, triggered: false, record: null, coachUserId: null, evalWebhooks: [] };
     },
     {
       skipWrite: (r) => !r || "error" in r,
@@ -128,5 +159,6 @@ export async function POST(req: Request) {
   if (!res) return fail("找不到這一天", 404);
   if ("error" in res) return fail(res.error, 400);
   if (res.triggered) notifyCoachWeeklyReport(req, res.coachUserId, res.record);
+  if (res.evalWebhooks.length > 0) scheduleEvalWebhooks(res.evalWebhooks);
   return NextResponse.json({ ok: true, weekTriggered: res.triggered });
 }

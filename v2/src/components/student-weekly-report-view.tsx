@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { Btn, Card, ErrorList, Skeleton } from "@/components/shell";
+import { SafeMarkdown } from "@/components/safe-markdown";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { addDays } from "@/lib/dates";
 import type {
@@ -15,6 +16,7 @@ import type {
   ReportFlag,
   StudentWeeklyReport,
 } from "@/lib/student-weekly-report";
+import type { StudentWeeklyEvaluationRecord } from "@/lib/types";
 
 const FLAG_STYLE: Record<ReportFlag, { badge: string; dot: string; label: string; border: string }> = {
   green: {
@@ -168,6 +170,8 @@ export function StudentWeeklyReportView({
   const [overrunPct, setOverrunPct] = useState<number>(20);
   const [actionError, setActionError] = useState("");
   const [regenerating, setRegenerating] = useState(false);
+  const [requestingEval, setRequestingEval] = useState(false);
+  const [evalNotice, setEvalNotice] = useState("");
   const [fetchedAi, setFetchedAi] = useState<{ key: string; ai: CachedWeeklyAiSummary | null }>({
     key: "",
     ai: null,
@@ -212,12 +216,39 @@ export function StudentWeeklyReportView({
 
   function selectStudent(nextSid: string) {
     setActionError("");
+    setEvalNotice("");
     onNavigate(nextSid, "");
   }
 
   function selectWeek(nextWeek: string) {
     setActionError("");
+    setEvalNotice("");
     onNavigate(resolvedSid ?? studentId, nextWeek);
+  }
+
+  async function requestAiReEvaluation() {
+    if (!resolvedSid || !resolvedWeek) return;
+    setRequestingEval(true);
+    setActionError("");
+    setEvalNotice("");
+    try {
+      await api<{ ok: boolean; evalWebhookSentAt: string }>(
+        "/api/coach/student-weekly-report/evaluate",
+        {
+          method: "POST",
+          body: {
+            studentId: resolvedSid,
+            week: resolvedWeek,
+          },
+        },
+      );
+      setEvalNotice("已送出 AI 評估請求，完成後將自動更新於此區塊。");
+      reload();
+    } catch (e) {
+      setActionError(e instanceof ApiError ? e.message : "送出 AI 評估請求失敗");
+    } finally {
+      setRequestingEval(false);
+    }
   }
 
   async function regenerate() {
@@ -365,6 +396,13 @@ export function StudentWeeklyReportView({
           report={report}
           aiSummary={activeAi}
           aiLoading={aiBusy}
+          evaluations={data.evaluations ?? []}
+          evalWebhookSentAt={stored?.evalWebhookSentAt ?? null}
+          evalWebhookConfigured={data.evalWebhookConfigured}
+          requestingEval={requestingEval}
+          evalNotice={evalNotice}
+          onRequestEval={requestAiReEvaluation}
+          onRefreshEval={reload}
           overrunPct={overrunPct}
           onChangeOverrunPct={setOverrunPct}
         />
@@ -410,12 +448,26 @@ function ReportBody({
   report,
   aiSummary,
   aiLoading,
+  evaluations,
+  evalWebhookSentAt,
+  evalWebhookConfigured,
+  requestingEval,
+  evalNotice,
+  onRequestEval,
+  onRefreshEval,
   overrunPct,
   onChangeOverrunPct,
 }: {
   report: StudentWeeklyReport;
   aiSummary: CachedWeeklyAiSummary | null;
   aiLoading: boolean;
+  evaluations: StudentWeeklyEvaluationRecord[];
+  evalWebhookSentAt: string | null;
+  evalWebhookConfigured: boolean;
+  requestingEval: boolean;
+  evalNotice: string;
+  onRequestEval: () => void;
+  onRefreshEval: () => void;
   overrunPct: number;
   onChangeOverrunPct: (n: number) => void;
 }) {
@@ -607,6 +659,17 @@ function ReportBody({
           })}
         </div>
       </Card>
+
+      {/* AI 週評估（Antigravity Agent 評估報告與重新評估觸發） */}
+      <AiWeeklyEvaluationCard
+        evaluations={evaluations}
+        evalWebhookSentAt={evalWebhookSentAt}
+        evalWebhookConfigured={evalWebhookConfigured}
+        requestingEval={requestingEval}
+        evalNotice={evalNotice}
+        onRequestEval={onRequestEval}
+        onRefreshEval={onRefreshEval}
+      />
 
       {/* 1. 整體與主項 RPE */}
       <Card className="space-y-3">
@@ -1399,5 +1462,110 @@ function ReportBody({
         </Card>
       )}
     </div>
+  );
+}
+
+function AiWeeklyEvaluationCard({
+  evaluations,
+  evalWebhookSentAt,
+  evalWebhookConfigured,
+  requestingEval,
+  evalNotice,
+  onRequestEval,
+  onRefreshEval,
+}: {
+  evaluations: StudentWeeklyEvaluationRecord[];
+  evalWebhookSentAt: string | null;
+  evalWebhookConfigured: boolean;
+  requestingEval: boolean;
+  evalNotice: string;
+  onRequestEval: () => void;
+  onRefreshEval: () => void;
+}) {
+  const latestUpdatedAt = evaluations.reduce<string | null>(
+    (acc, ev) => (!acc || ev.updatedAt > acc ? ev.updatedAt : acc),
+    null,
+  );
+  const waitingFirst = evaluations.length === 0 && Boolean(evalWebhookSentAt);
+  const waitingReEval =
+    evaluations.length > 0 &&
+    Boolean(evalWebhookSentAt && latestUpdatedAt && evalWebhookSentAt > latestUpdatedAt);
+
+  return (
+    <Card className="space-y-3 border-brand/35">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-6 items-center rounded bg-brand/20 px-2 font-mono text-xs font-black text-brand">
+            AI
+          </span>
+          <h2 id="sec-ai-eval" className="text-base font-extrabold tracking-tight">
+            AI 週評估
+          </h2>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {(waitingFirst || waitingReEval) && (
+            <Btn variant="ghost" className="px-2.5 py-1.5 text-xs" onClick={onRefreshEval}>
+              重新整理
+            </Btn>
+          )}
+          <Btn
+            variant={evaluations.length > 0 ? "ghost" : "primary"}
+            className="px-3 py-1.5 text-xs font-bold"
+            onClick={onRequestEval}
+            disabled={requestingEval || !evalWebhookConfigured}
+          >
+            {requestingEval ? "送出中…" : "請 AI 重新評估"}
+          </Btn>
+        </div>
+      </div>
+
+      {evalNotice && (
+        <p className="rounded-lg border border-brand/30 bg-brand-soft px-3 py-2 text-xs text-brand" role="status">
+          {evalNotice}
+        </p>
+      )}
+
+      {waitingFirst ? (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-brand/35 bg-brand-soft/60 p-3.5 text-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-brand" aria-hidden />
+            <div>
+              <p className="text-sm font-bold text-brand">等待 AI 評估</p>
+              <p className="mt-0.5 text-muted">
+                已於 {fmtTime(evalWebhookSentAt!)} 送出評估通知，AI 完成分析後會自動寫入此處。
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : evaluations.length > 0 ? (
+        <div className="space-y-3">
+          {waitingReEval && evalWebhookSentAt && (
+            <div className="flex items-center gap-2 rounded-lg border border-brand/30 bg-brand-soft/50 px-3 py-2 text-xs text-brand">
+              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand" aria-hidden />
+              <span>等待 AI 重新評估（已於 {fmtTime(evalWebhookSentAt)} 送出請求），以下為目前存檔內容：</span>
+            </div>
+          )}
+          {evaluations.map((ev) => (
+            <div key={ev.id} className="space-y-2.5 rounded-xl border border-line bg-bg/70 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2 text-xs">
+                <span className="font-bold text-brand">
+                  {ev.event === "cycle_complete" ? "週期完成總評估" : "本週訓練評估"}
+                </span>
+                <span className="font-mono text-[11px] text-muted">
+                  {ev.model} · {fmtTime(ev.updatedAt)}
+                </span>
+              </div>
+              <SafeMarkdown markdown={ev.markdown} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs leading-relaxed text-muted">
+          {evalWebhookConfigured
+            ? "尚無 AI 週評估紀錄。學員首次完成當週全部課表時會自動送出評估通知，教練也可隨時點右上角「請 AI 重新評估」手動觸發。"
+            : "尚未設定 AI 評估 Webhook 環境變數，設定後可自動或手動觸發 AI 週評估。"}
+        </p>
+      )}
+    </Card>
   );
 }

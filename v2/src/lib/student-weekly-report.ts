@@ -351,6 +351,10 @@ export interface StudentWeeklyReportRecord {
   inputHash: string;
   report: StudentWeeklyReport;
   aiSummary?: CachedWeeklyAiSummary | null;
+  /** 最近一次發送 weekly_report_ready 評估 webhook 的時間（供介面判斷「等待 AI 評估」與避免重複自動發送） */
+  evalWebhookSentAt?: string | null;
+  /** 最近一次發送 cycle_complete 週期評估 webhook 的時間 */
+  evalCycleWebhookSentAt?: string | null;
 }
 
 export interface BuildReportOptions {

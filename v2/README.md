@@ -38,6 +38,9 @@ npm run dev        # http://127.0.0.1:4318
 | `GEMINI_API_KEY` | 選填，Google AI Studio 金鑰。未設定時不呼叫外部 API，直接顯示規則版總結 |
 | `GEMINI_MODEL` | 選填，模型代號，預設為 `gemini-3.5-flash-lite` |
 | `GEMINI_TIMEOUT_MS` | 選填，Gemini 請求逾時毫秒數，預設為 `25000`（25 秒） |
+| `RB_EVAL_WEBHOOK_URL` | 選填，外部 Antigravity AI 週評估 Webhook 接收網址。首次產生某學員某週週報（或完成週期最後一週課表，以及教練按「請 AI 重新評估」）時，背景非同步送出簽章事件通知 |
+| `RB_EVAL_WEBHOOK_SECRET` | 選填，用於簽署 `X-RB-Signature`（`t=<unix seconds>,v1=<HMAC-SHA256>`）的密鑰；需與 `RB_EVAL_WEBHOOK_URL` 同時設定才會送出 Webhook |
+| `RB_AGENT_TOKEN` | 選填，保護 `/api/agent/weekly-context` 與 `/api/agent/weekly-evaluation` 的 Bearer Token（採常數時間比對；未設定時回傳 503，不符時回傳 401） |
 
 隱私與安全保護：免費層請求可能被 Google 用於模型改善，因此送往 Gemini 的資料僅包含去識別化代號（`學員A`）與規則算出的數值，不包含真實姓名、Email、內部 ID 或任何自由文字備註；回傳文字會檢查所有數字是否皆存在於週報數據中並清除破折號，若逾時、遇 429 限流或校驗未過則靜默退回規則版。
 
