@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
+import { getCoachCustomExercises } from "@/lib/custom-exercises";
 import { mutateDb, readDb } from "@/lib/db";
 import { defaultLibrary, libraryFor, libraryOf, type ExerciseDef } from "@/lib/exercise-library";
 import { fail, jsonBody, num, str } from "@/lib/http";
@@ -16,10 +17,15 @@ export async function GET(req: Request) {
   if (gate.error) return gate.error;
   const sid = new URL(req.url).searchParams.get("studentId");
   const data = await readDb((db) => {
-    if (!sid) return { library: libraryOf(db), isDefault: !db.exerciseLibrary?.length };
+    const customExercises = getCoachCustomExercises(db, gate.user.profileId);
+    if (!sid) return { library: libraryOf(db), isDefault: !db.exerciseLibrary?.length, customExercises };
     if (!own(db, gate.user.profileId, sid)) return null;
     const ov = db.students.find((s) => s.id === sid)?.ratioOverrides ?? {};
-    return { library: libraryFor(db, sid).map((e) => ({ ...e, overridden: e.id in ov && e.kind === "variant" })), base: libraryOf(db) };
+    return {
+      library: libraryFor(db, sid).map((e) => ({ ...e, overridden: e.id in ov && e.kind === "variant" })),
+      base: libraryOf(db),
+      customExercises,
+    };
   });
   return data ? NextResponse.json(data) : fail("找不到學員", 404);
 }

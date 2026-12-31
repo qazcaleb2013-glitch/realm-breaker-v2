@@ -1,5 +1,6 @@
 import { e1rm as genericE1rm } from "@/lib/analytics";
 import { addDays } from "@/lib/dates";
+import { lookupCatalogCategory } from "@/lib/exercise-catalog";
 import { findDef, libraryFor, toCompetitionKg, type ExerciseDef } from "@/lib/exercise-library";
 import { rpeIsPicked } from "@/lib/rpe-target";
 import { studentE1rm } from "@/lib/rpe-table";
@@ -52,8 +53,13 @@ const CATEGORY_RULES: [MovementCategory, RegExp][] = [
 export function classifyMovement(exercise: string, lib?: ExerciseDef[]): MovementCategory {
   const name = exercise.trim();
   if (!name) return "unknown";
+  // 1. 先查內建動作庫（精確比對標準名稱、英文與別名），讓排課動作庫與週報分類完全一致
+  const exactCatalog = lookupCatalogCategory(name, false);
+  if (exactCatalog) return exactCatalog;
+  // 2. 再用既有六大動作模式規則（處理各種變化命名與易混淆邊界）
   const hit = CATEGORY_RULES.find(([, re]) => re.test(name));
   if (hit) return hit[0];
+  // 3. 查教練自訂的三大項換算動作庫
   if (lib) {
     const def = findDef(lib, name);
     if (def) {
@@ -62,6 +68,9 @@ export function classifyMovement(exercise: string, lib?: ExerciseDef[]): Movemen
       if (def.lift === "bench") return "hpush";
     }
   }
+  // 4. 最後嘗試比對內建動作庫的子字串（例如「2秒暫停架上拉」、「寬握Spoto」）
+  const subCatalog = lookupCatalogCategory(name, true);
+  if (subCatalog) return subCatalog;
   return "unknown";
 }
 

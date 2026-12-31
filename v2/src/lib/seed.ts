@@ -128,10 +128,10 @@ export function sampleDays(week: string): PlanDayInput[] {
   });
   return [
     { date: addDays(week, 0), title: "下肢 容量", isD2: false, items: [
-      main("低槓深蹲", 4, 5, 7.5, 100, 110), acc("RDL", 3, 8, "rir", 2), acc("腿推", 3, 10, "mrs", 0)] },
+      main("低槓深蹲", 4, 5, 7.5, 100, 110), acc("羅馬尼亞硬舉", 3, 8, "rpe", 7.5), acc("腿推", 3, 10, "rpe", 8)] },
     { date: addDays(week, 1), title: "上肢 技術", isD2: true, items: [
-      main("槓鈴臥推", 5, 3, 7.5, 80, 87.5), acc("引體向上", 4, 6, "rir", 1)] },
+      main("槓鈴臥推", 5, 3, 7.5, 80, 87.5), acc("引體向上", 4, 6, "rpe", 8)] },
     { date: addDays(week, 2), title: "硬舉 強度", isD2: false, items: [
-      main("硬舉", 4, 3, 8, 140, 150), acc("前蹲", 3, 5, "rpe", 7.5)] },
+      main("傳統硬舉", 4, 3, 8, 140, 150), acc("前蹲", 3, 5, "rpe", 7.5)] },
   ];
 }
