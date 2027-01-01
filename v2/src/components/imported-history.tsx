@@ -56,7 +56,7 @@ export function ImportedHistory({ base, emptyText }: { base: string; emptyText?:
             className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left">
             <span className="min-w-0">
               <b>{c.name.replace(/^歷史｜/, "")}</b>
-              <span className="ml-2 text-xs text-muted">{ymd(c.firstDate)}–{md(c.lastDate)}・{c.sessions} 堂・{c.sets} 組</span>
+              <span className="ml-2 text-xs text-muted">{ymd(c.firstDate)} 至 {md(c.lastDate)}・{c.sessions} 堂・{c.sets} 組</span>
             </span>
             <span className={`shrink-0 text-muted transition-transform ${open === c.id ? "rotate-180" : ""}`} aria-hidden>▾</span>
           </button>

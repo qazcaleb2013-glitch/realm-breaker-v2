@@ -18,7 +18,7 @@ export interface RecoveryInputs {
   naturalWeight: NaturalWeight;
   /** 有氧能力（心臟機能） */
   aerobic: Aerobic;
-  /** 力訓水平分階 1–7 */
+  /** 力訓水平分階 1 至 7 */
   stage: Stage;
   /** 心理素質（堅忍不拔） */
   mental: Lvl3;
@@ -32,13 +32,13 @@ export interface RecoveryInputs {
 }
 
 export const STAGES: Record<Stage, string> = {
-  1: "萌新初階——基礎技術框架",
-  2: "萌新進階——基礎力量破局",
-  3: "中階初期——訓練量循環，拉高做組穩態",
-  4: "中階中期——全方面增肌儲備",
-  5: "中階後期——綜合力量與身體機能",
-  6: "專項前期——力量專項技術弱點攻克",
-  7: "專項後期——天賦篩選",
+  1: "萌新初階－－基礎技術框架",
+  2: "萌新進階－－基礎力量破局",
+  3: "中階初期－－訓練量循環，拉高做組穩態",
+  4: "中階中期－－全方面增肌儲備",
+  5: "中階後期－－綜合力量與身體機能",
+  6: "專項前期－－力量專項技術弱點攻克",
+  7: "專項後期－－天賦篩選",
 };
 
 export interface Context { age: number | null; bodyweightKg: number | null; trainingYears: number | null }
@@ -49,17 +49,17 @@ export const LVL_LABEL: Record<Lvl3, string> = { low: "低", mid: "中", high: "
 export function weightClass(kg: number | null): string | null {
   if (kg === null) return null;
   if (kg < 70) return "70 公斤以下";
-  if (kg < 85) return "70–85 公斤";
-  if (kg < 105) return "85–105 公斤";
-  if (kg < 120) return "105–120 公斤";
+  if (kg < 85) return "70 至 85 公斤";
+  if (kg < 105) return "85 至 105 公斤";
+  if (kg < 120) return "105 至 120 公斤";
   return "120 公斤以上";
 }
 
 export function ageBand(age: number | null): { key: "teen" | "young" | "prime" | "adult"; label: string } | null {
   if (age === null) return null;
-  if (age < 20) return { key: "teen", label: "14–20 歲（青少年）" };
-  if (age < 25) return { key: "young", label: "20–25 歲（青年）" };
-  if (age < 32) return { key: "prime", label: "25–32 歲（青壯年）" };
+  if (age < 20) return { key: "teen", label: "14 至 20 歲（青少年）" };
+  if (age < 25) return { key: "young", label: "20 至 25 歲（青年）" };
+  if (age < 32) return { key: "prime", label: "25 至 32 歲（青壯年）" };
   return { key: "adult", label: "32 歲以上（壯年）" };
 }
 
@@ -96,14 +96,14 @@ export function assess(i: RecoveryInputs, ctx: Context): Assessment {
   const band = ageBand(ctx.age);
   const reasons: string[] = ["起點以每週 2 次深蹲計（一般推進期是 2 或 3 次）。"];
   let rec = 2;
-  if (band?.key === "teen") { rec += 0.5; reasons.push("14–20 歲疲勞來得快也去得快，可以適當增加頻率。"); }
-  if (band?.key === "young") reasons.push("20–25 歲側重築基深蹲的力量基礎。");
-  if (band?.key === "prime") { rec -= 0.5; reasons.push("25–32 歲對訓練量的耐受顯著增加，深蹲頻率可能降低 0.5–1 次／週。"); }
+  if (band?.key === "teen") { rec += 0.5; reasons.push("14 至 20 歲疲勞來得快也去得快，可以適當增加頻率。"); }
+  if (band?.key === "young") reasons.push("20 至 25 歲側重築基深蹲的力量基礎。");
+  if (band?.key === "prime") { rec -= 0.5; reasons.push("25 至 32 歲對訓練量的耐受顯著增加，深蹲頻率可能降低 0.5 至 1 次／週。"); }
   if (band?.key === "adult") reasons.push("32 歲以上若是零基礎才開始，可調空間不大（見第三部分的年齡窗口）。");
-  if (i.naturalWeight === "low") { rec += 0.5; reasons.push("自然體重在這個大週期的較低區間，深蹲頻率可能增加 0.5–1 次／週。"); }
-  if (i.naturalWeight === "high") { rec -= 0.5; reasons.push("自然體重在這個大週期的較高區間，深蹲頻率可能減少 0.5–1 次／週。"); }
+  if (i.naturalWeight === "low") { rec += 0.5; reasons.push("自然體重在這個大週期的較低區間，深蹲頻率可能增加 0.5 至 1 次／週。"); }
+  if (i.naturalWeight === "high") { rec -= 0.5; reasons.push("自然體重在這個大週期的較高區間，深蹲頻率可能減少 0.5 至 1 次／週。"); }
   rec = clamp(snapHalf(rec), 1.5, 3);
-  reasons.push("微週期以 7–8 天設定；先定深蹲頻率，再把其他項目放進同一個微週期一起排，不要各自按最高頻率排。");
+  reasons.push("微週期以 7 至 8 天設定；先定深蹲頻率，再把其他項目放進同一個微週期一起排，不要各自按最高頻率排。");
   const speed = { weightClass: weightClass(ctx.bodyweightKg), ageLabel: band?.label ?? null, recommended: rec, min: clamp(rec - 0.5, 1.5, 3), max: clamp(rec + 0.5, 1.5, 3), reasons };
 
   // 三、浮動微週期恢復上限
@@ -119,9 +119,9 @@ export function assess(i: RecoveryInputs, ctx: Context): Assessment {
     : i.stage === 5 ? "廣義中階中後期：靠二級輔助動作增肌，擴充綜合力量與身體機能。"
     : "高級水平：才會出現最高可恢復容量反向降低的情況（只差專項能力）。",
   );
-  if (band?.key === "teen") lines.push("14–20 歲容量耐受的抵抗力低、易有急性疲勞，這是良性的低上限；趁激素洪流打基礎、擴充肌漿網、補柔韌、做力量體操、控制脂肪細胞數量。");
-  if (band?.key === "young") lines.push("20–25 歲：達到廣義中階後，可用力量基礎改善身體成分，並逐漸注重擴充高容量耐受。");
-  if (band?.key === "prime") lines.push("25–32 歲：力量耐力達到一生的巔峰。");
+  if (band?.key === "teen") lines.push("14 至 20 歲容量耐受的抵抗力低、易有急性疲勞，這是良性的低上限；趁激素洪流打基礎、擴充肌漿網、補柔韌、做力量體操、控制脂肪細胞數量。");
+  if (band?.key === "young") lines.push("20 至 25 歲：達到廣義中階後，可用力量基礎改善身體成分，並逐漸注重擴充高容量耐受。");
+  if (band?.key === "prime") lines.push("25 至 32 歲：力量耐力達到一生的巔峰。");
   if (i.aerobic === "poor") warnings.push("有氧能力偏弱：訓練間的恢復要靠有氧能力，需要補低強度有氧鍛鍊。");
   lines.push("有氧只做「鍛鍊」不做「運動訓練」：低強度，每週消耗盡量不超過約 1,500 大卡，否則會增加疲勞、讓肌纖維向慢肌轉化、干擾力量輸出。");
   if (ctx.age !== null && ctx.age > 27 && i.squatBaseKg !== null && i.squatBaseKg < 200) {
@@ -158,7 +158,7 @@ export function parseInputs(b: Record<string, unknown>): { value?: RecoveryInput
   let squat: number | null = null;
   if (raw !== null && raw !== undefined && raw !== "") {
     const n = Number(raw);
-    if (!Number.isFinite(n) || n < 0 || n > 600) errors.push("深蹲根基重量需在 0–600 公斤"); else squat = Math.round(n * 2) / 2;
+    if (!Number.isFinite(n) || n < 0 || n > 600) errors.push("深蹲根基重量需在 0 至 600 公斤"); else squat = Math.round(n * 2) / 2;
   }
   const value: RecoveryInputs = {
     boneVsHeight: l3("boneVsHeight", "相對身高骨量"), strengthBase: l3("strengthBase", "基礎力量水平"), testosterone: l3("testosterone", "睾酮水平"),

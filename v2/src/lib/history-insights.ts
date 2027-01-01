@@ -200,7 +200,7 @@ function patternOf(list: BlockStat[]): BlockPattern | null {
 
 const LABEL: Record<Lift, string> = { squat: "深蹲", bench: "臥推", deadlift: "硬舉" };
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
-const repsText = ([a, b]: [number, number]) => (a === b ? `${a} 下` : `${a}–${b} 下`);
+const repsText = ([a, b]: [number, number]) => (a === b ? `${a} 下` : `${a} 至 ${b} 下`);
 
 function adviceOf(lift: Lift, x: Omit<LiftInsight, "advice">): string[] {
   const out: string[] = [];

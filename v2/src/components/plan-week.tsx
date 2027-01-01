@@ -171,14 +171,14 @@ function intRangeError(raw: string, v: number | undefined, min: number, max: num
   if (raw.trim() === "") return `請填${noun}`;
   if (v === undefined) return `${noun}需要是數字`;
   if (!Number.isInteger(v)) return `${noun}要是整數`;
-  if (v < min || v > max) return `${noun}需在 ${min}–${max}`;
+  if (v < min || v > max) return `${noun}需在 ${min} 至 ${max}`;
   return undefined;
 }
-/** C3：重量區間欄位錯誤（0–700 kg，下限 ≤ 上限）。other 是同一區間的另一端。 */
+/** C3：重量區間欄位錯誤（0 至 700 kg，下限 ≤ 上限）。other 是同一區間的另一端。 */
 function loadRangeError(raw: string, v: number | undefined, other: number, isMin: boolean): string | undefined {
   if (raw.trim() === "") return "請填重量";
   if (v === undefined) return "重量需要是數字";
-  if (v < LOAD_KG.min || v > LOAD_KG.max) return `重量需在 ${LOAD_KG.min}–${LOAD_KG.max} kg`;
+  if (v < LOAD_KG.min || v > LOAD_KG.max) return `重量需在 ${LOAD_KG.min} 至 ${LOAD_KG.max} kg`;
   if (isMin && v > other) return "下限不能高於上限";
   if (!isMin && v < other) return "上限不能低於下限";
   return undefined;
@@ -1624,7 +1624,7 @@ function CycleCard({ studentId, cycle, cycles = [], onChanged, create = false, o
     const bad = (["squatLo", "squatHi", "benchLo", "benchHi", "deadLo", "deadHi"] as const).some((k) => validateCyclePct(r[k]));
     if (bad) { setError("百分比需在 -20%～+20%，請先修正紅框欄位"); return; }
     if (!weeks || !Number.isInteger(Number(weeks)) || Number(weeks) < 1 || Number(weeks) > MAX_CYCLE_WEEKS) {
-      setError(`週期長度需是 1–${MAX_CYCLE_WEEKS} 週`); return;
+      setError(`週期長度需是 1 至 ${MAX_CYCLE_WEEKS} 週`); return;
     }
     const body = {
       studentId, name, weeks: Number(weeks),
@@ -1704,14 +1704,14 @@ function CycleCard({ studentId, cycle, cycles = [], onChanged, create = false, o
         <label className="col-span-2 block text-xs text-muted">名稱
           <input className={`${inputCls} mt-1`} placeholder="例：基礎力量期" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="col-span-2 block text-xs text-muted">長度（週，1–{MAX_CYCLE_WEEKS}）
+        <label className="col-span-2 block text-xs text-muted">長度（週，1 至 {MAX_CYCLE_WEEKS}）
           <div className="mt-1 flex items-center gap-1">
             <button className="rounded-lg border border-line bg-white px-3 py-2" onClick={() => setWeeks(String(Math.max(1, Number(weeks) - 1)))}>−</button>
             <input className={`${inputCls} text-center`} inputMode="numeric" value={weeks}
               onChange={(e) => {
                 const t = e.target.value;
                 if (t === "") { setWeeks(""); return; }
-                // C9：打字也要 clamp 到 1–MAX_CYCLE_WEEKS；非數字不寫入
+                // C9：打字也要 clamp 到 1 至 MAX_CYCLE_WEEKS；非數字不寫入
                 if (!/^\d+$/.test(t)) return;
                 setWeeks(String(Math.max(1, Math.min(MAX_CYCLE_WEEKS, Number(t)))));
               }}

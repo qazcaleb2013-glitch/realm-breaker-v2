@@ -15,7 +15,7 @@ const base = (pains: PainReport[]) => ({
 describe("parsePain", () => {
   it("檢查部位、側邊、程度", () => {
     expect(parsePain({ area: "knee", level: 3 }, "2026-12-08").error).toContain("左邊");
-    expect(parsePain({ area: "lowerBack", level: 11 }, "2026-12-08").error).toContain("1–10");
+    expect(parsePain({ area: "lowerBack", level: 11 }, "2026-12-08").error).toContain("1 至 10");
     expect(parsePain({ area: "lowerBack", level: 4, side: "L" }, "2026-12-08").value).toMatchObject({ side: null, date: "2026-12-08" });
     expect(parsePain({ area: "knee", side: "R", level: 2, date: "2027-01-01" }, "2026-12-08").value?.date).toBe("2026-12-08");
   });

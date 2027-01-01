@@ -84,7 +84,7 @@ function LiftBlock({ curve }: { curve: LiftCurve }) {
                 <td>{md(w.weekStart)}</td>
                 <td>{w.maxKg}×{w.topReps}{w.topRpe != null ? ` @${w.topRpe}` : ""}{w.topTargetRpe != null && <span className="text-muted">（目標 {w.topTargetRpe}）</span>}</td>
                 <td>{w.avgKg}</td>
-                <td>{w.relIntensity != null ? `${w.relIntensity}%` : "—"}</td>
+                <td>{w.relIntensity != null ? `${w.relIntensity}%` : "－"}</td>
                 <td>{w.workingSets}{w.prescribedSets ? `／${w.prescribedSets}` : ""}</td>
               </tr>
             ))}

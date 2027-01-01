@@ -130,7 +130,7 @@ export function RpeTableCard({ studentId, lift }: { studentId?: string; lift?: L
   const saveEdit = () => {
     if (!draft) return;
     const grid = draft.map((row) => row.map((v) => Number(v) / 100));
-    if (grid.some((row) => row.some((v) => !Number.isFinite(v) || v < 0.4 || v > 1))) return setErr("每格要在 40%–100% 之間");
+    if (grid.some((row) => row.some((v) => !Number.isFinite(v) || v < 0.4 || v > 1))) return setErr("每格要在 40% 至 100% 之間");
     void put({ grid });
   };
   const switchLift = (i: number) => { setPick(i); setDraft(null); setErr(""); };

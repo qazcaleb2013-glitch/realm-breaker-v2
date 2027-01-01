@@ -9,7 +9,7 @@ describe("恢復力四元素評估", () => {
     expect(assess({ ...base, boneVsHeight: "low", strengthBase: "low", testosterone: "mid" }, { age: 22, bodyweightKg: 80, trainingYears: 2 }).gain.level).toBe("low");
     expect(assess(base, { age: 22, bodyweightKg: 80, trainingYears: 2 }).gain.level).toBe("mid");
   });
-  it("深蹲頻率：年齡與自然體重調整，限在 1.5–3", () => {
+  it("深蹲頻率：年齡與自然體重調整，限在 1.5 至 3", () => {
     const ctx = (age: number) => ({ age, bodyweightKg: 80, trainingYears: 2 });
     expect(assess(base, ctx(22)).speed.recommended).toBe(2);
     expect(assess(base, ctx(17)).speed.recommended).toBe(2.5);
@@ -21,8 +21,8 @@ describe("恢復力四元素評估", () => {
   it("體重級", () => {
     const w = (kg: number) => assess(base, { age: 22, bodyweightKg: kg, trainingYears: 2 }).speed.weightClass;
     expect(w(69.9)).toBe("70 公斤以下");
-    expect(w(70)).toBe("70–85 公斤");
-    expect(w(104)).toBe("85–105 公斤");
+    expect(w(70)).toBe("70 至 85 公斤");
+    expect(w(104)).toBe("85 至 105 公斤");
     expect(w(120)).toBe("120 公斤以上");
   });
   it("年齡窗口：27 歲後深蹲根基低於 200 公斤要警告", () => {

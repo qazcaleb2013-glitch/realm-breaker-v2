@@ -56,7 +56,7 @@ const DARK_THEME_BG: Record<DarkThemeId, string> = Object.fromEntries(
 ) as Record<DarkThemeId, string>;
 
 /** 頁面載入前執行的小腳本（字串），和 applyPrefs 做同一件事。 */
-export const PREFS_BOOT = `(function(){try{var p=JSON.parse(localStorage.getItem(${JSON.stringify(PREFS_KEY)})||"{}"),d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),B=${JSON.stringify(DARK_THEME_BG)};function t(){var v=p.theme==="light"?"light":p.theme==="system"?(m.matches?"dark":"light"):"dark";d.dataset.theme=v;var id=(p.darkTheme&&B[p.darkTheme])?p.darkTheme:${JSON.stringify(DEFAULT_DARK_THEME)};d.dataset.darkTheme=id;var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute("content",v==="dark"?(B[id]||"#0a0a0b"):"#f3f2ed");}t();m.addEventListener("change",function(){try{p=JSON.parse(localStorage.getItem(${JSON.stringify(PREFS_KEY)})||"{}");}catch(e){}t();});if(p.size&&p.size!=="m")d.dataset.size=p.size;if(p.accent&&p.accent!=="red")d.dataset.accent=p.accent;d.dataset.style=p.style==="classic"?"classic":"lab";if(p.gym===true)d.dataset.gym="1";if(p.logMode===true)d.dataset.logMode="1";if(p.haptics===false)d.dataset.haptics="0";}catch(e){}})();`;
+export const PREFS_BOOT = `(function(){try{var p=JSON.parse(localStorage.getItem(${JSON.stringify(PREFS_KEY)})||"{}"),d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),B=${JSON.stringify(DARK_THEME_BG)};function t(){var v=p.theme==="light"?"light":p.theme==="system"?(m.matches?"dark":"light"):"dark";d.dataset.theme=v;var id=(p.darkTheme&&B[p.darkTheme])?p.darkTheme:${JSON.stringify(DEFAULT_DARK_THEME)};d.dataset.darkTheme=id;var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute("content",v==="dark"?(B[id]||"#000000"):"#FAF9F7");}t();m.addEventListener("change",function(){try{p=JSON.parse(localStorage.getItem(${JSON.stringify(PREFS_KEY)})||"{}");}catch(e){}t();});if(p.size&&p.size!=="m")d.dataset.size=p.size;if(p.accent&&p.accent!=="red")d.dataset.accent=p.accent;d.dataset.style=p.style==="classic"?"classic":"lab";if(p.gym===true)d.dataset.gym="1";if(p.logMode===true)d.dataset.logMode="1";if(p.haptics===false)d.dataset.haptics="0";}catch(e){}})();`;
 
 /** 實際套用的深淺（system 依手機設定決定）。 */
 export function resolvedTheme(p: UiPrefs): "light" | "dark" {
@@ -69,7 +69,7 @@ export function applyPrefs(p: UiPrefs) {
   const t = resolvedTheme(p);
   d.dataset.theme = t;
   d.dataset.darkTheme = p.darkTheme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? darkThemeOf(p.darkTheme).bg : "#f3f2ed");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "dark" ? darkThemeOf(p.darkTheme).bg : "#FAF9F7");
   if (p.size === "m") delete d.dataset.size; else d.dataset.size = p.size;
   if (p.accent === "red") delete d.dataset.accent; else d.dataset.accent = p.accent;
   d.dataset.style = p.style;

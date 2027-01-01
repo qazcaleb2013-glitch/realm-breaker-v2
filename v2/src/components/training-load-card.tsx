@@ -5,7 +5,7 @@ import { Card } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import type { TrainingLoad } from "@/lib/training-load";
 
-/** 訓練負荷（sRPE × 分鐘）。比值 0.8–1.3 安全、1.5 以上偏高。 */
+/** 訓練負荷（sRPE × 分鐘）。比值 0.8 至 1.3 安全、1.5 以上偏高。 */
 export function TrainingLoadCard({ studentId }: { studentId?: string }) {
   const { data } = useRemote(() => api<TrainingLoad>(`/api/training-load${studentId ? `?studentId=${studentId}` : ""}`), `load|${studentId ?? "me"}`);
   if (!data || !data.weeks.some((w) => w.load > 0)) return null;

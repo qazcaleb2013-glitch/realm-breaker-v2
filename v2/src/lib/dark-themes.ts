@@ -1,13 +1,13 @@
 /**
- * 深色主題：11 組。00 Realm Breaker（黑＋橘 #ff5a1f，取自新介面 PR #2 的深色 token）是預設；
- * 01–10 的色票逐字取自「深色模式 UI 樣本」頁（artifact shen-se-mo-shi-ui-yang-ben）
- * 的實際渲染 CSS 變數（.t1–.t10）與 SAMPLES 資料，經 artifact.inspect 驗證。
+ * 深色主題：11 組。00 Realm Breaker（純黑極簡＋信號橘 #ff5a1f，混合方向基底）是預設；
+ * 01 至 10 的色票逐字取自「深色模式 UI 樣本」頁（artifact shen-se-mo-shi-ui-yang-ben）
+ * 的實際渲染 CSS 變數（.t1 至 .t10）與 SAMPLES 資料，經 artifact.inspect 驗證。
  *
  * 缺口（照實記錄，不要自己編顏色）：
  * - 只有 01 定義了輔助色 #FFB38A、08 定義了 #22D3EE，但樣本 CSS 裡沒有任何元素使用
  *   var(--ac2)，所以這兩個值沒有真的渲染出來；這裡不收錄，正式站也不用它們。
  *   08 實際呈現的漸層是寫死的 #7C3AED → #06B6D4，收在 gradient。
- * - 02–07、09、10 沒有輔助色；onBrand（主色上的文字色）只有 03（#111）、06（#1A1400）、
+ * - 02 至 07、09、10 沒有輔助色；onBrand（主色上的文字色）只有 03（#111）、06（#1A1400）、
  *   10（#082F49）在樣本裡有明確規則，其餘沿用本站既有慣例（主色按鈕白字）。
  * - 字體：06 樣本程式把襯線字套到整支手機，但樣本自己的說明文字寫「襯線字只用在標題」；
  *   這裡採說明文字的做法（只套 h1/h2），01／05 的 Oswald 也只套 h1。
@@ -60,7 +60,7 @@ export interface DarkTheme {
 }
 
 export const DARK_THEMES: DarkTheme[] = [
-  { id: "realm", name: "00 Realm Breaker", tag: "黑＋橘，Realm Breaker 預設", bg: "#0a0a0b", card: "#161618", sub: "#222225", brand: "#ff5a1f", ink: "#f3f3f3", muted: "#a1a1a7", line: "#2c2c30", nav: "#161618", radius: 12, font: "sans", onBrand: "#0A0A0B" },
+  { id: "realm", name: "00 Realm Breaker", tag: "純黑極簡＋信號橘，Realm Breaker 預設", bg: "#000000", card: "#0F0F12", sub: "#17171C", brand: "#ff5a1f", ink: "#FFFFFF", muted: "#7C7C82", line: "#212126", nav: "#0E0E11", radius: 14, font: "sans", onBrand: "#000000" },
   { id: "arena", name: "01 競技場", tag: "延續黑＋橘品牌，最有競技感", bg: "#0A0A0B", card: "#171412", sub: "#26201C", brand: "#FF6B1A", ink: "#FFF7ED", muted: "#A8A29E", line: "#2E2620", nav: "#0F0E0D", radius: 12, font: "oswald", onBrand: "#FFFFFF" },
   { id: "iron", name: "02 深夜鐵館", tag: "數據派、理性派，數字最易讀", bg: "#070B14", card: "#0F172A", sub: "#1E293B", brand: "#38BDF8", ink: "#F1F5F9", muted: "#94A3B8", line: "#1E293B", nav: "#0B1220", radius: 16, font: "sans", onBrand: "#FFFFFF" },
   { id: "carbon", name: "03 極簡碳黑", tag: "極度乾淨、最耐看", bg: "#0A0A0A", card: "#141414", sub: "#262626", brand: "#FAFAFA", ink: "#FAFAFA", muted: "#A3A3A3", line: "#262626", nav: "#0A0A0A", radius: 6, font: "sans", onBrand: "#111111" },

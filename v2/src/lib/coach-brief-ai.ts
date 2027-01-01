@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { StudentBrief } from "@/lib/coach-brief";
 
 const SYSTEM = `你是一位世界級力量訓練教練的助理。教練會給你每位學員本週的數據摘要（事實與規則算出的建議）。
-請為每位學員寫 2–3 句繁體中文白話摘要給教練看：先說狀態，再說最值得做的一件事。
+請為每位學員寫 2 至 3 句繁體中文白話摘要給教練看：先說狀態，再說最值得做的一件事。
 只能使用提供的數據，不可以編造數字；建議要保守，並保留「由教練決定」的語氣。
 輸出 JSON：{"items":[{"studentId":"...","text":"..."}]}，不要其他文字。`;
 

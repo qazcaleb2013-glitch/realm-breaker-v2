@@ -15,8 +15,8 @@ describe("buildSetPlan", () => {
     const rows = buildSetPlan(rx({}), []);
     expect(rows).toHaveLength(4);
     expect(rows.map((r) => r.setNo)).toEqual([1, 2, 3, 4]);
-    expect(rows[0]).toMatchObject({ status: "current", loadLabel: "120–127.5 kg", repsLabel: "5 下", effortLabel: "目標 RPE 7.5" });
-    expect(rows.slice(1).every((r) => r.status === "todo" && r.loadLabel === "120–127.5 kg")).toBe(true);
+    expect(rows[0]).toMatchObject({ status: "current", loadLabel: "120 至 127.5 kg", repsLabel: "5 下", effortLabel: "目標 RPE 7.5" });
+    expect(rows.slice(1).every((r) => r.status === "todo" && r.loadLabel === "120 至 127.5 kg")).toBe(true);
   });
 
   it("已完成組顯示實際重量打勾、當前組高亮、待做組顯示計畫；熱身組不算", () => {
@@ -34,7 +34,7 @@ describe("buildSetPlan", () => {
   it("Top set：回拉組 Top 未做只寫百分比不編造重量，做完用實際重量算", () => {
     const top = rx({ scheme: "topset", topSetReps: 3, backoffPct: 85, backoffRpe: 7, sets: 4 });
     const before = buildSetPlan(top, []);
-    expect(before[0]).toMatchObject({ loadLabel: "120–127.5 kg", repsLabel: "3 下" });
+    expect(before[0]).toMatchObject({ loadLabel: "120 至 127.5 kg", repsLabel: "3 下" });
     expect(before[1]).toMatchObject({ loadLabel: "Top 的 85%", effortLabel: "目標 RPE 7" });
 
     const after = buildSetPlan(top, [done(1, 140, 3)]);

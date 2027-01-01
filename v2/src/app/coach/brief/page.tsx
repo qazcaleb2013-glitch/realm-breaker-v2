@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { Card } from "@/components/shell";
+import { Card, PageHeader } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import type { StudentBrief } from "@/lib/coach-brief";
 
@@ -13,10 +12,11 @@ export default function CoachBrief() {
   if (!data) return <p className="py-10 text-center text-muted">{error || "整理中…"}</p>;
   return (
     <div className="space-y-4 pb-6">
-      <div>
-        <div className="flex items-baseline justify-between"><h1 className="text-xl font-bold">AI 教練助理</h1><Link className="text-sm text-brand" href="/coach/overview">回總覽</Link></div>
-        <p className="text-sm text-muted">依數據整理的本週摘要與建議・{data.ai ? "已由 Claude 改寫成白話" : "規則版"}・課表不會自動改，由你決定</p>
-      </div>
+      <PageHeader
+        kicker="AI BRIEF"
+        title="AI 教練簡報"
+        sub={`依數據整理的本週摘要與建議・${data.ai ? "已由 Claude 改寫成白話" : "規則版"}・課表不會自動改，由你決定`}
+      />
       {data.briefs.length === 0 && <p className="text-muted">還沒有學員。</p>}
       {data.briefs.map((b) => (
         <Card key={b.studentId}>

@@ -30,7 +30,7 @@ function parseNumber(raw: unknown, min: number, max: number, label: string): { v
   if (raw === null || raw === undefined || raw === "") return { value: null };
   const n = typeof raw === "string" ? Number(raw) : raw;
   if (typeof n !== "number" || !Number.isFinite(n)) return { value: null, error: `${label} 需要是數字` };
-  if (n < min || n > max) return { value: null, error: `${label} 需在 ${min}–${max} 之間` };
+  if (n < min || n > max) return { value: null, error: `${label} 需在 ${min} 至 ${max} 之間` };
   return { value: Math.round(n * 100) / 100 };
 }
 
@@ -53,7 +53,7 @@ export function parseReadiness(body: Record<string, unknown>): { value?: Readine
   (Object.keys(SUBJECTIVE_FIELDS) as ScaleKey[]).forEach((k) => {
     const r = parseNumber(body[k], 1, 5, SUBJECTIVE_FIELDS[k].label);
     if (r.error) errors.push(r.error);
-    else if (r.value !== null && !Number.isInteger(r.value)) errors.push(`${SUBJECTIVE_FIELDS[k].label} 需是整數 1–5`);
+    else if (r.value !== null && !Number.isInteger(r.value)) errors.push(`${SUBJECTIVE_FIELDS[k].label} 需是整數 1 至 5`);
     value[k] = r.value;
   });
   if (value.steps !== null) value.steps = Math.round(value.steps); // 步數一定是整數
