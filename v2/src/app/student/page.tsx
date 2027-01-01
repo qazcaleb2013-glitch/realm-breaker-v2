@@ -579,7 +579,7 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5">
+      <div className="flex min-w-0 items-center gap-1.5">
         {data.prevWeekDayId && (
           <button
             type="button"
@@ -590,7 +590,7 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
             ‹
           </button>
         )}
-        <div data-noswipe className="no-scrollbar flex shrink-0 items-center gap-1 overflow-x-auto">
+        <div data-noswipe className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
           {days.map((d) => {
             const active = d.id === data.day?.id;
             const mark = badgeOf(d);
@@ -599,6 +599,7 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
                 key={d.id}
                 type="button"
                 onClick={() => onPick(d.id)}
+                aria-pressed={active}
                 className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-bold tabular-nums ${
                   active
                     ? "btn-primary border-transparent"
@@ -625,28 +626,26 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
             ›
           </button>
         )}
-
-        {segs.length > 0 && (
-          <div className="ml-1 flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex items-center justify-between text-[10.5px] leading-none">
-              <span className="text-muted">本堂進度</span>
-              <span className="font-extrabold tabular-nums text-ink">
-                {doneN} / {segs.length} 組
-              </span>
-            </div>
-            <div className="flex h-1.5 gap-[2px]" aria-label={`已完成 ${doneN} / ${segs.length} 組`}>
-              {segs.map((x, i) => (
-                <span
-                  key={i}
-                  className={`flex-1 rounded-full ${
-                    x === "done" ? "bg-ok" : x === "next" ? "bg-brand" : "bg-sub"
-                  }`}
-                />
-              ))}
-            </div>
-          </div>
-        )}
       </div>
+
+      {segs.length > 0 && (
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 whitespace-nowrap text-[11px] text-muted">本堂進度</span>
+          <div className="flex h-1.5 min-w-0 flex-1 gap-[2px]" aria-label={`已完成 ${doneN} / ${segs.length} 組`}>
+            {segs.map((x, i) => (
+              <span
+                key={i}
+                className={`flex-1 rounded-full ${
+                  x === "done" ? "bg-ok" : x === "next" ? "bg-brand" : "bg-sub"
+                }`}
+              />
+            ))}
+          </div>
+          <span className="shrink-0 whitespace-nowrap text-[11px] font-extrabold tabular-nums text-ink">
+            {doneN} / {segs.length} 組
+          </span>
+        </div>
+      )}
 
       {pendingConfirmDay && (
         <button
@@ -908,7 +907,7 @@ function CollapsibleExercise({
         onClick={() => setOpen(true)}
         className="surface flex w-full items-center justify-between gap-2 rounded-xl border border-line px-3.5 py-2.5 text-left text-sm opacity-80"
       >
-        <span className="min-w-0 truncate font-bold">
+        <span className="min-w-0 break-words font-bold">
           <span className="mr-1.5 text-ok">✓</span>
           {rx.exercise}
           <span className="ml-2 text-xs font-normal text-muted">
@@ -1380,12 +1379,18 @@ function ExerciseCard({
         )}
       </div>
 
-      {/* 處方摘要 + 一鍵照上週 */}
-      <div className="mt-1 flex items-center justify-between gap-2 text-xs tabular-nums">
-        <p className="min-w-0 truncate text-muted">
+      {/* 處方摘要 + 一鍵照上週（窄螢幕自動換行，完整顯示目標 RPE 與重量區間） */}
+      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
+        <p className="min-w-0 break-words leading-snug text-muted">
           {isTop
-            ? `Top ${rx.topSetReps ?? rx.reps} 下＋回拉 ${rx.sets - 1}×${rx.reps} (${rx.backoffPct ?? 85}%)・${targetLabel(effort, rx.targetRpe, rx.targetRir)}`
-            : `${rx.sets}×${rx.reps}・${targetLabel(effort, rx.targetRpe, rx.targetRir)}`}
+            ? `Top ${rx.topSetReps ?? rx.reps} 下＋回拉 ${rx.sets - 1}×${rx.reps} (${rx.backoffPct ?? 85}%)・`
+            : `${rx.sets}×${rx.reps}・`}
+          <span className="font-semibold text-ink">
+            {targetLabel(effort, rx.targetRpe, rx.targetRir)}
+            {isTop && effort === "rpe" && rx.backoffRpe !== undefined && rx.backoffRpe !== rx.targetRpe
+              ? `／回拉 RPE ${rx.backoffRpe}`
+              : ""}
+          </span>
           {hasRange ? `・${kg(rx.loadMinKg)} 至 ${kg(rx.loadMaxKg)} kg` : ""}
         </p>
         {lastWeekMatch && working && (
@@ -1393,7 +1398,7 @@ function ExerciseCard({
             type="button"
             onClick={applyLastWeek}
             disabled={sameAsLastWeek}
-            className="shrink-0 text-[11px] font-bold text-brand hover:underline disabled:text-muted disabled:no-underline"
+            className="ml-auto shrink-0 whitespace-nowrap text-[11px] font-bold text-brand hover:underline disabled:text-muted disabled:no-underline"
           >
             {sameAsLastWeek ? `已帶入上週 ${kg(lastWeekMatch.loadKg)}` : `照上週 ${kg(lastWeekMatch.loadKg)}`}
           </button>
@@ -1402,7 +1407,7 @@ function ExerciseCard({
 
       {/* 次要動作工具列（僅在有需要時顯示或點開，不壓迫首屏高度） */}
       {subName && <p className="mt-1 text-[11px] text-brand">替代動作（原課表：{rx.exercise}）</p>}
-      {rx.note && <p className="mt-1 truncate text-xs text-muted">提醒：{rx.note}</p>}
+      {rx.note && <p className="mt-1 break-words text-xs leading-snug text-muted">提醒：{rx.note}</p>}
       {videos.tip && <CoachTip tip={videos.tip} />}
 
       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
