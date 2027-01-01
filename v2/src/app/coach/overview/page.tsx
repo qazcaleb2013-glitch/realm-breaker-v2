@@ -14,6 +14,7 @@ import { VIDEO_ENABLED } from "@/lib/features";
 import type { InboxItem } from "@/lib/inbox";
 import { categoryOfInboxItem } from "@/lib/inbox-view";
 import type { StudentOverview } from "@/lib/overview";
+import { cardChips, needsRedEdge, shortCompName, type ChipTone } from "@/lib/overview-card";
 
 type RosterFilter = "all" | "attention" | "report" | "comp";
 
@@ -34,12 +35,12 @@ function riskRank(s: StudentOverview): number {
   return 5;
 }
 
+/** RB-16：左側色框只留給紅燈與身體不適，其餘卡片不加色框，避免整頁四種顏色的邊框。 */
 function cardLeftBorder(s: StudentOverview): string {
-  if (s.light === "red" || s.flags.some((f) => f.includes("不適"))) return "border-l-[3px] border-l-[#ef4444]";
-  if (s.light === "yellow" || s.flags.length > 0) return "border-l-[3px] border-l-warn";
-  if (s.nextCompetition && s.nextCompetition.days <= 28) return "border-l-[3px] border-l-info";
-  return "border-l-[3px] border-l-ok";
+  return needsRedEdge(s.light, s.flags) ? "border-l-[3px] border-l-[#ef4444]" : "";
 }
+
+const CHIP_DOT: Record<ChipTone, string> = { danger: "bg-[#ef4444]", warn: "bg-warn", good: "bg-ok" };
 
 export default function CoachOverview() {
   const { data, error } = useRemote(() => api<{ students: StudentOverview[] }>("/api/coach/overview"), "overview");
@@ -83,7 +84,6 @@ export default function CoachOverview() {
   const inboxItems = inboxData?.items ?? [];
   const alertCount = inboxItems.filter((i) => categoryOfInboxItem(i) === "alert").length;
   const attentionCount = sortedStudents.filter((s) => s.light === "red" || s.flags.length > 0).length;
-  const hasRedStudent = sortedStudents.some((s) => s.light === "red" || s.flags.some((f) => f.includes("不適")));
   const newReportCount = sortedStudents.filter((s) => Boolean(s.latestWeeklyReport)).length;
   const compCount = sortedStudents.filter((s) => Boolean(s.nextCompetition && s.nextCompetition.days <= 60)).length;
 
@@ -99,36 +99,25 @@ export default function CoachOverview() {
   return (
     <div className="space-y-3 pb-6">
       {/* 乾淨頁首（移除與抽屜重複的 4 個頂部連結） */}
-      <PageHeader
-        kicker="OVERVIEW"
-        title="學員總覽"
-        right={
-          sortedStudents.length > 0 && (
-            <FlagBadge
-              tone={attentionCount === 0 ? "green" : hasRedStudent ? "red" : "yellow"}
-              label={attentionCount === 0 ? "目前一切正常" : `${attentionCount} 位需優先關注`}
-            />
-          )
-        }
-      />
+      <PageHeader kicker="OVERVIEW" title="學員總覽" />
 
       {/* 3 格核心 KPI 條 */}
       <div className="grid grid-cols-3 gap-2 tabular-nums">
         <div className="surface rounded-xl border border-line px-3 py-2">
           <p className="text-[11px] font-semibold text-muted">待處理警示</p>
-          <p className={`mt-0.5 text-xl font-extrabold leading-tight ${alertCount > 0 ? "text-danger" : "text-ok"}`}>
+          <p className={`mt-0.5 text-xl font-extrabold leading-tight ${alertCount > 0 ? "text-danger" : "text-ink"}`}>
             {alertCount}
           </p>
         </div>
         <div className="surface rounded-xl border border-line px-3 py-2">
           <p className="text-[11px] font-semibold text-muted">新出爐週報</p>
-          <p className={`mt-0.5 text-xl font-extrabold leading-tight ${newReportCount > 0 ? "text-brand" : "text-ink"}`}>
+          <p className="mt-0.5 text-xl font-extrabold leading-tight text-ink">
             {newReportCount}
           </p>
         </div>
         <div className="surface rounded-xl border border-line px-3 py-2">
           <p className="text-[11px] font-semibold text-muted">本週完課率</p>
-          <p className="mt-0.5 text-xl font-extrabold leading-tight text-ok">
+          <p className="mt-0.5 text-xl font-extrabold leading-tight text-ink">
             {completionPct !== null ? `${completionPct}%` : "無"}
           </p>
         </div>
@@ -190,14 +179,7 @@ export default function CoachOverview() {
           {filteredStudents.map((s) => {
             const lightInfo = s.light ? LIGHT_LABEL[s.light] : null;
             const pct = s.sets && s.sets.planned > 0 ? Math.round((s.sets.done / s.sets.planned) * 100) : null;
-            const barTone =
-              pct !== null && pct >= 100
-                ? "bg-ok"
-                : s.light === "red" || s.flags.length > 0
-                  ? "bg-warn"
-                  : s.nextCompetition && s.nextCompetition.days <= 28
-                    ? "bg-info"
-                    : "bg-brand";
+            const barTone = pct !== null && pct >= 100 ? "bg-ok" : "bg-brand";
             const lastRecordLabel =
               s.daysSinceLast === null
                 ? "尚無記錄"
@@ -206,20 +188,22 @@ export default function CoachOverview() {
                   : s.daysSinceLast === 1
                     ? "昨天記錄"
                     : `${s.daysSinceLast} 天前記錄`;
-            const shortCompName = s.nextCompetition
-              ? s.nextCompetition.name
-                  .replace(/^20\d{2}\s*/, "")
-                  .replace(/健力錦標賽$|健力賽$|錦標賽$|邀請賽$/, "")
-                  .trim()
-                  .slice(0, 6)
-              : "";
+            const { chips, more } = cardChips(s.flags, s.news);
+            const infoParts = [
+              s.week ? `本週 ${s.week.done}/${s.week.total} 天${s.week.skipped > 0 ? `（${s.week.skipped} 天沒練）` : ""}` : "尚未排課",
+              lastRecordLabel,
+              s.substituteSets > 0 ? `替代 ${s.substituteSets} 組` : "",
+              s.nextCompetition
+                ? `${shortCompName(s.nextCompetition.name)} ${s.nextCompetition.days === 0 ? "今天" : `${s.nextCompetition.days} 天`}・${phaseOf(s.nextCompetition.days).label}`
+                : "",
+            ].filter(Boolean);
 
             return (
               <section key={s.id} className={`surface rounded-xl border border-line p-3 ${cardLeftBorder(s)}`}>
-                {/* 第一列：姓名 + 語意燈號 + 重點標籤 + 週期 */}
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <h3 className="text-base font-extrabold leading-tight text-ink">{s.name}</h3>
+                {/* 第一列：姓名＋燈號＋新（RB-16：其他徽章收到下面，一列只留最重要的） */}
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <h3 className="truncate text-base font-extrabold leading-tight text-ink">{s.name}</h3>
                     {lightInfo && (
                       <FlagBadge tone={lightInfo.tone} label={lightInfo.label} className="px-2 py-0.5 text-[10.5px]" />
                     )}
@@ -228,53 +212,29 @@ export default function CoachOverview() {
                         新
                       </span>
                     )}
-                    {s.nextCompetition && s.nextCompetition.days <= 45 && (
-                      <FlagBadge
-                        tone="info"
-                        dot={false}
-                        label={`${shortCompName} ${s.nextCompetition.days === 0 ? "今天" : `${s.nextCompetition.days} 天`}`}
-                        className="px-2 py-0.5 text-[10px]"
-                      />
-                    )}
-                    {s.news.length > 0 && (
-                      <FlagBadge tone="green" dot={false} label="新 PR" className="px-2 py-0.5 text-[10px]" />
-                    )}
                   </div>
                   <span className="shrink-0 text-[11px] font-semibold tabular-nums text-muted">
                     {s.cycle ? `${s.cycle.name} W${s.cycle.weekNo}/${s.cycle.weeks}` : "無進行中週期"}
                   </span>
                 </div>
 
-                {/* 警示與好消息膠囊 */}
-                {(s.flags.length > 0 || s.news.length > 0) && (
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {s.flags.map((f) => {
-                      const isDanger = f.includes("不適") || f.includes("天沒練");
-                      return (
-                        <span
-                          key={f}
-                          className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${
-                            isDanger
-                              ? "border-[#ef4444]/40 bg-[#ef4444]/12 text-danger"
-                              : "border-warn/40 bg-warn/12 text-warn"
-                          }`}
-                        >
-                          {f}
-                        </span>
-                      );
-                    })}
-                    {s.news.map((n) => (
+                {/* 警示與好消息：合併成最多 2 個中性膠囊，顏色只用在小圓點 */}
+                {chips.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1">
+                    {chips.map((c) => (
                       <span
-                        key={n}
-                        className="rounded-md border border-ok/35 bg-ok/12 px-2 py-0.5 text-[11px] font-bold text-ok"
+                        key={c.text}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-sub px-2 py-0.5 text-[11px] font-bold text-ink"
                       >
-                        {n}
+                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${CHIP_DOT[c.tone]}`} aria-hidden="true" />
+                        <span className="truncate">{c.text}</span>
                       </span>
                     ))}
+                    {more > 0 && <span className="px-1 text-[11px] font-bold text-muted">+{more}</span>}
                   </div>
                 )}
 
-                {/* 第二列：三項 RPE 偏差微標籤 + 組數進度 */}
+                {/* 三項 RPE 偏差＋組數進度 */}
                 <div className="mt-2.5 flex items-center justify-between gap-2 tabular-nums">
                   <LiftRpeChips data={s.liftRpe} />
                   {s.sets && (
@@ -284,28 +244,16 @@ export default function CoachOverview() {
                   )}
                 </div>
 
-                {/* 進度條 */}
                 {pct !== null && (
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-sub">
                     <div className={`h-full rounded-full ${barTone}`} style={{ width: `${Math.min(100, pct)}%` }} />
                   </div>
                 )}
 
-                {/* 精簡輔助資訊列 */}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] tabular-nums text-muted">
-                  <span>
-                    {s.week ? `本週 ${s.week.done}/${s.week.total} 天` : "尚未排課"}
-                    {s.week && s.week.skipped > 0 ? `（${s.week.skipped} 天沒練）` : ""}
-                    {"・"}
-                    {lastRecordLabel}
-                    {s.substituteSets > 0 ? `・替代 ${s.substituteSets} 組` : ""}
-                  </span>
-                  {s.nextCompetition && (
-                    <span>{phaseOf(s.nextCompetition.days).label}</span>
-                  )}
-                </div>
+                {/* 一行輔助資訊（比賽倒數也併在這裡） */}
+                <p className="mt-2 truncate text-[11px] tabular-nums text-muted">{infoParts.join("・")}</p>
 
-                {/* 3 格簡潔操作列 */}
+                {/* 3 格操作列：同一種樣式，新週報只加一個小圓點 */}
                 <div className="mt-2.5 grid grid-cols-3 gap-1.5">
                   <Link
                     href={`/coach?studentId=${s.id}&tab=data`}
@@ -319,15 +267,10 @@ export default function CoachOverview() {
                         ? `/coach/report?studentId=${s.id}&week=${s.latestWeeklyReport.week}`
                         : `/coach/report?studentId=${s.id}`
                     }
-                    className={`flex h-9 items-center justify-center rounded-lg border text-xs font-bold ${
-                      s.latestWeeklyReport
-                        ? "border-brand/45 bg-brand-soft text-brand"
-                        : "border-line bg-sub text-ink hover:border-brand/50"
-                    }`}
+                    className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-sub text-xs font-bold text-ink hover:border-brand/50"
                   >
-                    {s.latestWeeklyReport
-                      ? `${shortReportWeek(s.latestWeeklyReport.weekLabel)} 週報 →`
-                      : "學員週報"}
+                    {s.latestWeeklyReport && <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-label="有新週報" />}
+                    {s.latestWeeklyReport ? `${shortReportWeek(s.latestWeeklyReport.weekLabel)} 週報` : "學員週報"}
                   </Link>
                   <Link
                     href={`/coach/plan?studentId=${s.id}`}
@@ -367,20 +310,21 @@ function shortReportWeek(label: string): string {
   return "最新";
 }
 
-/** 三項本週 RPE 比目標：黃＝偏累（高 1 以上）、藍＝偏輕（低 1 以上）、綠＝在目標附近、灰＝未記。 */
+/** 三項本週 RPE 比目標：黃字＝偏累（高 1 以上）、藍字＝偏輕（低 1 以上）、一般字色＝在目標附近、灰＝未記。 */
 function LiftRpeChips({ data }: { data: StudentOverview["liftRpe"] }) {
   return (
     <div className="flex flex-wrap items-center gap-1 text-[11px]" aria-label="三項本週 RPE 比目標">
       {(["squat", "bench", "deadlift"] as const).map((l) => {
         const d = data[l];
+        // RB-16：底色一律中性，只有偏離目標 1 以上才上色；在目標附近用一般字色，不再整排綠
         const cls =
           d === null
-            ? "bg-bg text-muted"
+            ? "bg-sub text-muted"
             : d.over >= 1
-              ? "bg-warn/15 text-warn"
+              ? "bg-sub text-warn"
               : d.over <= -1
-                ? "bg-info/15 text-info"
-                : "bg-ok/15 text-ok";
+                ? "bg-sub text-info"
+                : "bg-sub text-ink";
         const label = d === null ? "未記" : `${d.over > 0 ? "+" : ""}${d.over}`;
         const title = d === null ? "本週還沒有這一項的 RPE 紀錄" : `${d.sets} 組平均比目標 RPE ${label}`;
         return (

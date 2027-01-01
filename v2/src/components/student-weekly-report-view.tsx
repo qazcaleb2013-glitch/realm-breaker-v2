@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { Children, useEffect, useState, type ReactNode } from "react";
 import { Btn, Card, ErrorList, Skeleton } from "@/components/shell";
 import { FLAG_TONE_STYLE, FlagBadge as SharedFlagBadge } from "@/components/flag-badge";
 import { SafeMarkdown } from "@/components/safe-markdown";
@@ -119,6 +119,30 @@ function SectionHead({
       </div>
     </div>
   );
+}
+
+/**
+ * 可收合的明細區（RB-16）：標題列（含燈號）永遠看得到，內容預設收起，整頁不再一口氣展開 20 屏。
+ * 點上方九宮格會自動展開並捲到對應的區塊。
+ */
+function ReportSection({ className = "space-y-3", children }: { className?: string; children: ReactNode }) {
+  const [head, ...body] = Children.toArray(children);
+  return (
+    <details data-report-sec className="surface group rounded-xl border border-line">
+      <summary className="flex cursor-pointer list-none items-center gap-2 p-4 [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0 flex-1">{head}</div>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+      <div className={`border-t border-line px-4 pb-4 pt-3 ${className}`}>{body}</div>
+    </details>
+  );
+}
+
+/** 九宮格點下去：先把那一區展開，再捲過去。 */
+function openSection(id: string) {
+  const el = document.getElementById(id);
+  const details = el?.closest("details");
+  if (details && !details.open) details.open = true;
 }
 
 function MetricBox({ label, value, sub, highlight }: { label: string; value: string; sub?: string; highlight?: boolean }) {
@@ -581,12 +605,6 @@ function ReportBody({
     },
   ];
 
-  const tileTopCls: Record<ReportFlag, string> = {
-    red: "border-t-[#ef4444]",
-    yellow: "border-t-warn",
-    green: "border-t-ok",
-    none: "border-t-line",
-  };
   const tileSubCls: Record<ReportFlag, string> = {
     red: "text-danger",
     yellow: "text-warn",
@@ -656,11 +674,20 @@ function ReportBody({
         )}
       </Card>
 
-      {/* 九大維度速覽 3x3 矩陣（頂部 3px 語意色條，點擊跳至明細） */}
+      {/* 九大維度速覽 3x3 矩陣（RB-16：只用圓點與文字色表示狀態，點擊展開並跳至明細） */}
       <div className="space-y-1.5">
         <div className="flex items-baseline justify-between px-0.5">
           <h2 className="text-xs font-extrabold text-ink">九大維度速覽</h2>
-          <span className="text-[11px] text-muted">點擊格子跳至明細</span>
+          <span className="flex items-center gap-2 text-[11px] text-muted">
+            點格子看明細
+            <button
+              type="button"
+              onClick={() => document.querySelectorAll<HTMLDetailsElement>("details[data-report-sec]").forEach((d) => (d.open = true))}
+              className="font-bold text-brand hover:underline"
+            >
+              全部展開
+            </button>
+          </span>
         </div>
         <div className="grid grid-cols-3 gap-1.5 tabular-nums">
           {radarTiles.map((t) => {
@@ -669,7 +696,8 @@ function ReportBody({
               <a
                 key={t.id}
                 href={`#${t.id}`}
-                className={`surface flex flex-col gap-0.5 rounded-xl border border-line border-t-[3px] px-2 py-2 transition hover:border-brand/60 ${tileTopCls[t.flag]}`}
+                onClick={() => openSection(t.id)}
+                className="surface flex flex-col gap-0.5 rounded-xl border border-line px-2 py-2 transition hover:border-brand/60"
               >
                 <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-muted">
                   <span className="truncate">
@@ -713,7 +741,7 @@ function ReportBody({
       />
 
       {/* 1. 整體與主項 RPE */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-rpe" no="01" title="整體與主項 RPE" flag={report.rpe.flag} />
         <p className="text-xs text-muted">{report.rpe.summary}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -790,10 +818,10 @@ function ReportBody({
             </div>
           ))}
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 2. 睡眠評估 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-sleep" no="02" title="睡眠評估" flag={report.sleep.flag} />
         <p className="text-xs text-muted">{report.sleep.summary}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -864,10 +892,10 @@ function ReportBody({
             })}
           </div>
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 3. 主項負荷推進 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-load" no="03" title="主項負荷推進" flag={report.loadProgression.flag} />
         <p className="text-xs text-muted">{report.loadProgression.summary}</p>
         <div className="grid grid-cols-3 gap-2">
@@ -965,10 +993,10 @@ function ReportBody({
             </div>
           ))}
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 4. 主項 e1RM 與趨勢 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-e1rm" no="04" title="主項 e1RM 與趨勢" flag={report.e1rm.flag} />
         <p className="text-xs text-muted">{report.e1rm.summary}</p>
         <div className="space-y-2.5">
@@ -1043,10 +1071,10 @@ function ReportBody({
             );
           })}
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 5. sRPE 與 ACWR */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-srpe" no="05" title="sRPE 訓練負荷與急慢性比" flag={report.srpe.flag} />
         <p className="text-xs text-muted">{report.srpe.summary}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1127,33 +1155,33 @@ function ReportBody({
             ))}
           </div>
         )}
-      </Card>
+      </ReportSection>
 
       {/* 6. 訓練時長與超時檢查 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead
           id="sec-duration"
           no="06"
           title="訓練時長與超時檢查"
           flag={report.duration.flag}
-          right={
-            <label className="flex items-center gap-1 text-[11px] text-muted">
-              門檻
-              <select
-                aria-label="超時門檻百分比"
-                value={overrunPct}
-                onChange={(e) => onChangeOverrunPct(Number(e.target.value))}
-                className="rounded border border-line bg-bg px-1.5 py-0.5 font-mono text-xs text-ink"
-              >
-                <option value={15}>+15%</option>
-                <option value={20}>+20%</option>
-                <option value={25}>+25%</option>
-                <option value={30}>+30%</option>
-              </select>
-            </label>
-          }
         />
-        <p className="text-xs text-muted">{report.duration.summary}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted">{report.duration.summary}</p>
+          <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted">
+            超時門檻
+            <select
+              aria-label="超時門檻百分比"
+              value={overrunPct}
+              onChange={(e) => onChangeOverrunPct(Number(e.target.value))}
+              className="rounded border border-line bg-bg px-1.5 py-0.5 font-mono text-xs text-ink"
+            >
+              <option value={15}>+15%</option>
+              <option value={20}>+20%</option>
+              <option value={25}>+25%</option>
+              <option value={30}>+30%</option>
+            </select>
+          </label>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           <MetricBox
             label="本週單堂平均"
@@ -1226,10 +1254,10 @@ function ReportBody({
             })}
           </div>
         )}
-      </Card>
+      </ReportSection>
 
       {/* 7. 恢復整合 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead
           id="sec-recovery"
           no="07"
@@ -1296,10 +1324,10 @@ function ReportBody({
             </div>
           )}
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 8. 輔助項整體進步 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-acc" no="08" title="輔助項整體進步" flag={report.accessories.flag} />
         <p className="text-xs text-muted">{report.accessories.summary}</p>
         <div className="grid grid-cols-4 gap-1.5 text-center text-xs">
@@ -1349,10 +1377,10 @@ function ReportBody({
             })}
           </div>
         )}
-      </Card>
+      </ReportSection>
 
       {/* 9. 六大動作模式發展比例與容量平衡 */}
-      <Card className="space-y-3.5">
+      <ReportSection className="space-y-3.5">
         <SectionHead
           id="sec-six"
           no="09"
@@ -1476,7 +1504,7 @@ function ReportBody({
             ))}
           </div>
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 學員備註與未記錄資料說明 */}
       {(report.studentNotes.length > 0 || report.overall.dataGaps.length > 0) && (

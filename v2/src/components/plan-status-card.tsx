@@ -99,13 +99,19 @@ export function PlanStatusPill({
   const hasRed = data.students.some((s) => s.light === "red");
   const dotCls = todoCount === 0 ? "bg-ok" : hasRed ? "bg-[#ef4444]" : "bg-warn";
 
+  // RB-16：全部排好時只留一行小字（不佔一整張卡）；有人沒排課才顯示成卡片提醒
+  const allSet = todoCount === 0;
   return (
     <div className="space-y-2">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex min-h-9 w-full items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-1.5 text-xs transition hover:border-brand/50"
+        className={
+          allSet
+            ? "flex min-h-7 w-full items-center justify-between gap-2 px-1 text-[11px] transition hover:text-ink"
+            : "flex min-h-9 w-full items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-1.5 text-xs transition hover:border-brand/50"
+        }
       >
         <span className="flex min-w-0 items-center gap-2">
           <span className={`h-2 w-2 shrink-0 rounded-full ${dotCls}`} aria-hidden="true" />
@@ -117,7 +123,7 @@ export function PlanStatusPill({
             {todoCount > 0 ? `・${todoCount} 位待排` : ""}
           </span>
         </span>
-        <span className="shrink-0 font-semibold text-muted">{open ? "收起 ▴" : "查看說明 ▾"}</span>
+        <span className="shrink-0 font-semibold text-muted">{open ? "收起 ▴" : allSet ? "查看 ▾" : "查看說明 ▾"}</span>
       </button>
 
       {open && (

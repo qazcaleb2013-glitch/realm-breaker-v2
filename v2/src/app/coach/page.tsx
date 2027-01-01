@@ -71,6 +71,7 @@ function CoachHome() {
   const [tab, setTab] = useState<Tab>(urlTab);
   const [adding, setAdding] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const guard = (fn: () => void) => {
@@ -135,6 +136,7 @@ function CoachHome() {
           guard(() => {
             setAdding(false);
             setAccountOpen(false);
+            setRenaming(false);
             setPicked(sid);
           })
         }
@@ -165,6 +167,8 @@ function CoachHome() {
             overview={studentOv}
             accountOpen={accountOpen}
             onToggleAccount={() => setAccountOpen((v) => !v)}
+            editing={renaming}
+            onEditingChange={setRenaming}
             onSaved={reload}
           />
 
@@ -174,6 +178,19 @@ function CoachHome() {
                 <span className="font-extrabold text-ink">帳號與匯出設定</span>
                 <button type="button" onClick={() => setAccountOpen(false)} className="text-muted hover:text-ink">
                   關閉
+                </button>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted">學員姓名：{student.name}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountOpen(false);
+                    setRenaming(true);
+                  }}
+                  className="font-semibold text-brand underline-offset-2 hover:underline"
+                >
+                  改名
                 </button>
               </div>
               {student.email && <p className="text-muted">登入帳號：{student.email}</p>}
@@ -315,6 +332,8 @@ function StudentIdentityBar({
   overview,
   accountOpen,
   onToggleAccount,
+  editing,
+  onEditingChange: setEditing,
   onSaved,
 }: {
   studentId: string;
@@ -323,9 +342,11 @@ function StudentIdentityBar({
   overview?: StudentOverview;
   accountOpen: boolean;
   onToggleAccount: () => void;
+  /** 改名模式由上層控制：「改名」收在「⋯」帳號設定裡（RB-16） */
+  editing: boolean;
+  onEditingChange: (v: boolean) => void;
   onSaved: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -403,16 +424,6 @@ function StudentIdentityBar({
         <div className="flex items-center gap-2">
           <h1 className="truncate text-xl font-extrabold leading-tight text-ink">{name}</h1>
           {lightInfo && <FlagBadge tone={lightInfo.tone} label={lightInfo.label} className="px-2 py-0.5 text-[10.5px]" />}
-          <button
-            type="button"
-            onClick={() => {
-              setValue(name);
-              setEditing(true);
-            }}
-            className="text-[11px] font-semibold text-muted hover:text-brand"
-          >
-            改名
-          </button>
         </div>
         <p className="mt-0.5 truncate text-[11px] tabular-nums text-muted">{metaParts.join("・")}</p>
       </div>
@@ -424,8 +435,9 @@ function StudentIdentityBar({
               ? `/coach/report?studentId=${studentId}&week=${overview.latestWeeklyReport.week}`
               : `/coach/report?studentId=${studentId}`
           }
-          className="inline-flex h-8 items-center rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:border-brand"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-card px-2.5 text-xs font-bold text-ink hover:border-brand/50"
         >
+          {overview?.latestWeeklyReport && <span className="h-1.5 w-1.5 rounded-full bg-brand" aria-label="有新週報" />}
           週報
         </Link>
         <button
