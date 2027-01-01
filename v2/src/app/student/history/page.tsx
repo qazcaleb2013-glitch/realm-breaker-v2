@@ -7,7 +7,7 @@ import { ReviewWeek } from "@/components/review-week";
 import { TrainingHeatmap } from "@/components/training-heatmap";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
 
-/** 訓練紀錄：一週一頁，往前翻看過去每一天的課表與自己的記錄。 */
+/** 訓練紀錄：矮版 12 週熱力圖＋清晰週次切換＋零外框細線訓練清單。 */
 export default function HistoryPage() {
   // ReviewWeek 顯示「anchor 的前一週」，所以 anchor = 下週一 時顯示本週
   const thisWeek = weekStart(todayTaipei());
@@ -22,19 +22,44 @@ export default function HistoryPage() {
   const anchor = addDays(shown, 7);
   const end = addDays(shown, 6);
   const fmt = (d: string) => d.slice(5).replace("-", "/");
+
   return (
-    <div className="space-y-3 pb-6">
+    <div className="space-y-3 pb-10">
       <PageHeader kicker="TRAINING LOG" title="訓練紀錄" />
+
       <TrainingHeatmap selected={picked} onPick={pick} />
-      <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setBack(back + 1)} aria-label="上一週"
-          className="rb-touch-btn h-11 w-11 text-lg">‹</button>
-        <p className="flex-1 text-center text-sm font-medium">
-          {back === 0 ? "本週" : back === 1 ? "上週" : `${back} 週前`}<span className="ml-2 text-muted">{fmt(shown)} 至 {fmt(end)}</span>
+
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] py-2.5">
+        <button
+          type="button"
+          onClick={() => setBack(back + 1)}
+          aria-label="上一週"
+          className="rb-touch-btn h-11 w-11 shrink-0"
+        >
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M15 6l-6 6 6 6" />
+          </svg>
+        </button>
+        <p className="flex-1 text-center font-mono text-[13px] font-medium tabular-nums text-[var(--text-primary)]">
+          <span>{back === 0 ? "本週" : back === 1 ? "上週" : `${back} 週前`}</span>
+          <span className="mx-2 text-[var(--text-dim)]">·</span>
+          <span className="text-[var(--text-secondary)]">
+            {fmt(shown)} 至 {fmt(end)}
+          </span>
         </p>
-        <button type="button" onClick={() => setBack(Math.max(0, back - 1))} disabled={back === 0} aria-label="下一週"
-          className="rb-touch-btn h-11 w-11 text-lg disabled:opacity-30">›</button>
+        <button
+          type="button"
+          onClick={() => setBack(Math.max(0, back - 1))}
+          disabled={back === 0}
+          aria-label="下一週"
+          className="rb-touch-btn h-11 w-11 shrink-0 disabled:opacity-30"
+        >
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+        </button>
       </div>
+
       <ReviewWeek key={anchor} date={anchor} />
       <ImportedHistory base="/api/student/imported-history" />
     </div>

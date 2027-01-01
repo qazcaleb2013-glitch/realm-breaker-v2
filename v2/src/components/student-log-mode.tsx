@@ -195,35 +195,36 @@ export function LogModeExerciseCard({
     return (
       <section
         id={`rx-${rx.id}`}
-        className={`surface rounded-xl border border-line px-3 py-2.5 ${rx.isMain ? "border-l-[3px] border-l-brand" : ""}`}
+        className="border-b border-[var(--rule)] py-3"
       >
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="flex w-full items-center justify-between gap-2 text-left"
+          className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
         >
-          <div className="flex min-w-0 items-baseline gap-1.5">
-            <span className="truncate text-sm font-extrabold text-ink">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="truncate text-[15px] font-medium text-[var(--text-primary)]">
               {done >= need ? "✓ " : `${index + 1}. `}
               {subName || rx.exercise}
             </span>
-            <span className="shrink-0 text-[11px] tabular-nums text-muted">
-              {rx.sets}×{rx.reps}・{targetLabel(effort, rx.targetRpe, rx.targetRir)}
+            {rx.isMain && <span className="shrink-0 font-mono text-[10.5px] font-semibold text-[var(--accent)]">主項</span>}
+            <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+              {rx.sets}×{rx.reps} · {targetLabel(effort, rx.targetRpe, rx.targetRir)}
             </span>
           </div>
-          <span className={`shrink-0 text-xs font-bold tabular-nums ${done >= need ? "text-ok" : "text-muted"}`}>
+          <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-[var(--text-muted)]">
             {done}/{need} 組 ▾
           </span>
         </button>
         {lastWorking.length > 0 && done < need && (
-          <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] tabular-nums">
-            <span className="truncate text-muted">
+          <div className="mt-1 flex items-center justify-between gap-2 text-xs tabular-nums">
+            <span className="truncate text-[var(--text-muted)]">
               上週 D{lastTime?.dayNo}：{pastSetLabel(effort, lastWorking[0])}（{lastWorking.length} 組）
             </span>
             <button
               type="button"
               onClick={() => applyLastWeekSet(lastWorking[0])}
-              className="shrink-0 font-bold text-brand hover:underline"
+              className="shrink-0 font-medium text-[var(--text-primary)] underline decoration-[var(--rule-strong)] underline-offset-4 hover:text-[var(--accent)]"
             >
               帶入上週
             </button>
@@ -239,9 +240,7 @@ export function LogModeExerciseCard({
   return (
     <section
       id={`rx-${rx.id}`}
-      className={`surface rounded-xl border px-3 py-2.5 ${
-        isCurrent ? "border-brand/50 border-l-[3px] border-l-brand" : "border-line"
-      }`}
+      className="border-b border-[var(--rule)] py-4"
     >
       {pr && <PrCelebrate pr={pr} onClose={() => setPr(null)} />}
 
@@ -431,7 +430,7 @@ export function LogModeExerciseCard({
 
       {/* 快速 RPE / RIR / MRS 微調列（完整保留 0 <4 + 4 至 10 級距 0.5） */}
       {effort === "rpe" && (
-        <div className="mt-2 grid grid-cols-7 gap-1" role="radiogroup" aria-label="快速選取 RPE">
+        <div className="mt-3 grid grid-cols-7 gap-1.5" role="radiogroup" aria-label="快速選取 RPE">
           {RPE_OPTIONS.map((o) => {
             const on = rpe !== "" && Number(rpe) === Number(o);
             return (
@@ -445,12 +444,12 @@ export function LogModeExerciseCard({
                   setRpe(o);
                   setRpePicked(true);
                 }}
-                className={`h-7 rounded-md border text-[11px] font-bold tabular-nums ${
+                className={`h-10 rounded-[10px] border font-mono text-xs tabular-nums transition ${
                   on
-                    ? "btn-primary border-transparent"
+                    ? "border-transparent bg-[var(--rpe-selected-bg)] font-bold text-[var(--rpe-selected-text)]"
                     : Number(o) === targetRpe
-                      ? "border-brand/55 bg-bg text-ink"
-                      : "border-line bg-bg text-muted hover:text-ink"
+                      ? "border-[var(--border-control-strong)] bg-[var(--surface-control)] font-semibold text-[var(--text-primary)]"
+                      : "border-[var(--border-control)] bg-[var(--surface-control)] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 {o === "0" ? "0<4" : o}

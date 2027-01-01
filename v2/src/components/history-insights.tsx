@@ -37,11 +37,11 @@ function LiftView({ x, planning, hideChart = false }: { x: LiftInsight; planning
           <div className="mt-1 h-52">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={x.curve.map((p) => ({ label: ym(p.month), kg: p.e1rm, src: p.fromHistory ? "舊課表" : "網站紀錄" }))} margin={{ left: -14, right: 8, top: 8 }}>
-                <CartesianGrid stroke="var(--color-line)" strokeDasharray="3 3" />
-                <XAxis dataKey="label" fontSize={11} minTickGap={16} />
-                <YAxis fontSize={11} domain={["auto", "auto"]} />
+                <CartesianGrid stroke="var(--rule)" vertical={false} />
+                <XAxis dataKey="label" fontSize={11} minTickGap={16} axisLine={false} tickLine={false} />
+                <YAxis fontSize={11} domain={["auto", "auto"]} axisLine={false} tickLine={false} />
                 <Tooltip formatter={(v, _n, item) => [`${v} kg（${(item?.payload as { src?: string })?.src ?? ""}）`, "估計 1RM"]} />
-                <Line dataKey="kg" stroke="var(--color-brand)" strokeWidth={2.5} connectNulls dot={{ r: 2 }} />
+                <Line dataKey="kg" stroke="var(--text-primary)" strokeWidth={1.85} connectNulls dot={{ r: 2.5, fill: "var(--accent)", stroke: "none" }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -132,10 +132,10 @@ export function HistoryInsights({
       <h2 className="font-bold">{hideChart ? "歷史最佳紀錄" : "歷史紀錄與成長曲線"}</h2>
       <p className="text-xs text-muted">{data.hasHistory ? "包含匯入的舊課表。舊課表沒記 RPE 的組當作做到力竭來估 1RM（偏保守），日期依分頁順序推估。" : "從網站上的正式組計算。"}</p>
       {!fixedLift && (
-        <div className="mt-2 flex gap-1.5">
+        <div className="mt-2 flex gap-2">
           {data.lifts.map((l) => (
             <button key={l.lift} type="button" onClick={() => setPicked(l.lift)}
-              className={`flex-1 rounded-lg border py-1.5 text-sm ${lift === l.lift ? "border-brand bg-brand text-white" : "border-line bg-card"}`}>{NAME[l.lift]}</button>
+              className={`min-h-11 flex-1 rounded-[12px] border py-1.5 text-sm font-medium ${lift === l.lift ? "border-transparent bg-[var(--rpe-selected-bg)] font-semibold text-[var(--rpe-selected-text)]" : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)]"}`}>{NAME[l.lift]}</button>
           ))}
         </div>
       )}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Btn, Card, ErrorList } from "@/components/shell";
+import { ErrorList } from "@/components/shell";
 import { sendOrQueue } from "@/lib/outbox";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { addDays, todayTaipei } from "@/lib/dates";
@@ -24,26 +24,15 @@ const START: Record<NumKey, number> = {
   carbsG: 250,
 };
 
-/** 1 至 5 分量表端點說明與語意方向（lowerGood = true 代表分數低狀態佳，false 代表分數高狀態佳） */
-const SUBJ_META: Record<SubjKey, { title: string; legend: string; lowerGood: boolean }> = {
-  soreness: { title: "肌肉痠痛", legend: "1 無感 / 5 非常痠", lowerGood: true },
-  stress: { title: "生活壓力", legend: "1 輕鬆 / 5 高壓", lowerGood: true },
-  mood: { title: "整體心情", legend: "1 低落 / 5 很好", lowerGood: false },
-  bodyFeel: { title: "今日訓練體感", legend: "1 疲倦 / 5 絕佳", lowerGood: false },
+/** 1 至 5 分量表端點說明 */
+const SUBJ_META: Record<SubjKey, { title: string; legend: string }> = {
+  soreness: { title: "肌肉痠痛", legend: "1 無感 / 5 非常痠" },
+  stress: { title: "生活壓力", legend: "1 輕鬆 / 5 高壓" },
+  mood: { title: "整體心情", legend: "1 低落 / 5 很好" },
+  bodyFeel: { title: "今日訓練體感", legend: "1 疲倦 / 5 絕佳" },
 };
 
-function scaleActiveCls(n: number, lowerGood: boolean): string {
-  if (lowerGood) {
-    if (n <= 2) return "border-ok/45 bg-ok/15 text-ok";
-    if (n === 3) return "border-warn/45 bg-warn/15 text-warn";
-    return "border-[#ef4444]/45 bg-[#ef4444]/15 text-danger";
-  }
-  if (n >= 4) return "border-ok/45 bg-ok/15 text-ok";
-  if (n === 3) return "border-warn/45 bg-warn/15 text-warn";
-  return "border-[#ef4444]/45 bg-[#ef4444]/15 text-danger";
-}
-
-/** 精簡步進輸入卡（對照 mockup 02-student-checkin.html）：− [數值] ＋ 一手可調。 */
+/** 混合方向寬敞觸控步進列：44×44px 以上圓角加減鍵＋清晰大數值，零卡片套卡片。 */
 function MetricStepper({
   k,
   label,
@@ -78,24 +67,30 @@ function MetricStepper({
   };
 
   return (
-    <div className={`rounded-xl border bg-bg px-2.5 py-2 ${error ? "border-[#ef4444]" : "border-line"}`}>
-      <div className="flex items-center justify-between gap-1 text-[11px]">
-        <span className="font-bold text-ink">{label ?? f.label}</span>
-        {last !== null && <span className="tabular-nums text-muted">上次 {last}</span>}
+    <div className="py-3">
+      <div className="mb-2.5 flex items-baseline justify-between gap-2">
+        <span className="text-xs font-medium text-[var(--text-primary)]">{label ?? f.label}</span>
+        {last !== null && (
+          <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">上次 {last}</span>
+        )}
       </div>
-      <div className="mt-1.5 flex items-center justify-between gap-1.5">
+      <div className="flex items-center justify-between gap-3">
         <button
           type="button"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-sub text-lg font-bold text-ink"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] transition hover:bg-[var(--surface-control-hover)]"
           aria-label={`${f.label} 減少`}
           onClick={() => bump(-1)}
         >
-          −
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+            <path d="M5 12h14" />
+          </svg>
         </button>
         <input
           aria-label={f.label}
           aria-invalid={!!error}
-          className="min-w-0 flex-1 bg-transparent text-center text-xl font-extrabold tabular-nums text-ink outline-none placeholder:text-xs placeholder:font-normal placeholder:text-muted"
+          className={`min-w-0 flex-1 bg-transparent py-1 text-center text-[26px] font-normal leading-none tracking-[-0.03em] tabular-nums outline-none placeholder:text-sm placeholder:font-normal placeholder:text-[var(--text-dim)] ${
+            error ? "text-[var(--accent)]" : "text-[var(--text-primary)]"
+          }`}
           inputMode="decimal"
           placeholder={last !== null ? String(last) : "未記錄"}
           value={value}
@@ -103,15 +98,17 @@ function MetricStepper({
         />
         <button
           type="button"
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-sub text-lg font-bold text-ink"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] transition hover:bg-[var(--surface-control-hover)]"
           aria-label={`${f.label} 增加`}
           onClick={() => bump(1)}
         >
-          ＋
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
         </button>
       </div>
       {error && (
-        <p className="mt-1 text-center text-[11px] font-medium text-danger" role="alert">
+        <p className="mt-1.5 text-center text-xs font-medium text-[var(--accent)]" role="alert">
           {error}
         </p>
       )}
@@ -189,7 +186,6 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
         if (!val(k) && lastOf(k) !== null) n[k] = String(lastOf(k));
       }
       for (const k of Object.keys(SUBJECTIVE_FIELDS) as SubjKey[]) {
-        // 體感代表當天當下的整體感受，不沿用前次
         if (k !== "bodyFeel" && !val(k) && last[k] != null) n[k] = String(last[k]);
       }
       return n;
@@ -205,11 +201,11 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
   ];
 
   return (
-    <div className="space-y-3">
-      {/* 日期切換列 + 沿用上次 */}
-      <div className="flex items-center gap-2">
+    <div className="space-y-5">
+      {/* 日期列：完整橫向捲動不被右側遮蔽 */}
+      <div className="border-y border-[var(--rule)] py-3">
         <div
-          className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto"
+          className="no-scrollbar flex gap-2 overflow-x-auto"
           role="radiogroup"
           aria-label="選擇日期"
         >
@@ -223,39 +219,41 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
                 role="radio"
                 aria-checked={on}
                 onClick={() => pick(d)}
-                className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold ${
+                className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[12px] border px-3.5 font-mono text-xs tabular-nums transition ${
                   on
-                    ? "border-brand/55 bg-sub text-ink"
-                    : "border-line bg-card text-muted"
+                    ? "border-transparent bg-[var(--rpe-selected-bg)] font-semibold text-[var(--rpe-selected-text)]"
+                    : "border-[var(--border-control)] bg-[var(--surface-control)] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <span>{dayLabel(d)}</span>
-                {has && <span className="text-ok" aria-label="已記錄">✓</span>}
+                {has && <span className={on ? "opacity-80" : "text-[var(--text-muted)]"} aria-label="已記錄">✓</span>}
               </button>
             );
           })}
         </div>
-        {last && (
-          <button
-            type="button"
-            onClick={copyLast}
-            className="shrink-0 text-xs font-bold text-ink underline decoration-line underline-offset-4 hover:text-brand"
-          >
-            沿用上次
-          </button>
-        )}
       </div>
 
-      {/* 卡片 1：基礎數據（全部選填） */}
-      <Card className="p-3">
-        <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-extrabold">基礎數據</h2>
-          <span className="text-[11px] text-muted">皆為選填・只作紀錄不改重量</span>
+      {/* 區段 1：基礎數據（「沿用上次」移至標題右側，不被截斷） */}
+      <section className="border-b border-[var(--rule)] pb-3">
+        <div className="mb-1 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">基礎數據</h2>
+            <p className="mt-0.5 text-xs text-[var(--text-muted)]">皆為選填，僅作紀錄參考</p>
+          </div>
+          {last && (
+            <button
+              type="button"
+              onClick={copyLast}
+              className="rb-touch-btn h-10 shrink-0 px-3.5 text-xs font-medium"
+            >
+              沿用上次
+            </button>
+          )}
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="divide-y divide-[var(--rule)]">
           <MetricStepper
             k="sleepHours"
-            label="睡眠 (小時)"
+            label="睡眠（小時）"
             value={val("sleepHours")}
             last={lastOf("sleepHours")}
             error={fieldError("sleepHours")}
@@ -263,31 +261,31 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
           />
           <MetricStepper
             k="bodyweightKg"
-            label="空腹體重 (kg)"
+            label="空腹體重（kg）"
             value={val("bodyweightKg")}
             last={lastOf("bodyweightKg")}
             error={fieldError("bodyweightKg")}
             onChange={(v) => set("bodyweightKg", v)}
           />
         </div>
-      </Card>
+      </section>
 
-      {/* 卡片 2：主觀 1 至 5 分數字量表（清楚標明兩端定義，取代方向混淆的 Emoji） */}
-      <Card className="space-y-2.5 p-3">
+      {/* 區段 2：主觀體感（1 至 5 分大圓角評分鍵） */}
+      <section className="space-y-4 border-b border-[var(--rule)] pb-5">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-extrabold">主觀體感</h2>
-          <span className="text-[11px] text-muted">點一下選取，再點取消</span>
+          <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">主觀體感</h2>
+          <span className="text-xs text-[var(--text-muted)]">再點一次可取消</span>
         </div>
         {(Object.keys(SUBJECTIVE_FIELDS) as SubjKey[]).map((k) => {
           const meta = SUBJ_META[k];
           const cur = val(k);
           return (
-            <div key={k} className="space-y-1">
+            <div key={k} className="space-y-2">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs font-bold text-ink">{meta.title}</span>
-                <span className="text-[11px] text-muted">{meta.legend}</span>
+                <span className="text-xs font-medium text-[var(--text-primary)]">{meta.title}</span>
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">{meta.legend}</span>
               </div>
-              <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={meta.title}>
+              <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label={meta.title}>
                 {[1, 2, 3, 4, 5].map((n) => {
                   const selected = cur === String(n);
                   return (
@@ -298,10 +296,10 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
                       aria-checked={selected}
                       aria-label={`${meta.title} ${n} 分`}
                       onClick={() => set(k, selected ? "" : String(n))}
-                      className={`h-9 rounded-lg border text-sm font-extrabold tabular-nums transition ${
+                      className={`h-12 rounded-[12px] border font-mono text-sm tabular-nums transition ${
                         selected
-                          ? scaleActiveCls(n, meta.lowerGood)
-                          : "border-line bg-bg text-muted hover:border-brand/40 hover:text-ink"
+                          ? "border-transparent bg-[var(--rpe-selected-bg)] font-bold text-[var(--rpe-selected-text)]"
+                          : "border-[var(--border-control)] bg-[var(--surface-control)] font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-control-hover)] hover:text-[var(--text-primary)]"
                       }`}
                     >
                       {n}
@@ -312,55 +310,53 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
             </div>
           );
         })}
-      </Card>
+      </section>
 
-      {/* 卡片 3：進階指標與飲食（預設收合並顯示摘要預覽） */}
-      <div className="surface rounded-xl border border-line p-3">
+      {/* 區段 3：進階指標與飲食（預設收合） */}
+      <section className="border-b border-[var(--rule)] pb-4">
         <button
           type="button"
           onClick={() => setMoreOpen((v) => !v)}
           aria-expanded={moreOpen}
-          className="flex w-full items-center justify-between gap-2 text-left"
+          className="flex min-h-11 w-full items-center justify-between gap-2 text-left"
         >
-          <span className="text-xs font-extrabold text-ink">進階指標與飲食</span>
-          <span className="text-xs font-semibold text-muted">
+          <span className="text-[15px] font-semibold text-[var(--text-primary)]">進階指標與飲食</span>
+          <span className="text-xs font-medium text-[var(--text-muted)]">
             {moreOpen ? "收起 ▴" : "展開編輯 ▾"}
           </span>
         </button>
 
         {!moreOpen && (
-          <div className="mt-2 flex flex-wrap gap-1.5 tabular-nums">
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5 font-mono text-xs tabular-nums text-[var(--text-muted)]">
             {previewChips.map((chip) => (
-              <span
-                key={chip.label}
-                className="rounded-md border border-line bg-bg px-2 py-0.5 text-[11px] text-muted"
-              >
-                {chip.label} <b className={chip.val === "未記錄" ? "font-semibold text-muted" : "text-ink"}>{chip.val}</b>
+              <span key={chip.label}>
+                {chip.label}{" "}
+                <span className={chip.val === "未記錄" ? "text-[var(--text-dim)]" : "font-medium text-[var(--text-primary)]"}>
+                  {chip.val}
+                </span>
               </span>
             ))}
           </div>
         )}
 
         {moreOpen && (
-          <div className="mt-3 space-y-3 border-t border-line pt-3">
-            <div className="grid grid-cols-2 gap-2">
-              {(["hrv", "restingHr", "gripKg", "steps"] as NumKey[]).map((k) => (
-                <MetricStepper
-                  key={k}
-                  k={k}
-                  value={val(k)}
-                  last={lastOf(k)}
-                  error={fieldError(k)}
-                  onChange={(v) => set(k, v)}
-                />
-              ))}
-            </div>
-            <div>
-              <p className="text-xs font-bold text-ink">體重控制與飲食</p>
-              <p className="mt-0.5 text-[11px] text-muted">
-                腰圍晨起空腹量；蛋白質與碳水填當日克數，睡前或隔天早上補填皆可。
+          <div className="mt-2 divide-y divide-[var(--rule)] border-t border-[var(--rule)]">
+            {(["hrv", "restingHr", "gripKg", "steps"] as NumKey[]).map((k) => (
+              <MetricStepper
+                key={k}
+                k={k}
+                value={val(k)}
+                last={lastOf(k)}
+                error={fieldError(k)}
+                onChange={(v) => set(k, v)}
+              />
+            ))}
+            <div className="pt-4">
+              <p className="rb-kicker">體重控制與飲食</p>
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                腰圍晨起空腹量；蛋白質與碳水填當日克數。
               </p>
-              <div className="mt-2 grid grid-cols-2 gap-2">
+              <div className="mt-1 divide-y divide-[var(--rule)]">
                 {(["waistCm", "proteinG", "carbsG"] as NumKey[]).map((k) => (
                   <MetricStepper
                     key={k}
@@ -375,77 +371,83 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* 主操作列：一屏可見 */}
-      <div className="flex gap-2">
+      {/* 主動作列 */}
+      <div className="flex gap-2.5 pt-1">
         <Link
           href="/student"
-          className="flex min-h-12 w-28 shrink-0 items-center justify-center rounded-xl border border-line bg-sub text-sm font-bold text-ink"
+          className="rb-touch-btn h-[54px] w-28 shrink-0 rounded-[16px] text-sm font-medium"
         >
           回課表
         </Link>
-        <Btn onClick={save} className="min-h-12 flex-1 text-base font-extrabold">
+        <button
+          type="button"
+          onClick={save}
+          className="btn-primary flex h-[54px] flex-1 items-center justify-center rounded-[16px] text-[15.5px] font-semibold"
+        >
           {existing ? `更新${dayLabel(date)}狀態` : `儲存${dayLabel(date)}狀態`}
-        </Btn>
+        </button>
       </div>
 
       {msg && (
-        <p className="text-center text-xs font-bold text-ok" role="status">
+        <p className="text-center text-xs font-medium text-[var(--text-primary)]" role="status">
           ✓ {msg}
         </p>
       )}
       <ErrorList message={error} />
 
-      {/* 近 7 天紀錄（預設收合，點開可快速回填修改任一天） */}
+      {/* 近 7 天紀錄（預設收合） */}
       {recentRows.length > 0 && (
-        <div className="surface rounded-xl border border-line px-3 py-2.5">
+        <section className="border-t border-[var(--rule)] pt-4">
           <button
             type="button"
             onClick={() => setHistoryOpen((v) => !v)}
             aria-expanded={historyOpen}
-            className="flex w-full items-center justify-between text-left text-xs font-bold text-muted"
+            className="flex min-h-11 w-full items-center justify-between text-left text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             <span>近 {recentRows.length} 天狀態紀錄（點一列可修改）</span>
             <span>{historyOpen ? "收起 ▴" : "展開 ▾"}</span>
           </button>
           {historyOpen && (
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-xs tabular-nums">
-                <thead className="text-left text-muted">
+              <table className="w-full font-mono text-xs tabular-nums">
+                <thead className="text-left text-[11px] text-[var(--text-muted)]">
                   <tr>
-                    <th className="py-1 pr-2">日期</th>
-                    <th className="py-1 pr-2">睡眠</th>
-                    <th className="py-1 pr-2">體重</th>
-                    <th className="py-1 pr-2">HRV</th>
-                    <th className="py-1 pr-2">痠痛</th>
-                    <th className="py-1 pr-2">壓力</th>
-                    <th className="py-1 pr-2">心情</th>
-                    <th className="py-1">體感</th>
+                    <th className="py-1.5 pr-2 font-medium">日期</th>
+                    <th className="py-1.5 pr-2 font-medium">睡眠</th>
+                    <th className="py-1.5 pr-2 font-medium">體重</th>
+                    <th className="py-1.5 pr-2 font-medium">HRV</th>
+                    <th className="py-1.5 pr-2 font-medium">痠痛</th>
+                    <th className="py-1.5 pr-2 font-medium">壓力</th>
+                    <th className="py-1.5 pr-2 font-medium">心情</th>
+                    <th className="py-1.5 font-medium">體感</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-[var(--rule)]">
                   {recentRows.map((r) => (
                     <tr
                       key={r.id}
                       onClick={() => pick(r.date)}
-                      className={`cursor-pointer border-t border-line ${r.date === date ? "bg-brand-soft/40 font-bold" : ""}`}
+                      className={`cursor-pointer ${
+                        r.date === date ? "font-semibold text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+                      }`}
                     >
-                      <td className="py-1.5 pr-2">{r.date.slice(5)}</td>
-                      <td className="py-1.5 pr-2">{r.sleepHours ?? "無"}</td>
-                      <td className="py-1.5 pr-2">{r.bodyweightKg ?? "無"}</td>
-                      <td className="py-1.5 pr-2">{r.hrv ?? "無"}</td>
-                      <td className="py-1.5 pr-2">{r.soreness ?? "無"}</td>
-                      <td className="py-1.5 pr-2">{r.stress ?? "無"}</td>
-                      <td className="py-1.5 pr-2">{r.mood ?? "無"}</td>
-                      <td className="py-1.5">{r.bodyFeel ?? "無"}</td>
+                      <td className="py-2.5 pr-2">{r.date.slice(5)}</td>
+                      <td className="py-2.5 pr-2">{r.sleepHours ?? "－"}</td>
+                      <td className="py-2.5 pr-2">{r.bodyweightKg ?? "－"}</td>
+                      <td className="py-2.5 pr-2">{r.hrv ?? "－"}</td>
+                      <td className="py-2.5 pr-2">{r.soreness ?? "－"}</td>
+                      <td className="py-2.5 pr-2">{r.stress ?? "－"}</td>
+                      <td className="py-2.5 pr-2">{r.mood ?? "－"}</td>
+                      <td className="py-2.5">{r.bodyFeel ?? "－"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-        </div>
+        </section>
       )}
     </div>
   );
