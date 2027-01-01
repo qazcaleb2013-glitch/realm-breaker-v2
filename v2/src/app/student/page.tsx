@@ -253,7 +253,6 @@ export default function StudentToday() {
         isLogMode={isLogMode}
         onOpenComplete={() => openCompleteModal("complete")}
         onOpenEdit={() => openCompleteModal("edit")}
-        onOpenShareCard={() => setShareCardDayId(day.id)}
       />
 
       {/* 2. 本週天數切換 + 內嵌整堂組數進度條 */}
@@ -441,25 +440,22 @@ function neighbourDay(data: DayData, dir: 1 | -1): string | null {
   return (dir === 1 ? data.nextWeekDayId : data.prevWeekDayId) ?? null;
 }
 
-/** 1. 精簡課表頂部列：週次標題 + 頂部常駐「完成課表」或「產生打卡圖」按鈕（對照 mockup 01）。 */
+/** 1. 精簡課表頂部列：週次標題 + 頂部常駐「完成課表」或「✓ 已完課」按鈕（對照 mockup 01）。 */
 function TodayHeader({
   data,
   isLogMode,
   onOpenComplete,
   onOpenEdit,
-  onOpenShareCard,
 }: {
   data: DayData;
   isLogMode: boolean;
   onOpenComplete: () => void;
   onOpenEdit: () => void;
-  onOpenShareCard: () => void;
 }) {
   const day = data.day as Day;
   const status = data.status?.status ?? "todo";
   const confirmedDone = Boolean(day.completedAt);
   const isSkipped = Boolean(day.skipped) || status === "skipped";
-  const isDoneDay = !isSkipped && (confirmedDone || status === "done");
   const cleanTitle = day.title && !/^D(AY)?\s*\d+$/i.test(day.title.trim()) ? `・${day.title}` : "";
 
   return (
@@ -486,38 +482,21 @@ function TodayHeader({
       </div>
 
       {confirmedDone ? (
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenShareCard}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:bg-brand/20"
-          >
-            <span>產生打卡圖</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenEdit}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-ok/45 bg-ok/15 px-2.5 text-xs font-extrabold text-ok"
-          >
-            <span>✓</span>
-            <span>已完課</span>
-          </button>
-        </div>
+        // RB-16：已完課時頁首只留一顆；打卡圖放在下方結算卡與「已完課」視窗裡，不再每區都放
+        <button
+          type="button"
+          onClick={onOpenEdit}
+          className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-ok/45 bg-ok/15 px-2.5 text-xs font-extrabold text-ok"
+        >
+          <span>✓</span>
+          <span>已完課</span>
+        </button>
       ) : isSkipped ? (
         <span className="inline-flex h-8 shrink-0 items-center rounded-lg border border-line bg-sub px-2.5 text-xs font-bold text-muted">
           這天沒練
         </span>
       ) : (
         <div className="flex shrink-0 items-center gap-1.5">
-          {isDoneDay && (
-            <button
-              type="button"
-              onClick={onOpenShareCard}
-              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:bg-brand/20"
-            >
-              <span>產生打卡圖</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={onOpenComplete}
@@ -1014,9 +993,7 @@ function DayStatusButtons({
         </div>
       ) : isHistoricalLoggedOnly ? (
         <div className="mt-2 space-y-2">
-          <p className="text-xs text-muted">
-            ✓ 歷史課表組數已完整記錄；可產生打卡圖，或按下方補填單次 RPE 與訓練時長。
-          </p>
+          <p className="text-xs text-muted">✓ 組數已記完，可產生打卡圖或補填單次 RPE 與時長。</p>
           <div className="flex gap-2">
             <Btn type="button" onClick={onOpenShareCard} className="min-h-11 flex-1 text-sm font-extrabold">
               產生打卡圖
@@ -1029,9 +1006,7 @@ function DayStatusButtons({
       ) : (
         <>
           <p className="mt-1 text-xs text-muted">
-            {status === "done"
-              ? "組數已全部記錄！請按「完成課表」填寫單次 RPE 與時長，正式完成這一天並計入週報觸發。"
-              : "練完請按「完成課表」填寫單次 RPE 與時長；今天沒辦法練請按「這天沒練」。"}
+            {status === "done" ? "組數都記完了，按「完成課表」填單次 RPE 與時長。" : "練完按「完成課表」填單次 RPE；今天不練按「這天沒練」。"}
           </p>
           <div className="mt-2.5 flex gap-2">
             <Btn onClick={onOpenComplete} disabled={busy} className="min-h-11 flex-1 text-sm font-extrabold">
@@ -1919,7 +1894,7 @@ function DayNote({ dayId, initial }: { dayId: string; initial: string }) {
   return (
     <Card className="p-3">
       <h2 className="text-sm font-extrabold">今天的訓練筆記</h2>
-      <p className="mt-0.5 text-xs text-muted">感覺、哪裡不順、技術提醒都可以寫，教練看得到。輸入停止 2 秒自動儲存。</p>
+      <p className="mt-0.5 text-xs text-muted">教練看得到，停止輸入 2 秒自動儲存。</p>
       <textarea
         className={`${inputCls} mt-2`}
         rows={3}
@@ -1928,7 +1903,7 @@ function DayNote({ dayId, initial }: { dayId: string; initial: string }) {
         placeholder="例如：蹲舉第三組底部有點晃，膝蓋沒有不舒服。"
       />
       <div className="mt-2 flex items-center gap-3">
-        <Btn onClick={() => void doSave(text)} disabled={!dirty || state.kind === "saving"} className="min-h-10 text-sm">
+        <Btn variant="ghost" onClick={() => void doSave(text)} disabled={!dirty || state.kind === "saving"} className="min-h-10 text-sm">
           儲存筆記
         </Btn>
         {dirty && state.kind !== "saving" && state.kind !== "error" ? (
