@@ -268,44 +268,47 @@ export function ExercisePickerSheet({
                     </span>
                   </div>
                   <div className="divide-y divide-line/50 bg-card">
-                    {group.items.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          onSelect(item);
-                          onClose();
-                        }}
-                        className="flex min-h-13 w-full items-center justify-between gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-brand-soft/40 active:bg-brand-soft/70"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-bold text-ink">{item.name}</span>
-                            {item.role === "main" && (
-                              <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
-                                {item.isCompetition ? "比賽主項" : "主項"}
-                              </span>
-                            )}
-                            {item.isCustom && (
-                              <span className="rounded border border-line bg-sub px-1.5 py-0.5 text-[10px] font-medium text-muted">
-                                自訂
-                              </span>
-                            )}
+                    {group.items.map((item) => {
+                      const extraPatterns = item.patterns.filter((p) => p !== group.groupKey);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            onSelect(item);
+                            onClose();
+                          }}
+                          className="flex min-h-13 w-full items-center justify-between gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-brand-soft/40 active:bg-brand-soft/70"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-sm font-bold text-ink">{item.name}</span>
+                              {item.role === "main" && (
+                                <span className="rounded border border-line bg-sub px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                                  {item.isCompetition ? "比賽主項" : "主項"}
+                                </span>
+                              )}
+                              {item.isCustom && (
+                                <span className="rounded border border-line bg-sub px-1.5 py-0.5 text-[10px] font-medium text-muted">
+                                  自訂
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 truncate text-[11px] text-muted">
+                              {item.en}
+                              {extraPatterns.length > 0
+                                ? `${item.en ? "・" : ""}${extraPatterns.map((p) => CATALOG_PATTERN_LABEL[p]).join(" / ")}`
+                                : ""}
+                            </p>
                           </div>
-                          <p className="mt-0.5 truncate text-[11px] text-muted">
-                            {item.en}
-                            {item.patterns.length > 0
-                              ? `${item.en ? "・" : ""}${item.patterns.map((p) => CATALOG_PATTERN_LABEL[p]).join(" / ")}`
-                              : ""}
-                          </p>
-                        </div>
-                        {item.equipment && (
-                          <span className="shrink-0 rounded-md border border-line bg-bg px-2 py-0.5 text-[10px] font-medium text-muted">
-                            {item.equipment}
-                          </span>
-                        )}
-                      </button>
-                    ))}
+                          {item.equipment && (
+                            <span className="shrink-0 text-[11px] font-medium text-muted">
+                              {item.equipment}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               ))}

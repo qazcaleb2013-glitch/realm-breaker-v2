@@ -1164,24 +1164,24 @@ function ReportBody({
           no="06"
           title="訓練時長與超時檢查"
           flag={report.duration.flag}
-          right={
-            <label className="flex items-center gap-1 text-[11px] text-muted">
-              門檻
-              <select
-                aria-label="超時門檻百分比"
-                value={overrunPct}
-                onChange={(e) => onChangeOverrunPct(Number(e.target.value))}
-                className="rounded border border-line bg-bg px-1.5 py-0.5 font-mono text-xs text-ink"
-              >
-                <option value={15}>+15%</option>
-                <option value={20}>+20%</option>
-                <option value={25}>+25%</option>
-                <option value={30}>+30%</option>
-              </select>
-            </label>
-          }
         />
-        <p className="text-xs text-muted">{report.duration.summary}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted">{report.duration.summary}</p>
+          <label className="flex shrink-0 items-center gap-1 text-[11px] text-muted">
+            超時門檻
+            <select
+              aria-label="超時門檻百分比"
+              value={overrunPct}
+              onChange={(e) => onChangeOverrunPct(Number(e.target.value))}
+              className="rounded border border-line bg-bg px-1.5 py-0.5 font-mono text-xs text-ink"
+            >
+              <option value={15}>+15%</option>
+              <option value={20}>+20%</option>
+              <option value={25}>+25%</option>
+              <option value={30}>+30%</option>
+            </select>
+          </label>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           <MetricBox
             label="本週單堂平均"
