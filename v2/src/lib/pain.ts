@@ -27,7 +27,7 @@ export function parsePain(body: Record<string, unknown>, today: string): { value
   const area = PAIN_AREAS.find((a) => a.key === body.area);
   if (!area) return { error: "請選擇部位" };
   const level = Number(body.level);
-  if (!Number.isInteger(level) || level < 1 || level > 10) return { error: "程度請選 1–10" };
+  if (!Number.isInteger(level) || level < 1 || level > 10) return { error: "程度請選 1 至 10" };
   const side = area.sided && (body.side === "L" || body.side === "R" || body.side === "both") ? body.side : null;
   if (area.sided && !side) return { error: "請選左邊、右邊或兩側" };
   const date = typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) && body.date <= today ? body.date : today;

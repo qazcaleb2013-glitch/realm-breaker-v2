@@ -51,7 +51,7 @@ export function buildSetPlan(
       loadLabel = topDone
         ? `約 ${fmtKg(backoffKg(topDone.loadKg, pct, coachStep ?? undefined))} kg（Top 的 ${pct}%）`
         : `Top 的 ${pct}%`;
-    } else if (hasRange) loadLabel = `${fmtKg(rx.loadMinKg)}–${fmtKg(rx.loadMaxKg)} kg`;
+    } else if (hasRange) loadLabel = `${fmtKg(rx.loadMinKg)} 至 ${fmtKg(rx.loadMaxKg)} kg`;
     else if (rx.plannedKg > 0) loadLabel = `${fmtKg(rx.plannedKg)} kg`;
     else loadLabel = "自選重量";
 

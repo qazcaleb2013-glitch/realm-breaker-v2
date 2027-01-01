@@ -15,6 +15,7 @@ import { confirmLogout } from "@/lib/sync";
 import { LEADERBOARD_ENABLED, VIDEO_ENABLED } from "@/lib/features";
 import { AppDrawer, DrawerHandle, useEdgeSwipe, type DrawerItem } from "@/components/app-drawer";
 import { ICONS } from "@/components/rail-icons";
+import { COACH_TABS, coachDrawer } from "@/lib/nav";
 import { useCallback, useState } from "react";
 
 const NAV = {
@@ -22,11 +23,7 @@ const NAV = {
     { href: "/student", label: "課表", icon: ICONS.today },
     { href: "/student/progress", label: "進度", icon: ICONS.progress },
   ],
-  coach: [
-    { href: "/coach/overview", label: "總覽", icon: ICONS.overview },
-    { href: "/coach", label: "學員", icon: ICONS.students },
-    { href: "/coach/plan", label: "排課", icon: ICONS.plan },
-  ],
+  coach: COACH_TABS,
 } as const;
 
 function TabIcon({ d, active }: { d: string; active: boolean }) {
@@ -59,17 +56,12 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
     await api("/api/auth/logout", { method: "POST", body: {} });
     window.location.href = "/";
   }
-  const coachDrawer: DrawerItem[] = [
-    { href: "/coach/overview", label: "總覽", en: "OVERVIEW", icon: ICONS.overview, active: path.startsWith("/coach/overview"), badge: unseen, badgeLabel: unseen + " 位學員有新狀況" },
-    { href: "/coach", label: "學員", en: "ATHLETES", icon: ICONS.students, active: path === "/coach" },
-    { href: "/coach/plan", label: "排課", en: "PLAN", icon: ICONS.plan, active: path.startsWith("/coach/plan") },
-    { href: "/coach/library", label: "動作庫", en: "LIBRARY", icon: ICONS.library, active: path.startsWith("/coach/library") },
-    { href: "/coach/methodology", label: "方法論", en: "METHOD", icon: ICONS.methodology, active: path.startsWith("/coach/methodology") },
-    ...(VIDEO_ENABLED ? [{ href: "/coach/videos", label: "影片", en: "VIDEOS", icon: ICONS.videos, active: path.startsWith("/coach/videos") }] : []),
-    { href: "/coach/brief", label: "簡報", en: "BRIEF", icon: ICONS.brief, active: path.startsWith("/coach/brief") },
-    { href: "/coach/report", label: "週報", en: "REPORT", icon: ICONS.report, active: path.startsWith("/coach/report") },
-    ...(LEADERBOARD_ENABLED ? [{ href: "/coach/leaderboard", label: "排行", en: "RANKING", icon: ICONS.leaderboard, active: path.startsWith("/coach/leaderboard") }] : []),
-  ];
+  // 抽屜分「每天」與「工具與參考」兩組（RB-16），入口與名稱不變；總覽上的紅點跟著總覽走。
+  const coachItems: DrawerItem[] = coachDrawer({ video: VIDEO_ENABLED, leaderboard: LEADERBOARD_ENABLED }).map(({ match, ...d }) => ({
+    ...d,
+    active: match(path),
+    ...(d.href === "/coach/overview" ? { badge: unseen, badgeLabel: unseen + " 位學員有新狀況" } : {}),
+  }));
   const [drawer, setDrawer] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   useEdgeSwipe(useCallback(() => setDrawer(true), []));
@@ -117,7 +109,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
         <AppDrawer
           open={drawer}
           onClose={() => setDrawer(false)}
-          items={coachDrawer}
+          items={coachItems}
           title="教練"
           onLogout={logout}
           tools={
@@ -143,6 +135,23 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
           }
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * 統一頁首（RB-16）：英文小標＋中文標題＋一行說明，右側最多放一個動作或狀態。
+ * 每一頁都用同一個字級與間距，不再各自長得不一樣。
+ */
+export function PageHeader({ kicker, title, sub, right }: { kicker?: string; title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex items-end justify-between gap-3 pt-1">
+      <div className="min-w-0">
+        {kicker && <p className="rb-kicker">{kicker}</p>}
+        <h1 className="truncate text-xl font-extrabold leading-tight text-ink">{title}</h1>
+        {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
+      </div>
+      {right && <div className="flex shrink-0 items-center gap-2">{right}</div>}
     </div>
   );
 }

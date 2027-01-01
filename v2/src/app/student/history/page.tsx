@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ImportedHistory } from "@/components/imported-history";
+import { PageHeader } from "@/components/shell";
 import { ReviewWeek } from "@/components/review-week";
 import { TrainingHeatmap } from "@/components/training-heatmap";
 import { addDays, todayTaipei, weekStart } from "@/lib/dates";
@@ -23,13 +24,13 @@ export default function HistoryPage() {
   const fmt = (d: string) => d.slice(5).replace("-", "/");
   return (
     <div className="space-y-3 pb-6">
-      <h1 className="text-xl font-bold">訓練紀錄</h1>
+      <PageHeader kicker="TRAINING LOG" title="訓練紀錄" />
       <TrainingHeatmap selected={picked} onPick={pick} />
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => setBack(back + 1)} aria-label="上一週"
           className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-lg">‹</button>
         <p className="flex-1 text-center text-sm font-medium">
-          {back === 0 ? "本週" : back === 1 ? "上週" : `${back} 週前`}<span className="ml-2 text-muted">{fmt(shown)}–{fmt(end)}</span>
+          {back === 0 ? "本週" : back === 1 ? "上週" : `${back} 週前`}<span className="ml-2 text-muted">{fmt(shown)} 至 {fmt(end)}</span>
         </p>
         <button type="button" onClick={() => setBack(Math.max(0, back - 1))} disabled={back === 0} aria-label="下一週"
           className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-lg disabled:opacity-30">›</button>

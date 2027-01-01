@@ -116,11 +116,11 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
                 );
               })}
               <tr className="border-t border-line text-muted">
-                <td className="py-1.5">輔助</td><td>—</td><td>{selWeek.summary.accessory.sets || "－"}</td>
-                <td>—</td><td>{selWeek.summary.accessory.actualTonnage ? selWeek.summary.accessory.actualTonnage.toLocaleString() : "－"}</td>
+                <td className="py-1.5">輔助</td><td>－</td><td>{selWeek.summary.accessory.sets || "－"}</td>
+                <td>－</td><td>{selWeek.summary.accessory.actualTonnage ? selWeek.summary.accessory.actualTonnage.toLocaleString() : "－"}</td>
               </tr>
               <tr className="border-t border-line font-semibold">
-                <td className="py-1.5">主項噸位</td><td>—</td><td>—</td><td>{(selWeek.summary.lifts.squat.tonnage + selWeek.summary.lifts.bench.tonnage + selWeek.summary.lifts.deadlift.tonnage).toLocaleString()}</td>
+                <td className="py-1.5">主項噸位</td><td>－</td><td>－</td><td>{(selWeek.summary.lifts.squat.tonnage + selWeek.summary.lifts.bench.tonnage + selWeek.summary.lifts.deadlift.tonnage).toLocaleString()}</td>
               </tr>
             </tbody>
           </table>
@@ -170,7 +170,7 @@ export function CycleSheetView({ studentId }: { studentId: string }) {
 
 function Cell({ item, prev, current, main }: { item?: SheetItem; prev?: SheetItem; current: boolean; main: boolean }) {
   const base = `whitespace-nowrap border-l border-t border-line px-2 py-1.5 text-center ${current ? "bg-brand-soft/50" : ""}`;
-  if (!item) return <td className={`${base} text-muted`}>—</td>;
+  if (!item) return <td className={`${base} text-muted`}>－</td>;
   let mark = "";
   if (prev) {
     if (item.plannedKg > prev.plannedKg) mark = "▲";
@@ -181,7 +181,7 @@ function Cell({ item, prev, current, main }: { item?: SheetItem; prev?: SheetIte
   const markColor = mark === "▼" || mark === "－組" ? "text-brand" : "text-ok";
   return (
     <td className={base}>
-      {item.loadMaxKg > 0 && <b className={main ? "text-brand" : ""}>{item.loadMinKg === item.loadMaxKg ? kg(item.loadMaxKg) : `${kg(item.loadMinKg)}–${kg(item.loadMaxKg)}`}</b>}
+      {item.loadMaxKg > 0 && <b className={main ? "text-brand" : ""}>{item.loadMinKg === item.loadMaxKg ? kg(item.loadMaxKg) : `${kg(item.loadMinKg)} 至 ${kg(item.loadMaxKg)}`}</b>}
       <div className="text-muted">{item.sets}×{item.reps} {item.effort === "rir" ? `RIR ${item.targetRir ?? ""}` : item.effort === "mrs" ? "MRS" : `@${item.targetRpe}`}</div>
       {mark && <div className={`text-[10px] font-semibold ${markColor}`}>{mark}</div>}
     </td>

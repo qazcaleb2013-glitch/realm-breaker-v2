@@ -53,7 +53,7 @@ export async function PUT(req: Request) {
 
   if (body.grid !== undefined || body.apply === "suggestions" || body.reset === true) {
     const grid = body.grid !== undefined ? normalizeGrid(body.grid) : null;
-    if (body.grid !== undefined && !grid) return fail(`表格格式不對：每格需在 ${CELL_MIN * 100}%–${CELL_MAX * 100}%`);
+    if (body.grid !== undefined && !grid) return fail(`表格格式不對：每格需在 ${CELL_MIN * 100}% 至 ${CELL_MAX * 100}%`);
     const res = await mutateDb((db): "ok" | "none" | "nothing" => {
       if (!canAccessStudent(db, user, sid)) return "none";
       const s = db.students.find((x) => x.id === sid);
@@ -73,7 +73,7 @@ export async function PUT(req: Request) {
   }
 
   const p5 = body.p5 === null ? null : Number(body.p5);
-  if (p5 !== null && !(p5 >= PRIOR_P5_MIN && p5 <= PRIOR_P5_MAX)) return fail(`需在 ${PRIOR_P5_MIN * 100}%–${PRIOR_P5_MAX * 100}%`);
+  if (p5 !== null && !(p5 >= PRIOR_P5_MIN && p5 <= PRIOR_P5_MAX)) return fail(`需在 ${PRIOR_P5_MIN * 100}% 至 ${PRIOR_P5_MAX * 100}%`);
   const ok = await mutateDb((db) => {
     if (!canAccessStudent(db, user, sid)) return false;
     const s = db.students.find((x) => x.id === sid);

@@ -61,9 +61,9 @@ export function dayPerformance(db: Database, studentId: string): DayPerf[] {
 type Split = { key: string; badLabel: string; goodLabel: string; side: (r: Readiness, ctx: { hrvMed: number | null }) => "bad" | "good" | null };
 const SPLITS: Split[] = [
   { key: "sleep", badLabel: "睡不到 7 小時", goodLabel: "睡滿 7 小時", side: (r) => (r.sleepHours === null ? null : r.sleepHours < 7 ? "bad" : "good") },
-  { key: "stress", badLabel: "壓力大（4–5 分）", goodLabel: "壓力 1–3 分", side: (r) => (r.stress === null ? null : r.stress >= 4 ? "bad" : "good") },
-  { key: "soreness", badLabel: "痠痛明顯（4–5 分）", goodLabel: "痠痛 1–3 分", side: (r) => (r.soreness === null ? null : r.soreness >= 4 ? "bad" : "good") },
-  { key: "mood", badLabel: "心情差（1–2 分）", goodLabel: "心情 3–5 分", side: (r) => (r.mood === null ? null : r.mood <= 2 ? "bad" : "good") },
+  { key: "stress", badLabel: "壓力大（4 至 5 分）", goodLabel: "壓力 1 至 3 分", side: (r) => (r.stress === null ? null : r.stress >= 4 ? "bad" : "good") },
+  { key: "soreness", badLabel: "痠痛明顯（4 至 5 分）", goodLabel: "痠痛 1 至 3 分", side: (r) => (r.soreness === null ? null : r.soreness >= 4 ? "bad" : "good") },
+  { key: "mood", badLabel: "心情差（1 至 2 分）", goodLabel: "心情 3 至 5 分", side: (r) => (r.mood === null ? null : r.mood <= 2 ? "bad" : "good") },
   { key: "hrv", badLabel: "HRV 低於自己的中位數", goodLabel: "HRV 在中位數以上", side: (r, c) => (r.hrv === null || c.hrvMed === null ? null : r.hrv < c.hrvMed ? "bad" : "good") },
 ];
 

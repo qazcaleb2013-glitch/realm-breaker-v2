@@ -77,7 +77,7 @@ export function validateReps(raw: string | number | null | undefined): string | 
   if (raw === "" || raw === null || raw === undefined) return "請填次數";
   const n = typeof raw === "string" ? Number(raw) : raw;
   if (!Number.isFinite(n) || !Number.isInteger(n)) return "次數要是整數";
-  if (n < REPS.min || n > REPS.max) return `次數需在 ${REPS.min}–${REPS.max}`;
+  if (n < REPS.min || n > REPS.max) return `次數需在 ${REPS.min} 至 ${REPS.max}`;
   return undefined;
 }
 export function validateRpe(raw: string | number | null | undefined): string | undefined {
@@ -91,8 +91,8 @@ export function validateRpe(raw: string | number | null | undefined): string | u
 export function validateRir(raw: string | number | null | undefined): string | undefined {
   if (raw === "" || raw === null || raw === undefined) return "請填 RIR";
   const n = typeof raw === "string" ? Number(raw) : raw;
-  if (!Number.isFinite(n) || !Number.isInteger(n)) return "RIR 要是 0–10 的整數";
-  if (n < RIR.min || n > RIR.max) return "RIR 需在 0–10";
+  if (!Number.isFinite(n) || !Number.isInteger(n)) return "RIR 要是 0 至 10 的整數";
+  if (n < RIR.min || n > RIR.max) return "RIR 需在 0 至 10";
   return undefined;
 }
 export function validateManualMinutes(raw: string | number | null | undefined): string | undefined {
@@ -100,7 +100,7 @@ export function validateManualMinutes(raw: string | number | null | undefined): 
   const n = typeof raw === "string" ? Number(raw) : raw;
   if (!Number.isFinite(n)) return "時長需要是數字";
   if (n < MANUAL_MINUTES.min || n > MANUAL_MINUTES.max)
-    return `時長需在 ${MANUAL_MINUTES.min}–${MANUAL_MINUTES.max} 分鐘`;
+    return `時長需在 ${MANUAL_MINUTES.min} 至 ${MANUAL_MINUTES.max} 分鐘`;
   return undefined;
 }
 /** 完成課表必填：單次 RPE（0 或 4 至 10，以 0.5 為單位）。 */
@@ -136,6 +136,6 @@ export function validateCyclePct(raw: string | number | null | undefined): strin
   if (raw === "" || raw === null || raw === undefined) return "請填百分比";
   const n = typeof raw === "string" ? Number(raw) : raw;
   if (!Number.isFinite(n)) return "百分比需要是數字";
-  if (n < CYCLE_PCT.min || n > CYCLE_PCT.max) return `百分比需在 ${CYCLE_PCT.min}%–${CYCLE_PCT.max}%`;
+  if (n < CYCLE_PCT.min || n > CYCLE_PCT.max) return `百分比需在 ${CYCLE_PCT.min}% 至 ${CYCLE_PCT.max}%`;
   return undefined;
 }

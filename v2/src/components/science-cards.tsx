@@ -41,7 +41,7 @@ export function SelfCompareCard({ data, coach = false, lift }: { data: SelfCompa
                   <td className="py-1.5 text-right">{r.now}</td>
                   {AGO.map((a) => {
                     const d = diff(r.now, r.ago[a.key]);
-                    return <td key={a.key} className={`py-1.5 text-right ${d === null ? "text-muted" : d > 0 ? "text-ok" : d < 0 ? "text-warn" : ""}`}>{d === null ? "—" : `${d > 0 ? "+" : ""}${d}`}</td>;
+                    return <td key={a.key} className={`py-1.5 text-right ${d === null ? "text-muted" : d > 0 ? "text-ok" : d < 0 ? "text-warn" : ""}`}>{d === null ? "－" : `${d > 0 ? "+" : ""}${d}`}</td>;
                   })}
                 </tr>
               ))}

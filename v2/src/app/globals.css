@@ -380,10 +380,8 @@ html[data-theme="light"] .rb-hero { background: #0a0a0b; margin: 0 0 12px; }
   align-items: center;
   gap: 10px;
   padding: max(6px, env(safe-area-inset-top)) 12px 6px;
-  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
+  background: var(--color-bg);
   border-bottom: 1px solid color-mix(in srgb, var(--color-line) 75%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .rb-sticky-below-top {
   top: calc(var(--rb-topbar-h) + env(safe-area-inset-top));
@@ -460,6 +458,10 @@ nav.shell-nav { background-color: var(--color-card); }
   padding: max(14px, env(safe-area-inset-top)) 0 max(14px, env(safe-area-inset-bottom));
   transition: transform .24s cubic-bezier(.2, .8, .3, 1);
 }
+/* 收起時不要留陰影：否則淡色模式左緣會露出一條灰色陰影（RB-16） */
+.rb-drawer-root:not(.open) .rb-drawer { box-shadow: none; }
+.rb-drawer-group { padding: 6px 12px 4px; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #8e8e98; }
+.rb-drawer-group.mt { margin-top: 10px; border-top: 1px solid #24242c; padding-top: 12px; }
 .rb-drawer-head { display: flex; align-items: center; gap: 12px; padding: 0 12px 14px 16px; border-bottom: 1px solid #24242c; }
 .rb-drawer-head img { width: 44px; height: auto; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--color-brand) 30%, transparent)); }
 .rb-drawer-word { font-family: var(--rb-display); font-style: italic; font-weight: 900; font-size: 17px; line-height: 1.02; letter-spacing: .06em; }

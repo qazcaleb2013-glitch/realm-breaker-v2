@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Btn, Card, Skeleton } from "@/components/shell";
+import { Btn, Card, PageHeader, Skeleton } from "@/components/shell";
 import { StudentWeeklyReportView } from "@/components/student-weekly-report-view";
 import { api, useRemote } from "@/lib/client";
 import { addDays } from "@/lib/dates";
@@ -138,11 +138,10 @@ function CoachReportContent() {
 
   return (
     <div className="space-y-3 pb-6">
-      <div className="flex items-end justify-between gap-2 pt-1">
-        <div>
-          <p className="rb-kicker">WEEKLY REPORT</p>
-          <h1 className="text-xl font-extrabold leading-tight">學員週報</h1>
-        </div>
+      <PageHeader
+        kicker="WEEKLY REPORT"
+        title="學員週報"
+        right={
         <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-card p-1 text-xs">
           <button
             type="button"
@@ -163,7 +162,8 @@ function CoachReportContent() {
             全隊總表
           </button>
         </div>
-      </div>
+        }
+      />
 
       {mode === "student" ? (
         <StudentWeeklyReportView

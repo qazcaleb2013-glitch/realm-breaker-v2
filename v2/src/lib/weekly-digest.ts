@@ -267,7 +267,7 @@ export function buildWeeklyDigest(db: Database, today: string, now = new Date())
         nextWeekPlanned: [...planned.entries()].map(([lift, v]) => ({
           lift: LIFT_LABEL[lift],
           sets: v.sets,
-          kgRange: v.hi > 0 ? (v.lo === v.hi || !Number.isFinite(v.lo) ? `${v.hi}` : `${v.lo}–${v.hi}`) : null,
+          kgRange: v.hi > 0 ? (v.lo === v.hi || !Number.isFinite(v.lo) ? `${v.hi}` : `${v.lo} 至 ${v.hi}`) : null,
         })),
         volumeHint: volumeHint(volume, lifts),
         fatigue: (({ level, reasons }) => ({ level, reasons }))(studentFatigue(db, s.id, s.name, week)),
@@ -299,7 +299,7 @@ function overviewMarkdown(d: WeeklyDigest): string[] {
 /** 給人（和排程任務）讀的 Markdown 版。 */
 export function digestMarkdown(d: WeeklyDigest): string {
   const out: string[] = [];
-  out.push(`# 每週統整 ${md(d.week)}–${md(d.end)}`);
+  out.push(`# 每週統整 ${md(d.week)} 至 ${md(d.end)}`);
   out.push("");
   out.push(`算到 ${md(d.asOf)}（台北時間），產生於 ${d.generatedAt}。主項判斷和排課頁的推進曲線同一套：看學員自己的歷史、RPE 和相對強度，MAV 推進（同重量先擴組，擴到他自己過去的上限才換重量）。只是看法，不會改課表。`);
   out.push(...overviewMarkdown(d));

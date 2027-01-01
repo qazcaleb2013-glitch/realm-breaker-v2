@@ -10,7 +10,7 @@ import type { PainArea, PainReport, PainSide } from "@/lib/types";
 
 interface PainData { reports: PainReport[]; persistent: PersistentPain[]; today: string }
 const fmtD = (d: string) => d.slice(5).replace("-", "/");
-/** 程度顏色：1–3 輕、4–6 中、7–10 重（用深淺區分，不只靠顏色） */
+/** 程度顏色：1 至 3 輕、4 至 6 中、7 至 10 重（用深淺區分，不只靠顏色） */
 const levelCls = (n: number) => (n >= 7 ? "bg-brand text-white" : n >= 4 ? "bg-amber-50 text-warn" : "bg-bg text-ink");
 
 function usePain(studentId?: string) {

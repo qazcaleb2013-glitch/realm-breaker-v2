@@ -72,7 +72,7 @@ export function parseCycle(body: Record<string, unknown>): { value?: { name: str
   }
   const weeks = body.weeks;
   if (typeof weeks !== "number" || !Number.isInteger(weeks) || weeks < 1 || weeks > MAX_CYCLE_WEEKS) {
-    return { error: `週期長度需是 1–${MAX_CYCLE_WEEKS} 週` };
+    return { error: `週期長度需是 1 至 ${MAX_CYCLE_WEEKS} 週` };
   }
   const prog = parseProgression(body.progression);
   if (prog.error) return { error: prog.error };

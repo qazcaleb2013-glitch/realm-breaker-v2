@@ -74,7 +74,7 @@ export function ReviewWeek({ date }: { date: string }) {
             {d.items.map((it) => (
               <li key={it.exercise} className="text-sm">
                 <p><b className={it.isMain ? "text-brand" : ""}>{it.exercise}</b>
-                  <span className="ml-2 text-xs text-muted">{it.sets}×{it.reps}　{targetLabel(it.effort, it.targetRpe, it.targetRir)}{it.loadMaxKg > it.loadMinKg ? `　區間 ${kg(it.loadMinKg)}–${kg(it.loadMaxKg)} kg` : ""}</span>
+                  <span className="ml-2 text-xs text-muted">{it.sets}×{it.reps}　{targetLabel(it.effort, it.targetRpe, it.targetRir)}{it.loadMaxKg > it.loadMinKg ? `　區間 ${kg(it.loadMinKg)} 至 ${kg(it.loadMaxKg)} kg` : ""}</span>
                   {it.logged.length > 0 && (
                     <button type="button" onClick={() => editItem(d, it.exercise)} disabled={jumping !== null}
                       aria-label={`修改 ${it.exercise} 的記錄`}

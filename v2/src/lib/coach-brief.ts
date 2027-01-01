@@ -74,7 +74,7 @@ export function studentBrief(db: Database, studentId: string, name: string, toda
     signals++;
     if (a.diff <= -0.75) {
       facts.push(`${LIFT[a.lift]} 回報 RPE 比目標低 ${Math.abs(a.diff)}（${a.sets} 組）`);
-      if (risk.level !== "high") sug.push({ text: `${LIFT[a.lift]} 下週頂組可以試著加 2.5–5 kg`, because: `RPE 常低報 ${a.diff}${rising.includes(a.lift) ? "、e1RM 也在進步" : ""}`, confidence: rising.includes(a.lift) ? "高" : "中" });
+      if (risk.level !== "high") sug.push({ text: `${LIFT[a.lift]} 下週頂組可以試著加 2.5 至 5 kg`, because: `RPE 常低報 ${a.diff}${rising.includes(a.lift) ? "、e1RM 也在進步" : ""}`, confidence: rising.includes(a.lift) ? "高" : "中" });
     } else if (a.diff >= 0.75) {
       facts.push(`${LIFT[a.lift]} 回報 RPE 比目標高 +${a.diff}（${a.sets} 組）`);
       sug.push({ text: `${LIFT[a.lift]} 先維持重量，或把頂組降 2.5 kg`, because: `RPE 常高報 +${a.diff}${flat.includes(a.lift) ? "、e1RM 停滯" : ""}`, confidence: flat.includes(a.lift) || risk.level === "high" ? "高" : "中" });
@@ -89,7 +89,7 @@ export function studentBrief(db: Database, studentId: string, name: string, toda
   if (tl.ratio !== null) {
     signals++;
     facts.push(`本週訓練負荷是前 4 週平均的 ${tl.ratio} 倍`);
-    if (tl.ratio >= 1.5 && !dl.suggest) sug.push({ text: "本週負荷暴增，剩下的課先不要再加量", because: `急慢性負荷比 ${tl.ratio}（建議 0.8–1.3）`, confidence: "中" });
+    if (tl.ratio >= 1.5 && !dl.suggest) sug.push({ text: "本週負荷暴增，剩下的課先不要再加量", because: `急慢性負荷比 ${tl.ratio}（建議 0.8 至 1.3）`, confidence: "中" });
   }
 
   const bw = bodyweightStatus(db, studentId, today);

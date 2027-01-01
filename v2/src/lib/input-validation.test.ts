@@ -48,10 +48,10 @@ describe("validateReps", () => {
   });
   it("非整數與範圍外不行", () => {
     expect(validateReps(2.5)).toContain("整數");
-    expect(validateReps(0)).toContain("1–100");
-    expect(validateReps(101)).toContain("1–100");
+    expect(validateReps(0)).toContain("1 至 100");
+    expect(validateReps(101)).toContain("1 至 100");
   });
-  it("1–100 的整數通過", () => {
+  it("1 至 100 的整數通過", () => {
     expect(validateReps(1)).toBeUndefined();
     expect(validateReps("12")).toBeUndefined();
     expect(validateReps(100)).toBeUndefined();
@@ -84,11 +84,11 @@ describe("validateRpe", () => {
 describe("validateRir", () => {
   it("空白不行，非整數與範圍外不行", () => {
     expect(validateRir("")).toContain("請填 RIR");
-    expect(validateRir(1.5)).toContain("0–10");
-    expect(validateRir(-1)).toContain("0–10");
-    expect(validateRir(11)).toContain("0–10");
+    expect(validateRir(1.5)).toContain("0 至 10");
+    expect(validateRir(-1)).toContain("0 至 10");
+    expect(validateRir(11)).toContain("0 至 10");
   });
-  it("0–10 的整數通過", () => {
+  it("0 至 10 的整數通過", () => {
     expect(validateRir(0)).toBeUndefined();
     expect(validateRir(2)).toBeUndefined();
     expect(validateRir(10)).toBeUndefined();
@@ -98,8 +98,8 @@ describe("validateRir", () => {
 describe("validateManualMinutes / validatePlanTitle / validateCyclePct", () => {
   it("時長空白與範圍外不行", () => {
     expect(validateManualMinutes("")).toContain("請填");
-    expect(validateManualMinutes(0)).toContain("1–600");
-    expect(validateManualMinutes(601)).toContain("1–600");
+    expect(validateManualMinutes(0)).toContain("1 至 600");
+    expect(validateManualMinutes(601)).toContain("1 至 600");
     expect(validateManualMinutes(90)).toBeUndefined();
   });
   it("排課標題選填，空白可以、太長不行", () => {
@@ -109,8 +109,8 @@ describe("validateManualMinutes / validatePlanTitle / validateCyclePct", () => {
   });
   it("週期百分比限制在 ±20%", () => {
     expect(validateCyclePct("")).toContain("請填");
-    expect(validateCyclePct(21)).toContain("-20%–20%");
-    expect(validateCyclePct(-21)).toContain("-20%–20%");
+    expect(validateCyclePct(21)).toContain("-20% 至 20%");
+    expect(validateCyclePct(-21)).toContain("-20% 至 20%");
     expect(validateCyclePct(-10)).toBeUndefined();
     expect(validateCyclePct(5)).toBeUndefined();
   });
@@ -185,7 +185,7 @@ describe("validateSessionRpe / validateSessionMinutes（「完成課表」驗證
     expect(validateSessionRpe(10)).toBeUndefined();
 
     for (const bad of [null, true, -1, 0.5, 3.5, 11, 7.3]) {
-      expect(validateSessionRpe(bad)).not.toMatch(/[—–]/);
+      expect(validateSessionRpe(bad)).not.toMatch(/[\u2013\u2014]/);
     }
   });
 
@@ -202,7 +202,7 @@ describe("validateSessionRpe / validateSessionMinutes（「完成課表」驗證
     expect(validateSessionMinutes(600)).toBeUndefined();
 
     for (const bad of [null, false, 0, 601]) {
-      expect(validateSessionMinutes(bad)).not.toMatch(/[—–]/);
+      expect(validateSessionMinutes(bad)).not.toMatch(/[\u2013\u2014]/);
     }
   });
 });
