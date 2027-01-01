@@ -16,13 +16,14 @@ function useCompetitions(studentId?: string) {
   return { list: data?.competitions ?? null, reload };
 }
 
-const PHASE_STYLE = {
-  far: "bg-bg text-muted",
-  build: "bg-amber-50 text-warn",
-  taper: "bg-brand-soft text-brand",
-  week: "bg-brand text-white",
-  today: "bg-brand text-white",
-  past: "bg-bg text-muted",
+/** 比賽階段的小圓點顏色：越接近比賽越橘，遠或已過是灰。 */
+const PHASE_DOT = {
+  far: "bg-muted",
+  build: "bg-warn",
+  taper: "bg-brand",
+  week: "bg-brand",
+  today: "bg-brand",
+  past: "bg-muted",
 } as const;
 
 /**
@@ -37,16 +38,23 @@ export function CompetitionBanner({ studentId, week }: { studentId?: string; wee
   const days = daysBetween(today, next.date);
   const ph = phaseOf(days);
   const weeksFromViewed = week ? weeksToCompetition(week, next.date) : null;
+  // RB-16：改成中性底色的精簡資訊列，顏色只留在左側小圓點（原本整張黃底卡太搶眼）
+  const meta = [
+    ph.label,
+    next.weightClass ? `${next.weightClass}kg 級` : "",
+    weeksFromViewed !== null ? (weeksFromViewed === 0 ? "這週是比賽週" : weeksFromViewed > 0 ? `這週距比賽週 ${weeksFromViewed} 週` : "比賽已過") : "",
+  ].filter(Boolean);
   return (
-    <div className={`rounded-xl px-4 py-2.5 text-sm ${PHASE_STYLE[ph.phase]}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-bold">{next.name}　{next.date.slice(5).replace("-", "/")}</span>
-        <span className="font-bold">{days === 0 ? "今天" : `還有 ${days} 天`}</span>
+    <div className="surface rounded-xl border border-line px-3 py-2 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={`h-2 w-2 shrink-0 rounded-full ${PHASE_DOT[ph.phase]}`} aria-hidden="true" />
+          <span className="truncate font-bold text-ink">{next.name}</span>
+          <span className="shrink-0 tabular-nums text-muted">{next.date.slice(5).replace("-", "/")}</span>
+        </span>
+        <span className="shrink-0 font-extrabold tabular-nums text-ink">{days === 0 ? "今天" : `還有 ${days} 天`}</span>
       </div>
-      <p className="text-xs opacity-90">
-        {ph.label}{next.weightClass ? `　${next.weightClass}kg 級` : ""}
-        {weeksFromViewed !== null ? `　｜　你正在看的這週：${weeksFromViewed === 0 ? "比賽週" : weeksFromViewed > 0 ? `距離比賽所在週還有 ${weeksFromViewed} 週` : "比賽已過"}` : ""}
-      </p>
+      <p className="mt-0.5 truncate pl-4 text-[11px] text-muted">{meta.join("・")}</p>
     </div>
   );
 }

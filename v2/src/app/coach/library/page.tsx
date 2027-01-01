@@ -433,6 +433,8 @@ export default function CoachLibraryPage() {
                 {group.items.map((item) => {
                   const customSource = item.isCustom ? customById.get(item.id) : undefined;
                   const visibleAliases = (item.aliases ?? []).slice(0, 3);
+                  // RB-16：已經在分類標題底下，只列「其他」模式，不重複顯示同一個分類
+                  const extraPatterns = item.patterns.filter((p) => p !== group.groupKey);
                   return (
                     <div key={item.id} className="px-3.5 py-3">
                       <div className="flex items-start justify-between gap-2">
@@ -440,7 +442,7 @@ export default function CoachLibraryPage() {
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-sm font-bold text-ink">{item.name}</span>
                             {item.role === "main" && (
-                              <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
+                              <span className="rounded border border-line bg-sub px-1.5 py-0.5 text-[10px] font-semibold text-muted">
                                 {item.isCompetition ? "比賽主項" : "主項"}
                               </span>
                             )}
@@ -461,9 +463,7 @@ export default function CoachLibraryPage() {
                         </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           {item.equipment && (
-                            <span className="rounded-md border border-line bg-bg px-2 py-0.5 text-[11px] font-medium text-muted">
-                              {item.equipment}
-                            </span>
+                            <span className="text-[11px] font-medium text-muted">{item.equipment}</span>
                           )}
                           {customSource && (
                             <button
@@ -476,9 +476,9 @@ export default function CoachLibraryPage() {
                           )}
                         </div>
                       </div>
-                      {item.patterns.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {item.patterns.map((p) => (
+                      {extraPatterns.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {extraPatterns.map((p) => (
                             <span
                               key={p}
                               className="rounded bg-sub px-1.5 py-0.5 text-[10px] font-medium text-muted"

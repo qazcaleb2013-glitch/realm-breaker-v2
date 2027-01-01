@@ -96,21 +96,32 @@ function CompareLine({ now, dayDate, exercise }: { now: DayIntensity | undefined
   const same = useContext(SameDayCtx);
   const sd = sameRef(same[dayDate]);
   const c = compareText(now, sd?.items[exercise.trim()], sd?.dayNo);
-  return c ? <p className={`text-xs ${c.tone}`}>{c.text}</p> : null;
+  if (!c) return null;
+  // RB-16：整行用一般灰字，只有估 1RM 的變化百分比上色，避免整頁一片綠
+  const [head, ...rest] = c.delta ? c.text.split(c.delta) : [c.text];
+  return (
+    <p className="text-xs text-muted">
+      {head}
+      {c.delta && <span className={`font-semibold ${c.tone}`}>{c.delta}</span>}
+      {rest.join(c.delta ?? "")}
+    </p>
+  );
 }
 
 /** 這次和上週同一天比：估 1RM 變化、RPE 偏差。沒得比就 null。 */
-function compareText(now: DayIntensity | undefined, before: DayIntensity | undefined, dayNo?: number): { text: string; tone: string } | null {
+function compareText(now: DayIntensity | undefined, before: DayIntensity | undefined, dayNo?: number): { text: string; tone: string; delta?: string } | null {
   if (!now || !before) return null;
   const parts: string[] = [];
   let tone = "text-muted";
+  let delta: string | undefined;
   if (now.e1rm != null && before.e1rm != null && before.e1rm > 0) {
     const d = Math.round(((now.e1rm - before.e1rm) / before.e1rm) * 1000) / 10;
-    parts.push(`估 1RM ${before.e1rm} → ${now.e1rm}（${signed(d)}%）`);
+    delta = `${signed(d)}%`;
+    parts.push(`估 1RM ${before.e1rm} → ${now.e1rm}（${delta}）`);
     tone = d >= 0 ? "text-ok" : "text-warn";
   }
   if (now.rpeGap != null) parts.push(`正式組比目標 RPE ${now.rpeGap === 0 ? "剛好" : `${now.rpeGap > 0 ? "高" : "低"} ${Math.abs(now.rpeGap)}`}`);
-  return parts.length ? { text: `和上週 D${dayNo ?? ""} 比：${parts.join("・")}`, tone } : null;
+  return parts.length ? { text: `和上週 D${dayNo ?? ""} 比：${parts.join("・")}`, tone, delta } : null;
 }
 
 const TONE_CLS: Record<"good" | "warn" | "info", string> = { good: "text-ok", warn: "text-warn", info: "text-muted" };
@@ -500,10 +511,14 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
           <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => requestWeek(addDays(cur, -7))} className="px-3 py-1.5 text-xs">
             ‹ 上一週
           </Btn>
-          <div className="text-center">
+          <div className="min-w-0 text-center">
             <b className="text-base tabular-nums">W{cycle.weekNo}</b>
             <span className="text-xs text-muted"> / {cycle.weeks}・{cycle.name}</span>
             {cur && <p className="text-[11px] text-muted">{weekRange(cur, today)}</p>}
+            {/* RB-16：原本一整行長連結改成週次底下的短連結 */}
+            <a href={`/coach/plan?studentId=${studentId}`} className="text-[11px] font-semibold text-brand underline-offset-2 hover:underline">
+              週期設定與推進 ›
+            </a>
           </div>
           <Btn variant="ghost" disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)} onClick={() => requestWeek(addDays(cur, 7))} className="px-3 py-1.5 text-xs">
             下一週 ›
@@ -513,11 +528,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
 
       <CompetitionBanner key={`cb-${studentId}`} studentId={studentId} week={cur || undefined} />
 
-      {embedded && (
-        <a href={`/coach/plan?studentId=${studentId}`} className="block text-xs text-muted underline-offset-2 hover:text-brand hover:underline">
-          開新週期、延長週期、推進策略、週期設定 → 到「排課」頁
-        </a>
-      )}
+
       {extendError && <p role="alert" className="text-sm text-danger">{extendError}</p>}
       {creatingCycle && (
         <CycleCard
@@ -579,7 +590,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
       </StrategyCtx.Provider>
       {cycle && data && data.days.length > 0 && <WeekCompareCard studentId={studentId} week={cur} version={`${savedVer}|${JSON.stringify(data.days).length}`} />}
       {!embedded && cycle && (
-        <Fold title="📊 排課參考數據" sub="恢復、RPE 準確度、推進曲線、週期圖">
+        <Fold title="排課參考數據" sub="恢復、RPE 準確度、推進曲線、週期圖">
           <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
           <RpeAccuracyCard key={`ra-${studentId}`} studentId={studentId} />
           {cur && <ProgressionCurveCard key={`pc-${studentId}-${cur}`} studentId={studentId} week={cur} />}
@@ -587,7 +598,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
         </Fold>
       )}
       {!embedded && cycle && data && (
-        <Fold title="⚙️ 週期設定與匯入" sub="週期長度、推進區間、從試算表匯入">
+        <Fold title="週期設定與匯入" sub="週期長度、推進區間、從試算表匯入">
           <CycleCard key={`${studentId}|${cycle.id}|${cycle.weeks}`} studentId={studentId} cycle={cycle} cycles={cycleList ?? []} onChanged={() => { setWeek(null); setCycleVer((v) => v + 1); reload(); }} />
           {cur && <SheetImport key={`si-${studentId}-${cur}`} studentId={studentId} week={cur} weekLabel={`W${cycle.weekNo}`} onDone={reload} />}
         </Fold>
@@ -1147,7 +1158,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                         <span className="min-w-0">{itemSummary(it)}</span>
                       </p>
                       <LastWeekLine exercise={it.exercise} dayDate={d.date} />
-                      <p className={`text-xs ${it.actual && it.actual.done > 0 ? (it.actual.done >= it.sets ? "text-ok" : "text-warn") : "text-muted"}`}>{actualText(it)}</p>
+                      <p className={`text-xs ${it.actual && it.actual.done > 0 ? (it.actual.done >= it.sets ? "text-ink" : "text-warn") : "text-muted"}`}>{actualText(it)}</p>
                       <CompareLine now={d.intensity?.[it.exercise.trim()]} dayDate={d.date} exercise={it.exercise} />
                     </li>
                   ))}
