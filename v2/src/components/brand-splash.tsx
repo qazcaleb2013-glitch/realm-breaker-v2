@@ -8,7 +8,7 @@ export function BrandSplash({ compact = false }: { compact?: boolean }) {
       role="status"
       aria-label="載入中"
       className={`flex w-full flex-col items-center justify-between bg-[var(--bg)] text-[var(--text-primary)] ${
-        compact ? "min-h-[65dvh] py-12" : "min-h-dvh pb-[max(52px,env(safe-area-inset-bottom))] pt-[max(44px,env(safe-area-inset-top))]"
+        compact ? "min-h-[65dvh] py-12" : "min-h-dvh pb-[calc(52px+var(--rb-safe-bottom))] pt-[calc(44px+var(--rb-safe-top))]"
       }`}
     >
       <div className="flex flex-1 flex-col items-center justify-center px-9">

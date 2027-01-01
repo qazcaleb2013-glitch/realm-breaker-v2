@@ -48,7 +48,7 @@ export function ConfirmDialog({
   if (!open) return null;
   const ok = !requireText || input.trim() === requireText;
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 pb-[calc(16px+var(--rb-safe-bottom))]" role="dialog" aria-modal="true" aria-label={title}>
       <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
         <h2 className="text-base font-bold">{title}</h2>
         <p className="mt-2 text-sm leading-relaxed">{body}</p>

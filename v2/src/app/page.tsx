@@ -80,7 +80,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-dvh w-full justify-center bg-[var(--bg)] text-[var(--text-primary)]">
-      <div className="fade-up flex min-h-dvh w-full max-w-[420px] flex-col justify-between px-6 pb-[max(32px,env(safe-area-inset-bottom))] pt-[max(20px,env(safe-area-inset-top))]">
+      <div className="fade-up flex min-h-dvh w-full max-w-[420px] flex-col justify-between px-6 pb-[var(--rb-no-nav-pb)] pt-[calc(20px+var(--rb-safe-top))]">
         {/* 頂部品牌區：自然呈現官方 Logo 與低調深淺切換 */}
         <div>
           <div className="flex items-start justify-between gap-4 pt-2">
