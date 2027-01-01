@@ -35,10 +35,17 @@ export interface ExerciseTrendPoint {
   /** 該週頂組重量（kg）；未完成週次為 null（不填 0） */
   topKg: number | null;
   topReps: number | null;
+  /** 與 topKg 同一組（頂組）的實際自覺 RPE；未選 RPE 或 RPE 為 0 時為 null（不填 0、不借用他組） */
   topRpe: number | null;
-  sets: number;
-  tonnageKg: number;
+  /** 該週處方目標 RPE（RPE 制且有效時有值，否則為 null） */
+  targetRpe: number | null;
+  /** 該週實際完成正式組數；未完成週次為 null（留白，不畫 0） */
+  sets: number | null;
+  /** 該週實際完成總噸位（kg）；未完成週次為 null（留白，不畫 0） */
+  tonnageKg: number | null;
   isCurrent: boolean;
+  isLastWeek: boolean;
+  isPrevWeek: boolean;
   hasPlan: boolean;
   hasData: boolean;
 }
@@ -82,6 +89,18 @@ export interface ExerciseQuickPreview {
     currentWeekNo: number | null;
   } | null;
   lastWeekSets: ExerciseQuickSet[];
+  /** 上週頂組（重量與同組 RPE）及與前一週的差異 */
+  lastWeekTop: {
+    loadKg: number | null;
+    reps: number | null;
+    rpe: number | null;
+    prevLoadKg: number | null;
+    prevReps: number | null;
+    prevRpe: number | null;
+    loadDeltaKg: number | null;
+    rpeDelta: number | null;
+    targetRpe: number | null;
+  };
   lastWeekTotals: {
     sets: number;
     tonnageKg: number;
@@ -103,6 +122,8 @@ export interface ExerciseQuickPreview {
     points: ExerciseTrendPoint[];
     completedWeeks: number;
     plannedWeeks: number;
+    /** 雙線圖目標 RPE 參考線數值（優先本週處方，其次上週，再其次最近有效 RPE 處方） */
+    referenceTargetRpe: number | null;
   };
   currentPrescriptions: ExerciseCurrentPrescription[];
   hasAnyHistory: boolean;
@@ -112,10 +133,31 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const mdLabel = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const normName = (s: string) => s.trim().replace(/\s+/g, "").toLowerCase();
 
-function isBetterTopSet(a: Pick<SetLog, "loadKg" | "reps" | "rpe">, b: Pick<SetLog, "loadKg" | "reps" | "rpe">): boolean {
-  if (a.loadKg !== b.loadKg) return a.loadKg > b.loadKg;
-  if (a.reps !== b.reps) return a.reps > b.reps;
-  return a.rpe > b.rpe;
+interface TopSetCandidate {
+  set: Pick<SetLog, "loadKg" | "reps" | "rpe">;
+  rpePicked: boolean;
+}
+
+/**
+ * 選出單週頂組：重量最重優先，同重取次數較高，同重同次優先有選填有效 RPE 的組（再比 RPE 高低）。
+ * 確保頂組重量與同組 RPE 永遠來自完全相同的那一組。
+ */
+function isBetterTopSet(a: TopSetCandidate, b: TopSetCandidate): boolean {
+  if (a.set.loadKg !== b.set.loadKg) return a.set.loadKg > b.set.loadKg;
+  if (a.set.reps !== b.set.reps) return a.set.reps > b.set.reps;
+  if (a.rpePicked !== b.rpePicked) return a.rpePicked;
+  return a.set.rpe > b.set.rpe;
+}
+
+function pickTopSet<T extends TopSetCandidate>(list: T[]): T | null {
+  let best: T | null = null;
+  for (const item of list) {
+    if (!(item.set.loadKg > 0)) continue;
+    if (!best || isBetterTopSet(item, best)) {
+      best = item;
+    }
+  }
+  return best;
 }
 
 /** 找出符合指定動作的處方；若傳入 lift（由學員頁主項列帶入）且精確名稱無紀錄，退回比對該大項的比賽主項。 */
@@ -131,7 +173,6 @@ function matchPrescriptions(
   }
   const byLift = rxs.filter((p) => p.isMain && liftOf(p.exercise) === lift);
   if (byLift.length > 0) {
-    // 取最近使用或最多筆的實際名稱作為顯示對照
     const latest = byLift[byLift.length - 1];
     return { matched: byLift, matchedExercise: latest.exercise.trim() };
   }
@@ -140,11 +181,10 @@ function matchPrescriptions(
 
 /**
  * 教練端長按動作的快速參考摘要（唯讀計算，不修改資料）：
+ * - 目前週期（W1 到 W{weeks}）頂組重量 × 同組 RPE 雙線趨勢（未完成或未選 RPE 為 null，不填 0）
+ * - 整個週期逐週總組數與總噸位比較（未完成週次為 null 留白），並凸顯上週與前一週差異
  * - 上週每一組（重量 × 次數 @RPE）並標示頂組
- * - 上週總組數與總噸位，與前一週比較
- * - 最佳 e1RM
- * - 趨勢圖：涵蓋目前訓練週期全部週次（W1 到 W{weeks}），未完成週次為 null（不填 0）；
- *   若學員沒有定義週期，退回顯示所有可用的週次
+ * - 最佳估計 1RM（次要參考）
  * - 本週處方對照
  */
 export function buildExerciseQuickPreview(
@@ -196,6 +236,16 @@ export function buildExerciseQuickPreview(
     rxsByWeek.set(ws, list);
   }
 
+  const weekTargetRpe = (ws: string): number | null => {
+    const rxs = rxsByWeek.get(ws) ?? [];
+    const valid = rxs.filter(
+      (p) => (p.effort ?? "rpe") === "rpe" && p.targetRpe > 0 && p.targetRpe <= 10,
+    );
+    if (valid.length === 0) return null;
+    const primary = valid.find((p) => p.isMain) ?? valid[0];
+    return primary.targetRpe;
+  };
+
   interface EnrichedSet {
     set: SetLog;
     rx: Prescription;
@@ -217,7 +267,8 @@ export function buildExerciseQuickPreview(
     if (!rx || !day) continue;
     const ws = weekStart(day.date);
     const effort: Effort = rx.effort ?? "rpe";
-    const picked = effort !== "mrs" && rpeIsPicked(s) && s.rpe > 0;
+    // RPE 0 或未點選（rpeSource === "default"）與 MRS 皆不視為有效 RPE
+    const picked = effort !== "mrs" && rpeIsPicked(s) && s.rpe > 0 && s.rpe <= 10;
     const calcE1rm =
       picked && s.loadKg > 0
         ? est.forExercise(rx.exercise, s.loadKg, s.reps, s.rpe).e1rm
@@ -254,15 +305,11 @@ export function buildExerciseQuickPreview(
 
   // 上週明細與頂組標記
   const rawLastWeek = setsByWeek.get(lastWeekStart) ?? [];
-  let topSetId: string | null = null;
-  let bestSet: EnrichedSet | null = null;
-  for (const item of rawLastWeek) {
-    if (!(item.set.loadKg > 0)) continue;
-    if (!bestSet || isBetterTopSet(item.set, bestSet.set)) {
-      bestSet = item;
-      topSetId = item.set.id;
-    }
-  }
+  const rawPrevPrev = setsByWeek.get(prevPrevWeekStart) ?? [];
+  const lastBestTop = pickTopSet(rawLastWeek);
+  const prevBestTop = pickTopSet(rawPrevPrev);
+  const topSetId = lastBestTop ? lastBestTop.set.id : null;
+
   const perRxWorkingCount = new Map<string, number>();
   const lastWeekSets: ExerciseQuickSet[] = rawLastWeek.map((item) => {
     const nextNo = (perRxWorkingCount.get(item.rx.id) ?? 0) + 1;
@@ -284,13 +331,32 @@ export function buildExerciseQuickPreview(
     };
   });
 
+  // 上週頂組重量 × 同組 RPE（與前一週比較）
+  const lastTopKg = lastBestTop ? lastBestTop.set.loadKg : null;
+  const lastTopReps = lastBestTop ? lastBestTop.set.reps : null;
+  const lastTopRpe = lastBestTop && lastBestTop.rpePicked ? lastBestTop.set.rpe : null;
+  const prevTopKg = prevBestTop ? prevBestTop.set.loadKg : null;
+  const prevTopReps = prevBestTop ? prevBestTop.set.reps : null;
+  const prevTopRpe = prevBestTop && prevBestTop.rpePicked ? prevBestTop.set.rpe : null;
+
+  const lastWeekTop = {
+    loadKg: lastTopKg,
+    reps: lastTopReps,
+    rpe: lastTopRpe,
+    prevLoadKg: prevTopKg,
+    prevReps: prevTopReps,
+    prevRpe: prevTopRpe,
+    loadDeltaKg: lastTopKg !== null && prevTopKg !== null ? r1(lastTopKg - prevTopKg) : null,
+    rpeDelta: lastTopRpe !== null && prevTopRpe !== null ? r1(lastTopRpe - prevTopRpe) : null,
+    targetRpe: weekTargetRpe(lastWeekStart),
+  };
+
   // 上週總組數與總噸位，與前一週（prevPrevWeekStart）比較
   const calcTotals = (list: EnrichedSet[]) => ({
     sets: list.length,
     tonnageKg: Math.round(list.reduce((sum, x) => sum + x.set.loadKg * x.set.reps, 0)),
   });
   const lwTotals = calcTotals(rawLastWeek);
-  const rawPrevPrev = setsByWeek.get(prevPrevWeekStart) ?? [];
   const hasPrevPrev = rawPrevPrev.length > 0;
   const ppTotals = hasPrevPrev ? calcTotals(rawPrevPrev) : null;
   const setsDelta = ppTotals ? lwTotals.sets - ppTotals.sets : null;
@@ -300,7 +366,7 @@ export function buildExerciseQuickPreview(
       ? r1((tonnageDeltaKg / ppTotals.tonnageKg) * 100)
       : null;
 
-  // 彙整單週趨勢點（無完成組數時 e1rm 與 topKg 必為 null，不填 0）
+  // 彙整單週趨勢點（無完成組數時所有數值欄位必為 null，留白不填 0）
   const summarizeWeekPoint = (
     ws: string,
     label: string,
@@ -308,6 +374,7 @@ export function buildExerciseQuickPreview(
     hasPlan: boolean,
   ): ExerciseTrendPoint => {
     const list = setsByWeek.get(ws) ?? [];
+    const targetRpe = weekTargetRpe(ws);
     if (list.length === 0) {
       return {
         weekStart: ws,
@@ -317,21 +384,21 @@ export function buildExerciseQuickPreview(
         topKg: null,
         topReps: null,
         topRpe: null,
-        sets: 0,
-        tonnageKg: 0,
+        targetRpe,
+        sets: null,
+        tonnageKg: null,
         isCurrent: ws === viewedWeek,
+        isLastWeek: ws === lastWeekStart,
+        isPrevWeek: ws === prevPrevWeekStart,
         hasPlan,
         hasData: false,
       };
     }
-    let bestTop: EnrichedSet | null = null;
+    const bestTop = pickTopSet(list);
     let maxE1rm: number | null = null;
     let tonnage = 0;
     for (const item of list) {
       tonnage += item.set.loadKg * item.set.reps;
-      if (item.set.loadKg > 0 && (!bestTop || isBetterTopSet(item.set, bestTop.set))) {
-        bestTop = item;
-      }
       if (item.e1rm !== null && (maxE1rm === null || item.e1rm > maxE1rm)) {
         maxE1rm = item.e1rm;
       }
@@ -343,10 +410,14 @@ export function buildExerciseQuickPreview(
       e1rm: maxE1rm,
       topKg: bestTop ? bestTop.set.loadKg : null,
       topReps: bestTop ? bestTop.set.reps : null,
+      // 嚴格取與 bestTop 同一組的 RPE；若未選 RPE 或 RPE <= 0 則為 null
       topRpe: bestTop && bestTop.rpePicked ? bestTop.set.rpe : null,
+      targetRpe,
       sets: list.length,
       tonnageKg: Math.round(tonnage),
       isCurrent: ws === viewedWeek,
+      isLastWeek: ws === lastWeekStart,
+      isPrevWeek: ws === prevPrevWeekStart,
       hasPlan,
       hasData: true,
     };
@@ -372,7 +443,18 @@ export function buildExerciseQuickPreview(
     );
   }
 
-  // 最佳 e1RM（優先以目前週期／可用趨勢範圍內最高值，並附帶上週值與變化）
+  // 參考目標 RPE：優先本週處方，其次上週處方，再其次趨勢範圍內最近有效處方
+  let referenceTargetRpe = weekTargetRpe(viewedWeek) ?? weekTargetRpe(lastWeekStart);
+  if (referenceTargetRpe === null) {
+    for (let i = trendPoints.length - 1; i >= 0; i--) {
+      if (trendPoints[i].targetRpe !== null) {
+        referenceTargetRpe = trendPoints[i].targetRpe;
+        break;
+      }
+    }
+  }
+
+  // 最佳 e1RM（次要參考）
   let bestVal: number | null = null;
   let bestWeekLabel: string | null = null;
   for (const pt of trendPoints) {
@@ -441,6 +523,7 @@ export function buildExerciseQuickPreview(
         }
       : null,
     lastWeekSets,
+    lastWeekTop,
     lastWeekTotals: {
       sets: lwTotals.sets,
       tonnageKg: lwTotals.tonnageKg,
@@ -462,6 +545,7 @@ export function buildExerciseQuickPreview(
       points: trendPoints,
       completedWeeks,
       plannedWeeks,
+      referenceTargetRpe,
     },
     currentPrescriptions,
     hasAnyHistory: setsByWeek.size > 0,

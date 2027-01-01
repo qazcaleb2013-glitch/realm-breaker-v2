@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "@/lib/dates";
 import { buildExerciseQuickPreview } from "@/lib/exercise-quick-preview";
-import type { Cycle, Database, Day, Prescription, SetLog } from "@/lib/types";
+import type { Cycle, Database, Day, Effort, Prescription, SetLog } from "@/lib/types";
 
 function makeBaseDb(): Database {
   return {
@@ -34,10 +34,19 @@ function addDayWithRx(
     isMain?: boolean;
     sets?: number;
     reps?: number;
+    effort?: Effort;
     targetRpe?: number;
     loadMinKg?: number;
     loadMaxKg?: number;
-    logged?: { loadKg: number; reps: number; rpe: number; isWorking?: boolean; substitute?: string; isTest?: boolean }[];
+    logged?: {
+      loadKg: number;
+      reps: number;
+      rpe: number;
+      rpeSource?: "picked" | "default";
+      isWorking?: boolean;
+      substitute?: string;
+      isTest?: boolean;
+    }[];
   },
 ) {
   const day: Day = {
@@ -58,7 +67,7 @@ function addDayWithRx(
     sets: opts.sets ?? 4,
     reps: opts.reps ?? 5,
     targetRpe: opts.targetRpe ?? 8,
-    effort: "rpe",
+    effort: opts.effort ?? "rpe",
     loadMinKg: opts.loadMinKg ?? 140,
     loadMaxKg: opts.loadMaxKg ?? 150,
     plannedKg: ((opts.loadMinKg ?? 140) + (opts.loadMaxKg ?? 150)) / 2,
@@ -78,7 +87,7 @@ function addDayWithRx(
       loadKg: s.loadKg,
       reps: s.reps,
       rpe: s.rpe,
-      rpeSource: "picked",
+      rpeSource: s.rpeSource ?? "picked",
       substitute: s.substitute,
       isTest: s.isTest,
       note: "",
@@ -88,8 +97,8 @@ function addDayWithRx(
   });
 }
 
-describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", () => {
-  it("正確計算上週每一組、頂組標示、總組數／總噸位與前一週比較、最佳 e1RM 與本週處方", () => {
+describe("buildExerciseQuickPreview 教練長按動作摘要與雙線／逐週比較趨勢", () => {
+  it("正確計算上週每一組、頂組重量與同組 RPE、總組數／總噸位比較、參考目標 RPE 與本週處方", () => {
     const db = makeBaseDb();
     const start = "2026-11-23"; // W1 週一
     const cycle: Cycle = {
@@ -108,11 +117,12 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
       date: addDays(start, 21),
       weekNo: 4,
       exercise: "低槓深蹲",
+      targetRpe: 7.5,
       logged: [
         { loadKg: 60, reps: 5, rpe: 5, isWorking: false }, // 熱身組，不應列入
         { loadKg: 135, reps: 5, rpe: 7.5 },
         { loadKg: 140, reps: 5, rpe: 8 },
-        { loadKg: 140, reps: 5, rpe: 8.5 },
+        { loadKg: 140, reps: 5, rpe: 8.5 }, // W4 頂組：140kg × 5 @8.5
       ],
     });
 
@@ -123,11 +133,12 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
       date: addDays(start, 28),
       weekNo: 5,
       exercise: "低槓深蹲",
+      targetRpe: 8,
       logged: [
         { loadKg: 60, reps: 5, rpe: 5, isWorking: false },
         { loadKg: 140, reps: 5, rpe: 7.5 },
         { loadKg: 145, reps: 5, rpe: 8 },
-        { loadKg: 150, reps: 5, rpe: 8.5 }, // 頂組（最重）
+        { loadKg: 150, reps: 5, rpe: 8.5 }, // W5 頂組（最重）：150kg × 5 @8.5
         { loadKg: 142.5, reps: 5, rpe: 8 },
         { loadKg: 160, reps: 5, rpe: 9, substitute: "腿推" }, // 替代動作排除
       ],
@@ -142,7 +153,7 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
       exercise: "低槓深蹲",
       sets: 4,
       reps: 5,
-      targetRpe: 8,
+      targetRpe: 8.5,
       loadMinKg: 145,
       loadMaxKg: 152.5,
       logged: [],
@@ -165,6 +176,16 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
     expect(res!.lastWeekSets[2].isTopSet).toBe(true);
     expect(res!.lastWeekSets[2].loadKg).toBe(150);
 
+    // 上週頂組重量 × 同組 RPE 與前週比較
+    expect(res!.lastWeekTop.loadKg).toBe(150);
+    expect(res!.lastWeekTop.reps).toBe(5);
+    expect(res!.lastWeekTop.rpe).toBe(8.5);
+    expect(res!.lastWeekTop.prevLoadKg).toBe(140);
+    expect(res!.lastWeekTop.prevRpe).toBe(8.5);
+    expect(res!.lastWeekTop.loadDeltaKg).toBe(10);
+    expect(res!.lastWeekTop.rpeDelta).toBe(0);
+    expect(res!.lastWeekTop.targetRpe).toBe(8);
+
     // 總組數與總噸位比較：W5 = 4 組 / 2887.5 -> 2888 kg；W4 = 3 組 / 2075 kg
     expect(res!.lastWeekTotals.sets).toBe(4);
     expect(res!.lastWeekTotals.prevSets).toBe(3);
@@ -174,11 +195,23 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
     expect(res!.lastWeekTotals.tonnageDeltaKg).toBe(813);
     expect(res!.lastWeekTotals.tonnageDeltaPct).toBeCloseTo(39.2, 1);
 
-    // 最佳 e1RM
+    // 趨勢點標記 isPrevWeek / isLastWeek / isCurrent，且參考目標 RPE 優先用本週處方 8.5
+    expect(res!.trend.referenceTargetRpe).toBe(8.5);
+    expect(res!.trend.points[3].isPrevWeek).toBe(true);
+    expect(res!.trend.points[3].sets).toBe(3);
+    expect(res!.trend.points[3].tonnageKg).toBe(2075);
+    expect(res!.trend.points[4].isLastWeek).toBe(true);
+    expect(res!.trend.points[4].topKg).toBe(150);
+    expect(res!.trend.points[4].topRpe).toBe(8.5);
+    expect(res!.trend.points[4].sets).toBe(4);
+    expect(res!.trend.points[4].tonnageKg).toBe(2888);
+    expect(res!.trend.points[5].isCurrent).toBe(true);
+    expect(res!.trend.points[5].sets).toBeNull();
+    expect(res!.trend.points[5].tonnageKg).toBeNull();
+
+    // 次要參考 e1RM
     expect(res!.bestE1rm.value).not.toBeNull();
     expect(res!.bestE1rm.weekLabel).toBe("W5");
-    expect(res!.bestE1rm.lastWeekValue).toBe(res!.bestE1rm.value);
-    expect(res!.bestE1rm.deltaKg).toBeGreaterThan(0);
 
     // 本週處方
     expect(res!.currentPrescriptions).toHaveLength(1);
@@ -186,7 +219,78 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
     expect(res!.currentPrescriptions[0].loadMaxKg).toBe(152.5);
   });
 
-  it("目前訓練週期趨勢圖涵蓋整個週期（如 W1 到 W16，不限 8 至 12 週），未完成與中間缺漏週次為 null 而非 0，且不包含舊週期", () => {
+  it("RPE 0 或未選擇 RPE（default）不畫成錯誤數據，且頂組 RPE 嚴格對應同一組重量（絕不借用他組）", () => {
+    const db = makeBaseDb();
+    const start = "2026-11-23";
+    db.cycles.push({
+      id: "cyc-rpe",
+      studentId: "stu-1",
+      name: "力量週期",
+      startWeek: start,
+      weeks: 6,
+    });
+
+    // W1：頂組 150kg 的 RPE 為 0，另一組較輕 140kg 有選 @8 -> topKg=150，topRpe 必須為 null（不可誤借 8，也不可為 0）
+    addDayWithRx(db, {
+      id: "rpe-w1",
+      studentId: "stu-1",
+      date: start,
+      weekNo: 1,
+      exercise: "低槓深蹲",
+      logged: [
+        { loadKg: 140, reps: 5, rpe: 8, rpeSource: "picked" },
+        { loadKg: 150, reps: 5, rpe: 0, rpeSource: "picked" },
+      ],
+    });
+
+    // W2：頂組 152.5kg 的 RPE 是 default（學員未點選）-> topKg=152.5，topRpe 必須為 null
+    addDayWithRx(db, {
+      id: "rpe-w2",
+      studentId: "stu-1",
+      date: addDays(start, 7),
+      weekNo: 2,
+      exercise: "低槓深蹲",
+      logged: [
+        { loadKg: 142.5, reps: 5, rpe: 7.5, rpeSource: "picked" },
+        { loadKg: 152.5, reps: 5, rpe: 8, rpeSource: "default" },
+      ],
+    });
+
+    // W3（上週）：兩組同為 155kg × 5，一組未選 RPE（0）、一組點選 @8.5 -> 優先取同一重量的有效組（155kg @8.5）
+    addDayWithRx(db, {
+      id: "rpe-w3",
+      studentId: "stu-1",
+      date: addDays(start, 14),
+      weekNo: 3,
+      exercise: "低槓深蹲",
+      logged: [
+        { loadKg: 155, reps: 5, rpe: 0, rpeSource: "picked" },
+        { loadKg: 155, reps: 5, rpe: 8.5, rpeSource: "picked" },
+      ],
+    });
+
+    const res = buildExerciseQuickPreview(db, "stu-1", "低槓深蹲", {
+      week: addDays(start, 21), // 檢視 W4
+      today: addDays(start, 21),
+    });
+
+    expect(res).not.toBeNull();
+    // W1: 頂組 150kg，但 RPE 0 -> topRpe 為 null
+    expect(res!.trend.points[0].topKg).toBe(150);
+    expect(res!.trend.points[0].topRpe).toBeNull();
+    // W2: 頂組 152.5kg，但 rpeSource=default -> topRpe 為 null
+    expect(res!.trend.points[1].topKg).toBe(152.5);
+    expect(res!.trend.points[1].topRpe).toBeNull();
+    // W3: 同重量同次數時選出有有效 RPE 的那一組
+    expect(res!.trend.points[2].topKg).toBe(155);
+    expect(res!.trend.points[2].topRpe).toBe(8.5);
+    expect(res!.lastWeekTop.loadKg).toBe(155);
+    expect(res!.lastWeekTop.rpe).toBe(8.5);
+    expect(res!.lastWeekTop.prevRpe).toBeNull();
+    expect(res!.lastWeekTop.rpeDelta).toBeNull();
+  });
+
+  it("目前訓練週期趨勢圖涵蓋整個週期（如 W1 到 W16，不限 8 至 12 週），未完成與中間缺漏週次全部數值皆為 null 留白，且不包含舊週期", () => {
     const db = makeBaseDb();
     // 舊週期（不應混入目前週期趨勢圖）
     const oldStart = "2026-08-03";
@@ -247,9 +351,12 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
     // W1、W2、W4 有數值
     expect(res!.trend.points[0].hasData).toBe(true);
     expect(res!.trend.points[0].topKg).toBe(97.5);
-    expect(res!.trend.points[0].e1rm).not.toBeNull();
+    expect(res!.trend.points[0].topRpe).toBe(8);
+    expect(res!.trend.points[0].sets).toBe(1);
+    expect(res!.trend.points[0].tonnageKg).toBe(488);
     expect(res!.trend.points[1].hasData).toBe(true);
     expect(res!.trend.points[3].hasData).toBe(true);
+    expect(res!.trend.points[3].isLastWeek).toBe(true);
 
     // W3（中間未完成週次）與 W5..W16（尚未完成計畫週次）必須為 null，絕對不能畫成 0
     const blankIndices = [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
@@ -258,6 +365,9 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
       expect(pt.hasData).toBe(false);
       expect(pt.e1rm).toBeNull();
       expect(pt.topKg).toBeNull();
+      expect(pt.topRpe).toBeNull();
+      expect(pt.sets).toBeNull();
+      expect(pt.tonnageKg).toBeNull();
       expect(pt.hasPlan).toBe(true);
     }
   });
@@ -290,10 +400,43 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
     expect(res!.trend.completedWeeks).toBe(13);
     expect(res!.trend.points[0].topKg).toBe(160);
     expect(res!.trend.points[12].topKg).toBe(190);
+    expect(res!.trend.points[12].isLastWeek).toBe(true);
     // 第 14 週尚未完成，留白為 null
     expect(res!.trend.points[13].hasData).toBe(false);
     expect(res!.trend.points[13].e1rm).toBeNull();
     expect(res!.trend.points[13].topKg).toBeNull();
+    expect(res!.trend.points[13].topRpe).toBeNull();
+    expect(res!.trend.points[13].sets).toBeNull();
+    expect(res!.trend.points[13].tonnageKg).toBeNull();
+  });
+
+  it("非 RPE 制（如 MRS）輔助項不產生假 RPE 線與目標 RPE 參考線", () => {
+    const db = makeBaseDb();
+    const start = "2026-11-23";
+    db.cycles.push({ id: "cyc-mrs", studentId: "stu-1", name: "基礎力量期", startWeek: start, weeks: 4 });
+    addDayWithRx(db, {
+      id: "mrs-w1",
+      studentId: "stu-1",
+      date: start,
+      weekNo: 1,
+      exercise: "滑輪下拉",
+      isMain: false,
+      effort: "mrs",
+      targetRpe: 0,
+      logged: [{ loadKg: 55, reps: 12, rpe: 10 }],
+    });
+
+    const res = buildExerciseQuickPreview(db, "stu-1", "滑輪下拉", {
+      week: addDays(start, 7),
+      today: addDays(start, 7),
+    });
+
+    expect(res).not.toBeNull();
+    expect(res!.trend.referenceTargetRpe).toBeNull();
+    expect(res!.trend.points[0].topKg).toBe(55);
+    expect(res!.trend.points[0].topRpe).toBeNull();
+    expect(res!.trend.points[0].sets).toBe(1);
+    expect(res!.trend.points[0].tonnageKg).toBe(660);
   });
 
   it("完全沒有歷史紀錄時回傳清楚的空狀態，但仍保留本週處方供對照", () => {
@@ -323,8 +466,11 @@ describe("buildExerciseQuickPreview 教練長按動作摘要與週期趨勢", ()
     expect(res).not.toBeNull();
     expect(res!.hasAnyHistory).toBe(false);
     expect(res!.lastWeekSets).toEqual([]);
+    expect(res!.lastWeekTop.loadKg).toBeNull();
+    expect(res!.lastWeekTop.rpe).toBeNull();
     expect(res!.bestE1rm.value).toBeNull();
     expect(res!.trend.completedWeeks).toBe(0);
+    expect(res!.trend.referenceTargetRpe).toBe(7.5);
     expect(res!.currentPrescriptions).toHaveLength(1);
     expect(res!.currentPrescriptions[0].sets).toBe(3);
   });
