@@ -49,9 +49,9 @@ export function ProfileForm({ studentId, onSaved }: { studentId?: string; onSave
         <label className="space-y-1"><span className="text-xs text-muted">開始重訓（年，選填）</span><input inputMode="numeric" className={inputCls} value={v.trainingSinceYear} onChange={set("trainingSinceYear")} placeholder="例：2021" /></label>
       </div>
       <p className="text-xs text-muted">體重若有在每日狀態裡記錄，會優先用近 30 天的平均。</p>
-      <div className="flex items-center gap-3">
-        <button onClick={save} disabled={!draft} className="rounded-lg bg-brand px-4 py-2 font-bold text-white disabled:opacity-40">儲存</button>
-        {msg && <span className={`text-xs ${msg === "已儲存" ? "text-ok" : "text-warn"}`}>{msg}</span>}
+      <div className="flex items-center gap-3 pt-1">
+        <button type="button" onClick={save} disabled={!draft} className="btn-primary min-h-11 rounded-[12px] px-5 py-2 text-sm font-semibold disabled:opacity-40">儲存</button>
+        {msg && <span className={`text-xs ${msg === "已儲存" ? "text-[var(--text-primary)]" : "text-[var(--accent)]"}`}>{msg}</span>}
       </div>
     </div>
   );

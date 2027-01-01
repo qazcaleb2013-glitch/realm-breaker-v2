@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { BodyweightCard } from "@/components/bodyweight-card";
 import { CompetitionsPanel } from "@/components/competitions-panel";
 import { E1rmCard, E1rmEmptyCard, WeeklyVolumeCard } from "@/components/e1rm-card";
-import { FlagBadge } from "@/components/flag-badge";
 import { GoalCard } from "@/components/goal-card";
 import { HistoryInsights } from "@/components/history-insights";
 import { InsightsPanel } from "@/components/insights-panel";
@@ -20,9 +19,7 @@ import { liftOf, type Lift, type WeekPoint } from "@/lib/analytics";
 import { api } from "@/lib/client";
 import { LEADERBOARD_ENABLED } from "@/lib/features";
 
-type Focus = "all" | Lift;
-const FOCUS: [Focus, string][] = [
-  ["all", "全部"],
+const LIFTS: [Lift, string][] = [
   ["squat", "深蹲"],
   ["bench", "臥推"],
   ["deadlift", "硬舉"],
@@ -30,19 +27,19 @@ const FOCUS: [Focus, string][] = [
 const FOCUS_KEY = "sl2_progress_lift";
 const FOCUS_EVENT = "sl2-progress-lift";
 
-function readFocus(): Focus {
+function readFocus(): Lift {
   try {
     const v = window.localStorage.getItem(FOCUS_KEY);
-    return FOCUS.some(([f]) => f === v) ? (v as Focus) : "all";
+    return LIFTS.some(([f]) => f === v) ? (v as Lift) : "squat";
   } catch {
-    return "all";
+    return "squat";
   }
 }
 function subscribeFocus(cb: () => void) {
   window.addEventListener(FOCUS_EVENT, cb);
   return () => window.removeEventListener(FOCUS_EVENT, cb);
 }
-function setFocus(f: Focus) {
+function setFocus(f: Lift) {
   try {
     window.localStorage.setItem(FOCUS_KEY, f);
   } catch {
@@ -51,34 +48,42 @@ function setFocus(f: Focus) {
   window.dispatchEvent(new Event(FOCUS_EVENT));
 }
 
-/** 頂部唯一全域項目篩選列（固定於頂欄下方 rb-sticky-below-top）。 */
-function FocusBar({ value }: { value: Focus }) {
+/** 單一頂部三項底線切換列（固定於頂欄下方，44px 觸控高）。 */
+function LiftTabBar({ value }: { value: Lift }) {
   return (
-    <div className="sticky rb-sticky-below-top z-10 -mx-4 bg-bg/95 px-4 py-1.5 backdrop-blur">
-      <div className="grid grid-cols-4 gap-1 rounded-xl border border-line bg-card p-1 text-xs" role="radiogroup" aria-label="篩選主項">
-        {FOCUS.map(([f, l]) => (
-          <button
-            key={f}
-            type="button"
-            role="radio"
-            aria-checked={value === f}
-            onClick={() => setFocus(f)}
-            className={`h-8 rounded-lg font-extrabold transition ${
-              value === f ? "btn-primary" : "text-muted hover:text-ink"
-            }`}
-          >
-            {l}
-          </button>
-        ))}
+    <div className="sticky rb-sticky-below-top z-10 -mx-5 border-b border-[var(--rule)] bg-[var(--bg)] px-5">
+      <div className="flex items-center gap-6" role="tablist" aria-label="篩選主項">
+        {LIFTS.map(([f, label]) => {
+          const active = value === f;
+          return (
+            <button
+              key={f}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setFocus(f)}
+              className={`relative flex min-h-[44px] items-center px-0.5 text-[14px] transition ${
+                active
+                  ? "font-semibold text-[var(--text-primary)]"
+                  : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              <span>{label}</span>
+              {active && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--text-primary)]" aria-hidden="true" />
+              )}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 }
 
 /**
- * 學員進度與 PR 頁面（對照 mockup 06-student-progress.html 與 15-empty-states.html）：
- * - 全頁保留唯一一組頂部項目篩選器，合併重複的估計 1RM 圖表；
- * - 尚無正式組 e1RM 紀錄時呈現空狀態引導卡片，並直接連動至 PR 基準手動輸入。
+ * 學員力量趨勢與進度頁（RB-16 混合方向）：
+ * - 單一頂部三項底線切換、46px 輕量 Hero e1RM 大字、黑白折線圖＋橘點、三項總覽細線清單；
+ * - 無紀錄時保留優雅空狀態並連動手動 PR 輸入。
  */
 export default function Progress() {
   const [weeks, setWeeks] = useState<WeekPoint[] | null>(null);
@@ -90,8 +95,7 @@ export default function Progress() {
   }, []);
 
   const { data: sci } = useScience();
-  const focus = useSyncExternalStore(subscribeFocus, readFocus, () => "all" as Focus);
-  const lift: Lift | undefined = focus === "all" ? undefined : focus;
+  const focus = useSyncExternalStore(subscribeFocus, readFocus, () => "squat" as Lift);
 
   const recentPrLifts = useMemo(() => {
     const out = new Set<Lift>();
@@ -118,34 +122,28 @@ export default function Progress() {
   };
 
   return (
-    <div className="space-y-3 pb-6">
+    <div className="space-y-4 pb-10">
       <PageHeader
-        kicker="PROGRESS"
-        title="進度與 PR"
+        kicker="PROGRESS · E1RM"
+        title="力量趨勢"
         right={
-          streakWeeks > 0 || sessions30 > 0 ? (
-            <FlagBadge
-              tone="green"
-              label={`連續 ${streakWeeks} 週・${sessions30} 堂`}
-              className="px-2.5 py-1 text-xs"
-            />
-          ) : (
-            <FlagBadge tone="none" label="尚無訓練週次" className="px-2.5 py-1 text-xs" />
-          )
+          <span className="font-mono text-xs tabular-nums text-[var(--text-muted)]">
+            {streakWeeks > 0 || sessions30 > 0 ? `連續 ${streakWeeks} 週 · ${sessions30} 堂` : "尚無訓練週次"}
+          </span>
         }
       />
 
-      {/* 唯一全域項目切換 */}
-      <FocusBar value={focus} />
+      {/* 單一頂部三項底線切換 */}
+      <LiftTabBar value={focus} />
 
       {LEADERBOARD_ENABLED && <Leaderboard />}
 
-      {/* 整合版估計 1RM 曲線＋三項總覽磚，或空狀態引導卡片 */}
+      {/* Hero e1RM 大字＋極簡折線圖＋三項總覽細線清單，或空狀態 */}
       {hasE1rmData ? (
         <>
           <E1rmCard
             weeks={weeks}
-            lift={lift}
+            lift={focus}
             recentPrLifts={recentPrLifts}
             onSelectLift={(l) => setFocus(l)}
           />
@@ -155,46 +153,48 @@ export default function Progress() {
         <E1rmEmptyCard onManualPr={openManualPr} />
       )}
 
-      {/* 可展開進階區塊 */}
-      <Section
-        title="比賽倒數與體能模型"
-        hint={
-          hasMeet
-            ? `${sci!.ff.meet!.name.replace(/^20\d{2}\s*/, "").replace(/健力錦標賽$|健力賽$|錦標賽$|邀請賽$/, "").trim().slice(0, 6)} ${sci!.ff.meet!.daysLeft} 天`
-            : "體能與疲勞模型"
-        }
-        defaultOpen={false}
-      >
-        <CompetitionsPanel />
-        {sci && <FitnessFatigueCard data={sci.ff} />}
-      </Section>
-
-      <div id="student-records-section" className="scroll-mt-20">
+      {/* 可展開進階分析區塊 */}
+      <div className="space-y-3 pt-2">
         <Section
-          key={`rec-sec-${recordsOpen ? "open" : "closed"}-${manualPrSeq}`}
-          title="最佳紀錄（PR 與 1 至 10RM）"
-          hint="自動統計與手動 PR 基準"
-          defaultOpen={recordsOpen}
+          title="比賽倒數與體能模型"
+          hint={
+            hasMeet
+              ? `${sci!.ff.meet!.name.replace(/^20\d{2}\s*/, "").replace(/健力錦標賽$|健力賽$|錦標賽$|邀請賽$/, "").trim().slice(0, 6)} ${sci!.ff.meet!.daysLeft} 天`
+              : "體能與疲勞模型"
+          }
+          defaultOpen={false}
         >
-          <RecordsPanel key={`rec-panel-${manualPrSeq}`} startAdding={manualPrSeq > 0} />
-          {hasE1rmData && <HistoryInsights lift={lift} hideChart />}
+          <CompetitionsPanel />
+          {sci && <FitnessFatigueCard data={sci.ff} />}
+        </Section>
+
+        <div id="student-records-section" className="scroll-mt-20">
+          <Section
+            key={`rec-sec-${recordsOpen ? "open" : "closed"}-${manualPrSeq}`}
+            title="最佳紀錄（PR 與 1 至 10RM）"
+            hint="自動統計與手動 PR 基準"
+            defaultOpen={recordsOpen}
+          >
+            <RecordsPanel key={`rec-panel-${manualPrSeq}`} startAdding={manualPrSeq > 0} />
+            {hasE1rmData && <HistoryInsights lift={focus} hideChart />}
+          </Section>
+        </div>
+
+        <Section title="訓練分析" hint="跟過去比較、個人 RPE 表與負荷">
+          {sci && <SelfCompareCard data={sci.self} lift={focus} />}
+          <RpeTableCard lift={focus} />
+          <PersonalModelCard lift={focus} />
+          <TrainingLoadCard />
+        </Section>
+
+        <Section title="身體與恢復" hint="睡眠壓力對表現、體重與目標">
+          {sci && <RecoveryPerformanceCard data={sci.recovery} />}
+          <InsightsPanel />
+          <BodyweightCard />
+          <GoalCard />
+          <WeightTrend />
         </Section>
       </div>
-
-      <Section title="訓練分析" hint="跟過去比較、個人 RPE 表與負荷">
-        {sci && <SelfCompareCard data={sci.self} lift={lift} />}
-        <RpeTableCard lift={lift} />
-        <PersonalModelCard lift={lift} />
-        <TrainingLoadCard />
-      </Section>
-
-      <Section title="身體與恢復" hint="睡眠壓力對表現、體重與目標">
-        {sci && <RecoveryPerformanceCard data={sci.recovery} />}
-        <InsightsPanel />
-        <BodyweightCard />
-        <GoalCard />
-        <WeightTrend />
-      </Section>
     </div>
   );
 }

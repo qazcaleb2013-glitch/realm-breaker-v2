@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { FlagBadge, type FlagTone } from "@/components/flag-badge";
 import { ReviewWeek } from "@/components/review-week";
 import { api, kg, useRemote } from "@/lib/client";
 import { daysBetween, nextCompetition, phaseOf } from "@/lib/competitions";
@@ -38,10 +37,10 @@ export interface ContextWeekPlanDay {
   items: ContextWeekPlanItem[];
 }
 
-const LIGHT_BADGE: Record<ReadinessLight["color"], { tone: FlagTone; label: string }> = {
-  green: { tone: "green", label: "綠燈" },
-  yellow: { tone: "yellow", label: "黃燈" },
-  red: { tone: "red", label: "紅燈" },
+const LIGHT_DOT: Record<ReadinessLight["color"], { dot: string; label: string }> = {
+  green: { dot: "bg-[var(--status-ok)]", label: "綠燈" },
+  yellow: { dot: "bg-[var(--status-watch)]", label: "黃燈" },
+  red: { dot: "bg-[var(--status-alert)]", label: "紅燈" },
 };
 
 export function planItemLine(x: ContextWeekPlanItem): string {
@@ -61,9 +60,9 @@ export function planItemLine(x: ContextWeekPlanItem): string {
 }
 
 /**
- * 單行狀態與情境條（對照 mockup 01-student-today.html）：
- * 把原本佔據 1.5 屏的身體狀態卡、綠燈卡、比賽倒數卡、本週課表與教練提醒收合為一列，
- * 讓學員首屏直接進入當前動作的組數記錄；點一下即可展開全部參考資訊。
+ * 單行狀態與情境細線條（RB-16 混合方向）：
+ * - 以純 1px 細線取代厚重卡片，克制 6px 狀態點呈現今日狀態、比賽倒數與教練提醒；
+ * - 點擊展開完整本週課表與上週課表回顧。
  */
 export function TodayContextStrip({
   coachNote,
@@ -91,11 +90,11 @@ export function TodayContextStrip({
   const compDays = nextComp ? daysBetween(today, nextComp.date) : null;
   const compPhase = compDays !== null ? phaseOf(compDays) : null;
 
-  const badge = light
-    ? LIGHT_BADGE[light.color]
+  const statusInfo = light
+    ? LIGHT_DOT[light.color]
     : todayRd
-      ? { tone: "green" as FlagTone, label: "已晨檢" }
-      : { tone: "none" as FlagTone, label: "狀態未記" };
+      ? { dot: "bg-[var(--status-ok)]", label: "已晨檢" }
+      : { dot: "bg-[var(--text-dim)]", label: "狀態未記" };
 
   const shortCompName = nextComp
     ? nextComp.name
@@ -106,52 +105,51 @@ export function TodayContextStrip({
     : "";
 
   return (
-    <div className="rounded-xl border border-line bg-card">
+    <div className="border-b border-[var(--rule)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex min-h-10 w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs text-ink"
+        className="flex min-h-11 w-full items-center gap-2.5 py-2 text-left text-xs text-[var(--text-secondary)]"
       >
-        <FlagBadge tone={badge.tone} label={badge.label} className="px-2 py-0.5 text-[11px]" />
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[var(--text-primary)]">
+          <span className={`h-1.5 w-1.5 rounded-full ${statusInfo.dot}`} aria-hidden="true" />
+          <span>{statusInfo.label}</span>
+        </span>
         {nextComp && compDays !== null && (
           <>
-            <span className="text-line" aria-hidden="true">|</span>
-            <span className="shrink-0 whitespace-nowrap text-muted">
-              {shortCompName} <b className="text-ink">{compDays === 0 ? "今天" : `${compDays} 天`}</b>
+            <span className="text-[var(--text-dim)]" aria-hidden="true">·</span>
+            <span className="shrink-0 whitespace-nowrap text-[var(--text-muted)]">
+              {shortCompName} <span className="font-mono font-medium text-[var(--text-primary)]">{compDays === 0 ? "今天" : `${compDays} 天`}</span>
             </span>
           </>
         )}
-        {coachNote ? (
-          <>
-            <span className="text-line" aria-hidden="true">|</span>
-            <span className="min-w-0 flex-1 truncate text-muted">提醒：{coachNote}</span>
-          </>
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-muted">本週課表與狀態詳情</span>
-        )}
-        <span className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true">
+        <span className="text-[var(--text-dim)]" aria-hidden="true">·</span>
+        <span className="min-w-0 flex-1 truncate text-[var(--text-muted)]">
+          {coachNote ? `提醒：${coachNote}` : "本週課表與詳情"}
+        </span>
+        <span className={`shrink-0 text-[var(--text-muted)] transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true">
           ▾
         </span>
       </button>
 
       {open && (
-        <div className="space-y-3 border-t border-line px-3 py-3 text-xs">
+        <div className="space-y-4 border-t border-[var(--rule)] py-3.5 text-xs">
           {coachNote && (
-            <div className="rounded-lg border border-brand/35 bg-brand-soft px-3 py-2 text-sm">
-              <b className="text-brand">教練提醒　</b>
-              <span>{coachNote}</span>
+            <div className="border-l-2 border-[var(--accent)] pl-3 text-sm text-[var(--text-primary)]">
+              <p className="rb-kicker text-[var(--accent)]">COACH NOTE</p>
+              <p className="mt-1 leading-relaxed">{coachNote}</p>
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-line bg-bg px-3 py-2">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--rule)] pb-3.5">
             <div className="min-w-0">
-              <p className="font-bold text-ink">
+              <p className="font-medium text-[var(--text-primary)]">
                 今日身體狀態：{todayRd ? "已記錄" : "未記錄"}
-                {light && <span className="ml-2 font-normal text-muted">{light.advice}</span>}
+                {light && <span className="ml-2 font-normal text-[var(--text-muted)]">{light.advice}</span>}
               </p>
               {todayRd && (
-                <p className="mt-0.5 text-[11px] text-muted">
+                <p className="mt-1 font-mono text-[11px] text-[var(--text-muted)]">
                   {[
                     todayRd.sleepHours != null && `睡眠 ${todayRd.sleepHours} 時`,
                     todayRd.bodyweightKg != null && `體重 ${todayRd.bodyweightKg} kg`,
@@ -159,94 +157,94 @@ export function TodayContextStrip({
                     todayRd.bodyFeel != null && `體感 ${todayRd.bodyFeel}/5`,
                   ]
                     .filter(Boolean)
-                    .join("・") || "已儲存"}
+                    .join(" · ") || "已儲存"}
                 </p>
               )}
             </div>
             <Link
               href="/student/checkin?edit=1"
-              className="shrink-0 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-bold text-ink"
+              className="rb-touch-btn shrink-0 px-3.5 text-xs font-medium"
             >
-              {todayRd ? "修改" : "填寫"}
+              {todayRd ? "修改" : "前往紀錄"}
             </Link>
           </div>
 
           {nextComp && compDays !== null && compPhase && (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-warn/35 bg-warn/10 px-3 py-2">
+            <div className="flex items-center justify-between gap-3 border-b border-[var(--rule)] pb-3.5">
               <div className="min-w-0">
-                <p className="font-bold text-ink">{nextComp.name}</p>
-                <p className="text-[11px] text-muted">
+                <p className="font-medium text-[var(--text-primary)]">{nextComp.name}</p>
+                <p className="mt-0.5 font-mono text-[11px] text-[var(--text-muted)]">
                   {nextComp.date.slice(5).replace("-", "/")} · {compPhase.label}
                   {nextComp.weightClass ? ` · ${nextComp.weightClass}kg 級` : ""}
                 </p>
               </div>
-              <span className="shrink-0 font-bold text-warn">
+              <span className="shrink-0 font-mono text-xs font-semibold text-[var(--accent)]">
                 {compDays === 0 ? "今天" : `還有 ${compDays} 天`}
               </span>
             </div>
           )}
 
           {weekPlan.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="font-bold text-muted">這週的課表（{weekPlan.length} 天）</p>
-              <ol className="space-y-1.5">
-                {weekPlan.map((d) => (
-                  <li
-                    key={d.id}
-                    className={`rounded-lg border px-2.5 py-2 ${
-                      d.id === selectedDayId ? "border-brand/50 bg-brand-soft" : "border-line bg-bg"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onPickDay(d.id);
-                        setOpen(false);
-                      }}
-                      className="flex w-full items-center justify-between gap-2 text-left"
-                    >
-                      <span className="font-bold text-ink">
-                        D{d.dayNo}
-                        {d.title ? `・${d.title}` : ""}
-                      </span>
-                      <span className="text-[11px] text-muted">
-                        {d.skipped || d.status === "skipped"
-                          ? "沒練"
-                          : d.completedAt
-                            ? "✓ 已完課"
-                            : d.status === "done"
-                              ? "組數已記・待完課"
-                              : d.id === selectedDayId
-                                ? "目前這天"
-                                : "切換"}
-                      </span>
-                    </button>
-                    {d.items.length > 0 && (
-                      <ul className="mt-1 space-y-1 text-[11px] text-muted">
-                        {d.items.map((x, idx) => (
-                          <li key={idx} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                            <span className={`shrink-0 ${x.isMain ? "font-semibold text-ink" : ""}`}>{x.exercise}</span>
-                            <span className="min-w-0 break-words">{planItemLine(x)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
+            <div className="space-y-2">
+              <p className="rb-kicker">這週的課表（{weekPlan.length} 天）</p>
+              <ol className="divide-y divide-[var(--rule)]">
+                {weekPlan.map((d) => {
+                  const isSel = d.id === selectedDayId;
+                  return (
+                    <li key={d.id} className="py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onPickDay(d.id);
+                          setOpen(false);
+                        }}
+                        className="flex w-full items-center justify-between gap-2 text-left"
+                      >
+                        <span className={`font-medium ${isSel ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"}`}>
+                          {isSel && <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[var(--accent)] align-middle" aria-hidden="true" />}
+                          D{d.dayNo}
+                          {d.title ? `・${d.title}` : ""}
+                        </span>
+                        <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                          {d.skipped || d.status === "skipped"
+                            ? "沒練"
+                            : d.completedAt
+                              ? "✓ 已完課"
+                              : d.status === "done"
+                                ? "組數已記 · 待完課"
+                                : isSel
+                                  ? "目前這天"
+                                  : "切換"}
+                        </span>
+                      </button>
+                      {d.items.length > 0 && (
+                        <ul className="mt-1.5 space-y-1 text-[11.5px] text-[var(--text-muted)]">
+                          {d.items.map((x, idx) => (
+                            <li key={idx} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                              <span className={`shrink-0 ${x.isMain ? "font-medium text-[var(--text-primary)]" : ""}`}>{x.exercise}</span>
+                              <span className="min-w-0 break-words font-mono text-[11px]">{planItemLine(x)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             </div>
           )}
 
           {date && (
-            <div>
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={() => setReviewOpen((v) => !v)}
-                className="w-full rounded-lg border border-line bg-bg px-3 py-2 text-left text-xs font-bold text-ink"
+                className="rb-touch-btn w-full justify-between px-3.5 text-xs font-medium"
               >
-                {reviewOpen ? "▾ 收起上週課表回顧" : "▸ 回顧上週課表"}
+                <span>回顧上週課表</span>
+                <span aria-hidden="true">{reviewOpen ? "▴" : "▾"}</span>
               </button>
-              {reviewOpen && <div className="mt-2"><ReviewWeek key={date} date={date} /></div>}
+              {reviewOpen && <div className="mt-3"><ReviewWeek key={date} date={date} /></div>}
             </div>
           )}
         </div>
@@ -256,53 +254,53 @@ export function TodayContextStrip({
 }
 
 /**
- * 空狀態卡片（對照 mockup 15-empty-states.html 上半部）：
- * 當學員尚未排課時呈現清楚的引導與下一步行動按鈕。
+ * 尚未排課時的空狀態（RB-16 混合方向）：純淨細線與留白，清楚引導回顧紀錄。
  */
 export function StudentNoPlanEmpty({ coachNote }: { coachNote?: string }) {
   return (
-    <div className="space-y-3 py-2">
+    <div className="space-y-5 py-4">
       {coachNote && (
-        <div className="rounded-xl border border-brand/35 bg-brand-soft px-3.5 py-2.5 text-sm">
-          <b className="text-brand">教練提醒　</b>
-          <span>{coachNote}</span>
+        <div className="border-l-2 border-[var(--accent)] pl-3 text-sm text-[var(--text-primary)]">
+          <p className="rb-kicker text-[var(--accent)]">COACH NOTE</p>
+          <p className="mt-1 leading-relaxed">{coachNote}</p>
         </div>
       )}
-      <section className="surface flex flex-col items-center rounded-2xl border border-line px-5 py-7 text-center">
+      <section className="flex flex-col items-center border-y border-[var(--rule)] px-4 py-10 text-center">
         <div
-          className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-line bg-sub text-brand"
+          className="mb-4 flex h-14 w-14 items-center justify-center rounded-[16px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)]"
           aria-hidden="true"
         >
           <svg
-            width="28"
-            height="28"
+            width="24"
+            height="24"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="1.7"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <rect x="4" y="5" width="16" height="15" rx="2" />
+            <rect x="4" y="5" width="16" height="15" rx="2.5" />
             <path d="M8 3v4M16 3v4M4 10h16M9 15h6" />
           </svg>
         </div>
-        <h1 className="text-lg font-extrabold text-ink">本週課表尚未排好</h1>
-        <p className="mt-1.5 max-w-xs text-xs leading-relaxed text-muted">
-          教練排完本週課表後會自動出現在這裡。等待期間可先填寫今日身體狀態，或回顧上一週訓練紀錄。
+        <p className="rb-kicker">TODAY</p>
+        <h1 className="mt-1 text-xl font-semibold text-[var(--text-primary)]">本週課表尚未排好</h1>
+        <p className="mt-2 max-w-xs text-xs leading-relaxed text-[var(--text-muted)]">
+          教練排完本週課表後會自動顯示在這裡。等待期間可先檢視過去訓練紀錄或力量趨勢。
         </p>
-        <div className="mt-5 grid w-full grid-cols-2 gap-2.5">
+        <div className="mt-6 flex w-full flex-col gap-2.5">
           <Link
             href="/student/history"
-            className="flex min-h-11 items-center justify-center rounded-lg border border-line bg-sub px-3 text-sm font-bold text-ink"
+            className="btn-primary flex h-[54px] w-full items-center justify-center rounded-[16px] text-[15px] font-semibold"
           >
-            回顧上週紀錄
+            回顧過去紀錄
           </Link>
           <Link
-            href="/student/checkin?edit=1"
-            className="btn-primary flex min-h-11 items-center justify-center rounded-lg px-3 text-sm font-extrabold"
+            href="/student/progress"
+            className="rb-touch-btn h-12 w-full rounded-[14px] text-sm font-medium"
           >
-            填寫身體狀態
+            查看力量趨勢
           </Link>
         </div>
       </section>

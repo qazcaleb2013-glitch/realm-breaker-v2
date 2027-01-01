@@ -9,7 +9,7 @@ import { PrCelebrate } from "@/components/pr-celebrate";
 import { SaveStatus, type SaveState } from "@/components/save-status";
 import { SetPlanList } from "@/components/set-plan-list";
 import { ShareCardModal } from "@/components/share-card-modal";
-import { Btn, Card, ErrorList, inputCls, Skeleton } from "@/components/shell";
+import { ErrorList, inputCls, Skeleton } from "@/components/shell";
 import { EDGE_PX } from "@/components/student-drawer";
 import { LogModeExerciseCard } from "@/components/student-log-mode";
 import {
@@ -217,7 +217,7 @@ export default function StudentToday() {
   const [justCompletedDay, setJustCompletedDay] = useState<{ dayId: string; label: string } | null>(null);
   const [shareCardDayId, setShareCardDayId] = useState<string | null>(null);
 
-  if (!data) return error ? <p className="py-10 text-center text-muted">{error}</p> : <Skeleton />;
+  if (!data) return error ? <p className="py-10 text-center text-[var(--text-muted)]">{error}</p> : <Skeleton />;
   const day = data.day;
 
   const openCompleteModal = (mode: "complete" | "edit" = "complete") => {
@@ -239,27 +239,26 @@ export default function StudentToday() {
 
   if (!day) {
     return (
-      <div className="space-y-3 pb-6">
+      <div className="space-y-4 pb-8">
         <StudentNoPlanEmpty coachNote={data.coachNote} />
       </div>
     );
   }
 
   return (
-    <div className="space-y-2.5 pb-6" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      {/* 1. 精簡課表頁首 + 頂部常駐「完成課表」鈕 */}
+    <div className="space-y-3 pb-10" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      {/* 1. 瑞士黑白頁首 + 單一克制頂部狀態／操作鈕 */}
       <TodayHeader
         data={data}
         isLogMode={isLogMode}
         onOpenComplete={() => openCompleteModal("complete")}
         onOpenEdit={() => openCompleteModal("edit")}
-        onOpenShareCard={() => setShareCardDayId(day.id)}
       />
 
-      {/* 2. 本週天數切換 + 內嵌整堂組數進度條 */}
+      {/* 2. 多天分頁列與本堂進度（維持 PR #32 分開兩行顯示，絕不溢位） */}
       <WeekStripBar data={data} onPick={setDayId} />
 
-      {/* 3. 單行狀態條（綠黃紅燈 + 比賽倒數 + 教練提醒，點一下展開完整資訊與本週預覽） */}
+      {/* 3. 單行狀態細線條（點一下展開本週課表與教練提醒） */}
       <TodayContextStrip
         coachNote={data.coachNote}
         weekPlan={data.weekPlan ?? []}
@@ -269,7 +268,7 @@ export default function StudentToday() {
       />
 
       {data.isCurrent && (data.openReason === "no-week" || data.openReason === "week-done") && (
-        <p className="px-1 text-xs text-muted">
+        <p className="text-xs text-[var(--text-muted)]">
           {data.openReason === "no-week"
             ? "這週教練還沒排課，先顯示你最近的課。"
             : "這週的課都練完了，下週的課教練還沒排好。"}
@@ -277,11 +276,12 @@ export default function StudentToday() {
       )}
       {VIDEO_ENABLED && <VideoFeedbackCard />}
 
-      {/* 4. 動作清單（依「日誌模式」切換 01 基準卡片版 或 08 高密度表格版） */}
+      {/* 4. 動作切換底線頁籤（標準模式顯示） */}
       {!isLogMode && <ExerciseNav data={data} currentRxId={currentRxId} />}
 
+      {/* 5. 動作清單（標準極簡細線版 或 日誌高密度表格版） */}
       {isLogMode ? (
-        <div className="space-y-2.5">
+        <div className="space-y-4">
           {(data.prescriptions ?? []).map((rx, index) => {
             const working = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking);
             const isCurrent = rx.id === currentRxId || (currentRxId === null && index === 0);
@@ -308,7 +308,7 @@ export default function StudentToday() {
           })}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {(data.prescriptions ?? []).map((rx) => {
             const working = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking);
             const isDone = working.length >= rx.sets;
@@ -339,23 +339,26 @@ export default function StudentToday() {
         </div>
       )}
 
-      <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
-      <PainReportCard />
-      <DayStatusButtons
-        key={`st-${day.id}`}
-        day={day}
-        date={data.date}
-        status={data.status?.status ?? "todo"}
-        queuedNotice={completeQueuedMsg}
-        onOpenComplete={() => openCompleteModal("complete")}
-        onOpenEdit={() => openCompleteModal("edit")}
-        onOpenShareCard={() => setShareCardDayId(day.id)}
-        onDone={(next) => {
-          setCompleteQueuedMsg("");
-          if (next) setDayId(null);
-          void reload();
-        }}
-      />
+      {/* 6. 頁尾：訓練筆記、身體不適回報、本日課表結算（1px 細線＋簡短一行說明，完成課表為唯一視覺主按鈕） */}
+      <div className="space-y-5 pt-2">
+        <DayNote key={day.id} dayId={day.id} initial={day.studentNote ?? ""} />
+        <PainReportCard />
+        <DayStatusButtons
+          key={`st-${day.id}`}
+          day={day}
+          date={data.date}
+          status={data.status?.status ?? "todo"}
+          queuedNotice={completeQueuedMsg}
+          onOpenComplete={() => openCompleteModal("complete")}
+          onOpenEdit={() => openCompleteModal("edit")}
+          onOpenShareCard={() => setShareCardDayId(day.id)}
+          onDone={(next) => {
+            setCompleteQueuedMsg("");
+            if (next) setDayId(null);
+            void reload();
+          }}
+        />
+      </div>
 
       <RestTimer rest={rest} onChange={setRest} />
 
@@ -441,110 +444,82 @@ function neighbourDay(data: DayData, dir: 1 | -1): string | null {
   return (dir === 1 ? data.nextWeekDayId : data.prevWeekDayId) ?? null;
 }
 
-/** 1. 精簡課表頂部列：週次標題 + 頂部常駐「完成課表」或「產生打卡圖」按鈕（對照 mockup 01）。 */
+/**
+ * 1. 瑞士黑白頁首（RB-16 混合方向）：
+ * - 已完課時頁首只留一顆「✓ 已完課」，不再與打卡圖並排搶焦點；
+ * - 未完課時提供低調細線快捷鍵，整頁唯一視覺主按鈕留在下方結算區「完成課表」。
+ */
 function TodayHeader({
   data,
   isLogMode,
   onOpenComplete,
   onOpenEdit,
-  onOpenShareCard,
 }: {
   data: DayData;
   isLogMode: boolean;
   onOpenComplete: () => void;
   onOpenEdit: () => void;
-  onOpenShareCard: () => void;
 }) {
   const day = data.day as Day;
   const status = data.status?.status ?? "todo";
   const confirmedDone = Boolean(day.completedAt);
   const isSkipped = Boolean(day.skipped) || status === "skipped";
-  const isDoneDay = !isSkipped && (confirmedDone || status === "done");
   const cleanTitle = day.title && !/^D(AY)?\s*\d+$/i.test(day.title.trim()) ? `・${day.title}` : "";
 
   return (
-    <div className="flex items-center justify-between gap-2 pt-0.5">
+    <div className="flex items-end justify-between gap-3 pt-2.5">
       <div className="min-w-0">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted">
-          <span className="truncate">
-            {data.cycle ? `${data.cycle.name}・W${data.cycle.weekNo} / ${data.cycle.weeks} 週` : "本週課表"}
-            {!data.isCurrent ? "（非目前天）" : ""}
-          </span>
+        <div className="flex items-center gap-2">
+          <p className="rb-kicker truncate">
+            {data.cycle ? `W${data.cycle.weekNo} / ${data.cycle.weeks} · ${data.cycle.name}` : "本週課表"}
+            {!data.isCurrent ? " · 非目前天" : ""}
+          </p>
           {isLogMode && (
             <Link
               href="/student/settings"
-              className="shrink-0 rounded border border-brand/40 bg-brand-soft px-1.5 py-0.5 text-[10px] font-bold text-brand"
+              className="shrink-0 font-mono text-[10.5px] font-semibold text-[var(--accent)]"
             >
               日誌模式
             </Link>
           )}
         </div>
-        <h1 className="truncate text-lg font-extrabold leading-tight text-ink">
+        <h1 className="mt-1 truncate text-[24px] font-semibold leading-[1.18] tracking-[-0.025em] text-[var(--text-primary)]">
           D{data.dayNo}
           {cleanTitle}
         </h1>
       </div>
 
       {confirmedDone ? (
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={onOpenShareCard}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:bg-brand/20"
-          >
-            <span>產生打卡圖</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenEdit}
-            className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-ok/45 bg-ok/15 px-2.5 text-xs font-extrabold text-ok"
-          >
-            <span>✓</span>
-            <span>已完課</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenEdit}
+          className="rb-touch-btn h-11 shrink-0 px-3.5 text-xs font-semibold text-[var(--text-primary)]"
+        >
+          <span aria-hidden="true">✓</span>
+          <span>已完課</span>
+        </button>
       ) : isSkipped ? (
-        <span className="inline-flex h-8 shrink-0 items-center rounded-lg border border-line bg-sub px-2.5 text-xs font-bold text-muted">
+        <span className="inline-flex h-11 shrink-0 items-center rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] px-3.5 text-xs font-medium text-[var(--text-muted)]">
           這天沒練
         </span>
       ) : (
-        <div className="flex shrink-0 items-center gap-1.5">
-          {isDoneDay && (
-            <button
-              type="button"
-              onClick={onOpenShareCard}
-              className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:bg-brand/20"
-            >
-              <span>產生打卡圖</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onOpenComplete}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-ok/45 bg-card px-3 text-xs font-extrabold text-ok hover:bg-ok/10"
-          >
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M20 6L9 17l-5-5" />
-            </svg>
-            <span>完成課表</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onOpenComplete}
+          className="rb-touch-btn h-11 shrink-0 px-3.5 text-xs font-medium"
+        >
+          <span>完成課表</span>
+        </button>
       )}
     </div>
   );
 }
 
-/** 2. 本週天數切換膠囊 + 內嵌整堂組數進度條（單行緊湊呈現）。 */
+/**
+ * 2. 多天分頁列與本堂進度（保留 PR #32 分開兩行，不擠壓、不溢位）：
+ * - 第一行：D1 / D2 / D3... 橫向捲動頁籤；
+ * - 第二行：本堂進度細線條與組數計數。
+ */
 function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) => void }) {
   const days = data.weekDays ?? [];
   const rxs = data.prescriptions ?? [];
@@ -578,19 +553,19 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
     : undefined;
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2.5">
       <div className="flex min-w-0 items-center gap-1.5">
         {data.prevWeekDayId && (
           <button
             type="button"
             onClick={() => onPick(data.prevWeekDayId!)}
             aria-label="上一週"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-card text-xs font-bold text-muted hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             ‹
           </button>
         )}
-        <div data-noswipe className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+        <div data-noswipe className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
           {days.map((d) => {
             const active = d.id === data.day?.id;
             const mark = badgeOf(d);
@@ -600,17 +575,19 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
                 type="button"
                 onClick={() => onPick(d.id)}
                 aria-pressed={active}
-                className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-bold tabular-nums ${
+                className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 font-mono text-xs tabular-nums transition ${
                   active
-                    ? "btn-primary border-transparent"
+                    ? "border-transparent bg-[var(--rpe-selected-bg)] font-semibold text-[var(--rpe-selected-text)]"
                     : mark === "待"
-                      ? "border-brand/55 bg-brand-soft text-brand"
-                      : "border-line bg-card text-muted hover:text-ink"
+                      ? "border-[var(--accent)]/50 bg-[var(--surface-control)] font-medium text-[var(--accent)]"
+                      : "border-[var(--border-control)] bg-[var(--surface-control)] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
                 <span>D{d.dayNo}</span>
                 {mark && (
-                  <span className={active ? "opacity-90" : mark === "✓" ? "text-ok" : "text-brand"}>{mark}</span>
+                  <span className={active ? "opacity-80" : mark === "待" ? "text-[var(--accent)]" : "text-[var(--text-muted)]"}>
+                    {mark}
+                  </span>
                 )}
               </button>
             );
@@ -621,7 +598,7 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
             type="button"
             onClick={() => onPick(data.nextWeekDayId!)}
             aria-label="下一週"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-card text-xs font-bold text-muted hover:text-ink"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
           >
             ›
           </button>
@@ -629,20 +606,24 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
       </div>
 
       {segs.length > 0 && (
-        <div className="flex items-center gap-2">
-          <span className="shrink-0 whitespace-nowrap text-[11px] text-muted">本堂進度</span>
-          <div className="flex h-1.5 min-w-0 flex-1 gap-[2px]" aria-label={`已完成 ${doneN} / ${segs.length} 組`}>
+        <div className="flex items-center gap-3">
+          <span className="shrink-0 whitespace-nowrap font-mono text-[11px] text-[var(--text-muted)]">本堂進度</span>
+          <div className="flex h-[3px] min-w-0 flex-1 gap-[2px]" aria-label={`已完成 ${doneN} / ${segs.length} 組`}>
             {segs.map((x, i) => (
               <span
                 key={i}
                 className={`flex-1 rounded-full ${
-                  x === "done" ? "bg-ok" : x === "next" ? "bg-brand" : "bg-sub"
+                  x === "done"
+                    ? "bg-[var(--text-primary)]"
+                    : x === "next"
+                      ? "bg-[var(--accent)]"
+                      : "bg-[var(--rule)]"
                 }`}
               />
             ))}
           </div>
-          <span className="shrink-0 whitespace-nowrap text-[11px] font-extrabold tabular-nums text-ink">
-            {doneN} / {segs.length} 組
+          <span className="shrink-0 whitespace-nowrap font-mono text-[11.5px] font-medium tabular-nums text-[var(--text-primary)]">
+            {doneN}/{segs.length} 組
           </span>
         </div>
       )}
@@ -651,10 +632,10 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
         <button
           type="button"
           onClick={() => onPick(pendingConfirmDay.id)}
-          className="flex w-full items-center justify-between rounded-lg border border-brand/40 bg-brand-soft px-3 py-1.5 text-left text-xs font-bold text-brand"
+          className="flex min-h-11 w-full items-center justify-between gap-2 rounded-[12px] border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2 text-left text-xs font-medium text-[var(--accent)]"
         >
           <span>D{pendingConfirmDay.dayNo} 組數已記完，還差按「完成課表」填單次 RPE</span>
-          <span className="shrink-0">前往 →</span>
+          <span className="shrink-0 font-semibold">前往 →</span>
         </button>
       )}
     </div>
@@ -673,65 +654,84 @@ function CompletedSharePrompt({
 }) {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/70 p-3 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/75 p-3 backdrop-blur-[2px] sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="completed-share-title"
     >
-      <div className="pop-in w-full max-w-md rounded-2xl border border-brand/45 bg-card p-4 shadow-2xl">
-        <div className="flex items-center gap-3">
+      <div className="pop-in w-full max-w-md rounded-[22px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] p-5 shadow-2xl">
+        <div className="flex items-center gap-3.5">
           <span
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-ok/15 text-xl font-extrabold text-ok"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[var(--cta-bg)] text-lg font-bold text-[var(--cta-text)]"
             aria-hidden="true"
           >
             ✓
           </span>
           <div className="min-w-0">
             <p className="rb-kicker">WORKOUT COMPLETE</p>
-            <h2 id="completed-share-title" className="text-lg font-extrabold leading-tight">
+            <h2 id="completed-share-title" className="mt-0.5 text-xl font-semibold leading-tight text-[var(--text-primary)]">
               {label ? `${label} ` : ""}課表已完成
             </h2>
           </div>
         </div>
-        <p className="mt-2.5 text-xs leading-relaxed text-muted">
+        <p className="mt-3 text-xs leading-relaxed text-[var(--text-muted)]">
           要把今天的訓練噸位、時間與表現做成 9:16 打卡分享圖或透明貼紙發到限動嗎？之後隨時也能從已完成訓練日再打開。
         </p>
-        <div className="mt-4 flex gap-2">
-          <Btn type="button" variant="ghost" onClick={onContinue} className="min-h-11 px-4 text-sm">
+        <div className="mt-5 flex gap-2.5">
+          <button
+            type="button"
+            onClick={onContinue}
+            className="rb-touch-btn h-[54px] rounded-[16px] px-5 text-sm font-medium"
+          >
             稍後再說
-          </Btn>
-          <Btn type="button" onClick={onGenerate} className="min-h-11 flex-1 text-base font-extrabold">
+          </button>
+          <button
+            type="button"
+            onClick={onGenerate}
+            className="btn-primary flex h-[54px] flex-1 items-center justify-center rounded-[16px] text-[15.5px] font-semibold"
+          >
             產生打卡圖
-          </Btn>
+          </button>
         </div>
       </div>
     </div>
   );
 }
 
-/** 最後一組記完時從底部彈出：引導學員按「完成課表」填寫單次 RPE 與時長。 */
+/** 最後一組記完時從底部彈出：浮在漂浮導覽列上方，不互相遮擋。 */
 function AllDoneBar({ onHide, onOpenComplete }: { onHide: () => void; onOpenComplete: () => void }) {
   return (
     <div
-      className="pop-in fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-2xl border border-brand/50 bg-card p-3.5 shadow-xl"
+      className="pop-in fixed inset-x-4 bottom-[calc(5.6rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-[20px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] p-4 shadow-2xl"
       role="status"
     >
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ok/15 text-lg font-extrabold text-ok" aria-hidden="true">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--cta-bg)] text-base font-bold text-[var(--cta-text)]"
+          aria-hidden="true"
+        >
           ✓
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-extrabold">今天的組數全部記錄完成</p>
-          <p className="text-xs text-muted">請按「完成課表」填寫單次 RPE 與時長，正式完成今天訓練。</p>
+          <p className="text-sm font-semibold text-[var(--text-primary)]">今天的組數全部記錄完成</p>
+          <p className="mt-0.5 text-xs text-[var(--text-muted)]">按「完成課表」填單次 RPE 與時長，正式完成訓練。</p>
         </div>
       </div>
-      <div className="mt-3 flex gap-2">
-        <Btn onClick={onOpenComplete} className="min-h-11 flex-1 py-2 text-base font-extrabold">
+      <div className="mt-3.5 flex gap-2">
+        <button
+          type="button"
+          onClick={onOpenComplete}
+          className="btn-primary flex h-12 flex-1 items-center justify-center rounded-[14px] text-sm font-semibold"
+        >
           完成課表
-        </Btn>
-        <Btn variant="ghost" onClick={onHide} className="min-h-11 py-2">
+        </button>
+        <button
+          type="button"
+          onClick={onHide}
+          className="rb-touch-btn h-12 rounded-[14px] px-4 text-sm font-medium"
+        >
           還要加練
-        </Btn>
+        </button>
       </div>
     </div>
   );
@@ -763,7 +763,7 @@ const restartRest = (r: Rest, secs: number): Rest => {
   return { ...r, start: t, end: t + secs * 1000 };
 };
 
-/** 記完一組後自動開始。浮在底部導覽列上面。 */
+/** 記完一組後自動開始。浮在漂浮導覽列上方（bottom 5.6rem），不遮擋導覽列。 */
 function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest | null) => void }) {
   const [now, setNow] = useState(0);
   const fired = useRef<number | null>(null);
@@ -817,14 +817,18 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
   if (rest.main) {
     const used = Math.max(0, Math.floor((now - rest.start) / 1000));
     return (
-      <div className="fixed inset-x-0 bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-2xl px-3">
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-card px-3 py-2 shadow-lg">
-          <span className="flex items-center gap-2 text-sm">
-            <span className="h-2 w-2 rounded-full bg-ok" aria-hidden="true" />
-            <span className="font-extrabold tabular-nums">休息 {mmss(used)}</span>
-            <span className="text-xs text-muted">主項記錄用，不限時</span>
+      <div className="fixed inset-x-0 bottom-[calc(5.6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-2xl px-5">
+        <div className="flex items-center justify-between gap-2 rounded-[16px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] px-4 py-2.5 shadow-xl">
+          <span className="flex items-center gap-2.5 text-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" aria-hidden="true" />
+            <span className="font-mono font-semibold tabular-nums text-[var(--text-primary)]">休息 {mmss(used)}</span>
+            <span className="text-xs text-[var(--text-muted)]">主項計時</span>
           </span>
-          <button type="button" onClick={() => onChange(null)} className="min-h-8 px-2 text-xs font-bold text-muted hover:text-brand">
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="min-h-9 px-2.5 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+          >
             關閉
           </button>
         </div>
@@ -837,32 +841,46 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
   const over = Math.max(0, Math.floor((now - e) / 1000));
   const finished = now >= e;
   return (
-    <div className="fixed inset-x-0 bottom-[calc(4.1rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-2xl px-3">
-      <div className={`rounded-xl border px-3 py-2 shadow-lg ${finished ? "border-warn bg-warn/15" : "border-line bg-card"}`}>
+    <div className="fixed inset-x-0 bottom-[calc(5.6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-2xl px-5">
+      <div
+        className={`rounded-[16px] border px-4 py-3 shadow-xl ${
+          finished
+            ? "border-[var(--accent)]/60 bg-[var(--surface-nav)]"
+            : "border-[var(--rule-strong)] bg-[var(--surface-nav)]"
+        }`}
+      >
         <div className="flex items-center justify-between gap-2">
-          <span className={`text-base font-extrabold tabular-nums ${finished ? "text-warn" : "text-brand"}`}>
+          <span className={`font-mono text-sm font-semibold tabular-nums ${finished ? "text-[var(--accent)]" : "text-[var(--text-primary)]"}`}>
             {finished
-              ? `休息結束，開始下一組${over >= 10 ? `（已超過 ${mmss(over)}）` : ""}`
+              ? `休息結束，開始下一組${over >= 10 ? `（超過 ${mmss(over)}）` : ""}`
               : `輔助項休息 ${mmss(left)}`}
           </span>
           <span className="flex gap-1 text-xs">
             {!finished && (
-              <button type="button" onClick={() => onChange({ ...rest, end: e + 30000 })} className="min-h-8 px-2 font-bold text-muted hover:text-brand">
+              <button
+                type="button"
+                onClick={() => onChange({ ...rest, end: e + 30000 })}
+                className="min-h-9 px-2 font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
                 ＋30 秒
               </button>
             )}
-            <button type="button" onClick={() => onChange(null)} className="min-h-8 px-2 font-bold text-muted hover:text-brand">
+            <button
+              type="button"
+              onClick={() => onChange(null)}
+              className="min-h-9 px-2 font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            >
               關閉
             </button>
           </span>
         </div>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-1.5">
           {REST_PRESETS.map((p) => (
             <button
               key={p}
               type="button"
               onClick={() => restart(p)}
-              className="min-h-8 rounded-full border border-line bg-bg px-2.5 text-xs font-bold tabular-nums text-muted hover:border-brand hover:text-brand"
+              className="min-h-9 rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] px-3 font-mono text-xs font-medium tabular-nums text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               {mmss(p)}
             </button>
@@ -871,24 +889,23 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
         {pushOn === false && !finished && (
           <button
             type="button"
-            className="mt-1 text-xs font-semibold text-brand underline"
+            className="mt-2 text-xs font-medium text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)]"
             onClick={async () => setPushMsg((await enableRestPush()) || "✓ 已開啟，螢幕關掉也會提醒")}
           >
             螢幕關掉也提醒我
           </button>
         )}
-        {pushMsg && <p className="mt-1 text-xs text-muted">{pushMsg}</p>}
+        {pushMsg && <p className="mt-1 text-xs text-[var(--text-muted)]">{pushMsg}</p>}
       </div>
     </div>
   );
 }
 
-/** 做完的動作縮成精簡一行（點一下可展開）。 */
+/** 做完的動作縮成乾淨 1px 細線列（點擊可展開檢視或修改）。 */
 function CollapsibleExercise({
   rx,
   done,
   working,
-  current,
   children,
 }: {
   rx: Prescription;
@@ -905,35 +922,45 @@ function CollapsibleExercise({
         id={`rx-${rx.id}`}
         type="button"
         onClick={() => setOpen(true)}
-        className="surface flex w-full items-center justify-between gap-2 rounded-xl border border-line px-3.5 py-2.5 text-left text-sm opacity-80"
+        className="flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-[var(--rule)] py-3 text-left text-sm transition hover:opacity-100"
       >
-        <span className="min-w-0 break-words font-bold">
-          <span className="mr-1.5 text-ok">✓</span>
+        <span className="min-w-0 break-words font-medium text-[var(--text-secondary)]">
+          <span className="mr-2 font-mono text-xs text-[var(--text-muted)]">✓</span>
           {rx.exercise}
-          <span className="ml-2 text-xs font-normal text-muted">
+          <span className="ml-2 font-mono text-xs font-normal text-[var(--text-muted)]">
             {rx.sets}×{rx.reps}
           </span>
         </span>
-        <span className="shrink-0 text-xs font-semibold tabular-nums text-muted">
-          {top && top.loadKg > 0 ? `${kg(top.loadKg)} kg・` : ""}
+        <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+          {top && top.loadKg > 0 ? `${kg(top.loadKg)} kg · ` : ""}
           {working.length} 組 ▾
         </span>
       </button>
     );
   }
   return (
-    <div id={`rx-${rx.id}`} className={current ? "rounded-2xl ring-1 ring-brand/55" : ""}>
+    <div id={`rx-${rx.id}`} className="scroll-mt-28">
       {done && (
-        <button type="button" className="mb-1 w-full text-right text-xs font-semibold text-muted" onClick={() => setOpen(false)}>
-          收起已完成動作 ▴
-        </button>
+        <div className="flex justify-end pt-2">
+          <button
+            type="button"
+            className="min-h-8 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            onClick={() => setOpen(false)}
+          >
+            收起已完成動作 ▴
+          </button>
+        </div>
       )}
       {children}
     </div>
   );
 }
 
-/** 本日課表結算區塊（頁面底部備用入口與跳過功能）。 */
+/**
+ * 本日課表結算區（1px 細線＋簡短一行說明）：
+ * - 未完課時：「完成課表」是整頁唯一 54px 高對比主按鈕；
+ * - 已完課時：「產生打卡圖」留在結算區作為主要打卡入口。
+ */
 function DayStatusButtons({
   day,
   date,
@@ -981,82 +1008,119 @@ function DayStatusButtons({
   }
 
   return (
-    <Card id="day-status" className={!confirmedDone && !isSkipped && !isHistoricalLoggedOnly ? "border-brand/35" : ""}>
-      <h2 className="text-sm font-extrabold">本日課表結算</h2>
+    <section id="day-status" className="border-t border-[var(--rule)] pt-5 pb-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">本日課表結算</h2>
+        {confirmedDone && (
+          <p className="font-mono text-xs text-[var(--text-muted)]">
+            單次 RPE {day.sessionRpe === 0 ? "<4" : (day.sessionRpe ?? "未記錄")}
+            {day.sessionMinutes ? ` · ${day.sessionMinutes} 分` : ""}
+          </p>
+        )}
+      </div>
+
       {confirmedDone ? (
-        <div className="mt-2 space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-bold text-ok">✓ 已完成課表</p>
-            <p className="font-mono text-xs text-muted">
-              單次 RPE {day.sessionRpe === 0 ? "<4" : (day.sessionRpe ?? "未記錄")}
-              {day.sessionMinutes ? `・${day.sessionMinutes} 分鐘` : ""}
-            </p>
-          </div>
-          <Btn type="button" onClick={onOpenShareCard} className="min-h-11 w-full text-sm font-extrabold">
+        <div className="mt-3 space-y-2.5">
+          <p className="text-xs text-[var(--text-muted)]">✓ 本日課表已完成，可產生 9:16 打卡圖或調整課後紀錄。</p>
+          <button
+            type="button"
+            onClick={onOpenShareCard}
+            className="btn-primary flex h-[54px] w-full items-center justify-center rounded-[16px] text-[15.5px] font-semibold"
+          >
             產生打卡圖
-          </Btn>
-          <div className="flex gap-2">
-            <Btn variant="ghost" onClick={onOpenEdit} disabled={busy} className="min-h-10 flex-1 text-sm">
+          </button>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenEdit}
+              disabled={busy}
+              className="rb-touch-btn h-11 rounded-[12px] text-xs font-medium disabled:opacity-50"
+            >
               修改課後紀錄
-            </Btn>
-            <Btn variant="ghost" onClick={() => void act("reopen")} disabled={busy} className="min-h-10 text-sm">
+            </button>
+            <button
+              type="button"
+              onClick={() => void act("reopen")}
+              disabled={busy}
+              className="rb-touch-btn h-11 rounded-[12px] text-xs font-medium disabled:opacity-50"
+            >
               取消完成
-            </Btn>
+            </button>
           </div>
         </div>
       ) : isSkipped ? (
-        <div className="mt-2 flex items-center justify-between">
-          <p className="text-sm text-muted">這天沒練</p>
-          <Btn variant="ghost" onClick={() => void act("reopen")} disabled={busy} className="min-h-10 text-sm">
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <p className="text-xs text-[var(--text-muted)]">本日已標記為這天沒練。</p>
+          <button
+            type="button"
+            onClick={() => void act("reopen")}
+            disabled={busy}
+            className="rb-touch-btn h-11 shrink-0 px-4 text-xs font-medium disabled:opacity-50"
+          >
             取消標記
-          </Btn>
+          </button>
         </div>
       ) : isHistoricalLoggedOnly ? (
-        <div className="mt-2 space-y-2">
-          <p className="text-xs text-muted">
-            ✓ 歷史課表組數已完整記錄；可產生打卡圖，或按下方補填單次 RPE 與訓練時長。
-          </p>
-          <div className="flex gap-2">
-            <Btn type="button" onClick={onOpenShareCard} className="min-h-11 flex-1 text-sm font-extrabold">
-              產生打卡圖
-            </Btn>
-            <Btn variant="ghost" onClick={onOpenComplete} disabled={busy} className="min-h-11 text-sm font-bold">
-              補填紀錄
-            </Btn>
-          </div>
+        <div className="mt-3 space-y-2.5">
+          <p className="text-xs text-[var(--text-muted)]">✓ 組數已記完，可產生打卡圖或補填單次 RPE 與時長。</p>
+          <button
+            type="button"
+            onClick={onOpenShareCard}
+            className="btn-primary flex h-[54px] w-full items-center justify-center rounded-[16px] text-[15.5px] font-semibold"
+          >
+            產生打卡圖
+          </button>
+          <button
+            type="button"
+            onClick={onOpenComplete}
+            disabled={busy}
+            className="rb-touch-btn h-11 w-full rounded-[12px] text-xs font-medium disabled:opacity-50"
+          >
+            補填單次 RPE 與時長
+          </button>
         </div>
       ) : (
-        <>
-          <p className="mt-1 text-xs text-muted">
+        <div className="mt-2.5 space-y-3">
+          <p className="text-xs text-[var(--text-muted)]">
             {status === "done"
-              ? "組數已全部記錄！請按「完成課表」填寫單次 RPE 與時長，正式完成這一天並計入週報觸發。"
-              : "練完請按「完成課表」填寫單次 RPE 與時長；今天沒辦法練請按「這天沒練」。"}
+              ? "組數已全部記完，按下方「完成課表」填寫單次 RPE 與時長。"
+              : "練完按「完成課表」填單次 RPE；今天不練可標記跳過。"}
           </p>
-          <div className="mt-2.5 flex gap-2">
-            <Btn onClick={onOpenComplete} disabled={busy} className="min-h-11 flex-1 text-sm font-extrabold">
-              完成課表
-            </Btn>
-            <Btn variant="ghost" onClick={() => void act("skip")} disabled={busy} className="min-h-11 flex-1 text-sm">
-              這天沒練
-            </Btn>
-          </div>
-        </>
+          <button
+            type="button"
+            onClick={onOpenComplete}
+            disabled={busy}
+            className="btn-primary flex h-[54px] w-full items-center justify-center rounded-[16px] text-[15.5px] font-semibold disabled:opacity-50"
+          >
+            完成課表
+          </button>
+          <button
+            type="button"
+            onClick={() => void act("skip")}
+            disabled={busy}
+            className="rb-touch-btn h-11 w-full rounded-[12px] text-xs font-medium disabled:opacity-50"
+          >
+            這天沒練
+          </button>
+        </div>
       )}
+
       {(note || queuedNotice) && (
-        <p className="mt-2 text-xs font-bold text-ok" role="status">
+        <p className="mt-2.5 text-xs font-medium text-[var(--text-primary)]" role="status">
           {note || queuedNotice}
         </p>
       )}
       <ErrorList message={error} />
-    </Card>
+    </section>
   );
 }
 
 /**
- * 預設 01 基準動作卡（對照 mockup 01-student-today.html + 融入 08 原地快速改錯組）：
- * - 移除每組下方 44px 全寬「✏️ 修改」按鈕；已記錄組改為精簡單行，點擊該列立即原地修改；
- * - 級距選擇改為右上單一 popover 膠囊（±2.5 kg ▾）；
- * - 緊湊深色 RPE 選擇器完整保留「0 (<4) + 4 至 10（級距 0.5）」。
+ * 動作執行區（RB-16 混合方向：純黑／暖白基底＋1px 細線＋寬敞觸控輸入）：
+ * - 零外框卡片包裹，直接平鋪於底色上；
+ * - 保留處方列自動換行不截斷目標 RPE（PR #32）；
+ * - 已記組數整列 >= 48px 好點，點擊立即原地編輯；
+ * - 重量／次數各佔一整列且搭配 48×48px 圓角加減鍵，上方留白與 RPE 7×2 陣列留白充足不擁擠。
  */
 function ExerciseCard({
   rx,
@@ -1190,7 +1254,7 @@ function ExerciseCard({
   const [optimistic, setOptimistic] = useState(0);
   const nextSetNum = done + optimistic + pending.filter((x) => x.body.isWorking !== false).length + 1;
 
-  // 上週同組快填按鈕（緊湊嵌入副標題右側）
+  // 上週同組快填按鈕
   const lastWeekMatch = lastWorking[done + optimistic + pending.filter((x) => x.body.isWorking !== false).length] ?? lastWorking[lastWorking.length - 1];
   const sameAsLastWeek = Boolean(
     lastWeekMatch && load.trim() !== "" && Number(load) === lastWeekMatch.loadKg && Number(reps) === lastWeekMatch.reps,
@@ -1345,76 +1409,74 @@ function ExerciseCard({
   let workingDisp = 0;
 
   return (
-    <Card className={`border-l-[3px] p-3 ${rx.isMain ? "border-l-brand" : "border-l-line"}`}>
+    <section className="border-b border-[var(--rule)] py-4">
       {pr && <PrCelebrate pr={pr} onClose={() => setPr(null)} />}
       {techOpen && techLift && <TechniqueSheet lift={techLift} onClose={() => setTechOpen(false)} />}
 
-      {/* 動作標題與組數進度 */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <h2 className="truncate text-[17px] font-extrabold leading-tight text-ink">{subName || rx.exercise}</h2>
+      {/* 動作主標題與組數計數 */}
+      <div className="flex items-baseline justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+          <h2 className="text-[18px] font-semibold leading-snug text-[var(--text-primary)]">{subName || rx.exercise}</h2>
           {rx.isMain && (
-            <span className="rounded-full border border-line bg-sub px-2 py-0.5 text-[10px] font-bold text-muted">
-              主項
-            </span>
+            <span className="font-mono text-[11px] font-semibold text-[var(--accent)]">主項</span>
           )}
           {techLift && !subName && (
             <button
               type="button"
               onClick={() => setTechOpen(true)}
-              className="rounded-full border border-line px-2 py-0.5 text-[10px] font-bold text-muted hover:border-brand hover:text-brand"
+              className="rounded-[8px] border border-[var(--border-control)] bg-[var(--surface-control)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               口令
             </button>
           )}
         </div>
         {unlimited ? (
-          <span className="shrink-0 text-xs font-extrabold tabular-nums text-muted">
+          <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
             已做 {done} 組（至少 {need}）
           </span>
         ) : (
-          <span className={`shrink-0 text-xs font-extrabold tabular-nums ${done >= need ? "text-ok" : "text-ink"}`}>
+          <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
             {done} / {need} 組
           </span>
         )}
       </div>
 
-      {/* 處方摘要 + 一鍵照上週（窄螢幕自動換行，完整顯示目標 RPE 與重量區間） */}
-      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-xs tabular-nums">
-        <p className="min-w-0 break-words leading-snug text-muted">
+      {/* 處方列（PR #32：自動換行絕不截斷目標 RPE）＋ 一鍵照上週 */}
+      <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[13px] tabular-nums">
+        <p className="min-w-0 break-words leading-relaxed text-[var(--text-muted)]">
           {isTop
-            ? `Top ${rx.topSetReps ?? rx.reps} 下＋回拉 ${rx.sets - 1}×${rx.reps} (${rx.backoffPct ?? 85}%)・`
-            : `${rx.sets}×${rx.reps}・`}
-          <span className="font-semibold text-ink">
+            ? `Top ${rx.topSetReps ?? rx.reps} 下＋回拉 ${rx.sets - 1}×${rx.reps} (${rx.backoffPct ?? 85}%) · `
+            : `${rx.sets}×${rx.reps} · `}
+          <span className="font-medium text-[var(--text-primary)]">
             {targetLabel(effort, rx.targetRpe, rx.targetRir)}
             {isTop && effort === "rpe" && rx.backoffRpe !== undefined && rx.backoffRpe !== rx.targetRpe
               ? `／回拉 RPE ${rx.backoffRpe}`
               : ""}
           </span>
-          {hasRange ? `・${kg(rx.loadMinKg)} 至 ${kg(rx.loadMaxKg)} kg` : ""}
+          {hasRange ? ` · ${kg(rx.loadMinKg)} 至 ${kg(rx.loadMaxKg)}\u00A0kg` : ""}
         </p>
         {lastWeekMatch && working && (
           <button
             type="button"
             onClick={applyLastWeek}
             disabled={sameAsLastWeek}
-            className="ml-auto shrink-0 whitespace-nowrap text-[11px] font-bold text-brand hover:underline disabled:text-muted disabled:no-underline"
+            className="ml-auto shrink-0 whitespace-nowrap font-mono text-xs font-medium text-[var(--text-primary)] underline decoration-[var(--rule-strong)] underline-offset-4 hover:text-[var(--accent)] disabled:text-[var(--text-muted)] disabled:no-underline"
           >
             {sameAsLastWeek ? `已帶入上週 ${kg(lastWeekMatch.loadKg)}` : `照上週 ${kg(lastWeekMatch.loadKg)}`}
           </button>
         )}
       </div>
 
-      {/* 次要動作工具列（僅在有需要時顯示或點開，不壓迫首屏高度） */}
-      {subName && <p className="mt-1 text-[11px] text-brand">替代動作（原課表：{rx.exercise}）</p>}
-      {rx.note && <p className="mt-1 break-words text-xs leading-snug text-muted">提醒：{rx.note}</p>}
+      {subName && <p className="mt-1 text-xs text-[var(--accent)]">替代動作（原課表：{rx.exercise}）</p>}
+      {rx.note && <p className="mt-1.5 break-words text-xs leading-relaxed text-[var(--text-muted)]">提醒：{rx.note}</p>}
       {videos.tip && <CoachTip tip={videos.tip} />}
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+      {/* 次要工具連結列 */}
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--rule)] pb-3 text-xs">
         <button
           type="button"
           onClick={() => setPlanOpen((v) => !v)}
-          className="font-semibold text-muted hover:text-ink"
+          className="min-h-8 font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
         >
           {planOpen ? "收起計畫與熱身 ▴" : rx.warmup ? "計畫與熱身 ▾" : "計畫組數 ▾"}
         </button>
@@ -1425,13 +1487,18 @@ function ExerciseCard({
               setSubDraft(subName);
               setSubEditing(true);
             }}
-            className="font-semibold text-muted hover:text-brand"
+            className="min-h-8 font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             {subName ? "改替代動作" : "換替代動作"}
           </button>
         )}
         {subName && !subEditing && (
-          <button type="button" onClick={clearSubstitute} disabled={busy} className="font-semibold text-muted hover:text-brand">
+          <button
+            type="button"
+            onClick={clearSubstitute}
+            disabled={busy}
+            className="min-h-8 font-medium text-[var(--text-muted)] hover:text-[var(--accent)]"
+          >
             改回原動作
           </button>
         )}
@@ -1439,7 +1506,7 @@ function ExerciseCard({
           <button
             type="button"
             onClick={() => openInsert(missingNos[0])}
-            className="ml-auto font-semibold text-muted hover:text-brand"
+            className="ml-auto min-h-8 font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
           >
             ＋ 補登漏記組
           </button>
@@ -1447,17 +1514,17 @@ function ExerciseCard({
       </div>
 
       {planOpen && (
-        <div className="mt-1.5 space-y-1.5">
-          {rx.warmup && <p className="rounded-lg border border-line bg-bg px-2.5 py-1.5 text-xs text-muted">熱身：{rx.warmup}</p>}
+        <div className="space-y-2 border-b border-[var(--rule)] py-3">
+          {rx.warmup && <p className="text-xs leading-relaxed text-[var(--text-muted)]">熱身：{rx.warmup}</p>}
           <SetPlanList rows={buildSetPlan(rx, visibleSets, coachStep)} />
           {rx.isMain && !subName && effort === "rpe" && <DailyMax prescriptionId={rx.id} version={sets.length} />}
         </div>
       )}
 
       {subEditing && (
-        <div className="mt-2 flex gap-2">
+        <div className="flex gap-2 border-b border-[var(--rule)] py-3">
           <input
-            className={inputCls + " flex-1 py-1.5 text-sm"}
+            className={inputCls + " flex-1 text-sm"}
             placeholder="例如：啞鈴深蹲"
             value={subDraft}
             onChange={(e) => setSubDraft(e.target.value)}
@@ -1466,14 +1533,14 @@ function ExerciseCard({
             type="button"
             onClick={saveSubstitute}
             disabled={busy}
-            className="btn-primary rounded-lg px-3 text-xs font-extrabold disabled:opacity-50"
+            className="btn-primary min-h-11 rounded-[12px] px-4 text-xs font-semibold disabled:opacity-50"
           >
             儲存
           </button>
           <button
             type="button"
             onClick={() => setSubEditing(false)}
-            className="rounded-lg border border-line bg-bg px-3 text-xs font-bold text-ink"
+            className="rb-touch-btn min-h-11 px-3.5 text-xs font-medium"
           >
             取消
           </button>
@@ -1484,21 +1551,21 @@ function ExerciseCard({
         <button
           type="button"
           onClick={() => openInsert(missingNos[0])}
-          className="mt-2 flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-warn/45 bg-warn/15 px-3 py-1.5 text-left text-xs font-bold text-warn"
+          className="mt-2.5 flex min-h-11 w-full items-center justify-between gap-2 rounded-[12px] border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2 text-left text-xs font-medium text-[var(--accent)]"
         >
           <span>第 {missingNos.join("、")} 組不見了？</span>
-          <span className="shrink-0 text-brand">點此補登</span>
+          <span className="shrink-0 font-semibold">點此補登</span>
         </button>
       )}
 
-      {/* 已記錄組數（精簡單行，點擊該列立即原地修改，徹底移除 44px 全寬修改鈕） */}
+      {/* 已記組數清單（零卡片外框、>=48px 整列可點、原地編輯） */}
       {(visibleSets.length > 0 || pending.length > 0) && (
-        <ol className="mt-2 space-y-1">
+        <ol className="divide-y divide-[var(--rule)] border-b border-[var(--rule-strong)]">
           {visibleSets.map((s) => {
-            const badgeNo = s.isWorking ? ++workingDisp : "熱";
+            const badgeNo = s.isWorking ? String(++workingDisp).padStart(2, "0") : "熱身";
             if (editingId === s.id) {
               return (
-                <li key={s.id}>
+                <li key={s.id} className="py-1">
                   <SetEditRow
                     s={s}
                     effort={effort}
@@ -1515,36 +1582,39 @@ function ExerciseCard({
               );
             }
             return (
-              <li key={s.id} className="flex items-center gap-1.5">
+              <li key={s.id} className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setEditingId(s.id)}
                   aria-label={`修改第 ${s.setNo} 組`}
-                  className="flex min-h-9 flex-1 items-center gap-2 rounded-lg border border-line/85 bg-bg px-2.5 py-1 text-left text-[13px] transition hover:border-brand/50"
+                  className="flex min-h-[48px] flex-1 items-center justify-between gap-3 py-2 text-left transition hover:opacity-85"
                 >
-                  <span
-                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[11px] font-extrabold tabular-nums ${
-                      s.isWorking ? "bg-ok/15 text-ok" : "bg-sub text-muted"
-                    }`}
-                  >
-                    {badgeNo}
-                  </span>
-                  <span className="font-extrabold tabular-nums text-ink">
-                    {kg(s.loadKg)} kg × {s.reps}
-                  </span>
-                  <span className="font-semibold tabular-nums text-muted">
-                    {effort === "rpe" ? `@${s.rpe}` : effortLabel(effort, s)}
-                  </span>
-                  {!s.isWorking && <span className="text-[11px] text-muted">熱身組</span>}
-                  {s.isTest && <span className="text-[11px] font-bold text-brand">測試</span>}
-                  {s.substitute && <span className="truncate text-[11px] text-brand">替代：{s.substitute}</span>}
-                  {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
-                  {s.isWorking && effort !== "mrs" && <RpeOverTag rpe={s.rpe} target={targetRpeFor(s)} />}
-                  <span className="ml-auto shrink-0 text-muted" aria-hidden="true">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                    </svg>
-                  </span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="w-8 shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                      {badgeNo}
+                    </span>
+                    <span
+                      className={`text-[15px] tabular-nums ${
+                        s.isWorking ? "font-medium text-[var(--text-primary)]" : "font-normal text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {kg(s.loadKg)} kg × {s.reps}
+                    </span>
+                    {s.isTest && <span className="font-mono text-[11px] font-semibold text-[var(--accent)]">測試</span>}
+                    {s.substitute && <span className="truncate text-xs text-[var(--accent)]">替代：{s.substitute}</span>}
+                    {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+                    {s.isWorking && effort !== "mrs" && <RpeOverTag rpe={s.rpe} target={targetRpeFor(s)} />}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3.5">
+                    <span
+                      className={`font-mono text-[13px] tabular-nums ${
+                        s.isWorking ? "font-medium text-[var(--text-primary)]" : "text-[var(--text-muted)]"
+                      }`}
+                    >
+                      {effort === "rpe" ? `@${s.rpe}` : effortLabel(effort, s)}
+                    </span>
+                    <span className="text-xs font-medium text-[var(--text-muted)]">編輯</span>
+                  </div>
                 </button>
                 {videos.canUpload && (
                   <VideoCapture
@@ -1563,18 +1633,18 @@ function ExerciseCard({
             );
           })}
           {pending.map((p) => (
-            <li key={p.clientId} className="flex min-h-8 items-center justify-between rounded-lg border border-warn/35 bg-warn/10 px-2.5 text-xs text-muted">
-              <span className="tabular-nums">
+            <li key={p.clientId} className="flex min-h-11 items-center justify-between py-2 text-xs text-[var(--text-muted)]">
+              <span className="font-mono tabular-nums">
                 {kg(p.body.loadKg)} kg × {p.body.reps}
               </span>
-              <span className="font-bold text-warn">待上傳（已存手機）</span>
+              <span className="font-medium text-[var(--accent)]">待上傳（已存手機）</span>
             </li>
           ))}
         </ol>
       )}
 
       {insertOpen && (
-        <div className="mt-2">
+        <div className="py-2">
           <InsertSetRow
             rx={rx}
             sets={visibleSets}
@@ -1591,38 +1661,44 @@ function ExerciseCard({
 
       {pendingDelete && (
         <div
-          className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-warn/50 bg-warn/15 px-3 py-2 text-xs font-bold text-warn"
+          className="mt-3 flex items-center justify-between gap-2 rounded-[14px] border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--accent)]"
           role="alert"
         >
           <span>已刪除第 {pendingDelete.setNo} 組</span>
           <button
             type="button"
             onClick={undoDelete}
-            className="btn-primary min-h-9 shrink-0 rounded-lg px-3.5 text-xs font-extrabold"
+            className="btn-primary min-h-9 shrink-0 rounded-[10px] px-3.5 text-xs font-semibold"
           >
             復原 ({pendingDelete.left} 秒)
           </button>
         </div>
       )}
 
-      {/* 當前輸入組區塊（高辨識層級 surface-2，一屏內直接操作重量、次數、RPE 與送出） */}
-      <div className="mt-2.5 space-y-2 rounded-xl border border-line bg-sub p-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-brand" />
-            <span className="text-xs font-extrabold text-ink">
+      {/* 當前輸入區（零厚重卡片套卡片、寬敞呼吸空間：重量獨立一列 → 次數獨立一列 → RPE 寬敞 7×2 陣列） */}
+      <div className="pt-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
+            <span className="rb-kicker text-[var(--text-primary)]">
               {working ? `第 ${nextSetNum} 組輸入` : "熱身組輸入"}
             </span>
           </div>
-          <div className="flex items-center gap-1 rounded-full bg-bg p-0.5 text-[11px]" role="group" aria-label="這一組是正式組還是熱身組">
+          <div
+            className="inline-flex rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] p-0.5 text-xs"
+            role="group"
+            aria-label="這一組是正式組還是熱身組"
+          >
             {([[true, "正式組"], [false, "熱身"]] as const).map(([v, label]) => (
               <button
                 key={label}
                 type="button"
                 onClick={() => setWorking(v)}
                 aria-pressed={working === v}
-                className={`rounded-full px-2.5 py-0.5 font-bold transition ${
-                  working === v ? "bg-sub text-ink shadow-sm" : "text-muted"
+                className={`min-h-8 rounded-[8px] px-3 font-medium transition ${
+                  working === v
+                    ? "bg-[var(--rpe-selected-bg)] font-semibold text-[var(--rpe-selected-text)]"
+                    : "text-[var(--text-muted)]"
                 }`}
               >
                 {label}
@@ -1631,8 +1707,8 @@ function ExerciseCard({
           </div>
         </div>
 
-        {/* 重量（含單一級距 popover 膠囊）與次數步進器 */}
-        <div className="grid grid-cols-[1.2fr_1fr] gap-2">
+        {/* 重量與次數各佔一整列，拉開留白不擠壓 */}
+        <div className="divide-y divide-[var(--rule)]">
           <Stepper
             label="重量"
             unit="kg"
@@ -1649,7 +1725,7 @@ function ExerciseCard({
           <Stepper
             label="次數"
             unit="下"
-            hint={`目標 ${isTop && isTopNext ? rx.topSetReps ?? rx.reps : rx.reps}`}
+            hint={`目標 ${isTop && isTopNext ? rx.topSetReps ?? rx.reps : rx.reps} 下`}
             value={reps}
             onChange={setReps}
             step={1}
@@ -1657,124 +1733,140 @@ function ExerciseCard({
           />
         </div>
 
-        {/* 緊湊深色高對比 RPE / RIR / MRS 選擇器 */}
-        {effort === "rpe" && (
-          <ChipPicker
-            label="RPE 體感"
-            options={RPE_OPTIONS}
-            value={rpe}
-            onChange={pickRpe}
-            cols={7}
-            target={isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe}
-            targetDefinition={rpeDefinition(isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe)}
-            definition={(o) => rpeDefinition(Number(o))}
-            error={effortError}
-          />
-        )}
-        {effort === "rir" && (
-          <ChipPicker label="RIR（還能做幾下）" options={RIR_OPTIONS} value={rir} onChange={setRir} cols={6} error={effortError} />
-        )}
-        {effort === "mrs" && (
-          <div className="space-y-1">
-            <p className="text-[11px] text-muted">有做到技術力竭嗎？</p>
-            <div className="grid grid-cols-2 gap-2">
-              {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
-                <button
-                  key={l}
-                  type="button"
-                  onClick={() => setMrs(v)}
-                  aria-pressed={mrs === v}
-                  className={`h-9 rounded-lg border text-xs font-bold ${
-                    mrs === v ? "btn-primary border-transparent" : "border-line bg-bg text-ink"
-                  }`}
-                >
-                  {l}
-                </button>
-              ))}
+        {/* RPE / RIR / MRS 選擇器：與上方拉開明顯垂直留白 */}
+        <div className="mt-2 border-t border-[var(--rule)]">
+          {effort === "rpe" && (
+            <ChipPicker
+              label="RPE 體感"
+              options={RPE_OPTIONS}
+              value={rpe}
+              onChange={pickRpe}
+              cols={7}
+              target={isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe}
+              targetDefinition={rpeDefinition(isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe)}
+              definition={(o) => rpeDefinition(Number(o))}
+              error={effortError}
+            />
+          )}
+          {effort === "rir" && (
+            <ChipPicker label="RIR（還能做幾下）" options={RIR_OPTIONS} value={rir} onChange={setRir} cols={6} error={effortError} />
+          )}
+          {effort === "mrs" && (
+            <div className="space-y-2.5 pt-4">
+              <p className="rb-kicker">有做到技術力竭嗎？</p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {([[true, "到了"], [false, "沒到"]] as const).map(([v, l]) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => setMrs(v)}
+                    aria-pressed={mrs === v}
+                    className={`h-12 rounded-[12px] border text-sm font-semibold ${
+                      mrs === v
+                        ? "border-transparent bg-[var(--rpe-selected-bg)] text-[var(--rpe-selected-text)]"
+                        : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs leading-5 text-[var(--text-muted)]">{MRS_EXPLAIN}</p>
             </div>
-            <p className="text-[11px] leading-4 text-muted">{MRS_EXPLAIN}</p>
-          </div>
-        )}
+          )}
+        </div>
 
         {hasRange && load.trim() !== "" && Number(load) > 0 && (
           <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />
         )}
 
-        {/* 底部操作列：次要「同上一組」+ 唯一主色橘色 CTA「記錄第 N 組」 */}
-        <div className="flex gap-2 pt-0.5">
+        {/* 記下這組操作列：清晰細線強對比框（不搶走下方「完成課表」唯一實心主按鈕焦點） */}
+        <div className="mt-5 flex items-center gap-2.5">
           {videos.canUpload && <VideoCapture variant="icon" target={captureTarget} onDone={reload} />}
           {(visibleSets.length > 0 || (load && reps)) && (
             <button
               type="button"
               onClick={quickAdd}
               disabled={busy}
-              className="min-h-11 shrink-0 rounded-xl border border-line bg-card px-3 text-xs font-extrabold text-ink hover:border-brand/50 disabled:opacity-45"
+              className="rb-touch-btn h-12 shrink-0 rounded-[14px] px-4 text-xs font-medium disabled:opacity-45"
               title={last ? `同上一組：${pastSetLabel(effort, last)}` : "沿用目前數值直接記錄"}
             >
               {isTop && done >= 1 ? "加回拉" : "同上一組"}
             </button>
           )}
-          <Btn onClick={add} disabled={busy || !canRecord} className="min-h-11 flex-1 px-4 text-base font-extrabold">
+          <button
+            type="button"
+            onClick={add}
+            disabled={busy || !canRecord}
+            className="flex h-12 flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-[var(--border-control-strong)] bg-[var(--surface-control)] px-4 text-[15px] font-semibold text-[var(--text-primary)] transition hover:bg-[var(--surface-control-hover)] disabled:opacity-45"
+          >
             {busy
               ? optimistic > 0
                 ? "✓ 已記錄"
                 : "儲存中…"
               : working
-                ? `記錄第 ${nextSetNum} 組`
-                : "記錄熱身組"}
-          </Btn>
+                ? `記下第 ${nextSetNum} 組 ✓`
+                : "記下熱身組 ✓"}
+          </button>
         </div>
       </div>
 
       {askVideo && videos.canUpload && (
-        <VideoCapture variant="prompt" target={captureTarget} onDone={reload} onSkip={() => setVideoPrompt(rx.id, "skip")} />
+        <div className="mt-3">
+          <VideoCapture variant="prompt" target={captureTarget} onDone={reload} onSkip={() => setVideoPrompt(rx.id, "skip")} />
+        </div>
       )}
       {error && (
-        <div className="mt-2">
+        <div className="mt-3">
           <ErrorList message={error} />
         </div>
       )}
 
       {adjustments.length > 0 && <SuggestionLine a={adjustments[adjustments.length - 1]} />}
       {VIDEO_ENABLED && (videos.last || videos.here.length > 0) && <UploadedVideos videos={videos} />}
-    </Card>
+    </section>
   );
 }
 
-/** 精簡動作切換列（固定於頂欄下方 rb-sticky-below-top，不遮擋、不裁切）。 */
+/** 動作底線切換列（固定於頂欄下方 rb-sticky-below-top，01 極簡底線風格＋44px 觸控高）。 */
 function ExerciseNav({ data, currentRxId }: { data: DayData; currentRxId: string | null }) {
   const rxs = data.prescriptions ?? [];
   if (rxs.length === 0) return null;
   return (
-    <div className="sticky rb-sticky-below-top z-10 -mx-1 rounded-xl border border-line bg-bg/95 p-1.5 backdrop-blur">
+    <div className="sticky rb-sticky-below-top z-10 -mx-5 border-b border-[var(--rule)] bg-[var(--bg)] px-5">
       <div
         data-noswipe
-        className={`no-scrollbar flex gap-1.5 overflow-x-auto ${rxs.length <= 3 ? "grid" : ""}`}
-        style={rxs.length <= 3 ? { gridTemplateColumns: `repeat(${rxs.length}, minmax(0, 1fr))` } : undefined}
+        className="no-scrollbar flex items-center gap-5 overflow-x-auto"
         role="navigation"
         aria-label="動作導覽"
       >
         {rxs.map((rx, i) => {
           const d = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking).length;
           const isDone = d >= rx.sets;
-          const isCurrent = rx.id === currentRxId;
+          const isCurrent = rx.id === currentRxId || (currentRxId === null && i === 0);
+          const idx = String(i + 1).padStart(2, "0");
           return (
             <button
               key={rx.id}
               type="button"
               aria-current={isCurrent ? "true" : undefined}
               onClick={() => document.getElementById(`rx-${rx.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className={`min-h-10 shrink-0 rounded-lg border px-2 py-1 text-left transition ${
-                isCurrent ? "border-brand/55 bg-sub" : "border-line bg-card"
-              } ${isDone ? "opacity-65" : ""}`}
+              className={`relative flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap px-0.5 text-[13.5px] transition ${
+                isCurrent
+                  ? "font-semibold text-[var(--text-primary)]"
+                  : isDone
+                    ? "font-medium text-[var(--text-muted)]"
+                    : "font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
             >
-              <span className={`block truncate text-xs font-bold ${isCurrent ? "text-ink" : "text-ink/85"}`}>
-                {isDone ? "✓ " : `${i + 1}. `}
-                {rx.exercise}
+              <span className="font-mono text-xs">{isDone ? "✓" : idx}</span>
+              <span>{rx.exercise}</span>
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                {Math.min(d, rx.sets)}/{rx.sets}
               </span>
-              <span className={`block text-[10.5px] tabular-nums ${isCurrent ? "font-bold text-brand" : "text-muted"}`}>
-                {Math.min(d, rx.sets)}/{rx.sets} 組{isCurrent ? "・進行中" : isDone ? "・完成" : ""}
-              </span>
+              {isCurrent && (
+                <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--text-primary)]" aria-hidden="true" />
+              )}
             </button>
           );
         })}
@@ -1795,23 +1887,21 @@ function SuggestionLine({ a }: { a: Adjustment }) {
         ? `${first}。`
         : "教練系統有新的調整建議";
   return (
-    <div className="mt-2.5 rounded-lg border border-line bg-bg text-xs">
+    <div className="mt-3 border-t border-[var(--rule)] pt-2 text-xs">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex min-h-10 w-full items-center justify-between gap-2 px-3 py-1.5 text-left"
+        className="flex min-h-10 w-full items-center justify-between gap-2 py-1 text-left"
       >
-        <span className="min-w-0">
-          <b className="text-ink">{conclusion}</b>
-        </span>
-        <span className="shrink-0 font-bold text-brand">{open ? "收起 ▴" : "原因 ▾"}</span>
+        <span className="min-w-0 font-medium text-[var(--text-primary)]">{conclusion}</span>
+        <span className="shrink-0 font-medium text-[var(--text-muted)]">{open ? "收起 ▴" : "原因 ▾"}</span>
       </button>
       {open && (
-        <div className="space-y-1 border-t border-line px-3 py-2 text-muted">
+        <div className="space-y-1 pb-2 text-[var(--text-secondary)]">
           {a.draft.suggestedLoadKg !== null && (
             <p>
-              建議重量 <b className="text-ink">{kg(a.draft.suggestedLoadKg)} kg</b>
+              建議重量 <b className="font-mono text-[var(--text-primary)]">{kg(a.draft.suggestedLoadKg)} kg</b>
             </p>
           )}
           <p>{clean}</p>
@@ -1830,18 +1920,18 @@ function UploadedVideos({ videos }: { videos: RxVideos }) {
       ? `已上傳 ${videos.here.length} 支影片（教練會看）`
       : "上一次訓練影片已上傳（教練會看）";
   return (
-    <div className="mt-2.5 border-t border-line pt-2 text-xs text-muted">
+    <div className="mt-3 border-t border-[var(--rule)] pt-2 text-xs text-[var(--text-muted)]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex min-h-9 w-full items-center justify-between gap-2 rounded-lg px-1 py-1 text-left"
+        className="flex min-h-10 w-full items-center justify-between gap-2 py-1 text-left"
       >
         <span className="min-w-0 break-words">{summary}</span>
-        <span className="shrink-0 font-semibold text-brand">{open ? "收起 ▴" : "展開 ▾"}</span>
+        <span className="shrink-0 font-medium text-[var(--text-secondary)]">{open ? "收起 ▴" : "展開 ▾"}</span>
       </button>
       {open && (
-        <div className="space-y-1 px-1 pb-1">
+        <div className="space-y-1 pb-1 text-[var(--text-secondary)]">
           {videos.here.map((v) => (
             <p key={v.id} className="break-words">
               已上傳：{uploadedVideoLabel(v) || "這堂的影片"}
@@ -1851,14 +1941,14 @@ function UploadedVideos({ videos }: { videos: RxVideos }) {
           {videos.last && (
             <p className="break-words">上一次訓練影片已上傳：{uploadedVideoLabel(videos.last) || videos.last.label}</p>
           )}
-          <p className="text-[11px]">教練會看；原檔在你的手機裡</p>
+          <p className="text-[11px] text-[var(--text-muted)]">教練會看；原檔在你的手機裡</p>
         </div>
       )}
     </div>
   );
 }
 
-/** 今天的訓練筆記：輸入停止 2 秒自動儲存。 */
+/** 今天的訓練筆記（1px 細線＋簡短一行說明，輸入停止 2 秒自動儲存）。 */
 function DayNote({ dayId, initial }: { dayId: string; initial: string }) {
   const [text, setText] = useState(initial);
   const [saved, setSaved] = useState(initial);
@@ -1922,26 +2012,33 @@ function DayNote({ dayId, initial }: { dayId: string; initial: string }) {
 
   const dirty = text !== saved;
   return (
-    <Card className="p-3">
-      <h2 className="text-sm font-extrabold">今天的訓練筆記</h2>
-      <p className="mt-0.5 text-xs text-muted">感覺、哪裡不順、技術提醒都可以寫，教練看得到。輸入停止 2 秒自動儲存。</p>
+    <section className="pt-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">訓練筆記</h2>
+        <span className="text-[11px] text-[var(--text-muted)]">停止輸入 2 秒自動儲存</span>
+      </div>
       <textarea
-        className={`${inputCls} mt-2`}
+        className={`${inputCls} mt-2.5 text-sm leading-relaxed`}
         rows={3}
         value={text}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="例如：蹲舉第三組底部有點晃，膝蓋沒有不舒服。"
+        placeholder="感覺、技術提醒都可寫，教練看得到。"
       />
-      <div className="mt-2 flex items-center gap-3">
-        <Btn onClick={() => void doSave(text)} disabled={!dirty || state.kind === "saving"} className="min-h-10 text-sm">
+      <div className="mt-2.5 flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => void doSave(text)}
+          disabled={!dirty || state.kind === "saving"}
+          className="rb-touch-btn h-11 px-4 text-xs font-medium disabled:opacity-40"
+        >
           儲存筆記
-        </Btn>
+        </button>
         {dirty && state.kind !== "saving" && state.kind !== "error" ? (
-          <span className="text-xs text-muted">有未儲存的變更…</span>
+          <span className="text-xs text-[var(--text-muted)]">有未儲存的變更…</span>
         ) : (
           <SaveStatus state={state} onRetry={() => void doSave(text)} />
         )}
       </div>
-    </Card>
+    </section>
   );
 }
