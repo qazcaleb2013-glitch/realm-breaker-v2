@@ -13,6 +13,7 @@ import { STUDENT_DRAWER, STUDENT_TABS, studentMenuActive } from "@/lib/nav";
 import { confirmLogout } from "@/lib/sync";
 import { GymToggle, ThemeToggle } from "@/components/theme-toggle";
 import { TapFeedback } from "@/components/tap-feedback";
+import { BottomNavFocusGuard } from "@/components/focus-scroll-guard";
 
 type IconName = "today" | "history" | "learn" | "menu" | "progress" | "me";
 
@@ -67,7 +68,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
   const drawerItems = STUDENT_DRAWER.map(({ match, ...d }) => ({ ...d, active: match(path) }));
 
   return (
-    <div className="rb-app mx-auto min-h-dvh max-w-2xl pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+    <div className="rb-app mx-auto min-h-dvh max-w-2xl">
       <header className="rb-topbar">
         <DrawerHandle onClick={() => setDrawer(true)} open={drawer} active={studentMenuActive(path)} />
         <span className="rb-topbar-title">REALM BREAKER</span>
@@ -83,6 +84,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
       </main>
       <WarmOffline />
       <TapFeedback />
+      <BottomNavFocusGuard />
       <SyncManager />
       <PullToRefresh />
       {path === "/student" && <Onboarding />}

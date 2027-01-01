@@ -60,7 +60,7 @@ export function StudentDrawer({ open, onClose, path }: { open: boolean; onClose:
       <aside ref={panel} role="dialog" aria-label="選單" aria-modal={open}
         onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}
         style={{ transform: open ? `translateX(${dx}px)` : "translateX(-100%)", transition: dragging ? "none" : "transform 220ms ease" }}
-        className="absolute inset-y-0 left-0 flex w-[82%] max-w-xs flex-col bg-card pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] shadow-2xl">
+        className="absolute inset-y-0 left-0 flex w-[82%] max-w-xs flex-col bg-card pb-[calc(16px+var(--rb-safe-bottom))] pt-[calc(16px+var(--rb-safe-top))] shadow-2xl">
         <div className="flex items-center justify-between px-4">
           <div>
             <p className="text-xs tracking-[0.2em] text-muted">REALM BREAKER</p>
