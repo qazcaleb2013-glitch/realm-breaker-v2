@@ -211,7 +211,7 @@ export function ExercisePickerSheet({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="flex-1 overflow-y-auto overscroll-contain pb-[var(--rb-no-nav-pb)] scroll-pb-[var(--rb-no-nav-pb)]">
           {groups.length === 0 ? (
             <div className="px-5 py-10 text-center">
               <p className="text-[14.5px] font-semibold text-[var(--text-primary)]">找不到符合條件的動作</p>

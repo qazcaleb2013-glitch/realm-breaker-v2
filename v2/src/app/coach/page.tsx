@@ -780,7 +780,7 @@ function StudentTopHeader({
               aria-label="切換學員"
               className="absolute left-0 top-full z-30 mt-1.5 w-[240px] overflow-hidden rounded-[14px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] shadow-xl"
             >
-              <div className="max-h-64 divide-y divide-[var(--rule)] overflow-y-auto">
+              <div className="max-h-64 divide-y divide-[var(--rule)] overflow-y-auto overscroll-contain pb-2 scroll-pb-2">
                 {students.map((s) => {
                   const active = s.id === current.id;
                   return (

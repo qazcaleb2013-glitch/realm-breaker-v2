@@ -269,7 +269,7 @@ export function ExerciseCombobox({
           <div
             id={listId}
             role="listbox"
-            className="max-h-64 overflow-y-auto overscroll-contain divide-y divide-line/60"
+            className="max-h-64 overflow-y-auto overscroll-contain divide-y divide-line/60 pb-2 scroll-pb-2"
           >
             {groups.length > 0 ? (
               groups.map((group, gIdx) => {

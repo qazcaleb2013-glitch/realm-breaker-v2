@@ -503,7 +503,7 @@ export default function CoachLibraryPage() {
               </button>
             </div>
 
-            <form onSubmit={submitForm} className="space-y-4 overflow-y-auto px-5 py-4">
+            <form onSubmit={submitForm} className="space-y-4 overflow-y-auto overscroll-contain px-5 pt-4 pb-[var(--rb-no-nav-pb)] scroll-pb-[var(--rb-no-nav-pb)]">
               {formError && (
                 <div role="alert" className="rounded-[12px] bg-brand-soft px-3.5 py-2.5 text-[13px] font-medium text-[var(--accent)]">
                   {formError}
