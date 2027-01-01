@@ -31,7 +31,7 @@ import { VideoCapture } from "@/components/video-capture";
 import { CoachTip, VideoFeedbackCard } from "@/components/video-feedback";
 import { api, ApiError, kg, useRemote } from "@/lib/client";
 import { todayTaipei, weekStart } from "@/lib/dates";
-import { effortLabel, pastSetLabel, targetLabel } from "@/lib/effort";
+import { effortLabel, pastSetLabel } from "@/lib/effort";
 import { VIDEO_ENABLED } from "@/lib/features";
 import { haptic } from "@/lib/haptics";
 import {
@@ -47,12 +47,19 @@ import {
 import type { Reminder } from "@/lib/last-time";
 import { sendOrQueue } from "@/lib/outbox";
 import type { PrEvent } from "@/lib/pr";
-import { backoffKg } from "@/lib/progression";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import { forgetSent, mergeSentSets, rememberSent, useSentSets, verifySentSets } from "@/lib/sent-sets";
 import { missingSetNos } from "@/lib/set-insert";
 import { buildSetPlan } from "@/lib/set-plan";
 import { enqueueSet, flushPendingSets, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
+import {
+  describeCurrentSet,
+  describeSetProgress,
+  formatStudentPrescriptionCompact,
+  formatStudentPrescriptionLines,
+  isTopSetRx,
+  workingSetBadge,
+} from "@/lib/student-prescription";
 import { techLiftFor } from "@/lib/technique";
 import type { Adjustment, Day, Prescription, SetLog } from "@/lib/types";
 import { uploadedVideoLabel } from "@/lib/uploaded-video-label";
@@ -285,9 +292,10 @@ export default function StudentToday() {
           {(data.prescriptions ?? []).map((rx, index) => {
             const working = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking);
             const isCurrent = rx.id === currentRxId || (currentRxId === null && index === 0);
+            const topRecalcKey = isTopSetRx(rx) && working.length === 1 ? `-${working[0]?.loadKg ?? ""}` : "";
             return (
               <LogModeExerciseCard
-                key={`${rx.id}-${working.length}-${isCurrent}`}
+                key={`${rx.id}-${working.length}-${isCurrent}${topRecalcKey}`}
                 index={index}
                 rx={rx}
                 sets={(data.sets ?? []).filter((s) => s.prescriptionId === rx.id)}
@@ -313,10 +321,11 @@ export default function StudentToday() {
             const working = (data.sets ?? []).filter((s) => s.prescriptionId === rx.id && s.isWorking);
             const isDone = working.length >= rx.sets;
             const isCurrent = rx.id === currentRxId;
+            const topRecalcKey = isTopSetRx(rx) && working.length === 1 ? `-${working[0]?.loadKg ?? ""}` : "";
             return (
               <CollapsibleExercise key={`c-${rx.id}-${isDone}`} rx={rx} done={isDone} working={working} current={isCurrent}>
                 <ExerciseCard
-                  key={`${rx.id}-${working.length}`}
+                  key={`${rx.id}-${working.length}${topRecalcKey}`}
                   rx={rx}
                   sets={(data.sets ?? []).filter((s) => s.prescriptionId === rx.id)}
                   adjustments={(data.adjustments ?? []).filter((a) => a.prescriptionId === rx.id)}
@@ -929,7 +938,7 @@ function CollapsibleExercise({
           <span className="mr-2 font-mono text-xs text-[var(--text-muted)]">✓</span>
           {rx.exercise}
           <span className="ml-2 font-mono text-xs font-normal text-[var(--text-muted)]">
-            {rx.sets}×{rx.reps}
+            {formatStudentPrescriptionCompact(rx)}
           </span>
         </span>
         <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
@@ -1176,29 +1185,36 @@ function ExerciseCard({
   const lastWorking = lastTime?.sets.filter((x) => x.isWorking) ?? [];
   const lastPast = lastWorking[lastWorking.length - 1] ?? lastTime?.sets[lastTime.sets.length - 1];
 
-  const isTop = rx.scheme === "topset" && rx.isMain;
+  const pending = usePendingSets().filter((p) => p.body.prescriptionId === rx.id);
+  const pendingWorkingCount = pending.filter((x) => x.body.isWorking !== false).length;
+
+  const isTop = isTopSetRx(rx);
   const workingSoFar = visibleSets.filter((s) => s.isWorking);
+  const lastWorkingSet = workingSoFar[workingSoFar.length - 1];
   const targetRpeFor = (x: SetLog) => (isTop && workingSoFar[0]?.id !== x.id ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe);
-  const topKgLogged = workingSoFar[0]?.loadKg;
-  const backoffSuggest = isTop && rx.backoffPct ? backoffKg(topKgLogged ?? rx.plannedKg, rx.backoffPct, coachStep ?? undefined) : null;
-  const isTopNext = isTop && workingSoFar.length === 0;
-  const rpeDefault = isTop && !isTopNext ? String(rx.backoffRpe ?? rx.targetRpe) : String(last?.rpe ?? rx.targetRpe);
+  const topKgLogged = workingSoFar[0]?.loadKg ?? null;
+  const currentSet = describeCurrentSet(rx, workingSoFar, { coachStep, pendingWorkingCount });
+  const progress = describeSetProgress(rx, workingSoFar.length);
+  const rxLines = formatStudentPrescriptionLines(rx, { topKgLogged, coachStep });
+  const backoffSuggest = currentSet.calculatedBackoffKg;
+  const isTopNext = isTop && currentSet.phase === "topset";
+  const rpeDefault = isTop ? String(currentSet.targetRpe) : String(lastWorkingSet?.rpe ?? rx.targetRpe);
+  const lastPastInRange =
+    lastPast && hasRange ? lastPast.loadKg >= rx.loadMinKg && lastPast.loadKg <= rx.loadMaxKg : Boolean(lastPast);
   const startKg = isTop
-    ? isTopNext
-      ? (lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null))
-      : backoffSuggest
-    : last?.loadKg ?? lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null);
+    ? (currentSet.suggestedLoadKg ?? lastWorking[0]?.loadKg ?? null)
+    : lastWorkingSet?.loadKg ?? (lastPastInRange ? lastPast?.loadKg : null) ?? (hasRange ? currentSet.suggestedLoadKg ?? rx.plannedKg : lastPast?.loadKg ?? null);
 
   const [load, setLoad] = useState(startKg === null ? "" : String(startKg));
-  const [reps, setReps] = useState(String(isTop && isTopNext ? rx.topSetReps ?? rx.reps : isTop ? rx.reps : last?.reps ?? rx.reps));
+  const [reps, setReps] = useState(String(isTop ? currentSet.targetReps : lastWorkingSet?.reps ?? rx.reps));
   const [rpe, setRpe] = useState(rpeDefault);
   const [rpePicked, setRpePicked] = useState(false);
   const pickRpe = (v: string) => {
     setRpe(v);
     setRpePicked(true);
   };
-  const [rir, setRir] = useState(String(last?.rir ?? rx.targetRir ?? 2));
-  const [mrs, setMrs] = useState<boolean>(last?.mrs ?? true);
+  const [rir, setRir] = useState(String(lastWorkingSet?.rir ?? rx.targetRir ?? 2));
+  const [mrs, setMrs] = useState<boolean>(lastWorkingSet?.mrs ?? true);
   const [working, setWorking] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1215,8 +1231,6 @@ function ExerciseCard({
   const repsError = validateReps(reps);
   const effortError = effort === "rir" ? validateRir(rir) : effort === "mrs" ? undefined : validateRpe(rpe);
   const canRecord = !loadError && !repsError && !effortError;
-
-  const pending = usePendingSets().filter((p) => p.body.prescriptionId === rx.id);
 
   // 替代動作
   const subName = substitution?.exercise ?? "";
@@ -1250,13 +1264,11 @@ function ExerciseCard({
   };
 
   const done = workingSoFar.length;
-  const need = rx.sets;
-  const unlimited = rx.volumeMode === "unlimited";
   const [optimistic, setOptimistic] = useState(0);
-  const nextSetNum = done + optimistic + pending.filter((x) => x.body.isWorking !== false).length + 1;
+  const nextSetNum = done + optimistic + pendingWorkingCount + 1;
 
   // 上週同組快填按鈕
-  const lastWeekMatch = lastWorking[done + optimistic + pending.filter((x) => x.body.isWorking !== false).length] ?? lastWorking[lastWorking.length - 1];
+  const lastWeekMatch = lastWorking[done + optimistic + pendingWorkingCount] ?? lastWorking[lastWorking.length - 1];
   const sameAsLastWeek = Boolean(
     lastWeekMatch && load.trim() !== "" && Number(load) === lastWeekMatch.loadKg && Number(reps) === lastWeekMatch.reps,
   );
@@ -1414,8 +1426,8 @@ function ExerciseCard({
       {pr && <PrCelebrate pr={pr} onClose={() => setPr(null)} />}
       {techOpen && techLift && <TechniqueSheet lift={techLift} onClose={() => setTechOpen(false)} />}
 
-      {/* 動作主標題與組數計數 */}
-      <div className="flex items-baseline justify-between gap-2">
+      {/* 動作主標題與組數計數（頂組＋回拉組顯示細分進度） */}
+      <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-baseline gap-2">
           <h2 className="text-[18px] font-semibold leading-snug text-[var(--text-primary)]">{subName || rx.exercise}</h2>
           {rx.isMain && (
@@ -1431,42 +1443,111 @@ function ExerciseCard({
             </button>
           )}
         </div>
-        {unlimited ? (
-          <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
-            已做 {done} 組（至少 {need}）
+        <div className="shrink-0 text-right tabular-nums">
+          <span className="block font-mono text-xs font-medium text-[var(--text-primary)]">
+            {progress.primaryLabel}
           </span>
-        ) : (
-          <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-[var(--text-primary)]">
-            {done} / {need} 組
-          </span>
-        )}
+          {progress.breakdownLabel && (
+            <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">
+              {progress.breakdownLabel}
+            </span>
+          )}
+        </div>
       </div>
 
-      {/* 處方列（PR #32：自動換行絕不截斷目標 RPE）＋ 一鍵照上週 */}
-      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[13px] tabular-nums">
-        <p className="min-w-0 break-words leading-relaxed text-[var(--text-muted)]">
-          {isTop
-            ? `Top ${rx.topSetReps ?? rx.reps} 下＋回拉 ${rx.sets - 1}×${rx.reps} (${rx.backoffPct ?? 85}%) · `
-            : `${rx.sets}×${rx.reps} · `}
-          <span className="font-medium text-[var(--text-primary)]">
-            {targetLabel(effort, rx.targetRpe, rx.targetRir)}
-            {isTop && effort === "rpe" && rx.backoffRpe !== undefined && rx.backoffRpe !== rx.targetRpe
-              ? `／回拉 RPE ${rx.backoffRpe}`
-              : ""}
-          </span>
-          {hasRange ? ` · ${kg(rx.loadMinKg)} 至 ${kg(rx.loadMaxKg)}\u00A0kg` : ""}
-        </p>
-        {lastWeekMatch && working && (
-          <button
-            type="button"
-            onClick={applyLastWeek}
-            disabled={sameAsLastWeek}
-            className="ml-auto shrink-0 whitespace-nowrap font-mono text-xs font-medium text-[var(--text-primary)] underline decoration-[var(--rule-strong)] underline-offset-4 hover:text-[var(--accent)] disabled:text-[var(--text-muted)] disabled:no-underline"
-          >
-            {sameAsLastWeek ? `已帶入上週 ${kg(lastWeekMatch.loadKg)}` : `照上週 ${kg(lastWeekMatch.loadKg)}`}
-          </button>
-        )}
-      </div>
+      {/* 處方列（白話多列顯示頂組與回拉組，自動換行絕不截斷目標 RPE）＋ 一鍵照上週 */}
+      {rxLines.length > 1 ? (
+        <div className="mt-2 space-y-1.5 text-[13px] tabular-nums">
+          {rxLines.map((line) => {
+            const lineDone =
+              line.role === "topset"
+                ? progress.topDone >= progress.topPlanned
+                : progress.backoffDone >= progress.backoffPlanned;
+            const lineActive =
+              !lineDone &&
+              ((line.role === "topset" && isTopNext) || (line.role === "backoff" && !isTopNext));
+            const parenIdx = line.loadText ? line.loadText.indexOf("（") : -1;
+            const loadMain =
+              line.loadText && parenIdx > 0 ? line.loadText.slice(0, parenIdx) : line.loadText;
+            const loadParen =
+              line.loadText && parenIdx > 0 ? line.loadText.slice(parenIdx) : null;
+            return (
+              <div
+                key={line.key}
+                className={`border-l-2 pl-2.5 leading-relaxed ${
+                  lineActive
+                    ? "border-[var(--accent)] text-[var(--text-primary)]"
+                    : lineDone
+                      ? "border-[var(--rule)] text-[var(--text-muted)]"
+                      : "border-[var(--rule-strong)] text-[var(--text-secondary)]"
+                }`}
+              >
+                <p className="min-w-0 break-words">
+                  <span
+                    className={`font-semibold ${
+                      lineDone
+                        ? "text-[var(--text-muted)]"
+                        : lineActive
+                          ? "text-[var(--text-primary)]"
+                          : "text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {lineDone ? "✓ " : ""}
+                    {line.tag}
+                  </span>{" "}
+                  <span>{line.setsRepsText}</span>
+                  {" · "}
+                  <span className={lineDone ? "" : "font-medium text-[var(--text-primary)]"}>
+                    {line.effortText}
+                  </span>
+                  {loadMain ? (
+                    <>
+                      {" · "}
+                      <span className="whitespace-nowrap">{loadMain.replace(/ kg/g, "\u00A0kg")}</span>
+                    </>
+                  ) : null}
+                  {loadParen ? (
+                    <span className="whitespace-nowrap text-[var(--text-muted)]">{loadParen}</span>
+                  ) : null}
+                  {line.extraText ? ` · ${line.extraText}` : null}
+                </p>
+              </div>
+            );
+          })}
+          {lastWeekMatch && working && (
+            <div className="flex justify-end pt-0.5">
+              <button
+                type="button"
+                onClick={applyLastWeek}
+                disabled={sameAsLastWeek}
+                className="shrink-0 whitespace-nowrap font-mono text-xs font-medium text-[var(--text-primary)] underline decoration-[var(--rule-strong)] underline-offset-4 hover:text-[var(--accent)] disabled:text-[var(--text-muted)] disabled:no-underline"
+              >
+                {sameAsLastWeek ? `已帶入上週 ${kg(lastWeekMatch.loadKg)}` : `照上週 ${kg(lastWeekMatch.loadKg)}`}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[13px] tabular-nums">
+          <p className="min-w-0 break-words leading-relaxed text-[var(--text-muted)]">
+            <span>{rxLines[0].setsRepsText}</span>
+            {" · "}
+            <span className="font-medium text-[var(--text-primary)]">{rxLines[0].effortText}</span>
+            {rxLines[0].loadText ? ` · ${rxLines[0].loadText.replace(/ kg/g, "\u00A0kg")}` : ""}
+            {rxLines[0].extraText ? ` · ${rxLines[0].extraText}` : ""}
+          </p>
+          {lastWeekMatch && working && (
+            <button
+              type="button"
+              onClick={applyLastWeek}
+              disabled={sameAsLastWeek}
+              className="ml-auto shrink-0 whitespace-nowrap font-mono text-xs font-medium text-[var(--text-primary)] underline decoration-[var(--rule-strong)] underline-offset-4 hover:text-[var(--accent)] disabled:text-[var(--text-muted)] disabled:no-underline"
+            >
+              {sameAsLastWeek ? `已帶入上週 ${kg(lastWeekMatch.loadKg)}` : `照上週 ${kg(lastWeekMatch.loadKg)}`}
+            </button>
+          )}
+        </div>
+      )}
 
       {subName && <p className="mt-1 text-xs text-[var(--accent)]">替代動作（原課表：{rx.exercise}）</p>}
       {rx.note && <p className="mt-1 break-words text-xs leading-relaxed text-[var(--text-muted)]">提醒：{rx.note}</p>}
@@ -1563,7 +1644,8 @@ function ExerciseCard({
       {(visibleSets.length > 0 || pending.length > 0) && (
         <ol className="divide-y divide-[var(--rule)] border-b border-[var(--rule-strong)]">
           {visibleSets.map((s) => {
-            const badgeNo = s.isWorking ? String(++workingDisp).padStart(2, "0") : "熱身";
+            const badgeNo = s.isWorking ? workingSetBadge(rx, ++workingDisp) : "熱身";
+            const isLoggedTopSet = isTop && s.isWorking && workingSoFar[0]?.id === s.id;
             if (editingId === s.id) {
               return (
                 <li key={s.id} className="py-1">
@@ -1591,7 +1673,11 @@ function ExerciseCard({
                   className="flex min-h-[46px] flex-1 items-center justify-between gap-3 py-1.5 text-left transition hover:opacity-85"
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="w-8 shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
+                    <span
+                      className={`${isTop ? "min-w-12" : "w-8"} shrink-0 whitespace-nowrap font-mono text-xs tabular-nums ${
+                        isLoggedTopSet ? "font-semibold text-[var(--text-primary)]" : "text-[var(--text-muted)]"
+                      }`}
+                    >
                       {badgeNo}
                     </span>
                     <span
@@ -1603,7 +1689,9 @@ function ExerciseCard({
                     </span>
                     {s.isTest && <span className="font-mono text-[11px] font-semibold text-[var(--accent)]">測試</span>}
                     {s.substitute && <span className="truncate text-xs text-[var(--accent)]">替代：{s.substitute}</span>}
-                    {hasRange && s.isWorking && <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />}
+                    {hasRange && s.isWorking && (!isTop || isLoggedTopSet) && (
+                      <ZoneTag kg={s.loadKg} min={rx.loadMinKg} max={rx.loadMaxKg} />
+                    )}
                     {s.isWorking && effort !== "mrs" && <RpeOverTag rpe={s.rpe} target={targetRpeFor(s)} />}
                   </div>
                   <div className="flex shrink-0 items-center gap-3.5">
@@ -1678,34 +1766,44 @@ function ExerciseCard({
 
       {/* 當前輸入區（零厚重卡片套卡片、寬敞呼吸空間：重量獨立一列 → 次數獨立一列 → RPE 寬敞 7×2 陣列） */}
       <div className="pt-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
-            <span className="rb-kicker text-[var(--text-primary)]">
-              {working ? `第 ${nextSetNum} 組輸入` : "熱身組輸入"}
-            </span>
+        <div className="mb-2 space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+              <span className="min-w-0 truncate text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+                {working ? currentSet.titleLabel : "熱身組輸入"}
+              </span>
+            </div>
+            <div
+              className="inline-flex shrink-0 rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] p-0.5 text-xs"
+              role="group"
+              aria-label="這一組是正式組還是熱身組"
+            >
+              {([[true, "正式組"], [false, "熱身"]] as const).map(([v, label]) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setWorking(v)}
+                  aria-pressed={working === v}
+                  className={`min-h-8 rounded-[8px] px-3 font-medium transition ${
+                    working === v
+                      ? "bg-[var(--surface-nav-active)] font-semibold text-[var(--text-primary)]"
+                      : "text-[var(--text-muted)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div
-            className="inline-flex rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] p-0.5 text-xs"
-            role="group"
-            aria-label="這一組是正式組還是熱身組"
-          >
-            {([[true, "正式組"], [false, "熱身"]] as const).map(([v, label]) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => setWorking(v)}
-                aria-pressed={working === v}
-                className={`min-h-8 rounded-[8px] px-3 font-medium transition ${
-                  working === v
-                    ? "bg-[var(--surface-nav-active)] font-semibold text-[var(--text-primary)]"
-                    : "text-[var(--text-muted)]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {working && (
+            <p className="break-words pl-3.5 text-xs leading-relaxed tabular-nums text-[var(--text-secondary)]">
+              <span className="font-medium text-[var(--text-primary)]">{currentSet.targetSummary}</span>
+              {currentSet.loadHint && (
+                <span className="text-[var(--text-muted)]"> · {currentSet.loadHint.replace(/ kg/g, "\u00A0kg")}</span>
+              )}
+            </p>
+          )}
         </div>
 
         {/* 重量與次數各佔一整列，拉開留白不擠壓 */}
@@ -1726,7 +1824,7 @@ function ExerciseCard({
           <Stepper
             label="次數"
             unit="下"
-            hint={`目標 ${isTop && isTopNext ? rx.topSetReps ?? rx.reps : rx.reps} 下`}
+            hint={`目標 ${currentSet.targetReps} 下`}
             value={reps}
             onChange={setReps}
             step={1}
@@ -1743,8 +1841,8 @@ function ExerciseCard({
               value={rpe}
               onChange={pickRpe}
               cols={7}
-              target={isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe}
-              targetDefinition={rpeDefinition(isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe)}
+              target={currentSet.targetRpe}
+              targetDefinition={rpeDefinition(currentSet.targetRpe)}
               definition={(o) => rpeDefinition(Number(o))}
               error={effortError}
             />
@@ -1777,7 +1875,7 @@ function ExerciseCard({
           )}
         </div>
 
-        {hasRange && load.trim() !== "" && Number(load) > 0 && (
+        {working && currentSet.isRangeApplicable && load.trim() !== "" && Number(load) > 0 && (
           <RangeMeter kg={Number(load)} min={rx.loadMinKg} max={rx.loadMaxKg} />
         )}
 
@@ -1792,7 +1890,7 @@ function ExerciseCard({
               className="rb-touch-btn h-12 shrink-0 rounded-[14px] px-4 text-xs font-medium disabled:opacity-45"
               title={last ? `同上一組：${pastSetLabel(effort, last)}` : "沿用目前數值直接記錄"}
             >
-              {isTop && done >= 1 ? "加回拉" : "同上一組"}
+              {isTop && done >= 1 ? "加回拉組" : "同上一組"}
             </button>
           )}
           <button
@@ -1806,7 +1904,9 @@ function ExerciseCard({
                 ? "✓ 已記錄"
                 : "儲存中…"
               : working
-                ? `記下第 ${nextSetNum} 組 ✓`
+                ? currentSet.roleLabel
+                  ? `記下${currentSet.titleLabel} ✓`
+                  : `記下第 ${nextSetNum} 組 ✓`
                 : "記下熱身組 ✓"}
           </button>
         </div>

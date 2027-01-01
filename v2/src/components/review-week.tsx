@@ -4,10 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ShareCardModal } from "@/components/share-card-modal";
 import { Skeleton } from "@/components/shell";
-import { api, kg, useRemote } from "@/lib/client";
+import { api, useRemote } from "@/lib/client";
 import { weekStart } from "@/lib/dates";
-import { pastSetLabel, targetLabel } from "@/lib/effort";
+import { pastSetLabel } from "@/lib/effort";
 import type { ReviewDay } from "@/lib/last-time";
+import { formatStudentPrescriptionLines } from "@/lib/student-prescription";
 
 /** 跳轉查表用：只需要日期、那週的 D 幾、上一週、課表動作。 */
 interface DayLookup {
@@ -119,7 +120,10 @@ export function ReviewWeek({ date }: { date: string }) {
           </div>
 
           <ul className="mt-3.5 space-y-3">
-            {d.items.map((it) => (
+            {d.items.map((it) => {
+              const firstWorking = it.logged.find((s) => s.isWorking);
+              const rxLines = formatStudentPrescriptionLines(it, { topKgLogged: firstWorking?.loadKg ?? null });
+              return (
               <li key={it.exercise} className="text-sm">
                 <div className="flex items-baseline justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -127,16 +131,11 @@ export function ReviewWeek({ date }: { date: string }) {
                     {it.isMain && (
                       <span className="ml-1.5 font-mono text-[10.5px] font-semibold text-[var(--accent)]">主項</span>
                     )}
-                    <span className="ml-2 font-mono text-[11.5px] text-[var(--text-muted)]">
-                      {it.sets}×{it.reps} · {targetLabel(it.effort, it.targetRpe, it.targetRir)}
-                      {it.loadMaxKg > it.loadMinKg ? (
-                        <span className="whitespace-nowrap">
-                          {" "}· {kg(it.loadMinKg)} 至 {kg(it.loadMaxKg)} kg
-                        </span>
-                      ) : (
-                        ""
-                      )}
-                    </span>
+                    {rxLines.length === 1 && (
+                      <span className="ml-2 break-words font-mono text-[11.5px] text-[var(--text-muted)]">
+                        {rxLines[0].text}
+                      </span>
+                    )}
                   </div>
                   {it.logged.length > 0 && (
                     <button
@@ -150,6 +149,15 @@ export function ReviewWeek({ date }: { date: string }) {
                     </button>
                   )}
                 </div>
+                {rxLines.length > 1 && (
+                  <div className="mt-1 space-y-0.5 font-mono text-[11.5px] leading-relaxed text-[var(--text-muted)]">
+                    {rxLines.map((line) => (
+                      <p key={line.key} className="break-words">
+                        {line.text}
+                      </p>
+                    ))}
+                  </div>
+                )}
                 <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-[12.5px] leading-relaxed tabular-nums text-[var(--text-secondary)]">
                   {it.logged.length ? (
                     it.logged.map((x, i) => (
@@ -163,7 +171,8 @@ export function ReviewWeek({ date }: { date: string }) {
                   )}
                 </p>
               </li>
-            ))}
+              );
+            })}
           </ul>
 
           {d.note && (

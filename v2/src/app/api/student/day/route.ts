@@ -88,7 +88,8 @@ export async function GET(req: Request) {
           exercise: p.exercise, isMain: p.isMain, sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe,
           targetRir: p.targetRir ?? null, scheme: p.scheme ?? "straight", topSetReps: p.topSetReps ?? null, backoffPct: p.backoffPct ?? null,
           backoffRpe: p.backoffRpe ?? null,
-          loadMinKg: p.loadMinKg, loadMaxKg: p.loadMaxKg,
+          loadMinKg: p.loadMinKg, loadMaxKg: p.loadMaxKg, plannedKg: p.plannedKg,
+          volumeMode: p.volumeMode, maxExtraSets: p.maxExtraSets,
         })),
       })),
       /** 每個動作：這堂已上傳的影片、上一次訓練的影片、最近一次教練看影片說要修正的地方（tip） */

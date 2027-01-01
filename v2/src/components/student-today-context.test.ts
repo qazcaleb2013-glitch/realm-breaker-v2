@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { planItemLine } from "./student-today-context";
+import { planItemLine, planItemLines } from "./student-today-context";
 
-describe("planItemLine 本週課表預覽摘要", () => {
-  it("Top set 完整呈現目標 RPE、回拉 RPE 與重量區間", () => {
-    const line = planItemLine({
+describe("planItemLines / planItemLine 本週課表預覽摘要", () => {
+  it("頂組＋回拉組以白話兩列完整呈現頂組與回拉 RPE、重量區間與估算回拉重量", () => {
+    const item = {
       exercise: "低槓深蹲",
       isMain: true,
       sets: 4,
       reps: 5,
-      effort: "rpe",
+      effort: "rpe" as const,
       targetRpe: 8,
       targetRir: null,
       scheme: "topset",
@@ -17,30 +17,40 @@ describe("planItemLine 本週課表預覽摘要", () => {
       backoffRpe: 7.5,
       loadMinKg: 225,
       loadMaxKg: 232.5,
-    });
-    expect(line).toBe("Top 5 下＋回拉 3×5（90%）・目標 RPE 8／回拉 RPE 7.5・225 至 232.5 kg");
+    };
+    const lines = planItemLines(item);
+    expect(lines).toEqual([
+      "頂組 1 組 × 5 下 · RPE 8 · 225 至 232.5 kg",
+      "回拉組 3 組 × 5 下 · RPE 7.5 · 約 202.5 至 210 kg（頂組的 90%）",
+    ]);
+    expect(planItemLine(item)).toBe(
+      "頂組 1 組 × 5 下 · RPE 8 · 225 至 232.5 kg ／ 回拉組 3 組 × 5 下 · RPE 7.5 · 約 202.5 至 210 kg（頂組的 90%）",
+    );
   });
 
-  it("Top set 回拉 RPE 與頂組相同時不重複顯示", () => {
-    const line = planItemLine({
-      exercise: "低槓深蹲",
+  it("頂組＋回拉組回拉 RPE 與頂組相同時，兩列各自明確標示 RPE", () => {
+    const lines = planItemLines({
+      exercise: "傳統硬舉",
       isMain: true,
       sets: 4,
-      reps: 5,
+      reps: 6,
       effort: "rpe",
-      targetRpe: 8,
+      targetRpe: 6.5,
       targetRir: null,
       scheme: "topset",
       topSetReps: 5,
-      backoffPct: 90,
-      backoffRpe: 8,
-      loadMinKg: 225,
-      loadMaxKg: 232.5,
+      backoffPct: 65,
+      backoffRpe: 6.5,
+      loadMinKg: 185,
+      loadMaxKg: 195,
     });
-    expect(line).toBe("Top 5 下＋回拉 3×5（90%）・目標 RPE 8・225 至 232.5 kg");
+    expect(lines).toEqual([
+      "頂組 1 組 × 5 下 · RPE 6.5 · 185 至 195 kg",
+      "回拉組 3 組 × 6 下 · RPE 6.5 · 約 120 至 127.5 kg（頂組的 65%）",
+    ]);
   });
 
-  it("直排組、RIR 與 MRS 各自呈現正確目標標示", () => {
+  it("固定組數、RIR 與技術力竭各自呈現白話目標標示", () => {
     expect(
       planItemLine({
         exercise: "傳統硬舉",
@@ -56,7 +66,7 @@ describe("planItemLine 本週課表預覽摘要", () => {
         loadMinKg: 180,
         loadMaxKg: 190,
       }),
-    ).toBe("3×5・目標 RPE 7・180 至 190 kg");
+    ).toBe("3 組 × 5 下 · 目標 RPE 7 · 180 至 190 kg");
 
     expect(
       planItemLine({
@@ -73,7 +83,7 @@ describe("planItemLine 本週課表預覽摘要", () => {
         loadMinKg: 0,
         loadMaxKg: 0,
       }),
-    ).toBe("3×10・目標 RIR 2");
+    ).toBe("3 組 × 10 下 · 目標 RIR 2（保留 2 下）");
 
     expect(
       planItemLine({
@@ -90,6 +100,6 @@ describe("planItemLine 本週課表預覽摘要", () => {
         loadMinKg: 0,
         loadMaxKg: 0,
       }),
-    ).toBe("3×12・做到技術力竭（MRS）");
+    ).toBe("3 組 × 12 下 · 做到技術力竭（動作變形即停）");
   });
 });

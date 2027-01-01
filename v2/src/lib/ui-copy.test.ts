@@ -38,6 +38,8 @@ describe("介面文案不使用破折號（RB-16）", () => {
       path.join(root, "lib", "recovery-assessment.ts"),
       path.join(root, "lib", "input-validation.ts"),
       path.join(root, "lib", "plan.ts"),
+      path.join(root, "lib", "student-prescription.ts"),
+      path.join(root, "lib", "set-plan.ts"),
     ];
     const hits: string[] = [];
     for (const file of targets) {
