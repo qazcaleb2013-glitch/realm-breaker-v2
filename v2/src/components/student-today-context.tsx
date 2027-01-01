@@ -22,6 +22,7 @@ export interface ContextWeekPlanItem {
   scheme: string;
   topSetReps: number | null;
   backoffPct: number | null;
+  backoffRpe?: number | null;
   loadMinKg: number;
   loadMaxKg: number;
 }
@@ -43,16 +44,20 @@ const LIGHT_BADGE: Record<ReadinessLight["color"], { tone: FlagTone; label: stri
   red: { tone: "red", label: "紅燈" },
 };
 
-function planItemLine(x: ContextWeekPlanItem): string {
-  const scheme =
-    x.scheme === "topset" && x.isMain && x.sets >= 2
-      ? `Top ${x.topSetReps ?? x.reps} 下＋回拉 ${x.sets - 1}×${x.reps}${x.backoffPct ? `（${x.backoffPct}%）` : ""}`
-      : `${x.sets}×${x.reps}`;
+export function planItemLine(x: ContextWeekPlanItem): string {
+  const isTop = x.scheme === "topset" && x.isMain && x.sets >= 2;
+  const scheme = isTop
+    ? `Top ${x.topSetReps ?? x.reps} 下＋回拉 ${x.sets - 1}×${x.reps}${x.backoffPct ? `（${x.backoffPct}%）` : ""}`
+    : `${x.sets}×${x.reps}`;
+  const backoff =
+    isTop && x.effort === "rpe" && x.backoffRpe !== undefined && x.backoffRpe !== null && x.backoffRpe !== x.targetRpe
+      ? `／回拉 RPE ${x.backoffRpe}`
+      : "";
   const load =
     x.loadMaxKg > 0
       ? `・${x.loadMinKg === x.loadMaxKg ? kg(x.loadMinKg) : `${kg(x.loadMinKg)} 至 ${kg(x.loadMaxKg)}`} kg`
       : "";
-  return `${scheme}・${targetLabel(x.effort, x.targetRpe, x.targetRir)}${load}`;
+  return `${scheme}・${targetLabel(x.effort, x.targetRpe, x.targetRir)}${backoff}${load}`;
 }
 
 /**
@@ -217,11 +222,11 @@ export function TodayContextStrip({
                       </span>
                     </button>
                     {d.items.length > 0 && (
-                      <ul className="mt-1 space-y-0.5 text-[11px] text-muted">
+                      <ul className="mt-1 space-y-1 text-[11px] text-muted">
                         {d.items.map((x, idx) => (
-                          <li key={idx} className="flex justify-between gap-2">
-                            <span className={x.isMain ? "font-semibold text-ink" : ""}>{x.exercise}</span>
-                            <span className="truncate">{planItemLine(x)}</span>
+                          <li key={idx} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                            <span className={`shrink-0 ${x.isMain ? "font-semibold text-ink" : ""}`}>{x.exercise}</span>
+                            <span className="min-w-0 break-words">{planItemLine(x)}</span>
                           </li>
                         ))}
                       </ul>

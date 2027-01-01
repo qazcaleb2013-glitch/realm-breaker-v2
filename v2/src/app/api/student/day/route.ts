@@ -87,6 +87,7 @@ export async function GET(req: Request) {
         items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order).map((p) => ({
           exercise: p.exercise, isMain: p.isMain, sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe,
           targetRir: p.targetRir ?? null, scheme: p.scheme ?? "straight", topSetReps: p.topSetReps ?? null, backoffPct: p.backoffPct ?? null,
+          backoffRpe: p.backoffRpe ?? null,
           loadMinKg: p.loadMinKg, loadMaxKg: p.loadMaxKg,
         })),
       })),

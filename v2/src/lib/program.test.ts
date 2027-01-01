@@ -140,6 +140,33 @@ describe("週的切換", () => {
     expect(adjacentWeekDay(db, "s", "2026-11-24", -1)).toBeNull();
     expect(adjacentWeekDay(db, "s", "2026-12-01", 1)).toBeNull();
   });
+
+  it("跨年週界（2026-12-28 到 2027-01-03）：6 天課表與上下週切換都正確", () => {
+    const db = empty();
+    db.cycles.push({ id: "c-ny", studentId: "s", name: "跨年週期", startWeek: "2026-12-21", weeks: 4 });
+    const day = (id: string, date: string, done = false) => {
+      db.days.push({ id, studentId: "s", date, title: id, weekNo: 1, isD2: false, completedAt: done ? `${date}T10:00:00Z` : undefined });
+      db.prescriptions.push({ id: `${id}-rx`, dayId: id, studentId: "s", order: 0, exercise: "低槓深蹲", isMain: true, sets: 3, reps: 5, targetRpe: 8, loadMinKg: 140, loadMaxKg: 150, plannedKg: 145, volumeMode: "anchored", maxExtraSets: 0, note: "" });
+    };
+    day("prev1", "2026-12-21", true);
+    day("ny1", "2026-12-28", true);
+    day("ny2", "2026-12-29", true);
+    day("ny3", "2026-12-30", true);
+    day("ny4", "2026-12-31", false);
+    day("ny5", "2027-01-02", false);
+    day("ny6", "2027-01-03", false);
+    day("next1", "2027-01-04", false);
+
+    expect(sameWeekDays(db, "s", "2027-01-01").map((d) => d.id)).toEqual(["ny1", "ny2", "ny3", "ny4", "ny5", "ny6"]);
+    expect(openingDay(db, "s", "2027-01-01")).toMatchObject({ reason: "this-week" });
+    expect(openingDay(db, "s", "2027-01-01").day?.id).toBe("ny4");
+    expect(programLabel(db, "s", "2027-01-02")).toBe("W2 D5");
+    expect(programLabel(db, "s", "2027-01-03")).toBe("W2 D6");
+    expect(programLabel(db, "s", "2027-01-04")).toBe("W3 D1");
+    expect(adjacentWeekDay(db, "s", "2027-01-02", -1)?.id).toBe("prev1");
+    expect(adjacentWeekDay(db, "s", "2027-01-02", 1)?.id).toBe("next1");
+    expect(adjacentWeekDay(db, "s", "2027-01-04", -1)?.id).toBe("ny1");
+  });
 });
 
 describe("排課的預設週與新週期起點", () => {
