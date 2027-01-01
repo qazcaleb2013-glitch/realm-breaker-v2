@@ -9,6 +9,12 @@ import { CompetitionsPanel } from "@/components/competitions-panel";
 import { CycleOverviewView } from "@/components/cycle-overview";
 import { CycleSheetView } from "@/components/cycle-sheet";
 import { ExecutionView } from "@/components/execution-view";
+import {
+  ExerciseInfoButton,
+  ExerciseQuickSheet,
+  type ExerciseQuickSheetTarget,
+} from "@/components/exercise-quick-sheet";
+import { useLongPress } from "@/components/use-long-press";
 import { GoalCard } from "@/components/goal-card";
 import { HistoryInsights } from "@/components/history-insights";
 import { ImportedHistory } from "@/components/imported-history";
@@ -137,6 +143,7 @@ function CoachHome() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [editorOpen, setEditorOpen] = useState(false);
+  const [previewTarget, setPreviewTarget] = useState<ExerciseQuickSheetTarget | null>(null);
   const [unsaved, setUnsaved] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const guard = (fn: () => void) => {
@@ -237,6 +244,7 @@ function CoachHome() {
                 setAdding(false);
                 setAccountOpen(false);
                 setRenaming(false);
+                setPreviewTarget(null);
                 setPicked(sid);
               })
             }
@@ -409,29 +417,23 @@ function CoachHome() {
                       const statusShort = CURVE_STATUS_LABEL[l.status].replace("在推進曲線上", "曲線正常");
                       const isPositive = Boolean(s && s.ratePct > 0);
                       const isDrop = Boolean(s && s.ratePct < 0);
+                      const exerciseName = COMP_LIFT_NAME[l.lift];
                       return (
-                        <li key={l.lift} className="flex min-h-[54px] items-center justify-between gap-3 py-2.5">
-                          <div className="min-w-0">
-                            <p className="text-[15px] font-medium text-[var(--text-primary)]">
-                              {COMP_LIFT_NAME[l.lift]}
-                            </p>
-                            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
-                              {setsCount ? `${setsCount} 組 · ` : ""}
-                              {statusShort}
-                            </p>
-                          </div>
-                          <span
-                            className={`shrink-0 font-mono text-[15px] tabular-nums ${
-                              isDrop
-                                ? "font-semibold text-[var(--accent)]"
-                                : isPositive
-                                  ? "font-medium text-[var(--text-primary)]"
-                                  : "text-[var(--text-muted)]"
-                            }`}
-                          >
-                            {rateText}
-                          </span>
-                        </li>
+                        <CoachLiftRow
+                          key={l.lift}
+                          exercise={exerciseName}
+                          subtitle={`${setsCount ? `${setsCount} 組 · ` : ""}${statusShort}`}
+                          rateText={rateText}
+                          tone={isDrop ? "drop" : isPositive ? "positive" : "neutral"}
+                          onPreview={() =>
+                            setPreviewTarget({
+                              studentId: id,
+                              exercise: exerciseName,
+                              lift: l.lift,
+                              week: planSummary?.week,
+                            })
+                          }
+                        />
                       );
                     })}
                   </ul>
@@ -614,7 +616,58 @@ function CoachHome() {
         }}
         onCancel={() => setPending(null)}
       />
+      <ExerciseQuickSheet
+        key={previewTarget ? `${previewTarget.studentId}|${previewTarget.exercise}|${previewTarget.week ?? ""}` : "coach-quick-closed"}
+        target={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+      />
     </div>
+  );
+}
+
+/** 教練學員頁主項列：長按或點擊資訊圖示檢視上週紀錄與目前週期趨勢。 */
+function CoachLiftRow({
+  exercise,
+  subtitle,
+  rateText,
+  tone,
+  onPreview,
+}: {
+  exercise: string;
+  subtitle: string;
+  rateText: string;
+  tone: "drop" | "positive" | "neutral";
+  onPreview: () => void;
+}) {
+  const { pressing, handlers } = useLongPress({ onLongPress: onPreview });
+  return (
+    <li
+      {...handlers}
+      data-exercise-row={exercise}
+      style={{ WebkitTouchCallout: "none" }}
+      className={`flex min-h-[54px] select-none items-center justify-between gap-2 py-2.5 transition-colors ${
+        pressing ? "bg-[var(--surface-control)]" : ""
+      }`}
+    >
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-medium text-[var(--text-primary)]">{exercise}</p>
+        <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{subtitle}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <span
+          className={`font-mono text-[15px] tabular-nums ${
+            tone === "drop"
+              ? "font-semibold text-[var(--accent)]"
+              : tone === "positive"
+                ? "font-medium text-[var(--text-primary)]"
+                : "text-[var(--text-muted)]"
+          }`}
+        >
+          {rateText}
+        </span>
+        <ExerciseInfoButton exercise={exercise} onOpen={onPreview} />
+      </div>
+    </li>
   );
 }
 

@@ -32,6 +32,12 @@ import { ConfirmDialog } from "@/components/save-status";
 import { CYCLE_PCT, isValidRpeValue, LOAD_KG, PLAN_SETS, REPS, RPE_SCALE_VALUES, validateCyclePct, validatePlanTitle } from "@/lib/input-validation";
 import { ExerciseCombobox } from "@/components/exercise-combobox";
 import { ExercisePickerSheet } from "@/components/exercise-picker-sheet";
+import {
+  ExerciseInfoButton,
+  ExerciseQuickSheet,
+  type ExerciseQuickSheetTarget,
+} from "@/components/exercise-quick-sheet";
+import { useLongPress } from "@/components/use-long-press";
 import type { SearchResultItem } from "@/lib/exercise-catalog";
 import type { CustomExerciseEntry } from "@/lib/types";
 import { findDef } from "@/lib/exercise-library";
@@ -916,6 +922,37 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
   /** 拖曳調順序：每個動作外框的元素（照 uid），和正在拖的那一個。 */
   const itemEls = useRef(new Map<string, HTMLElement>());
   const [dragging, setDragging] = useState<string | null>(null);
+  /** 長按動作或點擊資訊圖示開啟的快速預覽底部面板 */
+  const [previewTarget, setPreviewTarget] = useState<ExerciseQuickSheetTarget | null>(null);
+  const openExercisePreview = (it: ItemDraft, day: DayDraft, dayIdx: number) => {
+    const name = it.exercise.trim();
+    if (!name) return;
+    setPreviewTarget({
+      studentId,
+      exercise: name,
+      week,
+      livePrescription: {
+        dayNo: dayIdx + 1,
+        date: day.date,
+        dayTitle: day.title,
+        isMain: it.isMain,
+        sets: it.sets,
+        reps: it.reps,
+        effort: it.effort,
+        targetRpe: it.targetRpe,
+        targetRir: it.targetRir,
+        loadMinKg: it.loadMinKg,
+        loadMaxKg: it.loadMaxKg,
+        plannedKg: it.plannedKg,
+        scheme: it.scheme,
+        topSetReps: it.topSetReps,
+        backoffPct: it.backoffPct,
+        backoffRpe: it.backoffRpe,
+        note: it.note,
+        warmup: it.warmup,
+      },
+    });
+  };
   /** 手指／滑鼠移到 y：把正在拖的動作搬到對應的位置；靠近畫面上下緣時順便捲動。 */
   function dragTo(dayIdx: number, uid: string, y: number) {
     const items = days[dayIdx]?.items ?? [];
@@ -1211,6 +1248,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                     )}
                     <div className="min-w-0 flex-1">
                     <ItemEditor item={it} dayDate={activeDay.date} dayLabel={`D${activeDayIdx + 1}`} itemIdx={j} reportFieldError={reportFieldError}
+                      onPreview={() => openExercisePreview(it, activeDay, activeDayIdx)}
                       onChange={(next) => update(activeDayIdx, (x) => ({ ...x, items: x.items.map((y, n) => (n === j ? next : y)) }))}
                       onRemove={() => { clearFieldErrors(activeDay.date, j); update(activeDayIdx, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) })); }} />
                     </div>
@@ -1244,77 +1282,19 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
                   </div>
                 </div>
 
-                {/* 零外框 1px 細線課表動作清單（對照 hybrid/coach-plan.html） */}
+                {/* 零外框 1px 細線課表動作清單（長按動作或點擊資訊圖示檢視上週紀錄與週期趨勢） */}
                 <ul className="divide-y divide-[var(--rule)] border-b border-[var(--rule)]">
-                  {activeDay.items.map((it, j) => {
-                    const num = String(j + 1).padStart(2, "0");
-                    const prescriptionStr =
-                      it.isMain && it.scheme === "topset"
-                        ? `Top ${it.topSetReps ?? 3} + ${Math.max(0, it.sets - 1)}×${it.reps} · ${it.backoffPct ?? 85}%`
-                        : `${it.sets}×${it.reps} · ${targetLabel(it.effort, it.targetRpe, it.targetRir)}`;
-                    const rangeStr =
-                      it.isMain && (it.loadMinKg > 0 || it.loadMaxKg > 0)
-                        ? it.loadMinKg === it.loadMaxKg
-                          ? `${it.loadMinKg} kg`
-                          : `${it.loadMinKg} 至 ${it.loadMaxKg} kg`
-                        : null;
-                    const canStep = it.isMain && !it.logged;
-
-                    return (
-                      <li key={it.uid ?? j} className="py-4">
-                        <div className="flex items-baseline justify-between gap-2">
-                          <div className="min-w-0 text-[16px] font-semibold text-[var(--text-primary)]">
-                            <span className="mr-1.5 font-mono text-[13.5px] font-medium text-[var(--text-muted)]">
-                              {num}
-                            </span>
-                            <span>{it.exercise || "（未命名）"}</span>
-                            {it.isMain && (
-                              <span className="ml-1.5 font-mono text-[10.5px] font-semibold text-[var(--accent)]">
-                                主項
-                              </span>
-                            )}
-                          </div>
-                          <span className="shrink-0 font-mono text-[13px] font-medium text-[var(--text-secondary)] tabular-nums">
-                            {prescriptionStr}
-                          </span>
-                        </div>
-
-                        <div className="mt-2.5 flex items-center justify-between gap-3">
-                          <div className="min-w-0 flex-1 space-y-0.5">
-                            {rangeStr && (
-                              <p className="font-mono text-[15px] font-medium text-[var(--text-primary)] tabular-nums">
-                                {rangeStr}
-                              </p>
-                            )}
-                            <LastWeekLine exercise={it.exercise} dayDate={activeDay.date} />
-                            <p className="text-[12px] text-[var(--text-muted)]">{actualText(it)}</p>
-                            <CompareLine now={activeDay.intensity?.[it.exercise.trim()]} dayDate={activeDay.date} exercise={it.exercise} />
-                          </div>
-
-                          {canStep && (
-                            <div className="flex shrink-0 items-center gap-2">
-                              <button
-                                type="button"
-                                aria-label={`${it.exercise} 減 2.5 kg`}
-                                onClick={() => quickAdjustItem(activeDay.date, j, -2.5)}
-                                className="rb-touch-btn h-[44px] w-[56px] font-mono text-[13px] font-medium text-[var(--text-primary)]"
-                              >
-                                -2.5
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`${it.exercise} 加 2.5 kg`}
-                                onClick={() => quickAdjustItem(activeDay.date, j, 2.5)}
-                                className="rb-touch-btn h-[44px] w-[56px] font-mono text-[13px] font-medium text-[var(--text-primary)]"
-                              >
-                                +2.5
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </li>
-                    );
-                  })}
+                  {activeDay.items.map((it, j) => (
+                    <PlanExerciseRow
+                      key={it.uid ?? j}
+                      item={it}
+                      index={j}
+                      dayDate={activeDay.date}
+                      intensity={activeDay.intensity?.[it.exercise.trim()]}
+                      onQuickAdjust={(deltaKg) => quickAdjustItem(activeDay.date, j, deltaKg)}
+                      onPreview={() => openExercisePreview(it, activeDay, activeDayIdx)}
+                    />
+                  ))}
                 </ul>
 
                 {/* 低調 48px 虛線新增動作鍵 */}
@@ -1424,8 +1404,112 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
         }}
         onCancel={() => setPendingEdit(null)}
       />
+      <ExerciseQuickSheet
+        key={previewTarget ? `${previewTarget.studentId}|${previewTarget.exercise}|${previewTarget.week ?? ""}` : "quick-closed"}
+        target={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+      />
     </>
     </ModelCtx.Provider>
+  );
+}
+
+/** 排課頁單一動作列：長按約 400ms 或點擊無障礙資訊圖示即可開啟大型歷史與週期趨勢面板。 */
+function PlanExerciseRow({
+  item: it,
+  index,
+  dayDate,
+  intensity,
+  onQuickAdjust,
+  onPreview,
+}: {
+  item: ItemDraft;
+  index: number;
+  dayDate: string;
+  intensity?: DayIntensity;
+  onQuickAdjust: (deltaKg: number) => void;
+  onPreview: () => void;
+}) {
+  const hasName = it.exercise.trim().length > 0;
+  const { pressing, handlers } = useLongPress({
+    onLongPress: onPreview,
+    disabled: !hasName,
+  });
+
+  const num = String(index + 1).padStart(2, "0");
+  const prescriptionStr =
+    it.isMain && it.scheme === "topset"
+      ? `Top ${it.topSetReps ?? 3} + ${Math.max(0, it.sets - 1)}×${it.reps} · ${it.backoffPct ?? 85}%`
+      : `${it.sets}×${it.reps} · ${targetLabel(it.effort, it.targetRpe, it.targetRir)}`;
+  const rangeStr =
+    it.isMain && (it.loadMinKg > 0 || it.loadMaxKg > 0)
+      ? it.loadMinKg === it.loadMaxKg
+        ? `${it.loadMinKg} kg`
+        : `${it.loadMinKg} 至 ${it.loadMaxKg} kg`
+      : null;
+  const canStep = it.isMain && !it.logged;
+
+  return (
+    <li
+      {...handlers}
+      data-exercise-row={it.exercise || undefined}
+      style={{ WebkitTouchCallout: "none" }}
+      className={`select-none py-4 transition-colors ${pressing ? "bg-[var(--surface-control)]" : ""}`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 text-[16px] font-semibold leading-snug text-[var(--text-primary)]">
+          <span className="mr-1.5 font-mono text-[13.5px] font-medium text-[var(--text-muted)]">
+            {num}
+          </span>
+          <span>{it.exercise || "（未命名）"}</span>
+          {it.isMain && (
+            <span className="ml-1.5 font-mono text-[10.5px] font-semibold text-[var(--accent)]">
+              主項
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <span className="font-mono text-[13px] font-medium text-[var(--text-secondary)] tabular-nums">
+            {prescriptionStr}
+          </span>
+          {hasName && <ExerciseInfoButton exercise={it.exercise} onOpen={onPreview} />}
+        </div>
+      </div>
+
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          {rangeStr && (
+            <p className="font-mono text-[15px] font-medium text-[var(--text-primary)] tabular-nums">
+              {rangeStr}
+            </p>
+          )}
+          <LastWeekLine exercise={it.exercise} dayDate={dayDate} />
+          <p className="text-[12px] text-[var(--text-muted)]">{actualText(it)}</p>
+          <CompareLine now={intensity} dayDate={dayDate} exercise={it.exercise} />
+        </div>
+
+        {canStep && (
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-label={`${it.exercise} 減 2.5 kg`}
+              onClick={() => onQuickAdjust(-2.5)}
+              className="rb-touch-btn h-[44px] w-[56px] font-mono text-[13px] font-medium text-[var(--text-primary)]"
+            >
+              -2.5
+            </button>
+            <button
+              type="button"
+              aria-label={`${it.exercise} 加 2.5 kg`}
+              onClick={() => onQuickAdjust(2.5)}
+              className="rb-touch-btn h-[44px] w-[56px] font-mono text-[13px] font-medium text-[var(--text-primary)]"
+            >
+              +2.5
+            </button>
+          </div>
+        )}
+      </div>
+    </li>
   );
 }
 
@@ -1455,9 +1539,10 @@ function itemSummary(item: ItemDraft): string {
   return `${name}　${item.sets}×${item.reps}　${targetLabel(item.effort, item.targetRpe, item.targetRir)}${item.volumeMode === "unlimited" ? "・無限加" : ""}`;
 }
 
-function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChange, onRemove }: {
+function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onPreview, onChange, onRemove }: {
   item: ItemDraft; dayDate: string; dayLabel: string; itemIdx: number;
   reportFieldError: (key: string, label: string, fieldId: string, msg: string | undefined) => void;
+  onPreview?: () => void;
   onChange: (i: ItemDraft) => void; onRemove: () => void;
 }) {
   const customExercises = useContext(CustomExercisesCtx);
@@ -1465,6 +1550,10 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   const manualMainRef = useRef(item.exercise.trim().length > 0);
   // 新動作預設展開；輸入完按「收起」就只剩一行摘要
   const [open, setOpen] = useState(!item.exercise);
+  const { pressing: collapsedPressing, handlers: collapsedLongPress } = useLongPress({
+    onLongPress: () => onPreview?.(),
+    disabled: open || !item.exercise.trim() || !onPreview,
+  });
   /** 「從動作庫選」底部抽屜開關 */
   const [pickerOpen, setPickerOpen] = useState(false);
   /** C3：這個動作的欄位錯誤（欄位名 → 訊息），即時紅框＋欄位旁小字。 */
@@ -1488,11 +1577,18 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   const step = useLoadStep(item.exercise);
   if (!open) {
     return (
-      <div className="rounded-lg bg-bg px-3 py-2">
-        <div className="flex items-center gap-2">
+      <div
+        {...collapsedLongPress}
+        style={{ WebkitTouchCallout: "none" }}
+        className={`select-none rounded-lg px-3 py-2 transition-colors ${collapsedPressing ? "bg-[var(--surface-control)]" : "bg-bg"}`}
+      >
+        <div className="flex items-center gap-1.5">
           <p className="min-w-0 flex-1 truncate text-sm">{itemSummary(item)}</p>
           {item.isMain && <span className="shrink-0 text-[11px] text-brand">主項</span>}
-          <button className="shrink-0 text-xs text-brand" onClick={() => setOpen(true)}>編輯</button>
+          {item.exercise.trim() && onPreview && (
+            <ExerciseInfoButton exercise={item.exercise} onOpen={onPreview} />
+          )}
+          <button type="button" className="min-h-[44px] shrink-0 px-2 text-xs text-brand" onClick={() => setOpen(true)}>編輯</button>
         </div>
         <LastWeekLine exercise={item.exercise} dayDate={dayDate} />
       </div>
@@ -1565,7 +1661,12 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
   return (
     <div className="rounded-lg bg-bg p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold tracking-wide text-muted">動作 {itemIdx + 1}</span>
+        <div className="flex items-center gap-1">
+          <span className="text-[11px] font-bold tracking-wide text-muted">動作 {itemIdx + 1}</span>
+          {item.exercise.trim() && onPreview && (
+            <ExerciseInfoButton exercise={item.exercise} onOpen={onPreview} />
+          )}
+        </div>
         <div className="flex items-center gap-3">
           <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted">
             <input type="checkbox" checked={item.isMain} onChange={(e) => toggleMain(e.target.checked)} />
