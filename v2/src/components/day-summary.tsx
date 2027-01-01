@@ -154,12 +154,12 @@ export function DaySummaryOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/75 p-2.5 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-2.5 pb-[calc(10px+var(--rb-safe-bottom))] backdrop-blur-[2px] sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="complete-day-title"
     >
-      <div className="pop-in max-h-[94dvh] w-full max-w-md overflow-y-auto rounded-[22px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] px-5 pb-5 pt-3.5 shadow-2xl">
+      <div className="pop-in max-h-[94dvh] w-full max-w-md overflow-y-auto rounded-[22px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] px-5 pb-[calc(20px+var(--rb-safe-bottom))] pt-3.5 shadow-2xl scroll-pb-[calc(24px+var(--rb-safe-bottom))]">
         <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[var(--rule-strong)]" aria-hidden="true" />
 
         {/* 標題列 */}

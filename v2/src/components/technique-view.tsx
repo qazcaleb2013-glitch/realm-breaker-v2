@@ -166,7 +166,7 @@ export function TechniqueSheet({ lift, onClose }: { lift: TechLift; onClose: () 
       onClick={onClose}
     >
       <div
-        className="fade-up max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-[22px] border-t border-[var(--rule-strong)] bg-[var(--surface-nav)] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4 shadow-2xl"
+        className="fade-up max-h-[88vh] w-full max-w-md overflow-y-auto rounded-t-[22px] border-t border-[var(--rule-strong)] bg-[var(--surface-nav)] px-5 pb-[calc(20px+var(--rb-safe-bottom))] pt-4 shadow-2xl scroll-pb-[calc(24px+var(--rb-safe-bottom))]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-[var(--rule-strong)]" aria-hidden="true" />

@@ -8,6 +8,7 @@ import { isUnseen, useSeenAlerts, type AlertRow } from "@/lib/coach-alerts";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { ThemePicker } from "@/components/theme-picker";
 import { TapFeedback } from "@/components/tap-feedback";
+import { BottomNavFocusGuard } from "@/components/focus-scroll-guard";
 import { SyncManager } from "@/components/sync-manager";
 import { PullToRefresh } from "@/components/pull-to-refresh";
 import { VideoQueueList } from "@/components/offline-support";
@@ -74,7 +75,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
     role === "coach" && !items.some((i) => i.href === path || (i.href !== "/" + role && path.startsWith(i.href)));
 
   return (
-    <div className="rb-app mx-auto min-h-dvh max-w-2xl pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
+    <div className="rb-app mx-auto min-h-dvh max-w-2xl">
       <header className="rb-topbar">
         <DrawerHandle onClick={() => setDrawer(true)} open={drawer} active={onDrawerOnlyPage} />
         <span className="rb-topbar-title">{role === "coach" ? "COACH" : "REALM BREAKER"}</span>
@@ -89,6 +90,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
         </div>
       </main>
       <TapFeedback />
+      <BottomNavFocusGuard />
       <SyncManager />
       <PullToRefresh />
       <div className="rb-float-nav-wrap">
@@ -144,7 +146,7 @@ export function Shell({ role, children }: { role: "student" | "coach"; children:
                 <ThemeToggle />
               </div>
               {themeOpen && (
-                <div className="max-h-48 overflow-y-auto rounded-xl border border-line bg-bg p-2">
+                <div className="max-h-48 overflow-y-auto overscroll-contain rounded-xl border border-line bg-bg p-2 pb-4 scroll-pb-4">
                   <ThemePicker />
                 </div>
               )}

@@ -110,7 +110,7 @@ export function TodayContextStrip({
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="flex min-h-11 w-full items-center gap-2.5 py-2 text-left text-xs text-[var(--text-secondary)]"
+        className="flex min-h-11 w-full items-center gap-2.5 py-1.5 text-left text-xs text-[var(--text-secondary)]"
       >
         <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-[var(--text-primary)]">
           <span className={`h-1.5 w-1.5 rounded-full ${statusInfo.dot}`} aria-hidden="true" />

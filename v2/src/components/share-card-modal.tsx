@@ -586,7 +586,7 @@ export function ShareCardModal({
 
         {/* 內容區：上方常駐完整 9:16 預覽區，下方獨立捲動設定區 */}
         {!card ? (
-          <div className="flex-1 overflow-y-auto px-4 py-4">
+          <div className="flex-1 overflow-y-auto px-4 py-4 pb-6 scroll-pb-6">
             {error ? <ErrorList message={error} /> : <Skeleton rows={4} />}
           </div>
         ) : (
@@ -695,7 +695,7 @@ export function ShareCardModal({
             </div>
 
             {/* 可捲動的設定區 */}
-            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3 pb-6 scroll-pb-6">
               {/* 1. 橫向滑動風格選擇列（7 款） */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
@@ -1062,7 +1062,7 @@ export function ShareCardModal({
 
         {/* 底部常駐操作列 */}
         {card && (
-          <div className="border-t border-line bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5">
+          <div className="border-t border-line bg-card px-4 pb-[calc(12px+var(--rb-safe-bottom))] pt-2.5">
             {mediaMode === "photo" ? (
               <>
                 <div className="flex gap-2">

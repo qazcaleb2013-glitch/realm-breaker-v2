@@ -97,7 +97,7 @@ export function TrimSheet({ file, target, onClose, onDone }: { file: File; targe
   const pos = (t: number) => (duration ? `${(t / duration) * 100}%` : "0%");
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" role="dialog" aria-label="剪輯影片">
-      <div className="fade-up max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="fade-up max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-card p-4 pb-[calc(20px+var(--rb-safe-bottom))] scroll-pb-[calc(20px+var(--rb-safe-bottom))]">
         <div className="flex items-baseline justify-between">
           <h2 className="font-bold">剪影片{target.exerciseLabel ? `・${target.exerciseLabel}` : ""}</h2>
           {!busy && <button type="button" onClick={onClose} className="text-sm text-muted">取消</button>}

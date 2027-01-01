@@ -138,8 +138,8 @@ export function Stepper({
   };
 
   return (
-    <div className="py-2.5">
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="py-2">
+      <div className="mb-2 flex items-center justify-between gap-2">
         <span className="rb-kicker">
           {label}
           {unit ? ` ${unit.toUpperCase()}` : ""}
@@ -198,7 +198,7 @@ export function Stepper({
           type="button"
           onClick={() => bump(-1)}
           aria-label={`${label} 減 ${step}`}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] transition hover:bg-[var(--surface-control-hover)]"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] transition hover:bg-[var(--surface-control-hover)]"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
             <path d="M5 12h14" />
@@ -208,7 +208,7 @@ export function Stepper({
         <label className="flex min-w-0 flex-1 items-center justify-center">
           <input
             aria-label={label}
-            className={`w-full min-w-0 rounded-[12px] bg-transparent py-1 text-center text-[32px] font-normal leading-none tracking-[-0.03em] tabular-nums text-[var(--text-primary)] outline-none placeholder:text-base placeholder:font-normal placeholder:text-[var(--text-dim)] ${
+            className={`w-full min-w-0 rounded-[12px] bg-transparent py-1 text-center text-[28px] font-normal leading-none tracking-[-0.03em] tabular-nums text-[var(--text-primary)] outline-none placeholder:text-base placeholder:font-normal placeholder:text-[var(--text-dim)] ${
               error ? "text-[var(--accent)]" : ""
             }`}
             inputMode={decimal ? "decimal" : "numeric"}
@@ -222,7 +222,7 @@ export function Stepper({
           type="button"
           onClick={() => bump(1)}
           aria-label={`${label} 加 ${step}`}
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] transition hover:bg-[var(--surface-control-hover)]"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] transition hover:bg-[var(--surface-control-hover)]"
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden="true">
             <path d="M12 5v14M5 12h14" />

@@ -21,7 +21,7 @@ const ITEMS = [
 export default function PreviewLayout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false);
   return (
-    <div className="rb-app mx-auto min-h-dvh max-w-2xl pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
+    <div className="rb-app mx-auto min-h-dvh max-w-2xl">
       <header className="rb-topbar">
         <DrawerHandle onClick={() => setDrawer(true)} open={drawer} />
         <span className="rb-topbar-title">教練</span>
