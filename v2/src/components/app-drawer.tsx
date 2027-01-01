@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-export type DrawerItem = { href: string; label: string; en: string; icon: string; active?: boolean; badge?: number; badgeLabel?: string };
+export type DrawerItem = { href: string; label: string; en: string; icon: string; active?: boolean; badge?: number; badgeLabel?: string; group?: string };
 
 export const EDGE_PX = 22;
 
@@ -63,8 +63,9 @@ export function AppDrawer({ open, onClose, items, title, tools, onLogout }: { op
         </div>
         <nav className="rb-drawer-nav" aria-label="全部功能">
           <ul>
-            {items.map((i) => (
+            {items.map((i, idx) => (
               <li key={i.href}>
+                {i.group && i.group !== items[idx - 1]?.group && <p className={"rb-drawer-group" + (idx > 0 ? " mt" : "")}>{i.group}</p>}
                 <Link href={i.href} onClick={onClose} aria-current={i.active ? "page" : undefined} className={"rb-drawer-item" + (i.active ? " on" : "")}>
                   <Ic d={i.icon} />
                   <span className="rb-drawer-lb">{i.label}</span>

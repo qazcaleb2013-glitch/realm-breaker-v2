@@ -8,7 +8,7 @@ export function parseProfile(body: Record<string, unknown>, today: string): { va
     const raw = body[k];
     if (raw === null || raw === undefined || raw === "") return null;
     const n = Number(raw);
-    if (!Number.isFinite(n) || n < min || n > max) { errors.push(`${label}需在 ${min}–${max}`); return null; }
+    if (!Number.isFinite(n) || n < min || n > max) { errors.push(`${label}需在 ${min} 至 ${max}`); return null; }
     return Math.round(n / step) * step;
   };
   let birthDate: string | null = null;

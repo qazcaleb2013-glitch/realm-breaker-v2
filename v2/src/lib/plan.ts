@@ -41,8 +41,8 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
       const where = `${o.date} 第 ${j + 1} 個動作`;
       const exercise = typeof x.exercise === "string" ? x.exercise.trim().slice(0, 60) : "";
       if (!exercise) return void errors.push(`${where}：缺動作名稱`);
-      if (!isNum(x.sets) || !Number.isInteger(x.sets) || x.sets < 1 || x.sets > 20) return void errors.push(`${where}：組數需是 1–20 的整數`);
-      if (!isNum(x.reps) || !Number.isInteger(x.reps) || x.reps < 1 || x.reps > 100) return void errors.push(`${where}：次數需是 1–100 的整數`);
+      if (!isNum(x.sets) || !Number.isInteger(x.sets) || x.sets < 1 || x.sets > 20) return void errors.push(`${where}：組數需是 1 至 20 的整數`);
+      if (!isNum(x.reps) || !Number.isInteger(x.reps) || x.reps < 1 || x.reps > 100) return void errors.push(`${where}：次數需是 1 至 100 的整數`);
       const isMain = x.isMain === true;
       const effort: Effort = !isMain && (x.effort === "rir" || x.effort === "mrs") ? x.effort : "rpe";
       let targetRpe = isNum(x.targetRpe) ? x.targetRpe : NaN;
@@ -50,14 +50,14 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
       if (effort === "rpe") {
         if (!isValidRpeValue(targetRpe)) return void errors.push(`${where}：目標 RPE 需為 0 或 4 至 10（以 0.5 為單位）`);
       } else if (effort === "rir") {
-        if (!isNum(x.targetRir) || !Number.isInteger(x.targetRir) || x.targetRir < 0 || x.targetRir > 10) return void errors.push(`${where}：目標 RIR 需是 0–10 的整數`);
+        if (!isNum(x.targetRir) || !Number.isInteger(x.targetRir) || x.targetRir < 0 || x.targetRir > 10) return void errors.push(`${where}：目標 RIR 需是 0 至 10 的整數`);
         targetRir = x.targetRir; targetRpe = 10 - x.targetRir;
       } else {
         targetRpe = 10; // MRS：做到技術力竭
       }
       // 輔助項不設重量區間（學員只要記錄）；主項才要區間
       const min = isNum(x.loadMinKg) ? x.loadMinKg : isMain ? NaN : 0, max = isNum(x.loadMaxKg) ? x.loadMaxKg : isMain ? NaN : 0;
-      if (!(min >= 0) || !(max >= min) || max > 700) return void errors.push(`${where}：重量區間不正確（下限 ≤ 上限，0–700 kg）`);
+      if (!(min >= 0) || !(max >= min) || max > 700) return void errors.push(`${where}：重量區間不正確（下限 ≤ 上限，0 至 700 kg）`);
       const planned = isNum(x.plannedKg) ? x.plannedKg : (min + max) / 2;
       if (planned < min || planned > max) return void errors.push(`${where}：建議重量 ${planned} kg 不在區間 ${min}～${max} kg 之間，請一併調整區間`);
       const mode: "anchored" | "capacity" | "unlimited" = x.volumeMode === "capacity" ? "capacity" : x.volumeMode === "unlimited" ? "unlimited" : "anchored";
@@ -68,8 +68,8 @@ export function parsePlan(raw: unknown, week: string): { days: PlanDayInput[]; e
         if (x.sets < 2) return void errors.push(`${where}：Top set 至少要 2 組（1 組 Top set ＋ 回拉）`);
         const topSetReps = isNum(x.topSetReps) ? x.topSetReps : NaN;
         const backoffPct = isNum(x.backoffPct) ? x.backoffPct : NaN;
-        if (!Number.isInteger(topSetReps) || topSetReps < 1 || topSetReps > 10) return void errors.push(`${where}：Top set 次數需是 1–10 的整數`);
-        if (!(backoffPct >= 50 && backoffPct <= 100)) return void errors.push(`${where}：回拉百分比需在 50–100`);
+        if (!Number.isInteger(topSetReps) || topSetReps < 1 || topSetReps > 10) return void errors.push(`${where}：Top set 次數需是 1 至 10 的整數`);
+        if (!(backoffPct >= 50 && backoffPct <= 100)) return void errors.push(`${where}：回拉百分比需在 50 至 100`);
         // 回拉 RPE 沒填就沿用目標 RPE；填了要為 0 或 4 至 10（以 0.5 為單位）
         const backoffRpe = x.backoffRpe === undefined || x.backoffRpe === null || x.backoffRpe === "" ? targetRpe : Number(x.backoffRpe);
         if (!isValidRpeValue(backoffRpe)) return void errors.push(`${where}：回拉目標 RPE 需為 0 或 4 至 10（以 0.5 為單位）`);

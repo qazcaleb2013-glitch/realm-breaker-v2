@@ -46,7 +46,7 @@ export function fmtDate(date: string, today: string): string {
 export function weekRange(week: string, today: string): string {
   const end = addDays(week, 6);
   const endTxt = end.slice(0, 4) === week.slice(0, 4) ? `${Number(end.slice(5, 7))}/${Number(end.slice(8, 10))}` : fmtDate(end, today);
-  return `${fmtDate(week, today)}–${endTxt}`;
+  return `${fmtDate(week, today)} 至 ${endTxt}`;
 }
 
 /** 發布本週課表成功後顯示的提示：哪一週、幾天，學員端已經看得到。 */

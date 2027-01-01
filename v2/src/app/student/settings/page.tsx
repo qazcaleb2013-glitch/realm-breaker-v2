@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card } from "@/components/shell";
+import { Card, PageHeader } from "@/components/shell";
 import { ChangePassword } from "@/components/password-panels";
 import { ProfileForm } from "@/components/profile-form";
 import { confirmLogout } from "@/lib/sync";
@@ -41,7 +41,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-4 pb-6">
-      <h1 className="text-xl font-bold">我</h1>
+      <PageHeader kicker="SETTINGS" title="我的設定" />
 
       <section>
         <h2 className="mb-1 px-1 text-xs tracking-wide text-muted">帳號</h2>

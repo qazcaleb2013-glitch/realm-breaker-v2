@@ -23,7 +23,7 @@ export async function PUT(req: Request) {
   const bw = Number(body.bodyweightKg);
   if (!clear) {
     if (squat === null || bench === null || deadlift === null) return fail("三項都要填（沒有成功的那把填 0）");
-    if (!Number.isFinite(bw) || bw < 30 || bw > 250) return fail("過磅體重請填 30–250 kg");
+    if (!Number.isFinite(bw) || bw < 30 || bw > 250) return fail("過磅體重請填 30 至 250 kg");
   }
   const err = await mutateDb((db) => {
     const c = (db.competitions ?? []).find((x) => x.id === id && x.studentId === sid);

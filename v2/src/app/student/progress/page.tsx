@@ -13,7 +13,7 @@ import { PersonalModelCard } from "@/components/personal-model-card";
 import { RecordsPanel } from "@/components/records-panel";
 import { RpeTableCard } from "@/components/rpe-table-card";
 import { FitnessFatigueCard, RecoveryPerformanceCard, SelfCompareCard, useScience } from "@/components/science-cards";
-import { Section, Skeleton } from "@/components/shell";
+import { PageHeader, Section, Skeleton } from "@/components/shell";
 import { TrainingLoadCard } from "@/components/training-load-card";
 import { WeightTrend } from "@/components/weight-trend";
 import { liftOf, type Lift, type WeekPoint } from "@/lib/analytics";
@@ -120,21 +120,17 @@ export default function Progress() {
   return (
     <div className="space-y-3 pb-6">
       {/* 標題與連續訓練徽章 */}
-      <div className="flex items-end justify-between gap-2 pt-1">
-        <div>
-          <p className="rb-kicker">PROGRESS</p>
-          <h1 className="text-xl font-extrabold leading-tight">進度與 PR</h1>
-        </div>
-        {streakWeeks > 0 || sessions30 > 0 ? (
-          <FlagBadge
-            tone="green"
-            label={`連續 ${streakWeeks} 週・${sessions30} 堂`}
-            className="px-2.5 py-1 text-xs"
-          />
-        ) : (
-          <FlagBadge tone="none" label="尚無訓練週次" className="px-2.5 py-1 text-xs" />
-        )}
-      </div>
+      <PageHeader
+        kicker="PROGRESS"
+        title="進度與 PR"
+        right={
+          streakWeeks > 0 || sessions30 > 0 ? (
+            <FlagBadge tone="green" label={`連續 ${streakWeeks} 週・${sessions30} 堂`} className="px-2.5 py-1 text-xs" />
+          ) : (
+            <FlagBadge tone="none" label="尚無訓練週次" className="px-2.5 py-1 text-xs" />
+          )
+        }
+      />
 
       {/* 唯一全域項目切換 */}
       <FocusBar value={focus} />

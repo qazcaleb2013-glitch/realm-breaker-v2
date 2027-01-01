@@ -13,7 +13,7 @@ export async function PUT(req: Request) {
   if (rawTarget === null || rawTarget === "") target = null;
   else if (rawTarget !== undefined) {
     const n = Number(rawTarget);
-    if (!Number.isFinite(n) || n < 20 || n > 400) return fail("目標體重需在 20–400 kg");
+    if (!Number.isFinite(n) || n < 20 || n > 400) return fail("目標體重需在 20 至 400 kg");
     target = Math.round(n * 10) / 10;
   }
   const ok = await mutateDb((db) => {
