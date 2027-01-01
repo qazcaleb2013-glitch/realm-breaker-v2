@@ -246,8 +246,8 @@ export default function StudentToday() {
   }
 
   return (
-    <div className="space-y-3 pb-10" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
-      {/* 1. 瑞士黑白頁首 + 單一克制頂部狀態／操作鈕 */}
+    <div className="space-y-2 pb-4" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      {/* 1. 瑞士黑白頁首 + 該頁唯一醒目主要按鈕「完成課表」 */}
       <TodayHeader
         data={data}
         isLogMode={isLogMode}
@@ -447,7 +447,7 @@ function neighbourDay(data: DayData, dir: 1 | -1): string | null {
 /**
  * 1. 瑞士黑白頁首（RB-16 混合方向）：
  * - 已完課時頁首只留一顆「✓ 已完課」，不再與打卡圖並排搶焦點；
- * - 未完課時提供低調細線快捷鍵，整頁唯一視覺主按鈕留在下方結算區「完成課表」。
+ * - 未完課時「完成課表」以高對比主按鈕呈現（深色白底黑字、淺色墨黑底白字），明確標示該頁唯一主要操作。
  */
 function TodayHeader({
   data,
@@ -467,7 +467,7 @@ function TodayHeader({
   const cleanTitle = day.title && !/^D(AY)?\s*\d+$/i.test(day.title.trim()) ? `・${day.title}` : "";
 
   return (
-    <div className="flex items-end justify-between gap-3 pt-2.5">
+    <div className="flex items-end justify-between gap-3 pt-2">
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <p className="rb-kicker truncate">
@@ -506,8 +506,9 @@ function TodayHeader({
         <button
           type="button"
           onClick={onOpenComplete}
-          className="rb-touch-btn h-11 shrink-0 px-3.5 text-xs font-medium"
+          className="btn-primary inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[14px] px-4 text-[13.5px] font-semibold"
         >
+          <span aria-hidden="true">✓</span>
           <span>完成課表</span>
         </button>
       )}
@@ -553,7 +554,7 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
     : undefined;
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-2">
       <div className="flex min-w-0 items-center gap-1.5">
         {data.prevWeekDayId && (
           <button
@@ -577,7 +578,7 @@ function WeekStripBar({ data, onPick }: { data: DayData; onPick: (id: string) =>
                 aria-pressed={active}
                 className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border px-3 font-mono text-xs tabular-nums transition ${
                   active
-                    ? "border-transparent bg-[var(--rpe-selected-bg)] font-semibold text-[var(--rpe-selected-text)]"
+                    ? "border-[var(--border-control-strong)] bg-[var(--surface-nav-active)] font-semibold text-[var(--text-primary)]"
                     : mark === "待"
                       ? "border-[var(--accent)]/50 bg-[var(--surface-control)] font-medium text-[var(--accent)]"
                       : "border-[var(--border-control)] bg-[var(--surface-control)] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -654,12 +655,12 @@ function CompletedSharePrompt({
 }) {
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/75 p-3 backdrop-blur-[2px] sm:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 pb-[calc(12px+var(--rb-safe-bottom))] backdrop-blur-[2px] sm:items-center"
       role="dialog"
       aria-modal="true"
       aria-labelledby="completed-share-title"
     >
-      <div className="pop-in w-full max-w-md rounded-[22px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] p-5 shadow-2xl">
+      <div className="pop-in max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[22px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] p-5 shadow-2xl">
         <div className="flex items-center gap-3.5">
           <span
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[var(--cta-bg)] text-lg font-bold text-[var(--cta-text)]"
@@ -702,7 +703,7 @@ function CompletedSharePrompt({
 function AllDoneBar({ onHide, onOpenComplete }: { onHide: () => void; onOpenComplete: () => void }) {
   return (
     <div
-      className="pop-in fixed inset-x-4 bottom-[calc(5.6rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-md rounded-[20px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] p-4 shadow-2xl"
+      className="pop-in rb-fixed-above-nav inset-x-4 z-30 mx-auto max-w-md rounded-[20px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] p-4 shadow-2xl"
       role="status"
     >
       <div className="flex items-center gap-3">
@@ -817,7 +818,7 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
   if (rest.main) {
     const used = Math.max(0, Math.floor((now - rest.start) / 1000));
     return (
-      <div className="fixed inset-x-0 bottom-[calc(5.6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-2xl px-5">
+      <div className="rb-fixed-above-nav inset-x-0 z-25 mx-auto max-w-2xl px-5">
         <div className="flex items-center justify-between gap-2 rounded-[16px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] px-4 py-2.5 shadow-xl">
           <span className="flex items-center gap-2.5 text-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" aria-hidden="true" />
@@ -841,7 +842,7 @@ function RestTimer({ rest, onChange }: { rest: Rest | null; onChange: (r: Rest |
   const over = Math.max(0, Math.floor((now - e) / 1000));
   const finished = now >= e;
   return (
-    <div className="fixed inset-x-0 bottom-[calc(5.6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-2xl px-5">
+    <div className="rb-fixed-above-nav inset-x-0 z-25 mx-auto max-w-2xl px-5">
       <div
         className={`rounded-[16px] border px-4 py-3 shadow-xl ${
           finished
@@ -939,7 +940,7 @@ function CollapsibleExercise({
     );
   }
   return (
-    <div id={`rx-${rx.id}`} className="scroll-mt-28">
+    <div id={`rx-${rx.id}`} className="scroll-mt-[calc(var(--rb-topbar-h)+var(--rb-safe-top)+56px)]">
       {done && (
         <div className="flex justify-end pt-2">
           <button
@@ -1409,7 +1410,7 @@ function ExerciseCard({
   let workingDisp = 0;
 
   return (
-    <section className="border-b border-[var(--rule)] py-4">
+    <section className="border-b border-[var(--rule)] py-3">
       {pr && <PrCelebrate pr={pr} onClose={() => setPr(null)} />}
       {techOpen && techLift && <TechniqueSheet lift={techLift} onClose={() => setTechOpen(false)} />}
 
@@ -1442,7 +1443,7 @@ function ExerciseCard({
       </div>
 
       {/* 處方列（PR #32：自動換行絕不截斷目標 RPE）＋ 一鍵照上週 */}
-      <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[13px] tabular-nums">
+      <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[13px] tabular-nums">
         <p className="min-w-0 break-words leading-relaxed text-[var(--text-muted)]">
           {isTop
             ? `Top ${rx.topSetReps ?? rx.reps} 下＋回拉 ${rx.sets - 1}×${rx.reps} (${rx.backoffPct ?? 85}%) · `
@@ -1468,11 +1469,11 @@ function ExerciseCard({
       </div>
 
       {subName && <p className="mt-1 text-xs text-[var(--accent)]">替代動作（原課表：{rx.exercise}）</p>}
-      {rx.note && <p className="mt-1.5 break-words text-xs leading-relaxed text-[var(--text-muted)]">提醒：{rx.note}</p>}
+      {rx.note && <p className="mt-1 break-words text-xs leading-relaxed text-[var(--text-muted)]">提醒：{rx.note}</p>}
       {videos.tip && <CoachTip tip={videos.tip} />}
 
       {/* 次要工具連結列 */}
-      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--rule)] pb-3 text-xs">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-[var(--rule)] pb-2 text-xs">
         <button
           type="button"
           onClick={() => setPlanOpen((v) => !v)}
@@ -1587,7 +1588,7 @@ function ExerciseCard({
                   type="button"
                   onClick={() => setEditingId(s.id)}
                   aria-label={`修改第 ${s.setNo} 組`}
-                  className="flex min-h-[48px] flex-1 items-center justify-between gap-3 py-2 text-left transition hover:opacity-85"
+                  className="flex min-h-[46px] flex-1 items-center justify-between gap-3 py-1.5 text-left transition hover:opacity-85"
                 >
                   <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="w-8 shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
@@ -1676,8 +1677,8 @@ function ExerciseCard({
       )}
 
       {/* 當前輸入區（零厚重卡片套卡片、寬敞呼吸空間：重量獨立一列 → 次數獨立一列 → RPE 寬敞 7×2 陣列） */}
-      <div className="pt-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
+      <div className="pt-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
             <span className="rb-kicker text-[var(--text-primary)]">
@@ -1697,7 +1698,7 @@ function ExerciseCard({
                 aria-pressed={working === v}
                 className={`min-h-8 rounded-[8px] px-3 font-medium transition ${
                   working === v
-                    ? "bg-[var(--rpe-selected-bg)] font-semibold text-[var(--rpe-selected-text)]"
+                    ? "bg-[var(--surface-nav-active)] font-semibold text-[var(--text-primary)]"
                     : "text-[var(--text-muted)]"
                 }`}
               >
