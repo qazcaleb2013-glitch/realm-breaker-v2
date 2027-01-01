@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { PageHeader } from "@/components/shell";
 import { BreathingArticle, GuideArticle, LiftChips, TechniqueSteps } from "@/components/technique-view";
 import type { TechLift } from "@/lib/technique";
 
@@ -14,7 +15,7 @@ function TechniquePage() {
   const [tab, setTab] = useState<"cue" | "guide" | "breath">(params.get("tab") === "breath" ? "breath" : "cue");
   return (
     <div className="space-y-3 pb-6">
-      <h1 className="text-xl font-bold">技術學習</h1>
+      <PageHeader kicker="TECHNIQUE" title="技術學習" />
       <div className="grid grid-cols-3 rounded-lg bg-sub p-1 text-sm" role="tablist">
         {([["cue", "技術口令"], ["guide", "完整教材"], ["breath", "呼吸建設"]] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}

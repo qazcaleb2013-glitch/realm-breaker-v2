@@ -52,7 +52,7 @@ export function CoachAttempts({ comp, studentId, onSaved }: { comp: Competition;
           )),
         ])}
         <span className="text-xs text-muted">總和</span>
-        {[0, 1, 2].map((i) => <span key={i} className="text-center text-xs font-bold">{total(i) || "—"}</span>)}
+        {[0, 1, 2].map((i) => <span key={i} className="text-center text-xs font-bold">{total(i) || "－"}</span>)}
       </div>
       <div className="flex gap-2">
         <Btn variant="ghost" onClick={() => save(false)}>{comp.attemptsPublished ? "收回" : "先存"}</Btn>

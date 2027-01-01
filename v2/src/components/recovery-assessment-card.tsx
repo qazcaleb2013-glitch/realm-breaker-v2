@@ -98,7 +98,7 @@ export function RecoveryAssessmentCard({ studentId }: { studentId: string }) {
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-muted">{r.gain.lines.map((t) => <li key={t}>{t}</li>)}</ul>
           </div>
           <div>
-            <div className="font-bold">② 深蹲頻率：參考每週 {r.speed.recommended} 次（可調 {r.speed.min}–{r.speed.max}）</div>
+            <div className="font-bold">② 深蹲頻率：參考每週 {r.speed.recommended} 次（可調 {r.speed.min} 至 {r.speed.max}）</div>
             <div className="text-xs text-muted">{[r.speed.weightClass && `體重級 ${r.speed.weightClass}`, r.speed.ageLabel].filter(Boolean).join("　")}</div>
             <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-muted">{r.speed.reasons.map((t) => <li key={t}>{t}</li>)}</ul>
           </div>
@@ -130,7 +130,7 @@ function Guide() {
       </section>
       <section>
         <h4 className="font-bold text-ink">二、單位恢復速度（深蹲基準）</h4>
-        <p>深蹲最能代表全身系統的恢復進度與節奏，是整個計畫的「定海神針」。看體重級（70 以下、70–85、85–105、105–120、120 以上）、自然體重波動區間（較低區間可 +0.5–1 次／週，較高區間可 −0.5–1 次）、年齡（14–20 歲疲勞來得快去得也快可增加頻率；20–25 歲側重築基；25–32 歲耐受提高，可降 0.5–1 次；32 歲以上零基礎可調空間不大）。微週期以 7–8 天設定，深蹲頻率只有 1.5、2、2.5、3 次，一般推進期 2 或 3 次。不要因為「能一週四推」就硬排三蹲四推：先定深蹲，再把其他項目放進同一個微週期一起排。</p>
+        <p>深蹲最能代表全身系統的恢復進度與節奏，是整個計畫的「定海神針」。看體重級（70 以下、70 至 85、85 至 105、105 至 120、120 以上）、自然體重波動區間（較低區間可 +0.5 至 1 次／週，較高區間可 −0.5 至 1 次）、年齡（14 至 20 歲疲勞來得快去得也快可增加頻率；20 至 25 歲側重築基；25 至 32 歲耐受提高，可降 0.5 至 1 次；32 歲以上零基礎可調空間不大）。微週期以 7 至 8 天設定，深蹲頻率只有 1.5、2、2.5、3 次，一般推進期 2 或 3 次。不要因為「能一週四推」就硬排三蹲四推：先定深蹲，再把其他項目放進同一個微週期一起排。</p>
       </section>
       <section>
         <h4 className="font-bold text-ink">三、浮動微週期恢復上限（MRV）</h4>

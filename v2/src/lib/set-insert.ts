@@ -10,7 +10,7 @@ export function insertSetAt(db: Database, set: SetLog, insertAt: number): string
     .filter((s) => s.prescriptionId === set.prescriptionId)
     .sort((a, b) => a.setNo - b.setNo || a.at.localeCompare(b.at));
   if (!Number.isInteger(insertAt) || insertAt < 1 || insertAt > mine.length + 1) {
-    return `補登位置需在第 1–${mine.length + 1} 組`;
+    return `補登位置需在第 1 至 ${mine.length + 1} 組`;
   }
   mine.splice(insertAt - 1, 0, set);
   mine.forEach((s, i) => { s.setNo = i + 1; });

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CoachInbox } from "@/components/coach-inbox";
 import { FlagBadge, type FlagTone } from "@/components/flag-badge";
 import { RiskRadar } from "@/components/risk-radar";
-import { Fold, Skeleton } from "@/components/shell";
+import { Fold, PageHeader, Skeleton } from "@/components/shell";
 import { VideoQueueCard } from "@/components/video-feedback";
 import { api, useRemote } from "@/lib/client";
 import { isUnseen, markAlertsSeen, readSeen } from "@/lib/coach-alerts";
@@ -98,19 +98,19 @@ export default function CoachOverview() {
 
   return (
     <div className="space-y-3 pb-6">
-      {/* 乾淨頁首（移除與抽屜重複的 4 個頂部連結） */}
-      <div className="flex items-end justify-between gap-2 pt-1">
-        <div>
-          <p className="rb-kicker">OVERVIEW</p>
-          <h1 className="text-xl font-extrabold leading-tight">學員總覽</h1>
-        </div>
-        {sortedStudents.length > 0 && (
-          <FlagBadge
-            tone={attentionCount === 0 ? "green" : hasRedStudent ? "red" : "yellow"}
-            label={attentionCount === 0 ? "目前一切正常" : `${attentionCount} 位需優先關注`}
-          />
-        )}
-      </div>
+      {/* 統一頁首 */}
+      <PageHeader
+        kicker="OVERVIEW"
+        title="學員總覽"
+        right={
+          sortedStudents.length > 0 ? (
+            <FlagBadge
+              tone={attentionCount === 0 ? "green" : hasRedStudent ? "red" : "yellow"}
+              label={attentionCount === 0 ? "目前一切正常" : `${attentionCount} 位需優先關注`}
+            />
+          ) : undefined
+        }
+      />
 
       {/* 3 格核心 KPI 條 */}
       <div className="grid grid-cols-3 gap-2 tabular-nums">

@@ -6,7 +6,7 @@ import type { AccessoryMove, PatternRow, WeekCompare } from "@/lib/week-compare"
 
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 const signed = (n: number) => `${n > 0 ? "+" : ""}${n}`;
-const percent = (now: number, prev: number) => (prev > 0 ? `${signed(Math.round(((now - prev) / prev) * 1000) / 10)}%` : "—");
+const percent = (now: number, prev: number) => (prev > 0 ? `${signed(Math.round(((now - prev) / prev) * 1000) / 10)}%` : "－");
 
 function moveText(m: AccessoryMove): string {
   if (m.trend === "none") return `${m.name}：還沒做過`;

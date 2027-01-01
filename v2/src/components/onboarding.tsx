@@ -45,8 +45,8 @@ export function Onboarding() {
   const last = i === steps.length - 1;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 sm:items-center" role="dialog" aria-modal="true" aria-label="使用導覽">
-      <div key={i} className="pop-in w-full max-w-md rounded-3xl bg-card p-5 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-3 pb-[calc(16px+var(--rb-safe-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-label="使用導覽">
+      <div key={i} className="pop-in max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-card p-5 shadow-2xl">
         <div className="flex justify-center">
           {step.icon === "logo" ? (
             <div className="flex h-24 w-24 items-center justify-center rounded-3xl bg-[#0a0a0b] p-3 shadow-md">

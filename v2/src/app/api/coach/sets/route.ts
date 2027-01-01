@@ -21,7 +21,7 @@ function readEffort(rx: Prescription, body: Record<string, unknown> | null): { e
   const effort = rx.effort ?? "rpe";
   if (effort === "rir") {
     const v = num(body?.rir);
-    if (v === null || !Number.isInteger(v) || v < 0 || v > 10) return { error: "RIR 需是 0–10 的整數" };
+    if (v === null || !Number.isInteger(v) || v < 0 || v > 10) return { error: "RIR 需是 0 至 10 的整數" };
     return { rpe: 10 - v, rir: v, mrs: null };
   }
   if (effort === "mrs") {
@@ -40,8 +40,8 @@ function readLoadReps(body: Record<string, unknown> | null): { error: string } |
   const loadKg = num(body?.loadKg);
   const reps = num(body?.reps);
   if (loadKg === null || reps === null) return { error: "請填重量與次數" };
-  if (loadKg < 0 || loadKg > 700) return { error: "重量需在 0–700 kg" };
-  if (!Number.isInteger(reps) || reps < 1 || reps > 100) return { error: "次數需是 1–100 的整數" };
+  if (loadKg < 0 || loadKg > 700) return { error: "重量需在 0 至 700 kg" };
+  if (!Number.isInteger(reps) || reps < 1 || reps > 100) return { error: "次數需是 1 至 100 的整數" };
   return { loadKg, reps };
 }
 

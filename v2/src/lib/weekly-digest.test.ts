@@ -84,7 +84,7 @@ describe("每週統整", () => {
     db.prescriptions.push({ id: "rx-next", dayId: "next", studentId: "s1", order: 1, exercise: "賽推", isMain: true, sets: 4, reps: 5, targetRpe: 7, loadMinKg: 100, loadMaxKg: 105, plannedKg: 0, volumeMode: "anchored", maxExtraSets: 0, note: "" } as never);
     const s = buildWeeklyDigest(db, SAT).students[0];
     expect(s.days).toEqual({ planned: 3, done: 1, skipped: 1, notYet: ["12/16 D1"] });
-    expect(s.nextWeekPlanned).toEqual([{ lift: "臥推", sets: 4, kgRange: "100–105" }]);
+    expect(s.nextWeekPlanned).toEqual([{ lift: "臥推", sets: 4, kgRange: "100 至 105" }]);
   });
 
   it("檔名", () => {

@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import { FlagBadge, type FlagTone } from "@/components/flag-badge";
 import { PainReportCard } from "@/components/pain-panel";
 import { ReadinessForm } from "@/components/readiness-form";
-import { Skeleton } from "@/components/shell";
+import { PageHeader, Skeleton } from "@/components/shell";
 import { api, useRemote } from "@/lib/client";
 import type { ReadinessLight } from "@/lib/readiness-light";
 
@@ -30,13 +30,11 @@ function CheckIn() {
 
   return (
     <div className="space-y-3 pb-6">
-      <div className="flex items-end justify-between gap-2 pt-1">
-        <div>
-          <p className="rb-kicker">MORNING CHECK-IN</p>
-          <h1 className="text-xl font-extrabold leading-tight">身體狀態</h1>
-        </div>
-        <FlagBadge tone={badge.tone} label={badge.label} className="px-2.5 py-1 text-xs" />
-      </div>
+      <PageHeader
+        kicker="MORNING CHECK-IN"
+        title="身體狀態"
+        right={<FlagBadge tone={badge.tone} label={badge.label} className="px-2.5 py-1 text-xs" />}
+      />
       <ReadinessForm onSaved={() => setLightVersion((v) => v + 1)} />
       <PainReportCard />
     </div>

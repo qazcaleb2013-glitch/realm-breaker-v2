@@ -91,9 +91,9 @@ export function WeightTrend({ studentId }: { studentId?: string }) {
           <tbody>
             {[...ex.weeks].reverse().slice(0, 12).map((s) => (
               <tr key={s.weekStart} className="border-t border-line">
-                <td className="py-1.5">{s.label || "—"}</td>
+                <td className="py-1.5">{s.label || "－"}</td>
                 <td className="font-semibold">{kg(s.topKg)}</td><td>{kg(s.avgKg)}</td><td>{s.sets}</td><td>{s.days}</td>
-                <td className="text-muted">{s.rangeMax > 0 ? `${kg(s.rangeMin)}–${kg(s.rangeMax)}` : "－"}</td>
+                <td className="text-muted">{s.rangeMax > 0 ? `${kg(s.rangeMin)} 至 ${kg(s.rangeMax)}` : "－"}</td>
               </tr>
             ))}
           </tbody>

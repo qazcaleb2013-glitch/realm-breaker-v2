@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Btn, Card, inputCls, Skeleton } from "@/components/shell";
+import { Btn, Card, inputCls, PageHeader, Skeleton } from "@/components/shell";
 import { api, ApiError } from "@/lib/client";
 import {
   browseExerciseCatalog,
@@ -230,24 +230,17 @@ export default function CoachLibraryPage() {
   const activeEquipMeta = EQUIPMENT_GROUPS.find((g) => g.key === equipTab);
 
   return (
-    <div className="space-y-4 py-3">
-      {/* 頂部標題與新增鈕 */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-mono text-[10px] font-bold tracking-[0.14em] text-brand italic">
-            EXERCISE LIBRARY
-          </p>
-          <h1 className="mt-0.5 text-xl font-extrabold tracking-tight text-ink">
-            動作庫
-          </h1>
-          <p className="mt-0.5 text-xs tabular-nums text-muted">
-            內建 {EXERCISE_CATALOG.length} 項・我的自訂 {customItems.length} 項
-          </p>
-        </div>
-        <Btn onClick={openCreate} className="shrink-0 px-3.5 py-2 text-xs font-bold">
-          ＋ 新增自訂
-        </Btn>
-      </div>
+    <div className="space-y-4 pb-6">
+      <PageHeader
+        kicker="EXERCISE LIBRARY"
+        title="動作庫"
+        sub={<span className="tabular-nums">內建 {EXERCISE_CATALOG.length} 項・我的自訂 {customItems.length} 項</span>}
+        right={
+          <Btn onClick={openCreate} className="shrink-0 px-3.5 text-xs font-semibold">
+            ＋ 新增自訂
+          </Btn>
+        }
+      />
 
       {toast && (
         <div

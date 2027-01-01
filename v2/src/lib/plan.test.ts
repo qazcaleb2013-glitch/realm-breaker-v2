@@ -62,14 +62,14 @@ describe("輔助項強度指標（RPE／RIR／MRS）", () => {
     expect(r.errors).toEqual([]);
     expect(r.days[0].items[0]).toMatchObject({ loadMinKg: 0, loadMaxKg: 0, plannedKg: 0, effort: "rir", targetRir: 2, targetRpe: 8 });
   });
-  it("RIR 要是 0–10 的整數", () => {
+  it("RIR 要是 0 至 10 的整數", () => {
     expect(one(acc({ effort: "rir", targetRir: 2.5 })).errors).toHaveLength(1);
     expect(one(acc({ effort: "rir" })).errors).toHaveLength(1);
   });
   it("MRS（技術力竭）不需要數字", () => {
     expect(one(acc({ effort: "mrs" })).days[0].items[0]).toMatchObject({ effort: "mrs", targetRpe: 10 });
   });
-  it("輔助項仍可用 RPE，必須有 1–10 的目標", () => {
+  it("輔助項仍可用 RPE，必須有 1 至 10 的目標", () => {
     expect(one(acc({ effort: "rpe", targetRpe: 7.5 })).errors).toEqual([]);
     expect(one(acc({ effort: "rpe" })).errors).toHaveLength(1);
   });
@@ -138,10 +138,10 @@ describe("Top set ＋ 回拉", () => {
     expect(days[0].items[0].scheme).toBe("straight");
     expect(days[0].items[0].topSetReps).toBeUndefined();
   });
-  it("至少 2 組、回拉百分比 50–100、Top 次數 1–10", () => {
+  it("至少 2 組、回拉百分比 50 至 100、Top 次數 1 至 10", () => {
     expect(parsePlan(raw({ sets: 1 }), WEEK).errors[0]).toMatch(/至少要 2 組/);
-    expect(parsePlan(raw({ backoffPct: 40 }), WEEK).errors[0]).toMatch(/50–100/);
-    expect(parsePlan(raw({ topSetReps: 0 }), WEEK).errors[0]).toMatch(/1–10/);
+    expect(parsePlan(raw({ backoffPct: 40 }), WEEK).errors[0]).toMatch(/50 至 100/);
+    expect(parsePlan(raw({ topSetReps: 0 }), WEEK).errors[0]).toMatch(/1 至 10/);
   });
   it("輔助項不能 topset（會被當成直排）", () => {
     const { days } = parsePlan([{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "划船", isMain: false, sets: 3, reps: 10, targetRpe: 8, scheme: "topset" }] }], WEEK);
@@ -161,7 +161,7 @@ describe("熱身說明與回拉 RPE", () => {
     expect(errors).toEqual([]);
     expect(days[0].items[0]).toMatchObject({ warmup: "槓鈴 ×10", backoffRpe: 8 });
   });
-  it("回拉 RPE 可以另設，且要在 1–10", () => {
+  it("回拉 RPE 可以另設，且要在 1 至 10", () => {
     const base = (backoffRpe: unknown) => [{ date: WEEK, title: "t", isD2: false, items: [{ exercise: "背蹲", isMain: true, sets: 4, reps: 6, targetRpe: 8, loadMinKg: 100, loadMaxKg: 110, scheme: "topset", topSetReps: 3, backoffPct: 85, backoffRpe }] }];
     expect(parsePlan(base(6.5), WEEK).days[0].items[0].backoffRpe).toBe(6.5);
     expect(parsePlan(base(12), WEEK).errors[0]).toMatch(/回拉目標 RPE/);
