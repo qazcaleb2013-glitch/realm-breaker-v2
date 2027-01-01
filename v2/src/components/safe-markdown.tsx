@@ -7,6 +7,8 @@ export type InlineToken =
   | { kind: "code"; text: string }
   | { kind: "link"; text: string; href: string };
 
+export type TableAlign = "left" | "center" | "right";
+
 export type MarkdownBlock =
   | { kind: "heading"; level: 1 | 2 | 3 | 4; text: string }
   | { kind: "paragraph"; text: string }
@@ -14,7 +16,7 @@ export type MarkdownBlock =
   | { kind: "ol"; items: string[] }
   | { kind: "blockquote"; lines: string[] }
   | { kind: "code"; language: string; code: string }
-  | { kind: "table"; headers: string[]; rows: string[][] }
+  | { kind: "table"; headers: string[]; alignments: TableAlign[]; rows: string[][] }
   | { kind: "hr" };
 
 /** 僅允許 http:// 與 https:// 的安全網址，阻擋 javascript:、data: 等危險協定。 */
@@ -67,20 +69,57 @@ export function parseInlineTokens(input: string): InlineToken[] {
   return tokens;
 }
 
+/** 切分 GFM 表格列，支援跳脫管線符號 `\|`。 */
 function splitTableRow(line: string): string[] {
-  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
-  return trimmed.split("|").map((cell) => cell.trim());
+  let trimmed = line.trim();
+  if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) trimmed = trimmed.slice(0, -1);
+
+  const cells: string[] = [];
+  let cur = "";
+  for (let idx = 0; idx < trimmed.length; idx += 1) {
+    if (trimmed[idx] === "\\" && trimmed[idx + 1] === "|") {
+      cur += "|";
+      idx += 1;
+      continue;
+    }
+    if (trimmed[idx] === "|") {
+      cells.push(cur.trim());
+      cur = "";
+      continue;
+    }
+    cur += trimmed[idx];
+  }
+  cells.push(cur.trim());
+  return cells;
 }
 
-function isTableDivider(line: string): boolean {
+function parseTableDivider(line: string): TableAlign[] | null {
   const trimmed = line.trim();
-  if (!trimmed.includes("|")) return false;
+  if (!trimmed.includes("|")) return null;
   const cells = splitTableRow(trimmed);
-  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+  if (cells.length === 0) return null;
+  const alignments: TableAlign[] = [];
+  for (const c of cells) {
+    if (!/^:?-{1,}:?$/.test(c)) return null;
+    if (c.startsWith(":") && c.endsWith(":")) alignments.push("center");
+    else if (c.endsWith(":")) alignments.push("right");
+    else alignments.push("left");
+  }
+  return alignments;
 }
 
-/** 將 Markdown 純文字解析為結構化區塊（純函式，方便單元測試驗證安全性）。 */
+function normalizeRow(cells: string[], colCount: number): string[] {
+  if (cells.length === colCount) return cells;
+  if (cells.length > colCount) return cells.slice(0, colCount);
+  return [...cells, ...Array.from({ length: colCount - cells.length }, () => "")];
+}
+
+/** 將 Markdown 純文字解析為結構化區塊（純函式，方便單元測試驗證安全性與表格結構）。 */
 export function parseMarkdownBlocks(markdown: string): MarkdownBlock[] {
+  const trimmedAll = markdown.trim();
+  if (!trimmedAll) return [];
+
   const lines = markdown.replace(/\r\n/g, "\n").split("\n");
   const blocks: MarkdownBlock[] = [];
   let i = 0;
@@ -126,15 +165,22 @@ export function parseMarkdownBlocks(markdown: string): MarkdownBlock[] {
     }
 
     // GFM Table
-    if (trimmed.includes("|") && i + 1 < lines.length && isTableDivider(lines[i + 1])) {
+    const dividerAligns =
+      trimmed.includes("|") && i + 1 < lines.length ? parseTableDivider(lines[i + 1]) : null;
+    if (dividerAligns) {
       const headers = splitTableRow(raw);
+      const colCount = headers.length;
+      const alignments: TableAlign[] = headers.map((_, ci) => dividerAligns[ci] ?? "left");
       const rows: string[][] = [];
       i += 2;
-      while (i < lines.length && lines[i].trim().includes("|") && lines[i].trim() !== "") {
-        rows.push(splitTableRow(lines[i]));
+      while (i < lines.length) {
+        const rowLine = lines[i].trim();
+        if (!rowLine || !rowLine.includes("|")) break;
+        if (/^(?:#{1,6}\s|```|>\s?)/.test(rowLine)) break;
+        rows.push(normalizeRow(splitTableRow(lines[i]), colCount));
         i += 1;
       }
-      blocks.push({ kind: "table", headers, rows });
+      blocks.push({ kind: "table", headers, alignments, rows });
       continue;
     }
 
@@ -184,7 +230,7 @@ export function parseMarkdownBlocks(markdown: string): MarkdownBlock[] {
         /^>\s?/.test(next) ||
         /^(?:[-*•])\s+/.test(next) ||
         /^\d+[.)]\s+/.test(next) ||
-        (next.includes("|") && i + 1 < lines.length && isTableDivider(lines[i + 1]))
+        (next.includes("|") && i + 1 < lines.length && parseTableDivider(lines[i + 1]) !== null)
       ) {
         break;
       }
@@ -203,14 +249,17 @@ function renderInline(tokens: readonly InlineToken[], keyPrefix: string): ReactN
     if (tok.kind === "text") return tok.text;
     if (tok.kind === "code") {
       return (
-        <code key={key} className="rounded bg-sub px-1.5 py-0.5 font-mono text-[0.9em] text-brand">
+        <code
+          key={key}
+          className="rounded border border-[var(--rule)] bg-[var(--surface-control)] px-1.5 py-0.5 font-mono text-[0.88em] text-[var(--text-primary)]"
+        >
           {tok.text}
         </code>
       );
     }
     if (tok.kind === "bold") {
       return (
-        <strong key={key} className="font-bold text-ink">
+        <strong key={key} className="font-semibold text-[var(--text-primary)]">
           {renderInline(tok.children, key)}
         </strong>
       );
@@ -228,7 +277,7 @@ function renderInline(tokens: readonly InlineToken[], keyPrefix: string): ReactN
         href={tok.href}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-brand underline underline-offset-2"
+        className="text-[var(--accent)] underline underline-offset-2"
       >
         {tok.text}
       </a>
@@ -236,30 +285,56 @@ function renderInline(tokens: readonly InlineToken[], keyPrefix: string): ReactN
   });
 }
 
+const ALIGN_CLS: Record<TableAlign, string> = {
+  left: "text-left",
+  center: "text-center",
+  right: "text-right",
+};
+
+/** 判斷欄位是否為短數值／變化格（不換行並採等寬字體），長文備註欄則允許安全換行。 */
+function isCompactCell(text: string): boolean {
+  const plain = text.replace(/\*\*/g, "").replace(/`/g, "").trim();
+  return plain.length <= 16;
+}
+
 /**
- * 安全 Markdown 渲染元件：完全使用純 React 元素繪製，不使用 `dangerouslySetInnerHTML`，
- * 任何原始 HTML（如 `<script>`、`<img onerror=...>`）一律視為純文字輸出，無 XSS 注入風險。
+ * 安全 Markdown 渲染元件（RB-16 混合方向升級版）：
+ * - 完全使用純 React 元素繪製，不使用 `dangerouslySetInnerHTML`，無 XSS 注入風險；
+ * - 完整支援 GFM Markdown 表格（含多欄數據比較表），內建 `overflow-x-auto` 容器，390px 手機絕不水平破版。
  */
 export function SafeMarkdown({ markdown }: { markdown: string }) {
   const blocks = parseMarkdownBlocks(markdown);
+  if (blocks.length === 0) return null;
+
   return (
-    <div className="space-y-2.5 text-sm leading-relaxed text-ink">
+    <div className="min-w-0 max-w-full space-y-3 text-[13.5px] leading-[1.6] text-[var(--text-secondary)]">
       {blocks.map((b, idx) => {
         const key = `md-${idx}`;
         if (b.kind === "hr") {
-          return <hr key={key} className="border-line" />;
+          return <hr key={key} className="border-[var(--rule)]" />;
         }
         if (b.kind === "heading") {
-          const cls =
-            b.level === 1
-              ? "text-base font-black text-brand pt-1"
-              : b.level === 2
-                ? "text-sm font-extrabold text-brand pt-1"
-                : "text-sm font-bold text-ink pt-0.5";
+          if (b.level === 1) {
+            return (
+              <h2 key={key} className="pt-1 text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
+                {renderInline(parseInlineTokens(b.text), key)}
+              </h2>
+            );
+          }
+          if (b.level === 2) {
+            return (
+              <h3
+                key={key}
+                className="border-t border-[var(--rule)] pt-2.5 text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] first:border-t-0 first:pt-0.5"
+              >
+                {renderInline(parseInlineTokens(b.text), key)}
+              </h3>
+            );
+          }
           return (
-            <h3 key={key} className={cls}>
+            <h4 key={key} className="pt-1 text-[13.5px] font-semibold text-[var(--text-primary)]">
               {renderInline(parseInlineTokens(b.text), key)}
-            </h3>
+            </h4>
           );
         }
         if (b.kind === "paragraph") {
@@ -269,7 +344,7 @@ export function SafeMarkdown({ markdown }: { markdown: string }) {
           return (
             <blockquote
               key={key}
-              className="rounded-r-lg border-l-2 border-brand bg-bg/80 px-3 py-2 text-xs text-muted space-y-1"
+              className="space-y-1 border-l-2 border-[var(--rule-strong)] pl-3 py-0.5 text-[12.5px] text-[var(--text-muted)]"
             >
               {b.lines.map((line, li) => (
                 <p key={`${key}-q-${li}`}>{renderInline(parseInlineTokens(line), `${key}-q-${li}`)}</p>
@@ -279,10 +354,13 @@ export function SafeMarkdown({ markdown }: { markdown: string }) {
         }
         if (b.kind === "ul") {
           return (
-            <ul key={key} className="space-y-1 pl-1">
+            <ul key={key} className="space-y-1.5">
               {b.items.map((item, li) => (
-                <li key={`${key}-u-${li}`} className="flex items-start gap-2">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" aria-hidden />
+                <li key={`${key}-u-${li}`} className="flex items-start gap-2.5">
+                  <span
+                    className="mt-[8px] h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--text-muted)]"
+                    aria-hidden="true"
+                  />
                   <span className="min-w-0 flex-1">
                     {renderInline(parseInlineTokens(item), `${key}-u-${li}`)}
                   </span>
@@ -293,10 +371,12 @@ export function SafeMarkdown({ markdown }: { markdown: string }) {
         }
         if (b.kind === "ol") {
           return (
-            <ol key={key} className="space-y-1 pl-1">
+            <ol key={key} className="space-y-1.5">
               {b.items.map((item, li) => (
                 <li key={`${key}-o-${li}`} className="flex items-start gap-2">
-                  <span className="font-mono text-xs font-bold text-brand">{li + 1}.</span>
+                  <span className="min-w-[18px] shrink-0 font-mono text-[12px] font-medium text-[var(--text-muted)]">
+                    {li + 1}.
+                  </span>
                   <span className="min-w-0 flex-1">
                     {renderInline(parseInlineTokens(item), `${key}-o-${li}`)}
                   </span>
@@ -309,36 +389,55 @@ export function SafeMarkdown({ markdown }: { markdown: string }) {
           return (
             <pre
               key={key}
-              className="overflow-x-auto rounded-lg border border-line bg-bg p-2.5 font-mono text-xs text-ink"
+              className="max-w-full overflow-x-auto rounded-[12px] border border-[var(--rule)] bg-[var(--surface-control)] p-3 font-mono text-[12px] text-[var(--text-primary)]"
             >
               <code>{b.code}</code>
             </pre>
           );
         }
         return (
-          <div key={key} className="overflow-x-auto rounded-lg border border-line">
-            <table className="w-full border-collapse text-xs">
-              <thead className="bg-sub text-left text-muted">
-                <tr>
-                  {b.headers.map((h, hi) => (
-                    <th key={`${key}-th-${hi}`} className="border-b border-line px-2.5 py-1.5 font-bold">
-                      {renderInline(parseInlineTokens(h), `${key}-th-${hi}`)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line bg-bg/60">
-                {b.rows.map((row, ri) => (
-                  <tr key={`${key}-tr-${ri}`}>
-                    {row.map((cell, ci) => (
-                      <td key={`${key}-td-${ri}-${ci}`} className="px-2.5 py-1.5">
-                        {renderInline(parseInlineTokens(cell), `${key}-td-${ri}-${ci}`)}
-                      </td>
+          <div key={key} className="space-y-1">
+            <div className="w-full max-w-full overflow-x-auto rounded-[12px] border border-[var(--rule)] [-webkit-overflow-scrolling:touch]">
+              <table className="w-full min-w-max border-collapse text-[12px] tabular-nums">
+                <thead className="bg-[var(--surface-control)] text-[var(--text-muted)]">
+                  <tr>
+                    {b.headers.map((h, hi) => (
+                      <th
+                        key={`${key}-th-${hi}`}
+                        className={`whitespace-nowrap border-b border-[var(--rule)] px-2.5 py-2 font-mono text-[11px] font-medium ${ALIGN_CLS[b.alignments[hi] ?? "left"]}`}
+                      >
+                        {renderInline(parseInlineTokens(h), `${key}-th-${hi}`)}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-[var(--rule)] bg-[var(--bg)]">
+                  {b.rows.map((row, ri) => (
+                    <tr key={`${key}-tr-${ri}`}>
+                      {row.map((cell, ci) => {
+                        const compact = isCompactCell(cell);
+                        const isFirst = ci === 0;
+                        return (
+                          <td
+                            key={`${key}-td-${ri}-${ci}`}
+                            className={`px-2.5 py-2 align-top ${ALIGN_CLS[b.alignments[ci] ?? "left"]} ${
+                              compact ? "whitespace-nowrap" : "min-w-[140px] max-w-[220px] whitespace-normal"
+                            } ${isFirst ? "font-medium text-[var(--text-primary)]" : "font-mono text-[var(--text-secondary)]"}`}
+                          >
+                            {renderInline(parseInlineTokens(cell), `${key}-td-${ri}-${ci}`)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {b.headers.length >= 4 && (
+              <p className="text-right font-mono text-[10.5px] text-[var(--text-dim)]">
+                左右滑動檢視完整欄位
+              </p>
+            )}
           </div>
         );
       })}

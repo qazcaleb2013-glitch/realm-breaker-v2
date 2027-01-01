@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Btn, Card, Skeleton } from "@/components/shell";
+import { Btn, inputCls, PageHeader, Skeleton } from "@/components/shell";
 import { StudentPicker, useStudents } from "@/components/student-picker";
 import { api, ApiError, useRemote } from "@/lib/client";
 
@@ -11,7 +11,7 @@ interface Missing { days: { id: string; date: string; week: string; title: strin
 
 const taipei = (iso: string) => new Date(iso).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 
-/** 找回被蓋掉的課表：選學員 → 選一個「當時還在」的歷史版本 → 勾選要補回的天。只補現在沒有的，不覆蓋現有資料。 */
+/** 找回被蓋掉的課表（RB-16 混合方向）。 */
 export default function RecoverPage() {
   const { students } = useStudents();
   const [picked, setPicked] = useState("");
@@ -46,42 +46,70 @@ export default function RecoverPage() {
   const toggle = (set: Set<string>, id: string, fn: (s: Set<string>) => void) => { const n = new Set(set); if (n.has(id)) n.delete(id); else n.add(id); fn(n); };
 
   return (
-    <div className="space-y-3 pb-6">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-xl font-bold">找回課表</h1>
-        <Link href="/coach/plan" className="text-sm text-muted">← 排課</Link>
-      </div>
+    <div className="space-y-4 pb-6">
+      <PageHeader
+        kicker="RECOVERY"
+        title="找回課表"
+        right={
+          <Link href="/coach/plan" className="inline-flex min-h-[44px] items-center text-[13px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
+            ← 排課
+          </Link>
+        }
+      />
       <StudentPicker students={students} value={studentId} onChange={(id) => { setPicked(id); setRev(""); setMissing(null); setMsg(""); }} />
-      <Card>
-        <p className="text-sm text-muted">選一個「課表還在」的時間點。這會列出那時有、現在沒有的課表日；只補回現在沒有的，不會覆蓋現有資料。</p>
-        {error && <p className="mt-2 text-sm text-brand">{error}</p>}
+      <section className="space-y-3 border-y border-[var(--rule)] py-4">
+        <p className="text-[13px] leading-relaxed text-[var(--text-muted)]">
+          選一個「課表還在」的時間點。這會列出那時有、現在沒有的課表日；只補回現在沒有的，不會覆蓋現有資料。
+        </p>
+        {error && <p className="text-[13px] text-[var(--accent)]">{error}</p>}
         {!data ? <Skeleton /> : (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2">
             {data.revisions.map((r) => (
-              <button key={r.id} type="button" disabled={busy} onClick={() => void look(r.id)}
-                className={`rounded-full border px-3 py-1 text-sm ${rev === r.id ? "border-brand bg-brand-soft font-semibold text-brand" : "border-line text-muted"}`}>{taipei(r.modifiedTime)}</button>
+              <button
+                key={r.id}
+                type="button"
+                disabled={busy}
+                onClick={() => void look(r.id)}
+                className={`min-h-[44px] rounded-[12px] border px-3 font-mono text-[12.5px] font-medium transition ${
+                  rev === r.id
+                    ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                    : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)]"
+                }`}
+              >
+                {taipei(r.modifiedTime)}
+              </button>
             ))}
           </div>
         )}
-      </Card>
-      {busy && <p className="text-sm text-muted">處理中…（版本檔案很大，要等幾秒）</p>}
+      </section>
+      {busy && <p className="text-[13px] text-[var(--text-muted)]">處理中…（版本檔案較大，請稍候）</p>}
       {missing && (
-        <Card>
-          {missing.days.length === 0 && missing.cycles.length === 0 ? <p className="text-sm text-muted">這個版本裡沒有現在缺少的課表。試試更早或更晚的版本。</p> : (
+        <section className="space-y-2.5 border-b border-[var(--rule)] pb-4">
+          {missing.days.length === 0 && missing.cycles.length === 0 ? (
+            <p className="text-[13px] text-[var(--text-muted)]">這個版本裡沒有現在缺少的課表。試試更早或更晚的版本。</p>
+          ) : (
             <>
-              <p className="text-sm font-semibold">這個版本有、現在沒有的：</p>
+              <p className="text-[14px] font-semibold text-[var(--text-primary)]">這個版本有、現在沒有的：</p>
               {missing.cycles.map((c) => (
-                <label key={c.id} className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={selCycles.has(c.id)} onChange={() => toggle(selCycles, c.id, setSelCycles)} />週期「{c.name}」{c.weeks} 週（{c.startWeek} 起）</label>
+                <label key={c.id} className="flex min-h-[44px] items-center gap-2.5 text-[13.5px]">
+                  <input type="checkbox" checked={selCycles.has(c.id)} onChange={() => toggle(selCycles, c.id, setSelCycles)} />
+                  <span>週期「{c.name}」{c.weeks} 週（{c.startWeek} 起）</span>
+                </label>
               ))}
               {missing.days.map((d) => (
-                <label key={d.id} className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={sel.has(d.id)} onChange={() => toggle(sel, d.id, setSel)} />{d.week} 那週・{d.date.slice(5)}{d.title ? `・${d.title}` : ""}（{d.items} 個動作{d.sets ? `、${d.sets} 組紀錄` : ""}）</label>
+                <label key={d.id} className="flex min-h-[44px] items-center gap-2.5 text-[13.5px]">
+                  <input type="checkbox" checked={sel.has(d.id)} onChange={() => toggle(sel, d.id, setSel)} />
+                  <span>{d.week} 那週 · {d.date.slice(5)}{d.title ? ` · ${d.title}` : ""}（{d.items} 個動作{d.sets ? `、${d.sets} 組紀錄` : ""}）</span>
+                </label>
               ))}
-              <Btn className="mt-3 w-full" disabled={busy || (sel.size === 0 && selCycles.size === 0)} onClick={restore}>補回勾選的項目</Btn>
+              <Btn className="mt-2 w-full" disabled={busy || (sel.size === 0 && selCycles.size === 0)} onClick={restore}>
+                補回勾選的項目
+              </Btn>
             </>
           )}
-        </Card>
+        </section>
       )}
-      {msg && <p className="rounded-lg bg-bg p-3 text-sm">{msg}</p>}
+      {msg && <p className="rounded-[12px] border border-[var(--rule)] bg-[var(--surface-control)] p-3 text-[13px]">{msg}</p>}
       {studentId && <MoveWeeks key={studentId} studentId={studentId} />}
     </div>
   );
@@ -89,7 +117,6 @@ export default function RecoverPage() {
 
 interface CycleRow { id: string; name: string; startWeek: string; end: string; weeks: number; days: number; weeksWithDays: string[] }
 
-/** 課表被排到很後面的週期時，把那幾週搬回來；搬完後可刪掉沒有課表的空週期。 */
 function MoveWeeks({ studentId }: { studentId: string }) {
   const { data, error, reload } = useRemote(() => api<{ cycles: CycleRow[] }>(`/api/coach/recover/move?studentId=${studentId}`), `move|${studentId}`);
   const [from, setFrom] = useState("");
@@ -132,35 +159,35 @@ function MoveWeeks({ studentId }: { studentId: string }) {
   const empty = data?.cycles.filter((c) => c.days === 0) ?? [];
 
   return (
-    <Card>
-      <p className="text-sm font-semibold">課表排到後面的週期了？搬回來</p>
-      {error && <p className="mt-2 text-sm text-brand">{error}</p>}
+    <section className="space-y-3 border-b border-[var(--rule)] pb-5">
+      <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">搬移週次或挪動整個週期</h2>
+      {error && <p className="text-[13px] text-[var(--accent)]">{error}</p>}
       {!data ? <Skeleton /> : (
         <>
-          <ul className="mt-2 space-y-1 text-sm">
+          <ul className="space-y-1 text-[13px] text-[var(--text-secondary)]">
             {data.cycles.map((c) => (
               <li key={c.id}>「{c.name}」{c.startWeek} 起 {c.weeks} 週：{c.days ? `${c.days} 天課（${c.weeksWithDays.join("、")} 那週）` : "沒有課表"}</li>
             ))}
           </ul>
-          <div className="mt-3 grid grid-cols-3 gap-2 text-sm">
-            <label>從這週（週一）<input type="date" className="w-full rounded border border-line p-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-            <label>搬到這週（週一）<input type="date" className="w-full rounded border border-line p-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-            <label>週數<input type="number" min={1} max={52} className="w-full rounded border border-line p-1" value={weeks} onChange={(e) => setWeeks(Number(e.target.value) || 1)} /></label>
+          <div className="grid grid-cols-3 gap-2 text-[12px] text-[var(--text-muted)]">
+            <label>從這週（週一）<input type="date" className={`${inputCls} mt-1 text-[13px]`} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label>搬到這週（週一）<input type="date" className={`${inputCls} mt-1 text-[13px]`} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+            <label>週數<input type="number" min={1} max={52} className={`${inputCls} mt-1 text-[13px]`} value={weeks} onChange={(e) => setWeeks(Number(e.target.value) || 1)} /></label>
           </div>
-          <Btn className="mt-2 w-full" disabled={busy || !from || !to} onClick={move}>搬過去</Btn>
-          <p className="mt-4 text-sm font-semibold">學員整個週期晚一週才練？整個週期一起挪</p>
-          <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
-            <label className="col-span-2">週期<select className="w-full rounded border border-line p-1" value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
+          <Btn className="w-full" disabled={busy || !from || !to} onClick={move}>搬過去</Btn>
+          <p className="pt-2 text-[14px] font-semibold text-[var(--text-primary)]">整個週期一起挪</p>
+          <div className="grid grid-cols-3 gap-2 text-[12px] text-[var(--text-muted)]">
+            <label className="col-span-2">週期<select className={`${inputCls} mt-1 text-[13px]`} value={shiftId} onChange={(e) => setShiftId(e.target.value)}>
               <option value="">選週期</option>
               {data.cycles.map((c) => <option key={c.id} value={c.id}>{c.name}（{c.startWeek} 起）</option>)}
             </select></label>
-            <label>挪幾週（往前用負數）<input type="number" min={-52} max={52} className="w-full rounded border border-line p-1" value={shiftWeeks} onChange={(e) => setShiftWeeks(Number(e.target.value) || 1)} /></label>
+            <label>挪幾週（往前用負數）<input type="number" min={-52} max={52} className={`${inputCls} mt-1 text-[13px]`} value={shiftWeeks} onChange={(e) => setShiftWeeks(Number(e.target.value) || 1)} /></label>
           </div>
-          <Btn className="mt-2 w-full" disabled={busy || !shiftId || shiftWeeks === 0} onClick={shift}>整個週期挪過去</Btn>
-          {empty.length > 0 && <Btn className="mt-2 w-full" disabled={busy} onClick={() => removeEmpty(empty.map((c) => c.id))}>刪掉 {empty.length} 個沒有課表的週期</Btn>}
+          <Btn className="w-full" disabled={busy || !shiftId || shiftWeeks === 0} onClick={shift}>整個週期挪過去</Btn>
+          {empty.length > 0 && <Btn variant="ghost" className="w-full" disabled={busy} onClick={() => removeEmpty(empty.map((c) => c.id))}>刪掉 {empty.length} 個沒有課表的週期</Btn>}
         </>
       )}
-      {msg && <p className="mt-2 rounded-lg bg-bg p-3 text-sm">{msg}</p>}
-    </Card>
+      {msg && <p className="rounded-[12px] border border-[var(--rule)] bg-[var(--surface-control)] p-3 text-[13px]">{msg}</p>}
+    </section>
   );
 }

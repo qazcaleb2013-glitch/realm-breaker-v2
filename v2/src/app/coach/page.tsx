@@ -9,7 +9,12 @@ import { CompetitionsPanel } from "@/components/competitions-panel";
 import { CycleOverviewView } from "@/components/cycle-overview";
 import { CycleSheetView } from "@/components/cycle-sheet";
 import { ExecutionView } from "@/components/execution-view";
-import { FlagBadge, type FlagTone } from "@/components/flag-badge";
+import {
+  ExerciseInfoButton,
+  ExerciseQuickSheet,
+  type ExerciseQuickSheetTarget,
+} from "@/components/exercise-quick-sheet";
+import { useLongPress } from "@/components/use-long-press";
 import { GoalCard } from "@/components/goal-card";
 import { HistoryInsights } from "@/components/history-insights";
 import { ImportedHistory } from "@/components/imported-history";
@@ -27,12 +32,14 @@ import { RpeTableCard } from "@/components/rpe-table-card";
 import { ConfirmDialog } from "@/components/save-status";
 import { ScienceCards } from "@/components/science-cards";
 import { Btn, Card, ErrorList, Fold, inputCls, Skeleton } from "@/components/shell";
-import { StudentPicker, useStudents } from "@/components/student-picker";
+import { useStudents, type StudentRow } from "@/components/student-picker";
 import { SubstitutionsPanel } from "@/components/substitutions-panel";
 import { WeightTrend } from "@/components/weight-trend";
 import { api, ApiError, useRemote } from "@/lib/client";
 import { DEMO_DATA_ENABLED, VIDEO_ENABLED } from "@/lib/features";
 import type { StudentOverview } from "@/lib/overview";
+import { displayDayTitle } from "@/lib/program";
+import { CURVE_STATUS_LABEL, LIFT_LABEL, type CurveReport } from "@/lib/progression-curve";
 import type { Readiness } from "@/lib/types";
 
 type Tab = "week" | "cycle" | "data";
@@ -46,11 +53,71 @@ const TAB_FROM_URL: Record<string, Tab> = {
   dash: "data",
 };
 
-const LIGHT_TONE: Record<NonNullable<StudentOverview["light"]>, { tone: FlagTone; label: string }> = {
-  red: { tone: "red", label: "紅燈" },
-  yellow: { tone: "yellow", label: "黃燈" },
-  green: { tone: "green", label: "綠燈" },
+interface PlanSummaryDay {
+  date: string;
+  title: string;
+  status?: "todo" | "done" | "skipped";
+  items: {
+    exercise: string;
+    isMain: boolean;
+    sets: number;
+    actual?: { done: number; best: { kg: number; reps: number; rpe: number } | null };
+  }[];
+}
+
+interface PlanSummaryRes {
+  week: string;
+  days: PlanSummaryDay[];
+  cycle: { id: string; name: string; weekNo: number; weeks: number } | null;
+}
+
+const COMP_LIFT_NAME: Record<"squat" | "bench" | "deadlift", string> = {
+  squat: "低槓深蹲",
+  bench: "競技臥推",
+  deadlift: "傳統硬舉",
 };
+
+function studentStatusMeta(ov?: StudentOverview): { dot: string; label: string } {
+  if (!ov) return { dot: "bg-[var(--status-watch)]", label: "檢視中" };
+  if (ov.light === "red" || ov.flags.some((f) => f.includes("不適") || f.includes("天沒練"))) {
+    return { dot: "bg-[var(--status-alert)]", label: "需優先關注" };
+  }
+  if (ov.light === "yellow" || ov.flags.length > 0) {
+    return { dot: "bg-[var(--status-watch)]", label: "留意狀態" };
+  }
+  return { dot: "bg-[var(--status-ok)]", label: "狀態正常" };
+}
+
+function summarizeJudgment(ov?: StudentOverview, curve?: CurveReport | null): { headline: string; note: string } {
+  const warnRecovery = (curve?.recovery ?? []).filter((r) => r.tone === "warn");
+  const canPush = (curve?.lifts ?? [])
+    .filter((l) => l.suggestion && l.suggestion.ratePct > 0)
+    .map((l) => LIFT_LABEL[l.lift]);
+  const fatigueLifts = (curve?.lifts ?? []).filter((l) => l.status === "fatigue" || l.status === "over");
+
+  if (ov?.light === "red" || fatigueLifts.length >= 2) {
+    return {
+      headline: "留意疲勞累積",
+      note: ov?.flags[0] ?? "建議檢視減量與恢復",
+    };
+  }
+  if (warnRecovery.length > 0 || (ov?.flags.length ?? 0) > 0) {
+    return {
+      headline: "局部需留意",
+      note: ov?.flags[0] ?? warnRecovery[0]?.text.slice(0, 18) ?? "觀察本週 RPE 變化",
+    };
+  }
+  if (canPush.length > 0) {
+    return {
+      headline: "恢復正常",
+      note: `${canPush.join("與")}可推進`,
+    };
+  }
+  return {
+    headline: "狀態穩定",
+    note: "持續追蹤本週訓練",
+  };
+}
 
 export default function CoachHomeRoute() {
   return (
@@ -66,11 +133,17 @@ function CoachHome() {
   const fromUrl = params.get("studentId") ?? "";
   const urlTab: Tab = TAB_FROM_URL[params.get("tab") ?? ""] ?? "week";
   const { students, reload } = useStudents();
-  const { data: overviewData } = useRemote(() => api<{ students: StudentOverview[] }>("/api/coach/overview"), "coach-ov-meta");
+  const { data: overviewData } = useRemote(
+    () => api<{ students: StudentOverview[] }>("/api/coach/overview"),
+    "coach-ov-meta",
+  );
   const [picked, setPicked] = useState(fromUrl);
   const [tab, setTab] = useState<Tab>(urlTab);
   const [adding, setAdding] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [previewTarget, setPreviewTarget] = useState<ExerciseQuickSheetTarget | null>(null);
   const [unsaved, setUnsaved] = useState(false);
   const [pending, setPending] = useState<(() => void) | null>(null);
   const guard = (fn: () => void) => {
@@ -91,145 +164,385 @@ function CoachHome() {
     wasUnsaved.current = u;
   }, []);
 
+  const id = picked || students?.[0]?.id || "";
+  const { data: planSummary } = useRemote(
+    () => (id ? api<PlanSummaryRes>(`/api/coach/plan?studentId=${id}`) : Promise.resolve(null)),
+    `coach-student-plan|${id}`,
+  );
+  const { data: curve } = useRemote(
+    () =>
+      id
+        ? api<CurveReport>(
+            `/api/coach/curve?studentId=${id}${planSummary?.week ? `&week=${planSummary.week}` : ""}`,
+          )
+        : Promise.resolve(null),
+    `coach-student-curve|${id}|${planSummary?.week ?? ""}`,
+  );
+
   if (!students) return <Skeleton />;
-  const id = picked || students[0]?.id || "";
   const student = adding ? undefined : students.find((s) => s.id === id);
   const ovMap = new Map((overviewData?.students ?? []).map((x) => [x.id, x]));
   const studentOv = student ? ovMap.get(student.id) : undefined;
 
-  // 學員切換圓點優先反映準備度紅黃綠燈，無燈號則回退排課燈號
   const pickerLights: Record<string, string> = {};
   for (const s of students) {
     const ov = ovMap.get(s.id);
     if (ov?.light) {
-      pickerLights[s.id] = ov.light === "red" ? "bg-[#ef4444]" : ov.light === "yellow" ? "bg-warn" : "bg-ok";
+      pickerLights[s.id] =
+        ov.light === "red"
+          ? "bg-[var(--status-alert)]"
+          : ov.light === "yellow"
+            ? "bg-[var(--status-watch)]"
+            : "bg-[var(--status-ok)]";
     } else {
       const ps = status.data?.students.find((x) => x.studentId === s.id);
       if (ps) pickerLights[s.id] = LIGHT_DOT[ps.light];
     }
   }
 
+  const cycleInfo = studentOv?.cycle ?? planSummary?.cycle ?? null;
+  const judgment = summarizeJudgment(studentOv, curve);
+  const reportWeekLabel = cycleInfo ? `W${cycleInfo.weekNo}` : "本週";
+  const reportHref = student
+    ? studentOv?.latestWeeklyReport
+      ? `/coach/report?studentId=${student.id}&week=${studentOv.latestWeeklyReport.week}`
+      : `/coach/report?studentId=${student.id}`
+    : "/coach/report";
+
   return (
-    <div className="space-y-3 pb-6">
+    <div className="pb-6">
       <StorageBanner />
 
-      {/* 1. 排課狀態精簡膠囊（點擊展開詳情，不佔首屏） */}
-      <PlanStatusPill
-        data={status.data}
-        onOpen={(sid, week) =>
-          guard(() => {
-            setAdding(false);
-            setAccountOpen(false);
-            setPicked(sid);
-            setTab("week");
-            setJump((j) => ({ sid, week, n: (j?.n ?? 0) + 1 }));
-          })
-        }
-      />
-
-      {/* 2. 精簡學員切換列（「＋」在最右側） */}
-      <StudentPicker
-        students={students}
-        value={adding ? "" : id}
-        onChange={(sid) =>
-          guard(() => {
-            setAdding(false);
-            setAccountOpen(false);
-            setPicked(sid);
-          })
-        }
-        onAdd={() => guard(() => setAdding(true))}
-        adding={adding}
-        lights={pickerLights}
-      />
-
       {(adding || students.length === 0) && (
-        <AddStudent
-          onAdded={(sid) => {
-            reload();
-            setPicked(sid);
-            setAdding(false);
-          }}
-          onCancel={students.length ? () => setAdding(false) : undefined}
-        />
+        <div className="pt-3">
+          <AddStudent
+            onAdded={(sid) => {
+              reload();
+              setPicked(sid);
+              setAdding(false);
+            }}
+            onCancel={students.length ? () => setAdding(false) : undefined}
+          />
+        </div>
       )}
 
       {student && (
         <>
-          {/* 3. 精簡學員身份標頭 + 週報與帳號選單 */}
-          <StudentIdentityBar
-            key={`name-${id}`}
-            studentId={id}
-            name={student.name}
-            lastActivity={student.lastActivity}
+          {/* 1. 單層頂部：學員下拉切換（>=44px）＋ 狀態圓點 ＋ 「⋯」帳號選單 */}
+          <StudentTopHeader
+            key={`hdr-${id}`}
+            students={students}
+            current={student}
+            lights={pickerLights}
             overview={studentOv}
+            cycle={cycleInfo}
             accountOpen={accountOpen}
+            editing={renaming}
+            onEditingChange={setRenaming}
+            onSelect={(sid) =>
+              guard(() => {
+                setAdding(false);
+                setAccountOpen(false);
+                setRenaming(false);
+                setPreviewTarget(null);
+                setPicked(sid);
+              })
+            }
+            onAdd={() => guard(() => setAdding(true))}
             onToggleAccount={() => setAccountOpen((v) => !v)}
             onSaved={reload}
           />
 
+          {/* 「⋯」帳號與改名設定面板 */}
           {accountOpen && (
-            <Card className="space-y-2.5 p-3 text-xs">
+            <div className="border-b border-[var(--rule)] py-3.5 text-[12.5px]">
               <div className="flex items-center justify-between">
-                <span className="font-extrabold text-ink">帳號與匯出設定</span>
-                <button type="button" onClick={() => setAccountOpen(false)} className="text-muted hover:text-ink">
+                <span className="font-mono text-[11px] font-medium tracking-[0.09em] text-[var(--text-muted)]">
+                  帳號與設定
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAccountOpen(false)}
+                  className="min-h-[44px] px-2 text-[12px] text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
                   關閉
                 </button>
               </div>
-              {student.email && <p className="text-muted">登入帳號：{student.email}</p>}
-              {student.email && <StudentPassword key={`pw-${id}`} studentId={id} />}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
-                <a
-                  href={`/api/coach/export?studentId=${id}`}
-                  className="font-semibold text-brand underline-offset-2 hover:underline"
-                >
-                  匯出訓練紀錄（CSV）
-                </a>
-                {DEMO_DATA_ENABLED && <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />}
+              <div className="mt-1 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[var(--text-secondary)]">學員姓名：{student.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountOpen(false);
+                      setRenaming(true);
+                    }}
+                    className="rb-touch-btn px-3 text-[12.5px] font-medium text-[var(--text-primary)]"
+                  >
+                    改名
+                  </button>
+                </div>
+                {student.email && <p className="text-[var(--text-muted)]">登入帳號：{student.email}</p>}
+                {student.email && <StudentPassword key={`pw-${id}`} studentId={id} />}
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <a
+                    href={`/api/coach/export?studentId=${id}`}
+                    className="inline-flex min-h-[44px] items-center text-[12.5px] font-medium text-[var(--text-primary)] underline underline-offset-2"
+                  >
+                    匯出訓練紀錄（CSV）
+                  </a>
+                  {DEMO_DATA_ENABLED && (
+                    <DemoLoader key={`demo-${id}`} studentId={id} name={student.name} onDone={reload} />
+                  )}
+                </div>
               </div>
-            </Card>
+            </div>
           )}
 
-          {/* 4. 本週 / 週期 / 數據三頁籤（直達首屏） */}
-          <div className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 text-xs" role="tablist">
+          {/* 2. 排課燈號（全部排好時收成一行細線） */}
+          <PlanStatusPill
+            data={status.data}
+            onOpen={(sid, week) =>
+              guard(() => {
+                setAdding(false);
+                setAccountOpen(false);
+                setRenaming(false);
+                setPicked(sid);
+                setTab("week");
+                setEditorOpen(true);
+                setJump((j) => ({ sid, week, n: (j?.n ?? 0) + 1 }));
+              })
+            }
+          />
+
+          {/* 3. 目標賽事 與 本週判讀 1px 細線雙欄 */}
+          <section
+            aria-label="目標賽事與本週判讀"
+            className="grid grid-cols-[1fr_1px_1fr] border-b border-[var(--rule)] py-4"
+          >
+            <div className="min-w-0 pr-4">
+              <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--text-muted)]">
+                目標賽事
+              </p>
+              {studentOv?.nextCompetition ? (
+                <>
+                  <p className="mt-1 truncate text-[15px] font-medium text-[var(--text-primary)]">
+                    {studentOv.nextCompetition.name}
+                  </p>
+                  <p className="mt-1 font-mono text-[22px] font-light leading-[1.1] tracking-[-0.02em] text-[var(--text-primary)] tabular-nums">
+                    {studentOv.nextCompetition.days}{" "}
+                    <span className="text-[12px] font-normal text-[var(--text-muted)]">
+                      天 · {studentOv.nextCompetition.date.slice(5).replace("-", "/")}
+                    </span>
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-1 text-[15px] font-medium text-[var(--text-secondary)]">尚未設定</p>
+                  <button
+                    type="button"
+                    onClick={() => guard(() => setTab("cycle"))}
+                    className="mt-1 text-[12px] text-[var(--text-muted)] underline-offset-2 hover:text-[var(--text-primary)] hover:underline"
+                  >
+                    前往週期新增
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="bg-[var(--rule)]" aria-hidden="true" />
+            <div className="min-w-0 pl-4">
+              <p className="font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--text-muted)]">
+                {reportWeekLabel} 判讀
+              </p>
+              <p className="mt-1 truncate text-[15px] font-medium text-[var(--text-primary)]">
+                {judgment.headline}
+              </p>
+              <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-snug text-[var(--text-muted)]">
+                {judgment.note}
+              </p>
+            </div>
+          </section>
+
+          {/* 4. 極簡底線分頁列（44px 觸控高） */}
+          <div className="flex items-center gap-6 border-b border-[var(--rule)]" role="tablist" aria-label="學員檢視分頁">
             {(
               [
                 ["week", "本週"],
                 ["cycle", "週期"],
                 ["data", "數據"],
               ] as const
-            ).map(([k, l]) => (
-              <button
-                key={k}
-                type="button"
-                role="tab"
-                aria-selected={tab === k}
-                onClick={() => guard(() => setTab(k))}
-                className={`h-8 rounded-lg font-extrabold transition ${
-                  tab === k ? "btn-primary" : "text-muted hover:text-ink"
-                }`}
-              >
-                {l}
-              </button>
-            ))}
+            ).map(([k, l]) => {
+              const active = tab === k;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => guard(() => setTab(k))}
+                  className={`relative flex min-h-[44px] items-center px-0.5 text-[14px] transition ${
+                    active
+                      ? "font-semibold text-[var(--text-primary)]"
+                      : "font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  <span>{l}</span>
+                  {active && (
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--text-primary)]" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           {tab === "week" && (
-            <>
-              <PlanWeek
-                key={`wk-${id}-${jump?.sid === id ? jump.n : 0}`}
-                fixedStudentId={id}
-                initialWeek={jump?.sid === id ? jump.week : undefined}
-                onUnsavedChange={onUnsaved}
-              />
-              <Fold lazy title="逐組紀錄與影片" sub="每一組的重量、次數、RPE，可以修改或補登">
-                <ExecutionView key={`ex-${id}`} studentId={id} />
-              </Fold>
-            </>
+            <div className="space-y-4 pt-4">
+              {/* 主項推進建議（極簡 1px 細線清單） */}
+              <section aria-label="主項推進建議">
+                <p className="font-mono text-[11px] font-medium tracking-[0.09em] text-[var(--text-muted)]">
+                  主項推進建議
+                </p>
+                {curve && curve.lifts.length > 0 ? (
+                  <ul className="mt-1 divide-y divide-[var(--rule)] border-b border-[var(--rule)]">
+                    {curve.lifts.map((l) => {
+                      const s = l.suggestion;
+                      const rateText = s
+                        ? s.ratePct > 0
+                          ? `+${s.ratePct}%`
+                          : s.ratePct < 0
+                            ? `${s.ratePct}%`
+                            : "維持 0%"
+                        : "尚無紀錄";
+                      const setsCount = l.mode.sets?.min ?? l.weeks.at(-1)?.workingSets ?? null;
+                      const statusShort = CURVE_STATUS_LABEL[l.status].replace("在推進曲線上", "曲線正常");
+                      const isPositive = Boolean(s && s.ratePct > 0);
+                      const isDrop = Boolean(s && s.ratePct < 0);
+                      const exerciseName = COMP_LIFT_NAME[l.lift];
+                      return (
+                        <CoachLiftRow
+                          key={l.lift}
+                          exercise={exerciseName}
+                          subtitle={`${setsCount ? `${setsCount} 組 · ` : ""}${statusShort}`}
+                          rateText={rateText}
+                          tone={isDrop ? "drop" : isPositive ? "positive" : "neutral"}
+                          onPreview={() =>
+                            setPreviewTarget({
+                              studentId: id,
+                              exercise: exerciseName,
+                              lift: l.lift,
+                              week: planSummary?.week,
+                            })
+                          }
+                        />
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="border-b border-[var(--rule)] py-4 text-[13px] text-[var(--text-muted)]">
+                    近幾週尚無主項正式組紀錄。
+                  </p>
+                )}
+              </section>
+
+              {/* 本週課表摘要清單 + 前往排課連結 */}
+              <section aria-label="本週課表">
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[11px] font-medium tracking-[0.09em] text-[var(--text-muted)]">
+                    本週課表
+                  </p>
+                  <Link
+                    href={`/coach/plan?studentId=${id}`}
+                    className="inline-flex min-h-[44px] items-center text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    前往排課 →
+                  </Link>
+                </div>
+
+                {planSummary && planSummary.days.length > 0 ? (
+                  <ul className="divide-y divide-[var(--rule)] border-b border-[var(--rule)]">
+                    {planSummary.days.map((d, idx) => {
+                      const cleanTitle = displayDayTitle(d.title);
+                      const firstMain = d.items.find((x) => x.isMain);
+                      const titleText = cleanTitle || firstMain?.exercise || `訓練日 ${idx + 1}`;
+                      const totalSets = d.items.reduce((acc, x) => acc + x.sets, 0);
+                      const doneSets = d.items.reduce((acc, x) => acc + (x.actual?.done ?? 0), 0);
+                      const bestMainKg = firstMain?.actual?.best?.kg ?? null;
+                      let statusNode: React.ReactNode;
+                      if (d.status === "done") {
+                        statusNode = (
+                          <span className="font-mono text-[12.5px] text-[var(--text-primary)]">
+                            已完成{bestMainKg ? ` · ${bestMainKg} kg` : ""}
+                          </span>
+                        );
+                      } else if (d.status === "skipped") {
+                        statusNode = <span className="font-mono text-[12.5px] text-[var(--text-dim)]">這天沒練</span>;
+                      } else if (doneSets > 0) {
+                        statusNode = (
+                          <span className="font-mono text-[12.5px] font-semibold text-[var(--accent)]">
+                            進行中 · {doneSets}/{totalSets} 組
+                          </span>
+                        );
+                      } else {
+                        statusNode = (
+                          <span className="font-mono text-[12.5px] text-[var(--text-muted)]">
+                            尚未開始 · {totalSets} 組
+                          </span>
+                        );
+                      }
+                      return (
+                        <li
+                          key={d.date}
+                          className="flex min-h-[46px] items-center justify-between gap-3 py-2"
+                        >
+                          <span className="min-w-0 truncate text-[14px] text-[var(--text-primary)]">
+                            D{idx + 1} {titleText}
+                          </span>
+                          <span className="shrink-0 tabular-nums">{statusNode}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="border-b border-[var(--rule)] py-4 text-[13px] text-[var(--text-muted)]">
+                    本週尚未排課，可點右上方「前往排課」開始規劃。
+                  </p>
+                )}
+              </section>
+
+              {/* 每屏單一主動作（54px 高對比週報入口） */}
+              <div className="pt-1">
+                <Link
+                  href={reportHref}
+                  className="btn-primary flex min-h-[54px] w-full items-center justify-center rounded-[16px] px-4 text-[15.5px] font-semibold"
+                >
+                  檢視 {reportWeekLabel} 週報
+                </Link>
+              </div>
+
+              {/* 內嵌完整課表編輯與逐組紀錄（預設收合，點開即時操作） */}
+              <div className="space-y-3 pt-1">
+                <Fold
+                  lazy
+                  defaultOpen={editorOpen}
+                  title="本週課表編輯"
+                  sub="原地微調本週訓練動作與重量"
+                >
+                  <PlanWeek
+                    key={`wk-${id}-${jump?.sid === id ? jump.n : 0}`}
+                    fixedStudentId={id}
+                    initialWeek={jump?.sid === id ? jump.week : undefined}
+                    onUnsavedChange={onUnsaved}
+                  />
+                </Fold>
+                <Fold lazy title="逐組紀錄與影片" sub="每一組的重量、次數、RPE，可以修改或補登">
+                  <ExecutionView key={`ex-${id}`} studentId={id} />
+                </Fold>
+              </div>
+            </div>
           )}
 
           {tab === "data" && (
-            <>
+            <div className="space-y-4 pt-4">
               <CoachDashboard
                 key={`dash-${id}`}
                 studentId={id}
@@ -246,11 +559,11 @@ function CoachHome() {
               <InsightsPanel key={`i-${id}`} studentId={id} />
               <SubstitutionsPanel key={`sub-${id}`} studentId={id} />
               <ReadinessView key={`r-${id}`} studentId={id} />
-            </>
+            </div>
           )}
 
           {tab === "cycle" && (
-            <>
+            <div className="space-y-4 pt-4">
               <CompetitionsPanel key={`comp-${id}`} studentId={id} />
               <GoalCard key={`goal-${id}`} studentId={id} />
               <CycleOverviewView key={`c-${id}`} studentId={id} />
@@ -268,7 +581,7 @@ function CoachHome() {
               <BodyweightCard key={`bw-${id}`} studentId={id} />
               <Fold title="學員檔案" sub="基本資料、恢復力四元素評估">
                 <Card key={`pf-${id}`}>
-                  <h2 className="font-bold">基本資料</h2>
+                  <h2 className="font-semibold">基本資料</h2>
                   <p className="mb-2 text-xs text-muted">生日、身高、體重（用來算年齡與 BMI）。</p>
                   <ProfileForm studentId={id} />
                 </Card>
@@ -284,7 +597,7 @@ function CoachHome() {
                 <PersonalModelCard key={`pm-${id}`} studentId={id} />
                 <ScienceCards key={`sci-${id}`} studentId={id} />
               </Fold>
-            </>
+            </div>
           )}
         </>
       )}
@@ -303,32 +616,112 @@ function CoachHome() {
         }}
         onCancel={() => setPending(null)}
       />
+      <ExerciseQuickSheet
+        key={previewTarget ? `${previewTarget.studentId}|${previewTarget.exercise}|${previewTarget.week ?? ""}` : "coach-quick-closed"}
+        target={previewTarget}
+        onClose={() => setPreviewTarget(null)}
+      />
     </div>
   );
 }
 
-/** 精簡學員身份標頭：姓名、燈號、週期與最近紀錄、右側「週報」與「⋯」設定。 */
-function StudentIdentityBar({
-  studentId,
-  name,
-  lastActivity,
+/** 教練學員頁主項列：長按或點擊資訊圖示檢視上週紀錄與目前週期趨勢。 */
+function CoachLiftRow({
+  exercise,
+  subtitle,
+  rateText,
+  tone,
+  onPreview,
+}: {
+  exercise: string;
+  subtitle: string;
+  rateText: string;
+  tone: "drop" | "positive" | "neutral";
+  onPreview: () => void;
+}) {
+  const { pressing, handlers } = useLongPress({ onLongPress: onPreview });
+  return (
+    <li
+      {...handlers}
+      data-exercise-row={exercise}
+      style={{ WebkitTouchCallout: "none" }}
+      className={`flex min-h-[54px] select-none items-center justify-between gap-2 py-2.5 transition-colors ${
+        pressing ? "bg-[var(--surface-control)]" : ""
+      }`}
+    >
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-medium text-[var(--text-primary)]">{exercise}</p>
+        <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{subtitle}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1">
+        <span
+          className={`font-mono text-[15px] tabular-nums ${
+            tone === "drop"
+              ? "font-semibold text-[var(--accent)]"
+              : tone === "positive"
+                ? "font-medium text-[var(--text-primary)]"
+                : "text-[var(--text-muted)]"
+          }`}
+        >
+          {rateText}
+        </span>
+        <ExerciseInfoButton exercise={exercise} onOpen={onPreview} />
+      </div>
+    </li>
+  );
+}
+
+/** 單層學員頂部：學員下拉切換 ＋ 6px 狀態點 ＋ 「⋯」帳號選單 ＋ 週期元資料列。 */
+function StudentTopHeader({
+  students,
+  current,
+  lights,
   overview,
+  cycle,
   accountOpen,
+  editing,
+  onEditingChange: setEditing,
+  onSelect,
+  onAdd,
   onToggleAccount,
   onSaved,
 }: {
-  studentId: string;
-  name: string;
-  lastActivity: string | null;
+  students: StudentRow[];
+  current: StudentRow;
+  lights: Record<string, string>;
   overview?: StudentOverview;
+  cycle: { name: string; weekNo: number; weeks: number } | null;
   accountOpen: boolean;
+  editing: boolean;
+  onEditingChange: (v: boolean) => void;
+  onSelect: (id: string) => void;
+  onAdd: () => void;
   onToggleAccount: () => void;
   onSaved: () => void;
 }) {
-  const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState(name);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [value, setValue] = useState(current.name);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onClick);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onClick);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   async function save() {
     const next = value.trim();
@@ -336,14 +729,14 @@ function StudentIdentityBar({
       setError("請輸入學員姓名");
       return;
     }
-    if (next === name) {
+    if (next === current.name) {
       setEditing(false);
       return;
     }
     setBusy(true);
     setError("");
     try {
-      await api("/api/coach/students", { method: "PATCH", body: { studentId, name: next } });
+      await api("/api/coach/students", { method: "PATCH", body: { studentId: current.id, name: next } });
       setEditing(false);
       onSaved();
     } catch (e) {
@@ -355,10 +748,10 @@ function StudentIdentityBar({
 
   if (editing) {
     return (
-      <div className="space-y-1.5">
+      <div className="space-y-2 border-b border-[var(--rule)] py-3">
         <div className="flex items-center gap-2">
           <input
-            className={`${inputCls} max-w-xs text-base font-extrabold`}
+            className={`${inputCls} max-w-xs text-[16px] font-semibold`}
             value={value}
             maxLength={40}
             autoFocus
@@ -366,22 +759,22 @@ function StudentIdentityBar({
             onKeyDown={(e) => {
               if (e.key === "Enter") void save();
               if (e.key === "Escape") {
-                setValue(name);
+                setValue(current.name);
                 setEditing(false);
               }
             }}
           />
-          <Btn onClick={save} disabled={busy} className="px-3 py-1.5 text-xs">
+          <Btn onClick={save} disabled={busy} className="px-3.5 text-[13px]">
             {busy ? "儲存中…" : "儲存"}
           </Btn>
           <Btn
             variant="ghost"
             onClick={() => {
-              setValue(name);
+              setValue(current.name);
               setEditing(false);
               setError("");
             }}
-            className="px-3 py-1.5 text-xs"
+            className="px-3.5 text-[13px]"
           >
             取消
           </Btn>
@@ -391,56 +784,125 @@ function StudentIdentityBar({
     );
   }
 
-  const lightInfo = overview?.light ? LIGHT_TONE[overview.light] : null;
-  const metaParts = [
-    overview?.cycle ? `${overview.cycle.name} W${overview.cycle.weekNo}/${overview.cycle.weeks}` : null,
-    lastActivity ? `最近紀錄 ${lastActivity.slice(5, 10).replace("-", "/")}` : "尚無紀錄",
-  ].filter(Boolean);
+  const st = studentStatusMeta(overview);
+  const metaLeft = [
+    cycle ? `${cycle.name} · W${cycle.weekNo} / ${cycle.weeks} 週` : "尚無進行中週期",
+    current.targetWeightKg ? `${current.targetWeightKg} kg 級` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const metaRight = current.lastActivity
+    ? `${current.lastActivity.slice(5, 10).replace("-", "/")} 更新`
+    : "尚無紀錄";
 
   return (
-    <div className="flex items-center justify-between gap-2">
-      <div className="min-w-0">
-        <div className="flex items-center gap-2">
-          <h1 className="truncate text-xl font-extrabold leading-tight text-ink">{name}</h1>
-          {lightInfo && <FlagBadge tone={lightInfo.tone} label={lightInfo.label} className="px-2 py-0.5 text-[10.5px]" />}
+    <header className="border-b border-[var(--rule)] pb-3.5 pt-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="relative min-w-0" ref={menuRef}>
           <button
             type="button"
-            onClick={() => {
-              setValue(name);
-              setEditing(true);
-            }}
-            className="text-[11px] font-semibold text-muted hover:text-brand"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-expanded={menuOpen}
+            aria-haspopup="listbox"
+            className="inline-flex min-h-[44px] max-w-full items-center gap-2.5 text-left"
           >
-            改名
+            <h1 className="truncate text-[26px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--text-primary)]">
+              {current.name}
+            </h1>
+            <span className="inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)]">
+              <svg
+                viewBox="0 0 24 24"
+                width="14"
+                height="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={`transition-transform ${menuOpen ? "rotate-180" : ""}`}
+                aria-hidden="true"
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </span>
+          </button>
+
+          {menuOpen && (
+            <div
+              role="listbox"
+              aria-label="切換學員"
+              className="absolute left-0 top-full z-30 mt-1.5 w-[240px] overflow-hidden rounded-[14px] border border-[var(--rule-strong)] bg-[var(--surface-nav)] shadow-xl"
+            >
+              <div className="max-h-64 divide-y divide-[var(--rule)] overflow-y-auto overscroll-contain pb-2 scroll-pb-2">
+                {students.map((s) => {
+                  const active = s.id === current.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="option"
+                      aria-selected={active}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onSelect(s.id);
+                      }}
+                      className={`flex min-h-[46px] w-full items-center justify-between gap-2 px-3.5 text-left text-[14px] transition ${
+                        active
+                          ? "bg-[var(--surface-nav-active)] font-semibold text-[var(--text-primary)]"
+                          : "text-[var(--text-secondary)] hover:bg-[var(--surface-control-hover)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          className={`h-[6px] w-[6px] shrink-0 rounded-full ${lights[s.id] ?? "bg-[var(--status-watch)]"}`}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{s.name}</span>
+                      </span>
+                      {active && <span className="font-mono text-[12px]">✓</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onAdd();
+                }}
+                className="flex min-h-[46px] w-full items-center gap-2 border-t border-[var(--rule)] px-3.5 text-left text-[13.5px] font-medium text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
+              >
+                <span>＋</span>
+                <span>新增學員</span>
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--text-primary)]">
+            <span className={`h-[6px] w-[6px] rounded-full ${st.dot}`} aria-hidden="true" />
+            <span>{st.label}</span>
+          </span>
+          <button
+            type="button"
+            onClick={onToggleAccount}
+            aria-expanded={accountOpen}
+            aria-label="帳號與設定"
+            className={`rb-touch-btn h-[44px] w-[44px] text-[16px] ${
+              accountOpen ? "border-[var(--text-primary)] text-[var(--text-primary)]" : ""
+            }`}
+          >
+            ⋯
           </button>
         </div>
-        <p className="mt-0.5 truncate text-[11px] tabular-nums text-muted">{metaParts.join("・")}</p>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <Link
-          href={
-            overview?.latestWeeklyReport
-              ? `/coach/report?studentId=${studentId}&week=${overview.latestWeeklyReport.week}`
-              : `/coach/report?studentId=${studentId}`
-          }
-          className="inline-flex h-8 items-center rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:border-brand"
-        >
-          週報
-        </Link>
-        <button
-          type="button"
-          onClick={onToggleAccount}
-          aria-expanded={accountOpen}
-          aria-label="帳號與匯出"
-          className={`flex h-8 w-8 items-center justify-center rounded-lg border text-sm font-bold ${
-            accountOpen ? "border-brand/50 bg-sub text-ink" : "border-line bg-card text-muted hover:text-ink"
-          }`}
-        >
-          ⋯
-        </button>
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[12.5px] text-[var(--text-muted)]">
+        <span className="min-w-0 truncate">{metaLeft}</span>
+        <span className="shrink-0 font-mono tabular-nums">{metaRight}</span>
       </div>
-    </div>
+    </header>
   );
 }
 
@@ -448,9 +910,9 @@ function StorageBanner() {
   const { data } = useRemote(() => api<{ mode: "drive" | "file"; oauthClient: boolean }>("/api/drive/status"), "drive");
   if (!data || data.mode === "drive") return null;
   return (
-    <div className="flex items-center justify-between gap-2 rounded-xl border border-warn/40 bg-warn/12 px-3 py-2 text-xs text-warn">
+    <div className="mt-2 flex items-center justify-between gap-2 rounded-[12px] border border-[var(--rule)] bg-[var(--surface-control)] px-3 py-2 text-[12px] text-[var(--text-secondary)]">
       <span className="min-w-0 leading-snug">
-        <b>資料為本機暫存模式</b>：
+        <b className="text-[var(--text-primary)]">本機暫存模式</b>：
         {data.oauthClient
           ? `連接雲端硬碟後可長期保存${VIDEO_ENABLED ? "紀錄與影片" : "紀錄"}。`
           : "尚未設定 Google 授權環境變數。"}
@@ -458,7 +920,7 @@ function StorageBanner() {
       {data.oauthClient && (
         <a
           href="/api/drive/connect"
-          className="shrink-0 rounded-lg bg-brand px-2.5 py-1 text-[11px] font-bold text-white"
+          className="btn-primary inline-flex min-h-[36px] shrink-0 items-center rounded-[10px] px-3 text-[12px] font-medium"
         >
           連接硬碟
         </a>
@@ -490,10 +952,12 @@ function AddStudent({ onAdded, onCancel }: { onAdded: (id: string) => void; onCa
   }
 
   return (
-    <Card className="p-3">
-      <h2 className="text-sm font-extrabold">新增學員</h2>
-      <p className="mt-0.5 text-xs text-muted">建立後，學員用這組 Email 與密碼登入。密碼至少 6 個字元。</p>
-      <div className="mt-2 space-y-2">
+    <Card className="p-4">
+      <h2 className="text-[16px] font-semibold">新增學員</h2>
+      <p className="mt-1 text-[12.5px] text-[var(--text-muted)]">
+        建立後，學員用這組 Email 與密碼登入。密碼至少 6 個字元。
+      </p>
+      <div className="mt-3 space-y-2.5">
         <input className={inputCls} placeholder="姓名" value={name} onChange={(e) => setName(e.target.value)} />
         <input
           className={inputCls}
@@ -505,7 +969,7 @@ function AddStudent({ onAdded, onCancel }: { onAdded: (id: string) => void; onCa
         />
         <input className={inputCls} placeholder="密碼" value={password} onChange={(e) => setPassword(e.target.value)} />
       </div>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3.5 flex gap-2">
         <Btn onClick={add} disabled={busy}>
           {busy ? "建立中…" : "建立"}
         </Btn>
@@ -549,15 +1013,20 @@ function Note({
   }
 
   return (
-    <Card className="p-3">
-      <h2 className="text-sm font-extrabold">給學員的提醒與目標體重</h2>
-      <textarea className={`${inputCls} mt-2 text-sm`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-      <label className="mt-2 block text-xs text-muted">
+    <Card className="p-4">
+      <h2 className="text-[15px] font-semibold">給學員的提醒與目標體重</h2>
+      <textarea className={`${inputCls} mt-2.5 text-sm`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+      <label className="mt-2.5 block text-xs text-muted">
         目標體重 kg（選填，學員看得到）
-        <input className={`${inputCls} mt-1 text-sm`} inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />
+        <input
+          className={`${inputCls} mt-1 text-sm`}
+          inputMode="decimal"
+          value={target}
+          onChange={(e) => setTarget(e.target.value)}
+        />
       </label>
-      <div className="mt-2.5 flex items-center gap-3">
-        <Btn onClick={save} className="py-1.5 text-xs">
+      <div className="mt-3 flex items-center gap-3">
+        <Btn onClick={save} className="text-[13px]">
           儲存
         </Btn>
         <span className="text-xs text-muted">{msg}</span>
@@ -588,13 +1057,13 @@ function ReadinessView({ studentId }: { studentId: string }) {
   const rows = [...(data?.readiness ?? [])].reverse();
   const cols = READINESS_COLS.filter((c) => rows.some((r) => typeof r[c.key] === "number"));
   return (
-    <Card className="p-3">
-      <h2 className="text-sm font-extrabold">每日狀態明細</h2>
+    <Card className="p-4">
+      <h2 className="text-[15px] font-semibold">每日狀態明細</h2>
       <p className="mt-0.5 text-xs text-muted">原始數值表，左右滑動可查看全部已填欄位。</p>
       {rows.length === 0 ? (
         <p className="mt-2 text-xs text-muted">還沒有紀錄。</p>
       ) : (
-        <div className="-mx-3 mt-2 overflow-x-auto px-3">
+        <div className="-mx-4 mt-2.5 overflow-x-auto px-4">
           <table className="border-separate border-spacing-0 whitespace-nowrap text-xs tabular-nums">
             <thead className="text-muted">
               <tr>
@@ -613,7 +1082,11 @@ function ReadinessView({ studentId }: { studentId: string }) {
                 return (
                   <tr
                     key={r.id}
-                    className={wd === 1 ? "[&>td]:border-t-2 [&>td]:border-t-muted/40" : "[&>td]:border-t [&>td]:border-t-line"}
+                    className={
+                      wd === 1
+                        ? "[&>td]:border-t-2 [&>td]:border-t-[var(--rule-strong)]"
+                        : "[&>td]:border-t [&>td]:border-t-[var(--rule)]"
+                    }
                   >
                     <td className="sticky left-0 z-10 bg-card py-1.5 pr-3 text-left">
                       {r.date.slice(5).replace("-", "/")} <span className="text-muted">{WEEKDAY[wd]}</span>
@@ -622,7 +1095,7 @@ function ReadinessView({ studentId }: { studentId: string }) {
                       const v = r[c.key];
                       return (
                         <td key={c.key} className="px-2 py-1.5 text-right">
-                          {typeof v === "number" ? c.fmt ? c.fmt(v) : v : <span className="text-muted">無</span>}
+                          {typeof v === "number" ? (c.fmt ? c.fmt(v) : v) : <span className="text-muted">無</span>}
                         </td>
                       );
                     })}
@@ -667,7 +1140,7 @@ function DemoLoader({ studentId, name, onDone }: { studentId: string; name: stri
         type="button"
         onClick={run}
         disabled={busy}
-        className="rounded-lg border border-dashed border-line bg-bg px-2.5 py-1 text-xs text-muted disabled:opacity-50"
+        className="rb-touch-btn border-dashed px-3 text-[12px] disabled:opacity-50"
       >
         {busy ? "載入中…" : "載入完整示範資料"}
       </button>

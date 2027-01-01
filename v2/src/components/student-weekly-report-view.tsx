@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { Children, useEffect, useState, type ReactNode } from "react";
 import { Btn, Card, ErrorList, Skeleton } from "@/components/shell";
 import { FLAG_TONE_STYLE, FlagBadge as SharedFlagBadge } from "@/components/flag-badge";
 import { SafeMarkdown } from "@/components/safe-markdown";
@@ -105,20 +105,68 @@ function SectionHead({
   flagText?: string;
   right?: ReactNode;
 }) {
+  const dotCls =
+    flag === "red"
+      ? "bg-[var(--status-alert)]"
+      : flag === "yellow"
+        ? "bg-[var(--status-watch)]"
+        : flag === "green"
+          ? "bg-[var(--status-ok)]"
+          : "bg-[var(--text-dim)]";
   return (
-    <div id={id} className="scroll-mt-16 flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2">
-        <span className="inline-flex h-6 min-w-6 items-center justify-center rounded bg-brand/18 px-1.5 font-mono text-xs font-black text-brand">
+    <div id={id} className="scroll-mt-20 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="font-mono text-[12px] font-medium text-[var(--text-muted)] tabular-nums">
           {no}
         </span>
-        <h2 className="text-base font-extrabold tracking-tight">{title}</h2>
+        <h2 className="truncate text-[15px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
+          {title}
+        </h2>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex shrink-0 items-center gap-2">
         {right}
-        <FlagBadge flag={flag} text={flagText} />
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-secondary)]">
+          <span className={`h-[6px] w-[6px] rounded-full ${dotCls}`} aria-hidden="true" />
+          <span>{flagText ?? FLAG_STYLE[flag].label}</span>
+        </span>
       </div>
     </div>
   );
+}
+
+/**
+ * 可收合明細區（RB-16 混合方向）：九個明細區預設收合，點九宮格自動展開並捲動。
+ */
+function ReportSection({ className = "space-y-3", children }: { className?: string; children: ReactNode }) {
+  const [head, ...body] = Children.toArray(children);
+  return (
+    <details data-report-sec className="group border-b border-[var(--rule)]">
+      <summary className="flex min-h-[54px] cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0 flex-1">{head}</div>
+        <svg
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="shrink-0 text-[var(--text-muted)] transition-transform group-open:rotate-180"
+          aria-hidden="true"
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </summary>
+      <div className={`pb-5 pt-1 ${className}`}>{body}</div>
+    </details>
+  );
+}
+
+function openSection(id: string) {
+  const el = document.getElementById(id);
+  const details = el?.closest("details");
+  if (details && !details.open) details.open = true;
 }
 
 function MetricBox({ label, value, sub, highlight }: { label: string; value: string; sub?: string; highlight?: boolean }) {
@@ -269,14 +317,14 @@ export function StudentWeeklyReportView({
 
   return (
     <div className="space-y-3">
-      {/* 精簡單列選擇器：學員下拉 + 週次切換 + 重新產生圖示鈕（大幅釋放首屏空間） */}
-      <div className="space-y-1.5">
+      {/* 精簡單列選擇器：學員下拉 + 週次切換 + 重新產生圖示鈕（>=44px 大觸控鍵） */}
+      <div className="space-y-2 border-b border-[var(--rule)] pb-3">
         <div className="flex items-center gap-1.5">
           <select
             aria-label="選擇學員"
             value={resolvedSid ?? ""}
             onChange={(e) => selectStudent(e.target.value)}
-            className="h-9 max-w-[118px] shrink-0 rounded-lg border border-line bg-card px-2.5 text-xs font-extrabold text-ink outline-none focus:border-brand"
+            className="min-h-[44px] max-w-[96px] shrink-0 rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 text-[13px] font-medium text-[var(--text-primary)] outline-none"
           >
             {data.students.map((s) => (
               <option key={s.id} value={s.id}>
@@ -285,12 +333,12 @@ export function StudentWeeklyReportView({
             ))}
           </select>
 
-          <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-0.5 rounded-lg border border-line bg-card px-1">
+          <div className="flex min-h-[44px] min-w-0 flex-1 items-center justify-between gap-0.5 rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] px-0.5">
             <button
               type="button"
               aria-label="上一週"
               onClick={() => selectWeek(addDays(resolvedWeek, -7))}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base font-bold text-muted hover:bg-sub hover:text-ink"
+              className="flex h-[38px] w-[30px] shrink-0 items-center justify-center rounded-[10px] text-base text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               ‹
             </button>
@@ -303,7 +351,7 @@ export function StudentWeeklyReportView({
               type="button"
               aria-label="下一週"
               onClick={() => selectWeek(addDays(resolvedWeek, 7))}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base font-bold text-muted hover:bg-sub hover:text-ink"
+              className="flex h-[38px] w-[30px] shrink-0 items-center justify-center rounded-[10px] text-base text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
             >
               ›
             </button>
@@ -315,10 +363,8 @@ export function StudentWeeklyReportView({
             disabled={regenerating}
             aria-label={stored ? "重新產生週報" : "產生並儲存週報"}
             title={stored ? "重新產生週報" : "產生並儲存週報"}
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-extrabold transition disabled:opacity-50 ${
-              !stored || stored.stale
-                ? "border-brand/55 bg-brand-soft text-brand"
-                : "border-line bg-card text-ink hover:border-brand/55 hover:text-brand"
+            className={`rb-touch-btn h-[44px] w-[44px] shrink-0 text-[15px] disabled:opacity-50 ${
+              !stored || stored.stale ? "border-[var(--accent)] text-[var(--accent)]" : ""
             }`}
           >
             <span className={regenerating ? "inline-block animate-spin" : ""}>↻</span>
@@ -326,16 +372,16 @@ export function StudentWeeklyReportView({
         </div>
 
         {/* 單行存檔版本資訊 */}
-        <div className="flex flex-wrap items-center justify-between gap-1 px-0.5 text-[11px] text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-1 text-[11.5px] text-[var(--text-muted)]">
           {stored ? (
-            <span className="truncate">
-              {stored.trigger === "auto" ? "完課自動結算" : "教練手動產生"}・第 {stored.version} 版・更新於 {fmtTime(stored.generatedAt)}
+            <span className="truncate font-mono">
+              {stored.trigger === "auto" ? "自動結算" : "手動產生"} · 第 {stored.version} 版 · {fmtTime(stored.generatedAt)}
             </span>
           ) : (
-            <span className="truncate">即時試算預覽（完課自動建檔，或點右側 ↻ 手動存檔）</span>
+            <span className="truncate">即時試算預覽（點右側 ↻ 可手動存檔）</span>
           )}
           {stored?.stale && (
-            <span className="shrink-0 rounded border border-warn/40 bg-warn/15 px-1.5 py-0.5 text-[10px] font-bold text-warn">
+            <span className="shrink-0 font-mono text-[11px] font-semibold text-[var(--accent)]">
               紀錄有更新，建議重算
             </span>
           )}
@@ -581,67 +627,61 @@ function ReportBody({
     },
   ];
 
-  const tileTopCls: Record<ReportFlag, string> = {
-    red: "border-t-[#ef4444]",
-    yellow: "border-t-warn",
-    green: "border-t-ok",
-    none: "border-t-line",
+  const tileDotCls: Record<ReportFlag, string> = {
+    red: "bg-[var(--status-alert)]",
+    yellow: "bg-[var(--status-watch)]",
+    green: "bg-[var(--status-ok)]",
+    none: "bg-[var(--text-dim)]",
   };
   const tileSubCls: Record<ReportFlag, string> = {
-    red: "text-danger",
-    yellow: "text-warn",
-    green: "text-ok",
-    none: "text-muted",
+    red: "text-[var(--accent)]",
+    yellow: "text-[var(--text-secondary)]",
+    green: "text-[var(--text-muted)]",
+    none: "text-[var(--text-dim)]",
   };
 
   return (
-    <div className="space-y-3">
-      {/* 總評與下週調整重點卡（對照 mockup 05） */}
-      <Card
-        className={`space-y-2.5 border-l-[3px] p-3 ${
-          report.overall.flag === "red"
-            ? "border-l-[#ef4444]"
-            : report.overall.flag === "yellow"
-              ? "border-l-warn"
-              : report.overall.flag === "green"
-                ? "border-l-ok"
-                : "border-l-brand"
-        }`}
-      >
+    <div className="space-y-4">
+      {/* 總評與下週重點（極簡 1px 細線區塊，無厚重彩邊） */}
+      <section className="space-y-3 border-b border-[var(--rule)] pb-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="truncate text-[11px] font-bold tabular-nums text-muted">
+            <p className="truncate font-mono text-[11px] font-medium tracking-[0.08em] text-[var(--text-muted)] tabular-nums">
               {report.weekLabel}
-              {stored ? `・第 ${stored.version} 版` : ""}
+              {stored ? ` · 第 ${stored.version} 版` : ""}
             </p>
-            <div className="mt-1">
-              <FlagBadge flag={report.overall.flag} text={OVERALL_FLAG_TEXT[report.overall.flag]} />
+            <div className="mt-1.5 flex items-center gap-2 text-[14.5px] font-semibold text-[var(--text-primary)]">
+              <span className={`h-[6px] w-[6px] shrink-0 rounded-full ${tileDotCls[report.overall.flag]}`} aria-hidden="true" />
+              <span>{OVERALL_FLAG_TEXT[report.overall.flag]}</span>
             </div>
           </div>
-          <div className="shrink-0 text-right tabular-nums">
-            <p className={`text-xs font-extrabold ${comp.isComplete ? "text-ok" : "text-ink"}`}>
+          <div className="shrink-0 text-right font-mono tabular-nums">
+            <p className="text-[13px] font-medium text-[var(--text-primary)]">
               {comp.doneDays}/{comp.plannedDays} 天完課
             </p>
-            <p className="text-[11px] text-muted">
+            <p className="text-[11.5px] text-[var(--text-muted)]">
               {comp.doneSets}/{comp.plannedSets} 組
             </p>
           </div>
         </div>
 
-        {/* 總評與下週重點摘要框 */}
-        <div className="space-y-2 rounded-xl border border-line bg-bg p-2.5">
+        <div className="space-y-2 pt-0.5">
           <div className="flex items-center justify-between text-[11px]">
-            <span className="font-extrabold text-brand">總評與下週重點</span>
-            <span className="font-mono text-muted">
+            <span className="font-mono font-medium tracking-[0.08em] text-[var(--text-muted)]">
+              總評與下週重點
+            </span>
+            <span className="font-mono text-[var(--text-dim)]">
               {aiSummary ? aiSummary.model : aiLoading ? "AI 整理中…" : "規則引擎彙整"}
             </span>
           </div>
-          <p className="text-xs leading-relaxed text-ink">{aiSummary ? aiSummary.text : report.overall.headline}</p>
+          <p className="text-[13.5px] leading-[1.6] text-[var(--text-primary)]">
+            {aiSummary ? aiSummary.text : report.overall.headline}
+          </p>
           {report.overall.nextWeekActions.length > 0 && (
-            <ul className="space-y-1 border-t border-line/80 pt-2 text-[11.5px] leading-snug text-ink/90">
+            <ul className="space-y-1.5 pt-1 text-[13px] leading-snug text-[var(--text-secondary)]">
               {report.overall.nextWeekActions.map((act) => (
-                <li key={act} className="flex items-start gap-1.5">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" aria-hidden="true" />
+                <li key={act} className="flex items-start gap-2">
+                  <span className="mt-[7px] h-[5px] w-[5px] shrink-0 rounded-full bg-[var(--text-muted)]" aria-hidden="true" />
                   <span>{act}</span>
                 </li>
               ))}
@@ -650,58 +690,62 @@ function ReportBody({
         </div>
 
         {report.prs.length > 0 && (
-          <div className="rounded-lg border border-ok/35 bg-ok/10 px-2.5 py-1.5 text-xs font-bold text-ok">
-            本週新紀錄：{report.prs.join("、")}
-          </div>
+          <p className="font-mono text-[12px] font-semibold text-[var(--accent)]">
+            PR · {report.prs.join("、")}
+          </p>
         )}
-      </Card>
+      </section>
 
-      {/* 九大維度速覽 3x3 矩陣（頂部 3px 語意色條，點擊跳至明細） */}
-      <div className="space-y-1.5">
-        <div className="flex items-baseline justify-between px-0.5">
-          <h2 className="text-xs font-extrabold text-ink">九大維度速覽</h2>
-          <span className="text-[11px] text-muted">點擊格子跳至明細</span>
+      {/* 九大維度速覽 3x3 矩陣（去除彩色上框，僅留 6px 狀態圓點與清楚數值，點擊自動展開對應明細） */}
+      <section className="space-y-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-mono text-[11px] font-medium tracking-[0.09em] text-[var(--text-muted)]">
+            九大維度速覽
+          </h2>
+          <span className="font-mono text-[11px] text-[var(--text-muted)]">點擊展開明細</span>
         </div>
-        <div className="grid grid-cols-3 gap-1.5 tabular-nums">
-          {radarTiles.map((t) => {
-            const st = FLAG_STYLE[t.flag];
-            return (
-              <a
-                key={t.id}
-                href={`#${t.id}`}
-                className={`surface flex flex-col gap-0.5 rounded-xl border border-line border-t-[3px] px-2 py-2 transition hover:border-brand/60 ${tileTopCls[t.flag]}`}
-              >
-                <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-muted">
-                  <span className="truncate">
-                    {t.no} {t.label}
-                  </span>
-                  <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${st.dot}`} aria-hidden="true" />
-                </div>
-                <p className="truncate text-[13px] font-extrabold leading-tight text-ink">{t.value}</p>
-                <p className={`truncate text-[10px] font-bold ${tileSubCls[t.flag]}`}>{t.sub}</p>
-              </a>
-            );
-          })}
+        <div className="grid grid-cols-3 gap-2 tabular-nums">
+          {radarTiles.map((t) => (
+            <a
+              key={t.id}
+              href={`#${t.id}`}
+              onClick={() => openSection(t.id)}
+              className="flex min-h-[76px] flex-col justify-between rounded-[12px] border border-[var(--border-control)] bg-[var(--surface-control)] px-2.5 py-2.5 transition hover:border-[var(--border-control-strong)]"
+            >
+              <div className="flex items-center justify-between gap-1 font-mono text-[10.5px] text-[var(--text-muted)]">
+                <span className="truncate">
+                  {t.no} {t.label}
+                </span>
+                <span className={`h-[6px] w-[6px] shrink-0 rounded-full ${tileDotCls[t.flag]}`} aria-hidden="true" />
+              </div>
+              <p className="mt-1 truncate font-mono text-[13.5px] font-semibold leading-tight text-[var(--text-primary)]">
+                {t.value}
+              </p>
+              <p className={`mt-0.5 truncate text-[10.5px] font-medium ${tileSubCls[t.flag]}`}>
+                {t.sub}
+              </p>
+            </a>
+          ))}
         </div>
-      </div>
+      </section>
 
-      {/* 高顯著性底部行動列（首屏可見，直接銜接逐組紀錄與排下週課表） */}
+      {/* 行動列：主動作 54px 高對比按鈕 + 次要細線鈕 */}
       <div className="flex gap-2">
         <Link
           href={`/coach?studentId=${report.studentId}&tab=week`}
-          className="flex min-h-11 w-28 shrink-0 items-center justify-center rounded-xl border border-line bg-sub text-xs font-extrabold text-ink hover:border-brand/50"
+          className="rb-touch-btn min-h-[54px] w-28 shrink-0 rounded-[16px] text-[13.5px] font-medium text-[var(--text-primary)]"
         >
           逐組紀錄
         </Link>
         <Link
           href={`/coach/plan?studentId=${report.studentId}`}
-          className="btn-primary flex min-h-11 flex-1 items-center justify-center rounded-xl text-sm font-extrabold"
+          className="btn-primary flex min-h-[54px] flex-1 items-center justify-center rounded-[16px] text-[15px] font-semibold"
         >
           依週報排下週課表 →
         </Link>
       </div>
 
-      {/* AI 週評估（完整保留 PR #22 的 Antigravity Agent 評估報告與重新評估觸發） */}
+      {/* AI 週評估（共用支援 Markdown 表格的 SafeMarkdown 渲染器） */}
       <AiWeeklyEvaluationCard
         evaluations={evaluations}
         evalWebhookSentAt={evalWebhookSentAt}
@@ -712,8 +756,10 @@ function ReportBody({
         onRefreshEval={onRefreshEval}
       />
 
+      {/* 九大維度明細（全部預設收合，點九宮格自動展開捲動） */}
+      <div className="border-t border-[var(--rule)]">
       {/* 1. 整體與主項 RPE */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-rpe" no="01" title="整體與主項 RPE" flag={report.rpe.flag} />
         <p className="text-xs text-muted">{report.rpe.summary}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -790,10 +836,10 @@ function ReportBody({
             </div>
           ))}
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 2. 睡眠評估 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-sleep" no="02" title="睡眠評估" flag={report.sleep.flag} />
         <p className="text-xs text-muted">{report.sleep.summary}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -864,10 +910,10 @@ function ReportBody({
             })}
           </div>
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 3. 主項負荷推進 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-load" no="03" title="主項負荷推進" flag={report.loadProgression.flag} />
         <p className="text-xs text-muted">{report.loadProgression.summary}</p>
         <div className="grid grid-cols-3 gap-2">
@@ -965,10 +1011,10 @@ function ReportBody({
             </div>
           ))}
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 4. 主項 e1RM 與趨勢 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-e1rm" no="04" title="主項 e1RM 與趨勢" flag={report.e1rm.flag} />
         <p className="text-xs text-muted">{report.e1rm.summary}</p>
         <div className="space-y-2.5">
@@ -1043,10 +1089,10 @@ function ReportBody({
             );
           })}
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 5. sRPE 與 ACWR */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-srpe" no="05" title="sRPE 訓練負荷與急慢性比" flag={report.srpe.flag} />
         <p className="text-xs text-muted">{report.srpe.summary}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -1127,33 +1173,33 @@ function ReportBody({
             ))}
           </div>
         )}
-      </Card>
+      </ReportSection>
 
       {/* 6. 訓練時長與超時檢查 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead
           id="sec-duration"
           no="06"
           title="訓練時長與超時檢查"
           flag={report.duration.flag}
-          right={
-            <label className="flex items-center gap-1 text-[11px] text-muted">
-              門檻
-              <select
-                aria-label="超時門檻百分比"
-                value={overrunPct}
-                onChange={(e) => onChangeOverrunPct(Number(e.target.value))}
-                className="rounded border border-line bg-bg px-1.5 py-0.5 font-mono text-xs text-ink"
-              >
-                <option value={15}>+15%</option>
-                <option value={20}>+20%</option>
-                <option value={25}>+25%</option>
-                <option value={30}>+30%</option>
-              </select>
-            </label>
-          }
         />
-        <p className="text-xs text-muted">{report.duration.summary}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted">{report.duration.summary}</p>
+          <label className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted">
+            超時門檻
+            <select
+              aria-label="超時門檻百分比"
+              value={overrunPct}
+              onChange={(e) => onChangeOverrunPct(Number(e.target.value))}
+              className="min-h-[36px] rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] px-2 font-mono text-xs text-[var(--text-primary)]"
+            >
+              <option value={15}>+15%</option>
+              <option value={20}>+20%</option>
+              <option value={25}>+25%</option>
+              <option value={30}>+30%</option>
+            </select>
+          </label>
+        </div>
         <div className="grid grid-cols-3 gap-2">
           <MetricBox
             label="本週單堂平均"
@@ -1226,10 +1272,10 @@ function ReportBody({
             })}
           </div>
         )}
-      </Card>
+      </ReportSection>
 
       {/* 7. 恢復整合 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead
           id="sec-recovery"
           no="07"
@@ -1296,10 +1342,10 @@ function ReportBody({
             </div>
           )}
         </div>
-      </Card>
+      </ReportSection>
 
       {/* 8. 輔助項整體進步 */}
-      <Card className="space-y-3">
+      <ReportSection className="space-y-3">
         <SectionHead id="sec-acc" no="08" title="輔助項整體進步" flag={report.accessories.flag} />
         <p className="text-xs text-muted">{report.accessories.summary}</p>
         <div className="grid grid-cols-4 gap-1.5 text-center text-xs">
@@ -1349,10 +1395,10 @@ function ReportBody({
             })}
           </div>
         )}
-      </Card>
+      </ReportSection>
 
       {/* 9. 六大動作模式發展比例與容量平衡 */}
-      <Card className="space-y-3.5">
+      <ReportSection className="space-y-3.5">
         <SectionHead
           id="sec-six"
           no="09"
@@ -1476,7 +1522,8 @@ function ReportBody({
             ))}
           </div>
         </div>
-      </Card>
+      </ReportSection>
+      </div>
 
       {/* 學員備註與未記錄資料說明 */}
       {(report.studentNotes.length > 0 || report.overall.dataGaps.length > 0) && (
@@ -1533,25 +1580,28 @@ function AiWeeklyEvaluationCard({
     Boolean(evalWebhookSentAt && latestUpdatedAt && evalWebhookSentAt > latestUpdatedAt);
 
   return (
-    <Card className="space-y-3 border-brand/35">
+    <section className="space-y-3 border-y border-[var(--rule)] py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex h-6 items-center rounded bg-brand/20 px-2 font-mono text-xs font-black text-brand">
-            AI
-          </span>
-          <h2 id="sec-ai-eval" className="text-base font-extrabold tracking-tight">
+          <span
+            className={`h-[6px] w-[6px] shrink-0 rounded-full ${
+              evaluations.length > 0 ? "bg-[var(--accent)]" : "bg-[var(--status-watch)]"
+            }`}
+            aria-hidden="true"
+          />
+          <h2 id="sec-ai-eval" className="text-[15.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
             AI 週評估
           </h2>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {(waitingFirst || waitingReEval) && (
-            <Btn variant="ghost" className="px-2.5 py-1.5 text-xs" onClick={onRefreshEval}>
+            <button type="button" className="rb-touch-btn px-3 text-[12.5px] font-medium" onClick={onRefreshEval}>
               重新整理
-            </Btn>
+            </button>
           )}
           <Btn
-            variant={evaluations.length > 0 ? "ghost" : "primary"}
-            className="px-3 py-1.5 text-xs font-bold"
+            variant="ghost"
+            className="px-3.5 text-[12.5px] font-medium"
             onClick={onRequestEval}
             disabled={requestingEval || !evalWebhookConfigured}
           >
@@ -1561,52 +1611,50 @@ function AiWeeklyEvaluationCard({
       </div>
 
       {evalNotice && (
-        <p className="rounded-lg border border-brand/30 bg-brand-soft px-3 py-2 text-xs text-brand" role="status">
+        <p className="rounded-[12px] border border-[var(--rule-strong)] bg-[var(--surface-control)] px-3 py-2 text-[12.5px] text-[var(--text-primary)]" role="status">
           {evalNotice}
         </p>
       )}
 
       {waitingFirst ? (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-brand/35 bg-brand-soft/60 p-3.5 text-xs">
-          <div className="flex items-center gap-2.5">
-            <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-brand" aria-hidden />
-            <div>
-              <p className="text-sm font-bold text-brand">等待 AI 評估</p>
-              <p className="mt-0.5 text-muted">
-                已於 {fmtTime(evalWebhookSentAt!)} 送出評估通知，AI 完成分析後會自動寫入此處。
-              </p>
-            </div>
+        <div className="flex items-start gap-2.5 rounded-[12px] border border-[var(--rule)] bg-[var(--surface-control)] p-3.5 text-[12.5px]">
+          <span className="mt-1.5 h-[6px] w-[6px] shrink-0 animate-pulse rounded-full bg-[var(--accent)]" aria-hidden="true" />
+          <div>
+            <p className="font-semibold text-[var(--text-primary)]">等待 AI 評估</p>
+            <p className="mt-0.5 text-[var(--text-muted)]">
+              已於 {fmtTime(evalWebhookSentAt!)} 送出評估通知，AI 完成分析後會自動寫入此處。
+            </p>
           </div>
         </div>
       ) : evaluations.length > 0 ? (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {waitingReEval && evalWebhookSentAt && (
-            <div className="flex items-center gap-2 rounded-lg border border-brand/30 bg-brand-soft/50 px-3 py-2 text-xs text-brand">
-              <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-brand" aria-hidden />
+            <div className="flex items-center gap-2 rounded-[12px] border border-[var(--rule)] bg-[var(--surface-control)] px-3 py-2 text-[12px] text-[var(--text-secondary)]">
+              <span className="h-[6px] w-[6px] shrink-0 animate-pulse rounded-full bg-[var(--accent)]" aria-hidden="true" />
               <span>等待 AI 重新評估（已於 {fmtTime(evalWebhookSentAt)} 送出請求），以下為目前存檔內容：</span>
             </div>
           )}
           {evaluations.map((ev) => (
-            <div key={ev.id} className="space-y-2.5 rounded-xl border border-line bg-bg/70 p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2 text-xs">
-                <span className="font-bold text-brand">
+            <article key={ev.id} className="min-w-0 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1 text-[12px]">
+                <span className="font-semibold text-[var(--text-primary)]">
                   {ev.event === "cycle_complete" ? "週期完成總評估" : "本週訓練評估"}
                 </span>
-                <span className="font-mono text-[11px] text-muted">
+                <span className="font-mono text-[11px] text-[var(--text-muted)]">
                   {ev.model} · {fmtTime(ev.updatedAt)}
                 </span>
               </div>
               <SafeMarkdown markdown={ev.markdown} />
-            </div>
+            </article>
           ))}
         </div>
       ) : (
-        <p className="text-xs leading-relaxed text-muted">
+        <p className="text-[12.5px] leading-relaxed text-[var(--text-muted)]">
           {evalWebhookConfigured
             ? "尚無 AI 週評估紀錄。學員首次完成當週全部課表時會自動送出評估通知，教練也可隨時點右上角「請 AI 重新評估」手動觸發。"
             : "尚未設定 AI 評估 Webhook 環境變數，設定後可自動或手動觸發 AI 週評估。"}
         </p>
       )}
-    </Card>
+    </section>
   );
 }

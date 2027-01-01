@@ -21,9 +21,7 @@ export function useStudents() {
 }
 
 /**
- * 精簡學員切換列（對照 mockup 04-coach-student.html）：
- * 學員排在左側優先選擇，「＋ 新增學員」置於最右側不搶焦點；
- * lights：每位學員的狀態燈號圓點 class（真紅 / 黃 / 綠）。
+ * 學員切換列（RB-16 混合方向）：>=44px 大觸控圓角鍵與 6px 狀態圓點。
  */
 export function StudentPicker({
   students,
@@ -41,7 +39,7 @@ export function StudentPicker({
   lights?: Record<string, string>;
 }) {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center gap-2">
       <div className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5">
         {students.map((s) => {
           const active = s.id === value && !adding;
@@ -50,13 +48,15 @@ export function StudentPicker({
               key={s.id}
               type="button"
               onClick={() => onChange(s.id)}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-bold transition ${
+              className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-[12px] border px-3.5 text-[13px] font-medium transition ${
                 active
-                  ? "border-brand/60 bg-sub text-ink"
-                  : "border-line bg-card text-muted hover:text-ink"
+                  ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                  : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              {lights?.[s.id] && <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${lights[s.id]}`} />}
+              {lights?.[s.id] && (
+                <span aria-hidden="true" className={`h-[6px] w-[6px] shrink-0 rounded-full ${lights[s.id]}`} />
+              )}
               <span>{s.name}</span>
             </button>
           );
@@ -68,10 +68,10 @@ export function StudentPicker({
           onClick={onAdd}
           aria-label="新增學員"
           title="新增學員"
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-base font-extrabold transition ${
+          className={`flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[12px] border text-[18px] font-medium transition ${
             adding
               ? "btn-primary border-transparent"
-              : "border-line bg-card text-ink hover:border-brand/60 hover:text-brand"
+              : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-primary)] hover:bg-[var(--surface-control-hover)]"
           }`}
         >
           ＋

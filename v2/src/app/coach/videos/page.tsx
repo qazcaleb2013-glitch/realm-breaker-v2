@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Card, Skeleton } from "@/components/shell";
+import { Card, PageHeader, Skeleton } from "@/components/shell";
 import { VideoPlayer } from "@/components/video";
 import { ReviewPanel } from "@/components/video-feedback";
 import { api, useRemote } from "@/lib/client";
@@ -61,10 +61,15 @@ function VideoQueuePageInner() {
   const reviewAgain = () => { setHandled([]); setSkipped([]); writeSkipped([]); void reload(); };
   return (
     <div className="space-y-3 pb-6">
-      <div className="flex items-baseline justify-between">
-        <h1 className="text-xl font-bold">待回饋影片</h1>
-        <Link href="/coach/overview" className="text-sm text-muted">← 總覽</Link>
-      </div>
+      <PageHeader
+        kicker="VIDEOS"
+        title="待回饋影片"
+        right={
+          <Link href="/coach/overview" className="inline-flex min-h-[44px] items-center text-[13px] text-[var(--text-secondary)]">
+            ← 總覽
+          </Link>
+        }
+      />
       {!v ? (
         <Card className="py-10 text-center">
           <p className="text-3xl">🎉</p>
