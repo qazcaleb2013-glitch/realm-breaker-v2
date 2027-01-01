@@ -23,7 +23,9 @@ import { cycleOptionLabel, fmtDate, PLAN_WEEK_KEY, readStoredWeek, startWeekWarn
 import { displayDayTitle } from "@/lib/program";
 import type { PlanItemInput } from "@/lib/plan";
 import { WeekGlance, WeightAdjust } from "@/components/plan-tools";
+import { PlanAiEvaluationPanel, type PlanAiEvaluationsBundle } from "@/components/ai-weekly-evaluation";
 import { WeekCompareCard } from "@/components/week-compare-card";
+import { adjustRange } from "@/lib/weight-adjust";
 import type { ExerciseDef } from "@/lib/exercise-library";
 import { targetLabel } from "@/lib/effort";
 import { ConfirmDialog } from "@/components/save-status";
@@ -107,13 +109,17 @@ function compareText(now: DayIntensity | undefined, before: DayIntensity | undef
   if (now.e1rm != null && before.e1rm != null && before.e1rm > 0) {
     const d = Math.round(((now.e1rm - before.e1rm) / before.e1rm) * 1000) / 10;
     parts.push(`估 1RM ${before.e1rm} → ${now.e1rm}（${signed(d)}%）`);
-    tone = d >= 0 ? "text-ok" : "text-warn";
+    tone = d >= 0 ? "text-[var(--text-secondary)]" : "text-[var(--accent)]";
   }
   if (now.rpeGap != null) parts.push(`正式組比目標 RPE ${now.rpeGap === 0 ? "剛好" : `${now.rpeGap > 0 ? "高" : "低"} ${Math.abs(now.rpeGap)}`}`);
-  return parts.length ? { text: `和上週 D${dayNo ?? ""} 比：${parts.join("・")}`, tone } : null;
+  return parts.length ? { text: `和上週 D${dayNo ?? ""} 比：${parts.join(" · ")}`, tone } : null;
 }
 
-const TONE_CLS: Record<"good" | "warn" | "info", string> = { good: "text-ok", warn: "text-warn", info: "text-muted" };
+const TONE_CLS: Record<"good" | "warn" | "info", string> = {
+  good: "text-[var(--text-primary)]",
+  warn: "text-[var(--accent)]",
+  info: "text-[var(--text-muted)]",
+};
 
 /** 排課時看的「這週反應」：恢復數據和各主項的適應狀況。只陳述，不改課表。 */
 function WeekResponseCard({ r }: { r: WeekResponse }) {
@@ -329,7 +335,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
     if (!embedded) saveStoredWeek(studentId, w);
   };
   const { data, error, reload } = useRemote(
-    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null; lastWeek?: Record<string, LastWeekStat>; sameDay?: SameDayMap; response?: WeekResponse }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null, lastWeek: {} })),
+    () => (studentId ? api<{ week: string; days: DayDraft[]; cycle: CycleInfo | null; lastWeek?: Record<string, LastWeekStat>; sameDay?: SameDayMap; response?: WeekResponse; aiEvaluations?: PlanAiEvaluationsBundle }>(`/api/coach/plan?studentId=${studentId}${week ? `&week=${week}` : ""}`) : Promise.resolve({ week: "", days: [], cycle: null, lastWeek: {} })),
     `${studentId}|${week ?? "auto"}`,
   );
   /** C4：PlanEditor 回報有沒有未儲存變更；切換學員／週之前先攔截。 */
@@ -399,66 +405,75 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
 
   return (
     <div className="space-y-3 pb-6">
-      {/* 1. 排課頁精簡頂部控制列（學員切換 + 週次導覽 + 開新週期） */}
+      {/* 1. 排課頁單列頂部控制列（對照 hybrid/coach-plan.html：>=44px 觸控鍵） */}
       {!embedded && students && (
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center gap-1.5">
-            <select
-              aria-label="選擇學員"
-              value={studentId}
-              onChange={(e) => requestPick(e.target.value)}
-              className="h-9 max-w-[118px] shrink-0 rounded-lg border border-line bg-card px-2.5 text-xs font-extrabold text-ink outline-none focus:border-brand"
-            >
-              {students.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
+        <div className="space-y-2 border-b border-[var(--rule)] pb-3 pt-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="relative inline-flex min-h-[44px] max-w-[168px] items-center">
+              <select
+                aria-label="選擇學員"
+                value={studentId}
+                onChange={(e) => requestPick(e.target.value)}
+                className="min-h-[44px] max-w-[168px] appearance-none truncate bg-transparent pr-10 text-[20px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] outline-none"
+              >
+                {students.map((s) => (
+                  <option key={s.id} value={s.id} className="bg-[var(--bg)] text-[var(--text-primary)]">
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute right-0 inline-flex h-[30px] w-[30px] items-center justify-center rounded-[9px] border border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)]"
+              >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </span>
+            </div>
 
             {cycle ? (
-              <div className="flex h-9 min-w-0 flex-1 items-center justify-between gap-0.5 rounded-lg border border-line bg-card px-1">
+              <div className="flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   aria-label="上一週"
                   disabled={cycle.weekNo <= 1}
                   onClick={() => requestWeek(addDays(cur, -7))}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base font-bold text-muted hover:bg-sub hover:text-ink disabled:opacity-30"
+                  className="rb-touch-btn h-[44px] w-[44px] disabled:opacity-30"
                 >
-                  ‹
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M15 6l-6 6 6 6" />
+                  </svg>
                 </button>
-                <div className="min-w-0 truncate text-center text-xs font-extrabold tabular-nums text-ink">
-                  W{cycle.weekNo}/{cycle.weeks}
-                  {cur ? <span className="ml-1 font-semibold text-muted">・{weekRange(cur, today)}</span> : null}
-                </div>
+                <span className="min-w-[58px] text-center font-mono text-[13px] font-semibold tabular-nums text-[var(--text-primary)]">
+                  W{cycle.weekNo} / {cycle.weeks}
+                </span>
                 <button
                   type="button"
                   aria-label="下一週"
                   disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)}
                   onClick={() => requestWeek(addDays(cur, 7))}
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-base font-bold text-muted hover:bg-sub hover:text-ink disabled:opacity-30"
+                  className="rb-touch-btn h-[44px] w-[44px] disabled:opacity-30"
                 >
-                  ›
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
                 </button>
               </div>
             ) : (
-              <div className="flex h-9 min-w-0 flex-1 items-center justify-center rounded-lg border border-line bg-card px-2 text-xs text-muted">
-                尚未建立訓練週期
-              </div>
+              <button
+                type="button"
+                onClick={requestNewCycle}
+                className="rb-touch-btn px-3.5 text-[12.5px] font-medium text-[var(--text-primary)]"
+              >
+                ＋ 建立週期
+              </button>
             )}
-
-            <button
-              type="button"
-              onClick={requestNewCycle}
-              className="flex h-9 shrink-0 items-center rounded-lg border border-line bg-card px-2.5 text-xs font-bold text-ink hover:border-brand/50 hover:text-brand"
-            >
-              ＋週期
-            </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[11px] text-muted">
-            <span className="truncate">
-              {cycle ? cycle.name : "先建立週期即可開始排課"}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--text-muted)]">
+            <span className="min-w-0 truncate">
+              {cycle ? `${cycle.name}${cur ? ` · ${weekRange(cur, today)}` : ""}` : "尚未建立訓練週期"}
             </span>
             <div className="flex items-center gap-2">
               {cycle && isLastCycleWeek(cycle.weekNo, cycle.weeks) && (
@@ -466,7 +481,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
                   type="button"
                   disabled={extending}
                   onClick={requestExtend}
-                  className="font-bold text-brand hover:underline disabled:opacity-50"
+                  className="font-medium text-[var(--accent)] hover:underline disabled:opacity-50"
                 >
                   {extending ? "延長中…" : "延長一週"}
                 </button>
@@ -479,7 +494,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
                     const t = cycleList.find((c) => c.id === e.target.value);
                     if (t) requestWeek(t.startWeek);
                   }}
-                  className="rounded-md border border-line bg-bg px-2 py-0.5 text-[11px] font-semibold text-ink"
+                  className="min-h-[34px] rounded-[10px] border border-[var(--border-control)] bg-[var(--surface-control)] px-2 text-[11.5px] font-medium text-[var(--text-primary)]"
                 >
                   {!cycle && <option value="">選擇週期</option>}
                   {[...cycleList].reverse().map((c) => (
@@ -489,23 +504,43 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
                   ))}
                 </select>
               )}
+              {cycle && (
+                <button
+                  type="button"
+                  onClick={requestNewCycle}
+                  className="font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  ＋ 開新週期
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
 
+      {/* 排課頁內嵌完整「AI 週評估」可收合區塊（選中學員與週次下方、課表編輯區上方） */}
+      {!embedded && data?.aiEvaluations && (
+        <PlanAiEvaluationPanel
+          key={`aieval-${studentId}`}
+          studentId={studentId}
+          currentWeek={cur}
+          bundle={data.aiEvaluations}
+          onRefresh={reload}
+        />
+      )}
+
       {/* 學員頁「本週」內嵌模式維持精簡週次導覽 */}
       {embedded && cycle && (
         <div className="flex items-center justify-between gap-2">
-          <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => requestWeek(addDays(cur, -7))} className="px-3 py-1.5 text-xs">
+          <Btn variant="ghost" disabled={cycle.weekNo <= 1} onClick={() => requestWeek(addDays(cur, -7))} className="px-3 text-xs">
             ‹ 上一週
           </Btn>
           <div className="text-center">
-            <b className="text-base tabular-nums">W{cycle.weekNo}</b>
-            <span className="text-xs text-muted"> / {cycle.weeks}・{cycle.name}</span>
+            <b className="font-mono text-base tabular-nums">W{cycle.weekNo}</b>
+            <span className="text-xs text-muted"> / {cycle.weeks} · {cycle.name}</span>
             {cur && <p className="text-[11px] text-muted">{weekRange(cur, today)}</p>}
           </div>
-          <Btn variant="ghost" disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)} onClick={() => requestWeek(addDays(cur, 7))} className="px-3 py-1.5 text-xs">
+          <Btn variant="ghost" disabled={isLastCycleWeek(cycle.weekNo, cycle.weeks)} onClick={() => requestWeek(addDays(cur, 7))} className="px-3 text-xs">
             下一週 ›
           </Btn>
         </div>
@@ -514,11 +549,11 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
       <CompetitionBanner key={`cb-${studentId}`} studentId={studentId} week={cur || undefined} />
 
       {embedded && (
-        <a href={`/coach/plan?studentId=${studentId}`} className="block text-xs text-muted underline-offset-2 hover:text-brand hover:underline">
+        <a href={`/coach/plan?studentId=${studentId}`} className="block text-xs text-muted underline-offset-2 hover:text-ink hover:underline">
           開新週期、延長週期、推進策略、週期設定 → 到「排課」頁
         </a>
       )}
-      {extendError && <p role="alert" className="text-sm text-danger">{extendError}</p>}
+      {extendError && <p role="alert" className="text-sm text-[var(--accent)]">{extendError}</p>}
       {creatingCycle && (
         <CycleCard
           key={`new-${studentId}|${cycle?.id ?? "none"}`}
@@ -537,21 +572,6 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
       )}
       {!embedded && data && !cycle && <CycleCard key={`${studentId}|none|0`} studentId={studentId} cycle={cycle} cycles={cycleList ?? []} onChanged={(startWeek) => { setWeek(startWeek ?? null); setCycleVer((v) => v + 1); reload(); }} />}
 
-      {/* 2. 精簡三項推進建議條（取代原本兩張長文字卡，點開看完整推進策略與本週反應） */}
-      {cycle && cur && (
-        <PlanInsightStrip
-          key={`ins-${studentId}-${cur}`}
-          weekLabel={`W${cycle.weekNo}`}
-          report={curve}
-          response={data?.response}
-          embedded={embedded}
-          deloadNode={
-            !embedded && cycle.weekNo < cycle.weeks ? (
-              <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />
-            ) : null
-          }
-        />
-      )}
       <StrategyCtx.Provider value={{ report: curve ?? null, lib }}>
         {!data ? (error ? <p className="text-center text-muted">{error}</p> : <Skeleton />) : !cycle ? (
           <Card className="text-sm text-muted">{embedded ? "這週不在任何訓練週期裡。到「排課」頁先建立週期（例如 12 週），才能排每一週的課。" : "先建立這位學員的訓練週期（例如 12 週），才能排每一週的課。"}</Card>
@@ -577,9 +597,25 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
           </CustomExercisesCtx.Provider></SameDayCtx.Provider></LastWeekCtx.Provider>
         )}
       </StrategyCtx.Provider>
+
+      {/* 推進建議與本週反應（置於課表下方，首屏直接看課表動作） */}
+      {cycle && cur && (
+        <PlanInsightStrip
+          key={`ins-${studentId}-${cur}`}
+          weekLabel={`W${cycle.weekNo}`}
+          report={curve}
+          response={data?.response}
+          embedded={embedded}
+          deloadNode={
+            !embedded && cycle.weekNo < cycle.weeks ? (
+              <DeloadCard key={`dl-${studentId}`} studentId={studentId} nextWeek={addDays(cur, 7)} nextLabel={`W${cycle.weekNo + 1}`} onApplied={reload} />
+            ) : null
+          }
+        />
+      )}
       {cycle && data && data.days.length > 0 && <WeekCompareCard studentId={studentId} week={cur} version={`${savedVer}|${JSON.stringify(data.days).length}`} />}
       {!embedded && cycle && (
-        <Fold title="📊 排課參考數據" sub="恢復、RPE 準確度、推進曲線、週期圖">
+        <Fold title="排課參考數據" sub="恢復、RPE 準確度、推進曲線、週期圖">
           <RecoveryCard key={`rc-${studentId}`} studentId={studentId} />
           <RpeAccuracyCard key={`ra-${studentId}`} studentId={studentId} />
           {cur && <ProgressionCurveCard key={`pc-${studentId}-${cur}`} studentId={studentId} week={cur} />}
@@ -587,7 +623,7 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
         </Fold>
       )}
       {!embedded && cycle && data && (
-        <Fold title="⚙️ 週期設定與匯入" sub="週期長度、推進區間、從試算表匯入">
+        <Fold title="週期設定與匯入" sub="週期長度、推進區間、從試算表匯入">
           <CycleCard key={`${studentId}|${cycle.id}|${cycle.weeks}`} studentId={studentId} cycle={cycle} cycles={cycleList ?? []} onChanged={() => { setWeek(null); setCycleVer((v) => v + 1); reload(); }} />
           {cur && <SheetImport key={`si-${studentId}-${cur}`} studentId={studentId} week={cur} weekLabel={`W${cycle.weekNo}`} onDone={reload} />}
         </Fold>
@@ -618,10 +654,21 @@ export function PlanWeek({ initialStudentId = "", fixedStudentId, initialWeek, o
 const StrategyCtx = createContext<{ report: CurveReport | null; lib: ExerciseDef[] }>({ report: null, lib: [] });
 const STATUS_MARK: Record<CurveStatus, string> = { on_track: "✓", room: "↑", over: "!", fatigue: "⚠", stall: "→", no_data: "·" };
 const STATUS_TONE: Record<CurveStatus, string> = {
-  on_track: "text-ok", room: "text-ok", over: "text-warn", fatigue: "text-brand", stall: "text-warn", no_data: "text-muted",
+  on_track: "text-[var(--text-primary)]",
+  room: "text-[var(--text-primary)]",
+  over: "text-[var(--text-secondary)]",
+  fatigue: "text-[var(--accent)]",
+  stall: "text-[var(--text-secondary)]",
+  no_data: "text-[var(--text-muted)]",
 };
 
-const MODE_TONE: Record<ModeKind, string> = { intensity: "text-ok", volume: "text-ok", hold: "text-warn", pivot: "text-brand", unknown: "text-muted" };
+const MODE_TONE: Record<ModeKind, string> = {
+  intensity: "text-[var(--text-primary)]",
+  volume: "text-[var(--text-primary)]",
+  hold: "text-[var(--text-secondary)]",
+  pivot: "text-[var(--accent)]",
+  unknown: "text-[var(--text-muted)]",
+};
 
 /** 推進模式一行：模式＋擴容的組數（一次只動一個變數）。 */
 function ModeLine({ curve }: { curve: LiftCurve }) {
@@ -641,7 +688,7 @@ function ProfileLine({ curve }: { curve: LiftCurve }) {
   return <p className="text-[11px] text-muted">依據：{profileText(curve.profile).join("・")}</p>;
 }
 
-/** 精簡三項建議條（對照 mockup 13-coach-plan.html）：收斂長文字卡，點開看完整推進策略與本週反應。 */
+/** 精簡三項推進建議（RB-16 混合方向：零色塊 1px 細線列，點開看完整推進策略與本週反應）。 */
 function PlanInsightStrip({
   weekLabel,
   report,
@@ -665,76 +712,55 @@ function PlanInsightStrip({
     ...(response?.recovery.filter((r) => r.tone === "warn").map((r) => r.label) ?? []),
   ]).size;
 
-  const chipBorder = (st: CurveStatus) =>
-    st === "fatigue"
-      ? "border-t-[#ef4444]"
-      : st === "over" || st === "stall"
-        ? "border-t-warn"
-        : st === "on_track" || st === "room"
-          ? "border-t-ok"
-          : "border-t-line";
-
-  const chipActionColor = (st: CurveStatus) =>
-    st === "fatigue"
-      ? "text-danger"
-      : st === "over" || st === "stall"
-        ? "text-warn"
-        : st === "on_track" || st === "room"
-          ? "text-ok"
-          : "text-muted";
-
   return (
-    <div className="space-y-2">
-      <div className="surface rounded-xl border border-line px-3 py-2">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-expanded={open}
-          className="flex w-full items-center justify-between gap-2 text-left text-xs"
-        >
-          <span className="min-w-0 truncate font-extrabold text-ink">
-            {weekLabel} 推進建議・
-            <span className={uniqueWarnCount > 0 ? "text-warn" : "text-ok"}>
-              {uniqueWarnCount > 0 ? `留意 ${uniqueWarnCount} 項恢復` : "恢復正常"}
-            </span>
+    <div className="space-y-2 border-t border-[var(--rule)] pt-2">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left text-[13px]"
+      >
+        <span className="min-w-0 truncate font-medium text-[var(--text-primary)]">
+          {weekLabel} 推進建議 ·{" "}
+          <span className={uniqueWarnCount > 0 ? "text-[var(--accent)]" : "text-[var(--text-muted)]"}>
+            {uniqueWarnCount > 0 ? `留意 ${uniqueWarnCount} 項恢復` : "恢復正常"}
           </span>
-          <span className="shrink-0 font-semibold text-muted">{open ? "收起 ▴" : "展開完整反應 ▾"}</span>
-        </button>
+        </span>
+        <span className="shrink-0 font-mono text-[11.5px] text-[var(--text-muted)]">
+          {open ? "收起 ▴" : "完整反應 ▾"}
+        </span>
+      </button>
 
-        {lifts.length > 0 && (
-          <div className="mt-2 grid grid-cols-3 gap-1.5 tabular-nums">
-            {lifts.map((l) => {
-              const s = l.suggestion;
-              const rateStr =
-                s && s.ratePct !== 0
-                  ? `${s.ratePct > 0 ? "+" : ""}${s.ratePct}%`
-                  : s
-                    ? "0%"
-                    : "";
-              const modeTxt = l.mode.kind !== "unknown" ? MODE_LABEL[l.mode.kind] : "";
-              const actionText = s
-                ? `${rateStr}${modeTxt ? ` ${modeTxt}` : ""}`.trim()
-                : "尚無紀錄";
-              return (
-                <div
-                  key={l.lift}
-                  className={`rounded-lg border border-line border-t-2 bg-bg px-2 py-1.5 ${chipBorder(l.status)}`}
+      {lifts.length > 0 && (
+        <div className="grid grid-cols-3 divide-x divide-[var(--rule)] border-y border-[var(--rule)] py-2.5 tabular-nums">
+          {lifts.map((l, idx) => {
+            const s = l.suggestion;
+            const rateStr =
+              s && s.ratePct !== 0
+                ? `${s.ratePct > 0 ? "+" : ""}${s.ratePct}%`
+                : s
+                  ? "0%"
+                  : "無資料";
+            return (
+              <div key={l.lift} className={idx === 0 ? "pr-2" : idx === 1 ? "px-2.5" : "pl-2.5"}>
+                <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
+                  {LIFT_LABEL[l.lift]}
+                </p>
+                <p
+                  className={`mt-0.5 truncate font-mono text-[13.5px] font-medium ${
+                    l.status === "fatigue" ? "text-[var(--accent)]" : "text-[var(--text-primary)]"
+                  }`}
                 >
-                  <p className="truncate text-[10px] font-bold text-muted">
-                    {LIFT_LABEL[l.lift]}・{CURVE_STATUS_LABEL[l.status].replace("在推進曲線上", "曲線上")}
-                  </p>
-                  <p className={`mt-0.5 truncate text-xs font-extrabold ${chipActionColor(l.status)}`}>
-                    {actionText}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                  {rateStr}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {open && (
-        <div className="space-y-2.5">
+        <div className="space-y-2.5 pt-1">
           {!embedded && <StrategyPanel report={report} weekLabel={weekLabel} />}
           {deloadNode}
           {response && (response.recovery.length > 0 || response.lifts.length > 0 || embedded) && (
@@ -831,12 +857,12 @@ function dayLabel(date: string): string {
 
 /** 看板上每天右上角的狀態：已完成／沒練／今天／沒做完／還沒到。 */
 function DayStatusBadge({ day, saved, today }: { day: DayDraft; saved: boolean; today: string }) {
-  if (!saved) return <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-200">還沒儲存</span>;
-  if (day.status === "done") return <span className="shrink-0 text-xs font-semibold text-ok">✓ 已完成</span>;
-  if (day.status === "skipped") return <span className="shrink-0 text-xs text-muted">這天沒練</span>;
-  if (day.date === today) return <span className="shrink-0 text-xs font-semibold text-brand">今天</span>;
-  if (day.date < today) return <span className="shrink-0 text-xs text-warn">還沒做完</span>;
-  return <span className="shrink-0 text-xs text-muted">還沒到</span>;
+  if (!saved) return <span className="shrink-0 font-mono text-[12px] font-semibold text-[var(--accent)]">尚未儲存</span>;
+  if (day.status === "done") return <span className="shrink-0 font-mono text-[12px] text-[var(--text-secondary)]">已完成</span>;
+  if (day.status === "skipped") return <span className="shrink-0 font-mono text-[12px] text-[var(--text-dim)]">這天沒練</span>;
+  if (day.date === today) return <span className="shrink-0 font-mono text-[12px] font-semibold text-[var(--accent)]">今天</span>;
+  if (day.date < today) return <span className="shrink-0 font-mono text-[12px] text-[var(--text-muted)]">進行中</span>;
+  return <span className="shrink-0 font-mono text-[12px] text-[var(--text-dim)]">待訓練</span>;
 }
 
 /** 一個動作「實際做了什麼」：正式組數／計畫組數、最重一組。 */
@@ -869,6 +895,9 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   /** 正在改的那一天（null = 全部都是看的樣子）。 */
   const [editing, setEditing] = useState<string | null>(null);
+  /** 正在看的訓練日分頁（單日切換，首屏直接聚焦於當日動作清單）。 */
+  const [selectedDate, setSelectedDate] = useState<string>(() => initial[0]?.date ?? "");
+  const activeDayDate = days.some((d) => d.date === selectedDate) ? selectedDate : (days[0]?.date ?? "");
   /** 正在改的那天還沒存，又按了別天的「改這天」：先問要不要捨棄。 */
   const [pendingEdit, setPendingEdit] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -1027,6 +1056,7 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
     if (editing) cancelEdit(editing);
     setNotice("");
     setDays((ds) => [...ds, { date, title: "", isD2: false, items: [withUid(blank())] }].sort((a, b) => a.date.localeCompare(b.date)));
+    setSelectedDate(date);
     setEditing(date);
   }
   /** 複製上一週：只補這週還空著的天，已經排好的天不動（伺服器那邊也會擋）。 */
@@ -1048,18 +1078,75 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
 
   const { data: pmodel } = usePersonalModel(studentId);
   const editingDirty = !!editing && dayDirty(editing);
+  const activeDayIdx = Math.max(0, days.findIndex((d) => d.date === activeDayDate));
+  const activeDay = days[activeDayIdx];
+  const activeSaved = activeDay ? persisted.has(activeDay.date) : false;
+  const activeIsEditing = activeDay ? editing === activeDay.date : false;
+  const activeMsg = activeDay && dayMsg?.date === activeDay.date ? dayMsg : null;
+
+  const freeDates = Array.from({ length: 7 }, (_, n) => addDays(week, n)).filter(
+    (d) => !days.some((x) => x.date === d),
+  );
+  const lastDayDate = [...days.map((d) => d.date)].sort().pop();
+  const nextFreeDate = (lastDayDate ? freeDates.find((d) => d > lastDayDate) : undefined) ?? freeDates[0];
+
+  const quickAdjustItem = (date: string, itemIndex: number, deltaKg: number) => {
+    setDays((ds) =>
+      ds.map((d) => {
+        if (d.date !== date) return d;
+        return {
+          ...d,
+          items: d.items.map((it, idx) => {
+            if (idx !== itemIndex) return it;
+            const next = adjustRange(it.loadMinKg, it.loadMaxKg, { kind: "kg", value: deltaKg });
+            return {
+              ...it,
+              loadMinKg: next.min,
+              loadMaxKg: next.max,
+              plannedKg: (next.min + next.max) / 2,
+            };
+          }),
+        };
+      }),
+    );
+  };
+
+  async function saveAllDirtyOrActive() {
+    if (editing) {
+      const target = days.find((d) => d.date === editing);
+      if (target) await saveDay(target);
+      return;
+    }
+    const dirtyDays = days.filter((d) => !persisted.has(d.date) || dayDirty(d.date));
+    if (dirtyDays.length === 0) {
+      if (activeDay) {
+        setDayMsg({
+          date: activeDay.date,
+          ok: true,
+          text: `W${cycle?.weekNo ?? ""} 課表已是最新狀態，學員可即時檢視`,
+          details: [],
+        });
+      }
+      return;
+    }
+    for (const d of dirtyDays) {
+      const ok = await saveDay(d);
+      if (!ok) return;
+    }
+  }
+
   return (
     <ModelCtx.Provider value={pmodel ?? null}>
     <>
       {/* 有未儲存變更時頂部提示條 */}
       {dirty && (
-        <div role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-          有還沒儲存的修改：按那天的「儲存」，學員才看得到。切換學員或週之前，記得先存好。
+        <div role="status" className="rounded-[12px] border border-[var(--rule-strong)] bg-[var(--surface-control)] px-3.5 py-2.5 text-[13px] text-[var(--text-primary)]">
+          有尚未儲存的修改：按下方「儲存並發布{cycle ? ` W${cycle.weekNo} ` : " "}課表」後學員即看得到。
         </div>
       )}
       {/* C3：欄位錯誤總覽，點一下跳到該欄位 */}
       {Object.keys(fieldErrors).length > 0 && (
-        <div role="alert" className="rounded-lg bg-brand-soft p-3 text-sm text-brand">
+        <div role="alert" className="rounded-[12px] bg-brand-soft p-3 text-sm text-brand">
           <p className="font-semibold">有 {Object.keys(fieldErrors).length} 個欄位需要修正（點一下跳過去）：</p>
           <ul className="mt-1 list-disc pl-5">
             {Object.entries(fieldErrors).map(([k, v]) => (
@@ -1068,111 +1155,248 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
           </ul>
         </div>
       )}
-      <WeekGlance days={days} lib={lib} activeDate={editing} />
-      {!embedded && (
-        <WeightAdjust days={days} original={initial} onSave={() => void saveChangedDays()}
-          onChange={(date, idx, r) => setDays((ds) => ds.map((d) => d.date !== date ? d : { ...d, items: d.items.map((it, n) => n !== idx ? it : { ...it, loadMinKg: r.min, loadMaxKg: r.max, plannedKg: (r.min + r.max) / 2 }) }))} />
-      )}
-      {notice && <p role="alert" className="text-sm text-brand">{notice}</p>}
-      {days.map((d, i) => {
-        const saved = persisted.has(d.date);
-        const isEditing = editing === d.date;
-        const msg = dayMsg?.date === d.date ? dayMsg : null;
-        return (
-          <Card key={d.date} id={`day-${d.date}`} className={titleErrors[d.date] ? "ring-2 ring-brand/60" : isEditing ? "ring-2 ring-brand/40" : ""}>
-            {isEditing ? (
-              <>
+      <WeekGlance
+        days={days}
+        lib={lib}
+        activeDate={activeDayDate}
+        onSelectDay={(date) => {
+          if (editing && editing !== date && dayDirty(editing)) {
+            setPendingEdit(date);
+            return;
+          }
+          if (editing && editing !== date) cancelEdit(editing);
+          setSelectedDate(date);
+        }}
+        onAddDay={nextFreeDate ? () => addDay(nextFreeDate) : undefined}
+      />
+      {notice && <p role="alert" className="text-sm text-[var(--accent)]">{notice}</p>}
+      {activeDay && (
+          <section key={activeDay.date} id={`day-${activeDay.date}`} className="space-y-2">
+            {activeIsEditing ? (
+              <Card className={titleErrors[activeDay.date] ? "ring-1 ring-[var(--accent)]" : ""}>
                 <div className="flex items-center gap-2">
-                  <b className="shrink-0">D{i + 1}</b>
-                  <span className="shrink-0 text-xs text-muted">{dayLabel(d.date)}</span>
-                  <input id={`title-${d.date}`} className={`${inputCls} ${titleErrors[d.date] ? "border-brand ring-1 ring-brand" : ""}`} placeholder="標題（選填，自己打）" aria-label={`D${i + 1} 標題`} aria-invalid={!!titleErrors[d.date]} value={d.title}
+                  <b className="shrink-0 font-mono">D{activeDayIdx + 1}</b>
+                  <span className="shrink-0 text-xs text-muted">{dayLabel(activeDay.date)}</span>
+                  <input id={`title-${activeDay.date}`} className={`${inputCls} ${titleErrors[activeDay.date] ? "border-brand ring-1 ring-brand" : ""}`} placeholder="標題（選填，自己打）" aria-label={`D${activeDayIdx + 1} 標題`} aria-invalid={!!titleErrors[activeDay.date]} value={activeDay.title}
                     onChange={(e) => {
                       const t = e.target.value;
-                      update(i, (x) => ({ ...x, title: t }));
+                      update(activeDayIdx, (x) => ({ ...x, title: t }));
                       const m = validatePlanTitle(t);
-                      if (m) setTitleErrors((p) => ({ ...p, [d.date]: m }));
-                      else clearTitleError(d.date);
+                      if (m) setTitleErrors((p) => ({ ...p, [activeDay.date]: m }));
+                      else clearTitleError(activeDay.date);
                     }} />
-                  {/* isD2 底層欄位保留既有值、UI 不顯示；新訓練日預設一般日 */}
-                  <button className="shrink-0 text-xs text-muted hover:text-brand" onClick={() => deleteDay(i, d)}>刪除這天</button>
+                  <button type="button" className="min-h-[44px] shrink-0 px-1 text-xs text-muted hover:text-[var(--accent)]" onClick={() => deleteDay(activeDayIdx, activeDay)}>刪除這天</button>
                 </div>
-                {titleErrors[d.date] && <p className="mt-1 text-[11px] text-brand">{titleErrors[d.date]}</p>}
+                {titleErrors[activeDay.date] && <p className="mt-1 text-[11px] text-brand">{titleErrors[activeDay.date]}</p>}
                 <div className="mt-3 space-y-3">
-                  {d.items.map((it, j) => (
+                  {activeDay.items.map((it, j) => (
                     <div key={it.uid ?? j} ref={(el) => { if (!it.uid) return; if (el) itemEls.current.set(it.uid, el); else itemEls.current.delete(it.uid); }}
                       className={`flex items-start gap-1.5 rounded-lg transition-shadow ${dragging && dragging === it.uid ? "relative z-10 bg-card shadow-lg ring-2 ring-brand/60" : ""}`}>
-                    {d.items.length > 1 && (
+                    {activeDay.items.length > 1 && (
                       <button type="button" aria-label="按住拖曳調整順序"
-                        title={dayHasErr(d.date) ? "先修正這天的欄位錯誤再調順序" : "按住上下拖曳調整順序"}
-                        disabled={dayHasErr(d.date) || !it.uid}
+                        title={dayHasErr(activeDay.date) ? "先修正這天的欄位錯誤再調順序" : "按住上下拖曳調整順序"}
+                        disabled={dayHasErr(activeDay.date) || !it.uid}
                         style={{ touchAction: "none" }}
                         onPointerDown={(e) => {
-                          if (!it.uid || dayHasErr(d.date)) return;
+                          if (!it.uid || dayHasErr(activeDay.date)) return;
                           e.preventDefault();
                           e.currentTarget.setPointerCapture(e.pointerId);
                           setDragging(it.uid);
                         }}
-                        onPointerMove={(e) => { if (dragging && dragging === it.uid) dragTo(i, it.uid, e.clientY); }}
+                        onPointerMove={(e) => { if (dragging && dragging === it.uid) dragTo(activeDayIdx, it.uid, e.clientY); }}
                         onPointerUp={() => setDragging(null)}
                         onPointerCancel={() => setDragging(null)}
                         onLostPointerCapture={() => setDragging(null)}
-                        className={`mt-1 flex h-9 w-7 shrink-0 cursor-grab select-none items-center justify-center rounded text-lg leading-none text-muted hover:text-brand active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-25 ${dragging === it.uid ? "text-brand" : ""}`}>⠿</button>
+                        className={`mt-1 flex h-11 w-8 shrink-0 cursor-grab select-none items-center justify-center rounded text-lg leading-none text-muted hover:text-ink active:cursor-grabbing disabled:cursor-not-allowed disabled:opacity-25 ${dragging === it.uid ? "text-[var(--accent)]" : ""}`}>⠿</button>
                     )}
                     <div className="min-w-0 flex-1">
-                    <ItemEditor item={it} dayDate={d.date} dayLabel={`D${i + 1}`} itemIdx={j} reportFieldError={reportFieldError}
-                      onChange={(next) => update(i, (x) => ({ ...x, items: x.items.map((y, n) => (n === j ? next : y)) }))}
-                      onRemove={() => { clearFieldErrors(d.date, j); update(i, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) })); }} />
+                    <ItemEditor item={it} dayDate={activeDay.date} dayLabel={`D${activeDayIdx + 1}`} itemIdx={j} reportFieldError={reportFieldError}
+                      onChange={(next) => update(activeDayIdx, (x) => ({ ...x, items: x.items.map((y, n) => (n === j ? next : y)) }))}
+                      onRemove={() => { clearFieldErrors(activeDay.date, j); update(activeDayIdx, (x) => ({ ...x, items: x.items.filter((_, n) => n !== j) })); }} />
                     </div>
                     </div>
                   ))}
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-3">
-                  <Btn variant="ghost" onClick={() => update(i, (x) => ({ ...x, items: [...x.items, withUid(blank())] }))}>＋ 動作</Btn>
-                  <Btn onClick={() => void saveDay(d)}>儲存</Btn>
-                  <Btn variant="ghost" onClick={() => cancelEdit(d.date)}>取消</Btn>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Btn variant="ghost" onClick={() => update(activeDayIdx, (x) => ({ ...x, items: [...x.items, withUid(blank())] }))}>＋ 新增排課動作</Btn>
+                  <Btn onClick={() => void saveDay(activeDay)}>儲存 D{activeDayIdx + 1}</Btn>
+                  <Btn variant="ghost" onClick={() => cancelEdit(activeDay.date)}>取消</Btn>
                 </div>
-                <p className="mt-1 text-[11px] text-muted">按「儲存」後學員馬上看得到，只會改這一天。按住動作左邊的 ⠿ 上下拖曳可以調換順序，學員已記錄的組會跟著原本的動作走。學員已經記錄的動作不能刪、也不能換成別的動作。</p>
-              </>
+                <p className="mt-2 text-[11px] text-muted">按「儲存」後學員馬上看得到，只會改這一天。按住 ⠿ 上下拖曳可調換順序；學員已記錄的動作不能刪除或替換。</p>
+              </Card>
             ) : (
-              <>
-                <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0"><b>D{i + 1}</b>{d.title ? <b>・{d.title}</b> : null}<span className="ml-2 text-xs text-muted">{dayLabel(d.date)}</span></p>
-                  <DayStatusBadge day={d} saved={saved && !dayDirty(d.date)} today={today} />
+              <div>
+                <div className="flex items-center justify-between gap-2 pb-1">
+                  <p className="min-w-0 truncate text-[13px] text-[var(--text-muted)]">
+                    <span className="font-mono font-semibold text-[var(--text-primary)]">D{activeDayIdx + 1}</span>
+                    {activeDay.title ? <span className="ml-1.5 font-medium text-[var(--text-primary)]">{activeDay.title}</span> : null}
+                    <span className="ml-2 font-mono text-[12px]">{dayLabel(activeDay.date)}</span>
+                  </p>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <DayStatusBadge day={activeDay} saved={activeSaved && !dayDirty(activeDay.date)} today={today} />
+                    <button
+                      type="button"
+                      onClick={() => startEdit(activeDay.date)}
+                      className="rb-touch-btn px-3 text-[12.5px] font-medium text-[var(--text-primary)]"
+                    >
+                      編輯這天
+                    </button>
+                  </div>
                 </div>
-                <ul className="mt-2 divide-y divide-line">
-                  {d.items.map((it, j) => (
-                    <li key={j} className="py-1.5 text-sm">
-                      <p className="flex items-start gap-1.5">
-                        {it.isMain && <span className="mt-0.5 shrink-0 rounded bg-brand-soft px-1 text-[10px] font-semibold text-brand">主項</span>}
-                        <span className="min-w-0">{itemSummary(it)}</span>
-                      </p>
-                      <LastWeekLine exercise={it.exercise} dayDate={d.date} />
-                      <p className={`text-xs ${it.actual && it.actual.done > 0 ? (it.actual.done >= it.sets ? "text-ok" : "text-warn") : "text-muted"}`}>{actualText(it)}</p>
-                      <CompareLine now={d.intensity?.[it.exercise.trim()]} dayDate={d.date} exercise={it.exercise} />
-                    </li>
-                  ))}
+
+                {/* 零外框 1px 細線課表動作清單（對照 hybrid/coach-plan.html） */}
+                <ul className="divide-y divide-[var(--rule)] border-b border-[var(--rule)]">
+                  {activeDay.items.map((it, j) => {
+                    const num = String(j + 1).padStart(2, "0");
+                    const prescriptionStr =
+                      it.isMain && it.scheme === "topset"
+                        ? `Top ${it.topSetReps ?? 3} + ${Math.max(0, it.sets - 1)}×${it.reps} · ${it.backoffPct ?? 85}%`
+                        : `${it.sets}×${it.reps} · ${targetLabel(it.effort, it.targetRpe, it.targetRir)}`;
+                    const rangeStr =
+                      it.isMain && (it.loadMinKg > 0 || it.loadMaxKg > 0)
+                        ? it.loadMinKg === it.loadMaxKg
+                          ? `${it.loadMinKg} kg`
+                          : `${it.loadMinKg} 至 ${it.loadMaxKg} kg`
+                        : null;
+                    const canStep = it.isMain && !it.logged;
+
+                    return (
+                      <li key={it.uid ?? j} className="py-4">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <div className="min-w-0 text-[16px] font-semibold text-[var(--text-primary)]">
+                            <span className="mr-1.5 font-mono text-[13.5px] font-medium text-[var(--text-muted)]">
+                              {num}
+                            </span>
+                            <span>{it.exercise || "（未命名）"}</span>
+                            {it.isMain && (
+                              <span className="ml-1.5 font-mono text-[10.5px] font-semibold text-[var(--accent)]">
+                                主項
+                              </span>
+                            )}
+                          </div>
+                          <span className="shrink-0 font-mono text-[13px] font-medium text-[var(--text-secondary)] tabular-nums">
+                            {prescriptionStr}
+                          </span>
+                        </div>
+
+                        <div className="mt-2.5 flex items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            {rangeStr && (
+                              <p className="font-mono text-[15px] font-medium text-[var(--text-primary)] tabular-nums">
+                                {rangeStr}
+                              </p>
+                            )}
+                            <LastWeekLine exercise={it.exercise} dayDate={activeDay.date} />
+                            <p className="text-[12px] text-[var(--text-muted)]">{actualText(it)}</p>
+                            <CompareLine now={activeDay.intensity?.[it.exercise.trim()]} dayDate={activeDay.date} exercise={it.exercise} />
+                          </div>
+
+                          {canStep && (
+                            <div className="flex shrink-0 items-center gap-2">
+                              <button
+                                type="button"
+                                aria-label={`${it.exercise} 減 2.5 kg`}
+                                onClick={() => quickAdjustItem(activeDay.date, j, -2.5)}
+                                className="rb-touch-btn h-[44px] w-[56px] font-mono text-[13px] font-medium text-[var(--text-primary)]"
+                              >
+                                -2.5
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`${it.exercise} 加 2.5 kg`}
+                                onClick={() => quickAdjustItem(activeDay.date, j, 2.5)}
+                                className="rb-touch-btn h-[44px] w-[56px] font-mono text-[13px] font-medium text-[var(--text-primary)]"
+                              >
+                                +2.5
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
-                <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <Btn variant="ghost" onClick={() => startEdit(d.date)}>改這天</Btn>
-                  {!saved && <Btn onClick={() => void saveDay(d)}>儲存</Btn>}
-                  {saved && dayDirty(d.date) && <><Btn onClick={() => void saveDay(d)}>儲存</Btn><Btn variant="ghost" onClick={() => cancelEdit(d.date)}>取消</Btn></>}
-                </div>
-              </>
+
+                {/* 低調 48px 虛線新增動作鍵 */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    update(activeDayIdx, (x) => ({ ...x, items: [...x.items, withUid(blank())] }));
+                    setEditing(activeDay.date);
+                  }}
+                  className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[14px] border border-dashed border-[var(--border-control-strong)] text-[13.5px] font-medium text-[var(--text-secondary)] transition hover:text-[var(--text-primary)]"
+                >
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                  <span>新增排課動作</span>
+                </button>
+              </div>
             )}
-            {msg && <p className={`mt-2 text-sm ${msg.ok ? "text-ok" : "text-brand"}`}>{msg.ok ? "✓ " : ""}{msg.text}</p>}
-            {msg && !msg.ok && msg.details.length > 0 && (
-              <ul className="mt-1 list-disc pl-5 text-xs text-brand">{msg.details.map((x) => <li key={x}>{x}</li>)}</ul>
+            {activeMsg && (
+              <p className={`mt-2 text-[13px] ${activeMsg.ok ? "text-[var(--text-secondary)]" : "text-[var(--accent)]"}`}>
+                {activeMsg.ok ? "✓ " : ""}
+                {activeMsg.text}
+              </p>
             )}
-          </Card>
-        );
-      })}
-      <AddDay week={week} existing={days.map((d) => d.date)} onAdd={addDay} />
-      {cycle && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Btn variant="ghost" disabled={copying || editingDirty} onClick={requestCopy}>{copying ? "複製中…" : "複製上一週到這週空的天"}</Btn>
+            {activeMsg && !activeMsg.ok && activeMsg.details.length > 0 && (
+              <ul className="mt-1 list-disc pl-5 text-xs text-[var(--accent)]">
+                {activeMsg.details.map((x) => (
+                  <li key={x}>{x}</li>
+                ))}
+              </ul>
+            )}
+          </section>
+      )}
+
+      {/* 每屏單一主動作（54px 高對比全寬按鈕） */}
+      {!embedded && days.length > 0 && (
+        <div className="pt-2">
+          <button
+            type="button"
+            onClick={() => void saveAllDirtyOrActive()}
+            className="btn-primary flex min-h-[54px] w-full items-center justify-center rounded-[16px] px-4 text-[15.5px] font-semibold"
+          >
+            {dirty
+              ? `儲存並發布${cycle ? ` W${cycle.weekNo} ` : " "}課表`
+              : `儲存並發布${cycle ? ` W${cycle.weekNo} ` : " "}課表`}
+          </button>
         </div>
       )}
-      {copyError && <p role="alert" className="text-sm text-brand">{copyError}</p>}
+
+      {/* 次要排課工具：批次調整主項重量、新增訓練日與複製上一週 */}
+      <div className="space-y-2.5 pt-2">
+        {!embedded && (
+          <WeightAdjust
+            days={days}
+            original={initial}
+            onSave={() => void saveChangedDays()}
+            onChange={(date, idx, r) =>
+              setDays((ds) =>
+                ds.map((d) =>
+                  d.date !== date
+                    ? d
+                    : {
+                        ...d,
+                        items: d.items.map((it, n) =>
+                          n !== idx ? it : { ...it, loadMinKg: r.min, loadMaxKg: r.max, plannedKg: (r.min + r.max) / 2 },
+                        ),
+                      },
+                ),
+              )
+            }
+          />
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <AddDay week={week} existing={days.map((d) => d.date)} onAdd={addDay} />
+          {cycle && (
+            <Btn variant="ghost" disabled={copying || editingDirty} onClick={requestCopy} className="text-[13px]">
+              {copying ? "複製中…" : "複製上一週到空的天"}
+            </Btn>
+          )}
+        </div>
+      </div>
+      {copyError && <p role="alert" className="text-sm text-[var(--accent)]">{copyError}</p>}
       <ConfirmDialog
         open={confirmCopy}
         title="複製上一週到這週空的天"
@@ -1193,7 +1417,10 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
           setPendingEdit(null);
           if (editing) cancelEdit(editing);
           setDayMsg(null);
-          if (next) setEditing(next);
+          if (next) {
+            setSelectedDate(next);
+            setEditing(null);
+          }
         }}
         onCancel={() => setPendingEdit(null)}
       />
@@ -1371,14 +1598,14 @@ function ItemEditor({ item, dayDate, dayLabel, itemIdx, reportFieldError, onChan
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-card px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-brand/60 hover:text-brand"
+            className="rb-touch-btn px-3.5 text-[13px] font-medium text-[var(--text-primary)]"
           >
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2zM20 19v3H6" />
             </svg>
             從動作庫選
           </button>
-          <span className="text-[11px] text-muted">也可直接打字搜尋或自訂</span>
+          <span className="text-[11.5px] text-muted">也可直接打字搜尋或自訂</span>
         </div>
       )}
       <ExercisePickerSheet

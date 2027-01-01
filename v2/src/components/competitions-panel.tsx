@@ -16,17 +16,8 @@ function useCompetitions(studentId?: string) {
   return { list: data?.competitions ?? null, reload };
 }
 
-const PHASE_STYLE = {
-  far: "bg-bg text-muted",
-  build: "bg-amber-50 text-warn",
-  taper: "bg-brand-soft text-brand",
-  week: "bg-brand text-white",
-  today: "bg-brand text-white",
-  past: "bg-bg text-muted",
-} as const;
-
 /**
- * 常駐提醒：下一場比賽還有幾天、現在在比賽前第幾週。
+ * 常駐提醒：下一場比賽還有幾天、現在在比賽前第幾週（RB-16 混合方向極簡細線條）。
  * 排課頁帶 week（正在看的那一週），會多顯示「這週距離比賽所在週還有幾週」。只是提示，不會改課表。
  */
 export function CompetitionBanner({ studentId, week }: { studentId?: string; week?: string }) {
@@ -37,16 +28,29 @@ export function CompetitionBanner({ studentId, week }: { studentId?: string; wee
   const days = daysBetween(today, next.date);
   const ph = phaseOf(days);
   const weeksFromViewed = week ? weeksToCompetition(week, next.date) : null;
+  const isNear = ph.phase === "taper" || ph.phase === "week" || ph.phase === "today";
   return (
-    <div className={`rounded-xl px-4 py-2.5 text-sm ${PHASE_STYLE[ph.phase]}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-bold">{next.name}　{next.date.slice(5).replace("-", "/")}</span>
-        <span className="font-bold">{days === 0 ? "今天" : `還有 ${days} 天`}</span>
+    <div className="flex items-center justify-between gap-3 border-b border-[var(--rule)] py-2.5 text-[12px]">
+      <div className="min-w-0">
+        <p className="truncate font-medium text-[var(--text-primary)]">
+          {next.name}
+          <span className="ml-1.5 font-mono text-[var(--text-muted)]">{next.date.slice(5).replace("-", "/")}</span>
+        </p>
+        <p className="mt-0.5 truncate text-[11.5px] text-[var(--text-muted)]">
+          {ph.label}
+          {next.weightClass ? ` · ${next.weightClass} kg 級` : ""}
+          {weeksFromViewed !== null
+            ? ` · ${weeksFromViewed === 0 ? "比賽週" : weeksFromViewed > 0 ? `此週距比賽 ${weeksFromViewed} 週` : "比賽已過"}`
+            : ""}
+        </p>
       </div>
-      <p className="text-xs opacity-90">
-        {ph.label}{next.weightClass ? `　${next.weightClass}kg 級` : ""}
-        {weeksFromViewed !== null ? `　｜　你正在看的這週：${weeksFromViewed === 0 ? "比賽週" : weeksFromViewed > 0 ? `距離比賽所在週還有 ${weeksFromViewed} 週` : "比賽已過"}` : ""}
-      </p>
+      <span
+        className={`shrink-0 font-mono text-[12.5px] font-semibold tabular-nums ${
+          isNear ? "text-[var(--accent)]" : "text-[var(--text-primary)]"
+        }`}
+      >
+        {days === 0 ? "今天" : `倒數 ${days} 天`}
+      </span>
     </div>
   );
 }

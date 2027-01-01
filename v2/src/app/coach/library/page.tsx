@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Btn, Card, inputCls, PageHeader, Skeleton } from "@/components/shell";
+import { Btn, inputCls, PageHeader, Skeleton } from "@/components/shell";
 import { api, ApiError } from "@/lib/client";
 import {
   browseExerciseCatalog,
@@ -234,9 +234,13 @@ export default function CoachLibraryPage() {
       <PageHeader
         kicker="EXERCISE LIBRARY"
         title="動作庫"
-        sub={<span className="tabular-nums">內建 {EXERCISE_CATALOG.length} 項・我的自訂 {customItems.length} 項</span>}
+        sub={
+          <span className="font-mono tabular-nums">
+            內建 {EXERCISE_CATALOG.length} 項 · 我的自訂 {customItems.length} 項
+          </span>
+        }
         right={
-          <Btn onClick={openCreate} className="shrink-0 px-3.5 text-xs font-semibold">
+          <Btn onClick={openCreate} className="shrink-0 px-3.5 text-[13px] font-semibold">
             ＋ 新增自訂
           </Btn>
         }
@@ -245,19 +249,19 @@ export default function CoachLibraryPage() {
       {toast && (
         <div
           role="status"
-          className="rounded-xl border border-ok/30 bg-ok/10 px-3.5 py-2.5 text-xs font-semibold text-ok"
+          className="rounded-[12px] border border-[var(--rule-strong)] bg-[var(--surface-control)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--text-primary)]"
         >
           ✓ {toast}
         </div>
       )}
       {loadError && (
-        <div role="alert" className="rounded-xl bg-brand-soft px-3.5 py-2.5 text-xs text-brand">
+        <div role="alert" className="rounded-[12px] bg-brand-soft px-3.5 py-2.5 text-[13px] text-[var(--accent)]">
           {loadError}
         </div>
       )}
 
-      {/* 搜尋與器材／模式篩選列 */}
-      <Card className="space-y-3 p-3.5">
+      {/* 搜尋與器材／模式篩選列（零厚重卡片，>=44px 大觸控） */}
+      <div className="space-y-3 border-y border-[var(--rule)] py-3.5">
         <div className="relative flex items-center">
           <input
             type="search"
@@ -265,111 +269,91 @@ export default function CoachLibraryPage() {
             onChange={(e) => setQuery(e.target.value)}
             placeholder="搜尋動作、英文或模式"
             aria-label="搜尋動作庫"
-            className={`${inputCls} pr-9 text-sm`}
+            className={`${inputCls} min-h-[48px] pr-11 text-[14px]`}
           />
           {query && (
             <button
               type="button"
               aria-label="清除搜尋"
               onClick={() => setQuery("")}
-              className="absolute right-1.5 flex h-8 w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-sub hover:text-ink"
+              className="absolute right-1 flex h-[40px] w-[40px] items-center justify-center rounded-[10px] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
             >
               ✕
             </button>
           )}
         </div>
 
-        {/* 器材分頁膠囊（右側淡出提示可橫向捲動） */}
-        <div className="relative">
-          <div
-            role="tablist"
-            aria-label="依器材分類瀏覽"
-            className="flex items-center gap-1.5 overflow-x-auto pb-0.5 pr-10 [scrollbar-width:none]"
-          >
-            {tabs.map((tab) => {
-              const active = equipTab === tab.key;
-              return (
-                <button
-                  key={tab.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setEquipTab(tab.key)}
-                  className={`flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    active
-                      ? "border-brand bg-brand text-white"
-                      : "border-line bg-bg text-muted hover:border-brand/40 hover:text-ink"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                      active ? "bg-white/20 text-white" : "bg-sub text-muted"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-linear-to-l from-card via-card/85 to-transparent"
-          />
+        {/* 器材分頁 */}
+        <div
+          role="tablist"
+          aria-label="依器材分類瀏覽"
+          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+        >
+          {tabs.map((tab) => {
+            const active = equipTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setEquipTab(tab.key)}
+                className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-[12px] border px-3 text-[13px] font-medium transition ${
+                  active
+                    ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                    : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="font-mono text-[11.5px] opacity-80 tabular-nums">{tab.count}</span>
+              </button>
+            );
+          })}
         </div>
 
         {activeEquipMeta?.desc && (
-          <p className="text-[11px] text-muted">
-            包含：{activeEquipMeta.desc}
-          </p>
+          <p className="text-[12px] text-[var(--text-muted)]">包含：{activeEquipMeta.desc}</p>
         )}
 
         {/* 動作模式篩選列 */}
-        <div className="relative border-t border-line/70 pt-2.5">
-          <div
-            aria-label="依動作模式篩選"
-            className="flex items-center gap-1.5 overflow-x-auto pr-10 [scrollbar-width:none]"
+        <div
+          aria-label="依動作模式篩選"
+          className="no-scrollbar flex items-center gap-1.5 overflow-x-auto border-t border-[var(--rule)] pt-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setPatternFilter("all")}
+            className={`inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border px-3 text-[12.5px] font-medium transition ${
+              patternFilter === "all"
+                ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            }`}
           >
-            <button
-              type="button"
-              onClick={() => setPatternFilter("all")}
-              className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                patternFilter === "all"
-                  ? "border-brand bg-brand-soft text-brand"
-                  : "border-line bg-bg text-muted hover:text-ink"
-              }`}
-            >
-              全部模式
-            </button>
-            {CATALOG_PATTERNS.map((pat) => {
-              const active = patternFilter === pat.key;
-              return (
-                <button
-                  key={pat.key}
-                  type="button"
-                  onClick={() => setPatternFilter((cur) => (cur === pat.key ? "all" : pat.key))}
-                  className={`shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
-                    active
-                      ? "border-brand bg-brand-soft text-brand"
-                      : "border-line bg-bg text-muted hover:text-ink"
-                  }`}
-                >
-                  {pat.shortLabel}
-                </button>
-              );
-            })}
-          </div>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 right-0 top-2.5 w-10 bg-linear-to-l from-card via-card/85 to-transparent"
-          />
+            全部模式
+          </button>
+          {CATALOG_PATTERNS.map((pat) => {
+            const active = patternFilter === pat.key;
+            return (
+              <button
+                key={pat.key}
+                type="button"
+                onClick={() => setPatternFilter((cur) => (cur === pat.key ? "all" : pat.key))}
+                className={`inline-flex min-h-[44px] shrink-0 items-center rounded-[12px] border px-3 text-[12.5px] font-medium transition ${
+                  active
+                    ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                    : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {pat.shortLabel}
+              </button>
+            );
+          })}
         </div>
-      </Card>
+      </div>
 
       {/* 結果摘要 */}
-      <div className="flex items-center justify-between px-1 text-xs text-muted">
-        <span className="tabular-nums">顯示 {totalShown} 項動作</span>
+      <div className="flex items-center justify-between text-[12px] text-[var(--text-muted)]">
+        <span className="font-mono tabular-nums">顯示 {totalShown} 項動作</span>
         {(query || patternFilter !== "all" || equipTab !== "all") && (
           <button
             type="button"
@@ -378,28 +362,28 @@ export default function CoachLibraryPage() {
               setPatternFilter("all");
               setEquipTab("all");
             }}
-            className="font-semibold text-brand hover:underline"
+            className="min-h-[44px] px-1 font-medium text-[var(--text-primary)] underline underline-offset-2"
           >
             重設篩選
           </button>
         )}
       </div>
 
-      {/* 動作清單 */}
+      {/* 動作清單（零外框 1px 細線、去重複分類標籤、中性主項標籤、純文字器材） */}
       {loading ? (
         <Skeleton rows={4} />
       ) : groups.length === 0 ? (
-        <Card className="py-8 text-center">
-          <p className="text-sm font-semibold text-ink">
+        <div className="border-y border-[var(--rule)] py-10 text-center">
+          <p className="text-[15px] font-semibold text-[var(--text-primary)]">
             {equipTab === "custom" ? "尚未建立自訂動作" : "目前篩選條件下找不到動作"}
           </p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1.5 text-[13px] text-[var(--text-muted)]">
             {equipTab === "custom"
               ? "你可以新增健身房特殊器械或個人慣用命名，排課時會立即出現在搜尋與選擇器中。"
               : "試著切換器材分頁、清除模式篩選，或直接新增為自訂動作。"}
           </p>
           <div className="mt-4 flex justify-center gap-2">
-            <Btn onClick={openCreate} className="text-xs">
+            <Btn onClick={openCreate} className="text-[13px]">
               ＋ 新增自訂動作
             </Btn>
             {(query || patternFilter !== "all") && (
@@ -409,88 +393,83 @@ export default function CoachLibraryPage() {
                   setQuery("");
                   setPatternFilter("all");
                 }}
-                className="text-xs"
+                className="text-[13px]"
               >
                 清除條件
               </Btn>
             )}
           </div>
-        </Card>
+        </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {groups.map((group) => (
-            <section key={group.groupKey} className="space-y-2">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-xs font-extrabold tracking-wide text-muted">
+            <section key={group.groupKey}>
+              <div className="flex items-center justify-between pb-2">
+                <h2 className="font-mono text-[11px] font-medium tracking-[0.09em] text-[var(--text-muted)]">
                   {group.groupLabel}
                 </h2>
-                <span className="text-[11px] tabular-nums text-muted">
+                <span className="font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
                   {group.items.length} 項
                 </span>
               </div>
-              <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+              <ul className="divide-y divide-[var(--rule)] border-y border-[var(--rule)]">
                 {group.items.map((item) => {
                   const customSource = item.isCustom ? customById.get(item.id) : undefined;
                   const visibleAliases = (item.aliases ?? []).slice(0, 3);
+                  // 去重複分類標籤：已經在該模式分組底下就不再重複列相同標籤
+                  const extraPatterns = item.patterns.filter((p) => p !== group.groupKey);
                   return (
-                    <div key={item.id} className="px-3.5 py-3">
-                      <div className="flex items-start justify-between gap-2">
+                    <li key={item.id} className="py-3">
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-bold text-ink">{item.name}</span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[15px] font-medium text-[var(--text-primary)]">
+                              {item.name}
+                            </span>
                             {item.role === "main" && (
-                              <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand">
+                              <span className="rounded-[6px] border border-[var(--rule)] bg-[var(--surface-control)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-secondary)]">
                                 {item.isCompetition ? "比賽主項" : "主項"}
                               </span>
                             )}
                             {item.isCustom && (
-                              <span className="rounded border border-line bg-sub px-1.5 py-0.5 text-[10px] font-semibold text-muted">
+                              <span className="rounded-[6px] border border-[var(--rule)] px-1.5 py-0.5 font-mono text-[10.5px] font-medium text-[var(--text-muted)]">
                                 自訂
                               </span>
                             )}
                           </div>
                           {(item.en || visibleAliases.length > 0) && (
-                            <p className="mt-0.5 text-xs text-muted">
+                            <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
                               {item.en}
                               {visibleAliases.length > 0
-                                ? `${item.en ? "・" : ""}${visibleAliases.join("、")}`
+                                ? `${item.en ? " · " : ""}${visibleAliases.join("、")}`
                                 : ""}
                             </p>
                           )}
+                          {extraPatterns.length > 0 && (
+                            <p className="mt-1 text-[11.5px] text-[var(--text-dim)]">
+                              {extraPatterns.map((p) => CATALOG_PATTERN_LABEL[p]).join(" · ")}
+                            </p>
+                          )}
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-2">
                           {item.equipment && (
-                            <span className="rounded-md border border-line bg-bg px-2 py-0.5 text-[11px] font-medium text-muted">
-                              {item.equipment}
-                            </span>
+                            <span className="text-[12px] text-[var(--text-muted)]">{item.equipment}</span>
                           )}
                           {customSource && (
                             <button
                               type="button"
                               onClick={() => openEdit(customSource)}
-                              className="min-h-8 rounded-md border border-line bg-sub px-2.5 py-1 text-xs font-semibold text-brand hover:border-brand/50"
+                              className="rb-touch-btn px-3 text-[12.5px] font-medium text-[var(--text-primary)]"
                             >
                               編輯
                             </button>
                           )}
                         </div>
                       </div>
-                      {item.patterns.length > 0 && (
-                        <div className="mt-2 flex flex-wrap gap-1">
-                          {item.patterns.map((p) => (
-                            <span
-                              key={p}
-                              className="rounded bg-sub px-1.5 py-0.5 text-[10px] font-medium text-muted"
-                            >
-                              {CATALOG_PATTERN_LABEL[p]}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             </section>
           ))}
         </div>
@@ -499,7 +478,7 @@ export default function CoachLibraryPage() {
       {/* 新增／編輯自訂動作底部抽屜 */}
       {sheetOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs sm:items-center"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/65 backdrop-blur-xs sm:items-center"
           role="dialog"
           aria-modal="true"
           aria-label={form.id ? "編輯自訂動作" : "新增自訂動作"}
@@ -507,10 +486,10 @@ export default function CoachLibraryPage() {
             if (e.target === e.currentTarget && !saving && !deleting) setSheetOpen(false);
           }}
         >
-          <div className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-2xl border border-line bg-bg shadow-2xl sm:rounded-2xl">
-            <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-line sm:hidden" />
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <h2 className="text-base font-extrabold text-ink">
+          <div className="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[20px] border border-[var(--rule-strong)] bg-[var(--bg)] shadow-2xl sm:rounded-[20px]">
+            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-[var(--rule-strong)] sm:hidden" />
+            <div className="flex items-center justify-between border-b border-[var(--rule)] px-5 py-3.5">
+              <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
                 {form.id ? "編輯自訂動作" : "新增自訂動作"}
               </h2>
               <button
@@ -518,20 +497,20 @@ export default function CoachLibraryPage() {
                 aria-label="關閉視窗"
                 disabled={saving || deleting}
                 onClick={() => setSheetOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-sm text-muted hover:bg-sub hover:text-ink"
+                className="rb-touch-btn h-[44px] w-[44px] text-[15px]"
               >
                 ✕
               </button>
             </div>
 
-            <form onSubmit={submitForm} className="space-y-3.5 overflow-y-auto px-4 py-4">
+            <form onSubmit={submitForm} className="space-y-4 overflow-y-auto px-5 py-4">
               {formError && (
-                <div role="alert" className="rounded-lg bg-brand-soft px-3 py-2 text-xs font-medium text-brand">
+                <div role="alert" className="rounded-[12px] bg-brand-soft px-3.5 py-2.5 text-[13px] font-medium text-[var(--accent)]">
                   {formError}
                 </div>
               )}
 
-              <label className="block text-xs font-semibold text-muted">
+              <label className="block text-[12px] font-medium text-[var(--text-muted)]">
                 動作名稱（必填）
                 <input
                   type="text"
@@ -540,12 +519,12 @@ export default function CoachLibraryPage() {
                   value={form.name}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                   placeholder="例：斜坡板單腿深蹲、機械飛鳥夾胸"
-                  className={`${inputCls} mt-1 text-sm text-ink`}
+                  className={`${inputCls} mt-1.5 text-[14px]`}
                 />
               </label>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <label className="block text-xs font-semibold text-muted">
+                <label className="block text-[12px] font-medium text-[var(--text-muted)]">
                   英文名稱（選填）
                   <input
                     type="text"
@@ -553,24 +532,24 @@ export default function CoachLibraryPage() {
                     value={form.en}
                     onChange={(e) => setForm((f) => ({ ...f, en: e.target.value }))}
                     placeholder="例：Slant Board Squat"
-                    className={`${inputCls} mt-1 text-sm text-ink`}
+                    className={`${inputCls} mt-1.5 text-[14px]`}
                   />
                 </label>
-                <label className="block text-xs font-semibold text-muted">
+                <label className="block text-[12px] font-medium text-[var(--text-muted)]">
                   別名／縮寫（選填，以逗號分隔）
                   <input
                     type="text"
                     value={form.aliasesText}
                     onChange={(e) => setForm((f) => ({ ...f, aliasesText: e.target.value }))}
                     placeholder="例：斜坡蹲、膝過腳尖蹲"
-                    className={`${inputCls} mt-1 text-sm text-ink`}
+                    className={`${inputCls} mt-1.5 text-[14px]`}
                   />
                 </label>
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-muted">器材分類</p>
-                <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                <p className="text-[12px] font-medium text-[var(--text-muted)]">器材分類</p>
+                <div className="mt-2 grid grid-cols-3 gap-2">
                   {EQUIPMENT_GROUPS.map((g) => {
                     const active = form.equipmentGroup === g.key;
                     return (
@@ -584,10 +563,10 @@ export default function CoachLibraryPage() {
                             equipment: EQUIPMENT_GROUP_DEFAULT_DETAIL[g.key],
                           }))
                         }
-                        className={`min-h-10 rounded-lg border px-2 py-1.5 text-xs font-semibold transition-colors ${
+                        className={`min-h-[44px] rounded-[12px] border px-2 text-[13px] font-medium transition ${
                           active
-                            ? "border-brand bg-brand text-white"
-                            : "border-line bg-card text-muted hover:text-ink"
+                            ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                            : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         {g.shortLabel}
@@ -602,10 +581,10 @@ export default function CoachLibraryPage() {
                         key={preset}
                         type="button"
                         onClick={() => setForm((f) => ({ ...f, equipment: preset }))}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                        className={`min-h-[40px] rounded-[10px] border px-3 text-[12px] font-medium ${
                           form.equipment === preset
-                            ? "border-brand bg-brand-soft text-brand"
-                            : "border-line bg-card text-muted"
+                            ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                            : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)]"
                         }`}
                       >
                         {preset}
@@ -616,8 +595,8 @@ export default function CoachLibraryPage() {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-muted">動作模式（可複選，最多 4 項）</p>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                <p className="text-[12px] font-medium text-[var(--text-muted)]">動作模式（可複選，最多 4 項）</p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {CATALOG_PATTERNS.map((p) => {
                     const active = form.patterns.includes(p.key);
                     return (
@@ -625,10 +604,10 @@ export default function CoachLibraryPage() {
                         key={p.key}
                         type="button"
                         onClick={() => togglePattern(p.key)}
-                        className={`min-h-8 rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                        className={`min-h-[44px] rounded-[12px] border px-3 text-[12.5px] font-medium transition ${
                           active
-                            ? "border-brand bg-brand-soft font-semibold text-brand"
-                            : "border-line bg-card text-muted hover:text-ink"
+                            ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                            : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         }`}
                       >
                         {p.shortLabel}
@@ -639,8 +618,8 @@ export default function CoachLibraryPage() {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-muted">屬性</p>
-                <div className="mt-1.5 grid grid-cols-2 gap-2">
+                <p className="text-[12px] font-medium text-[var(--text-muted)]">屬性</p>
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   {(
                     [
                       ["accessory", "輔助項"],
@@ -651,10 +630,10 @@ export default function CoachLibraryPage() {
                       key={val}
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, role: val }))}
-                      className={`min-h-10 rounded-lg border text-xs font-semibold ${
+                      className={`min-h-[44px] rounded-[12px] border text-[13px] font-medium transition ${
                         form.role === val
-                          ? "border-brand bg-brand-soft text-brand"
-                          : "border-line bg-card text-muted"
+                          ? "border-[var(--text-primary)] bg-[var(--cta-bg)] text-[var(--cta-text)]"
+                          : "border-[var(--border-control)] bg-[var(--surface-control)] text-[var(--text-secondary)]"
                       }`}
                     >
                       {label}
@@ -663,13 +642,13 @@ export default function CoachLibraryPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
+              <div className="flex items-center justify-between gap-2 border-t border-[var(--rule)] pt-4">
                 {form.id && !form.id.startsWith("hist:") ? (
                   <button
                     type="button"
                     disabled={saving || deleting}
                     onClick={() => void removeCurrent()}
-                    className="min-h-10 rounded-lg px-3 text-xs font-semibold text-danger hover:bg-danger/10"
+                    className="min-h-[44px] rounded-[12px] px-3 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]"
                   >
                     {deleting ? "刪除中…" : "刪除"}
                   </button>

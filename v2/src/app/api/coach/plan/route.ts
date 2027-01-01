@@ -14,9 +14,13 @@ import { midpoint, normalizeProgression, stepRangeFor, suggestRange } from "@/li
 import { liftOf } from "@/lib/analytics";
 import { loadStepFor } from "@/lib/load-step";
 import { VIDEO_ENABLED } from "@/lib/features";
+import { evalWebhookConfigured } from "@/lib/eval-webhook";
 import { setsOfRx, setsOfRxIds } from "@/lib/set-index";
 import { lastWeekStats } from "@/lib/last-week-stats";
 import { dayIntensity, intensityContext, responseWeekFor, sameDayLastWeek, weekResponse } from "@/lib/week-response";
+import type { StudentWeeklyEvaluationRecord } from "@/lib/types";
+
+const mdShort = (d: string) => d.slice(5).replace("-", "/");
 
 async function ownStudent(coachId: string, studentId: string) {
   return readDb((db) => db.students.some((s) => s.id === studentId && s.coachId === coachId));
@@ -97,7 +101,45 @@ export async function GET(req: Request) {
   // 這位學員這週的反應：恢復（靜態心跳、HRV、睡眠、痠痛）和各主項的適應狀況
   const today = todayTaipei();
   const response = await readDb((db) => weekResponse(db, studentId, responseWeekFor(week, today), today));
-  return NextResponse.json({ week, days: data, cycle, lastWeek, sameDay, response });
+  // AI 週評估清單（供排課頁內嵌閱讀器顯示最新一週或切換已評估週次）
+  const aiEvaluations = await readDb((db) => {
+    const evals = (db.studentWeeklyEvaluations ?? []).filter((ev) => ev.studentId === studentId);
+    const reports = (db.studentWeeklyReports ?? []).filter((r) => r.studentId === studentId);
+    const sentByWeek = new Map<string, string | null>();
+    for (const r of reports) {
+      if (r.evalWebhookSentAt) sentByWeek.set(r.week, r.evalWebhookSentAt);
+    }
+    const grouped = new Map<string, StudentWeeklyEvaluationRecord[]>();
+    for (const ev of evals) {
+      const list = grouped.get(ev.week) ?? [];
+      list.push(ev);
+      grouped.set(ev.week, list);
+    }
+    for (const [w, sentAt] of sentByWeek) {
+      if (sentAt && !grouped.has(w)) grouped.set(w, []);
+    }
+    const weeks = [...grouped.entries()]
+      .sort((a, b) => b[0].localeCompare(a[0]))
+      .slice(0, 12)
+      .map(([w, list]) => {
+        const end = addDays(w, 6);
+        const cyc = cycleWeekOf(db.cycles, studentId, w);
+        const prefix = cyc ? `W${cyc.weekNo} · ` : "";
+        return {
+          week: w,
+          label: `${prefix}${mdShort(w)} 至 ${mdShort(end)}`,
+          evaluations: [...list].sort((a, b) =>
+            a.event === b.event ? 0 : a.event === "weekly_report_ready" ? -1 : 1,
+          ),
+          evalWebhookSentAt: sentByWeek.get(w) ?? null,
+        };
+      });
+    return {
+      weeks,
+      evalWebhookConfigured: evalWebhookConfigured(),
+    };
+  });
+  return NextResponse.json({ week, days: data, cycle, lastWeek, sameDay, response, aiEvaluations });
 }
 
 export async function PUT(req: Request) {

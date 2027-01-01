@@ -54,7 +54,7 @@ export function CoachDashboard({ studentId, onPlan }: { studentId: string; onPla
         </Card>
       )}
       {onPlan && data.lifts.some((l) => l.suggestion) && (
-        <button type="button" onClick={onPlan} className="btn-primary min-h-11 w-full rounded-xl text-sm font-extrabold">
+        <button type="button" onClick={onPlan} className="btn-primary min-h-[54px] w-full rounded-[16px] text-[15px] font-semibold">
           帶著這些建議去排下週課表 →
         </button>
       )}
@@ -64,43 +64,46 @@ export function CoachDashboard({ studentId, onPlan }: { studentId: string; onPla
 }
 
 // ---------- 需關注訊號 ----------
-const ALERT_DOT: Record<DashAlert["tone"], string> = {
-  bad: "bg-[#ef4444]",
-  warn: "bg-warn",
-  good: "bg-ok",
-};
 
 function Alerts({ alerts }: { alerts: DashAlert[] }) {
   const [expanded, setExpanded] = useState(false);
   if (!alerts.length) {
     return (
-      <Card className="flex items-center justify-between gap-2 border-l-[3px] border-l-ok p-3">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--rule)] py-3">
         <div>
-          <p className="text-xs font-extrabold text-ink">目前無需關注訊號</p>
-          <p className="mt-0.5 text-[11px] text-muted">恢復狀態、RPE 與主項推進皆在正常範圍。</p>
+          <p className="text-[14px] font-semibold text-[var(--text-primary)]">目前無需關注訊號</p>
+          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">恢復狀態、RPE 與主項推進皆在正常範圍。</p>
         </div>
-        <FlagBadge tone="green" label="正常" />
-      </Card>
+        <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--text-primary)]">
+          <span className="h-[6px] w-[6px] rounded-full bg-[var(--status-ok)]" aria-hidden="true" />
+          正常
+        </span>
+      </div>
     );
   }
   const hasBad = alerts.some((a) => a.tone === "bad");
   const visible = expanded ? alerts : alerts.slice(0, 3);
   const hiddenCount = Math.max(0, alerts.length - visible.length);
   return (
-    <Card className={`space-y-2 border-l-[3px] p-3 ${hasBad ? "border-l-[#ef4444]" : "border-l-warn"}`}>
+    <div className="space-y-2 border-b border-[var(--rule)] pb-4 pt-1">
       <div className="flex items-center justify-between gap-2">
-        <h2 className={`text-xs font-extrabold ${hasBad ? "text-danger" : "text-warn"}`}>
-          需關注訊號 ({alerts.length})
+        <h2 className={`font-mono text-[11px] font-medium tracking-[0.09em] ${hasBad ? "text-[var(--accent)]" : "text-[var(--text-muted)]"}`}>
+          需關注訊號 · {alerts.length}
         </h2>
-        <span className="text-[11px] text-muted">近 7 天評估</span>
+        <span className="font-mono text-[11px] text-[var(--text-muted)]">近 7 天評估</span>
       </div>
-      <ul className="space-y-1.5">
+      <ul className="space-y-2">
         {visible.map((a, i) => (
-          <li key={i} className="flex items-start gap-2 text-xs leading-snug">
-            <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${ALERT_DOT[a.tone]}`} aria-hidden="true" />
+          <li key={i} className="flex items-start gap-2.5 text-[13px] leading-snug">
+            <span
+              className={`mt-1.5 h-[6px] w-[6px] shrink-0 rounded-full ${
+                a.tone === "bad" ? "bg-[var(--status-alert)]" : a.tone === "warn" ? "bg-[var(--status-watch)]" : "bg-[var(--status-ok)]"
+              }`}
+              aria-hidden="true"
+            />
             <div className="min-w-0">
-              <p className="font-bold text-ink">{a.title}</p>
-              {a.detail && <p className="mt-0.5 text-[11px] text-muted">{a.detail}</p>}
+              <p className="font-medium text-[var(--text-primary)]">{a.title}</p>
+              {a.detail && <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{a.detail}</p>}
             </div>
           </li>
         ))}
@@ -110,12 +113,12 @@ function Alerts({ alerts }: { alerts: DashAlert[] }) {
           type="button"
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
-          className="w-full border-t border-line/70 pt-1.5 text-center text-[11px] font-bold text-muted hover:text-brand"
+          className="flex min-h-[44px] w-full items-center justify-center border-t border-[var(--rule)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           {expanded ? "收合訊號 ▴" : `展開其餘 ${hiddenCount} 項訊號 ▾`}
         </button>
       )}
-    </Card>
+    </div>
   );
 }
 
