@@ -206,7 +206,7 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
 
   return (
     <div className="space-y-3">
-      {/* 日期切換列 + 沿用上次 */}
+      {/* 日期切換列（RB-16：「沿用上次」移到基礎數據標題旁，日期列可以完整橫捲，不再被蓋住） */}
       <div className="flex items-center gap-2">
         <div
           className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto"
@@ -235,22 +235,24 @@ export function ReadinessForm({ onSaved }: { onSaved?: () => void }) {
             );
           })}
         </div>
-        {last && (
-          <button
-            type="button"
-            onClick={copyLast}
-            className="shrink-0 text-xs font-bold text-ink underline decoration-line underline-offset-4 hover:text-brand"
-          >
-            沿用上次
-          </button>
-        )}
       </div>
 
       {/* 卡片 1：基礎數據（全部選填） */}
       <Card className="p-3">
-        <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h2 className="text-sm font-extrabold">基礎數據</h2>
-          <span className="text-[11px] text-muted">皆為選填・只作紀錄不改重量</span>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-sm font-extrabold">基礎數據</h2>
+            <p className="text-[11px] text-muted">皆為選填，只作紀錄不改重量</p>
+          </div>
+          {last && (
+            <button
+              type="button"
+              onClick={copyLast}
+              className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-bold text-ink hover:border-brand/50 hover:text-brand"
+            >
+              沿用上次
+            </button>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2">
           <MetricStepper

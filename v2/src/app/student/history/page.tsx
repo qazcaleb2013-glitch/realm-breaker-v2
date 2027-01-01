@@ -28,12 +28,12 @@ export default function HistoryPage() {
       <TrainingHeatmap selected={picked} onPick={pick} />
       <div className="flex items-center gap-2">
         <button type="button" onClick={() => setBack(back + 1)} aria-label="上一週"
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-lg">‹</button>
-        <p className="flex-1 text-center text-sm font-medium">
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-base">‹</button>
+        <p className="flex-1 text-center text-sm font-bold">
           {back === 0 ? "本週" : back === 1 ? "上週" : `${back} 週前`}<span className="ml-2 text-muted">{fmt(shown)} 至 {fmt(end)}</span>
         </p>
         <button type="button" onClick={() => setBack(Math.max(0, back - 1))} disabled={back === 0} aria-label="下一週"
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-lg disabled:opacity-30">›</button>
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card text-base disabled:opacity-30">›</button>
       </div>
       <ReviewWeek key={anchor} date={anchor} />
       <ImportedHistory base="/api/student/imported-history" />

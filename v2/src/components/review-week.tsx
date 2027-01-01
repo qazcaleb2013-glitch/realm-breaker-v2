@@ -61,24 +61,27 @@ export function ReviewWeek({ date }: { date: string }) {
           <div className="flex items-center justify-between gap-2">
             <p className="min-w-0 truncate text-sm font-bold">{d.label}　<span className="font-normal text-muted">{d.title}</span></p>
             {d.isDone && d.dayId && (
+              // RB-16：每天都有，所以改成低調的小按鈕，不再一張卡一顆橘色大鈕
               <button
                 type="button"
                 onClick={() => setShareDayId(d.dayId)}
-                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-brand/45 bg-brand-soft px-2.5 text-xs font-extrabold text-brand hover:bg-brand/20"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-line px-2.5 text-xs font-bold text-muted hover:border-brand/50 hover:text-brand"
               >
-                <span>產生打卡圖</span>
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
+                <span>打卡圖</span>
               </button>
             )}
           </div>
           <ul className="mt-2 space-y-2.5">
             {d.items.map((it) => (
               <li key={it.exercise} className="text-sm">
-                <p><b className={it.isMain ? "text-brand" : ""}>{it.exercise}</b>
+                <p><b>{it.exercise}</b>
+                  {it.isMain && <span className="ml-1.5 rounded border border-line bg-sub px-1.5 py-0.5 align-middle text-[10px] font-semibold text-muted">主項</span>}
                   <span className="ml-2 text-xs text-muted">{it.sets}×{it.reps}　{targetLabel(it.effort, it.targetRpe, it.targetRir)}{it.loadMaxKg > it.loadMinKg ? `　區間 ${kg(it.loadMinKg)} 至 ${kg(it.loadMaxKg)} kg` : ""}</span>
                   {it.logged.length > 0 && (
                     <button type="button" onClick={() => editItem(d, it.exercise)} disabled={jumping !== null}
                       aria-label={`修改 ${it.exercise} 的記錄`}
-                      className="ml-2 rounded-full border border-line bg-card px-2.5 py-0.5 text-xs text-brand disabled:opacity-50">
+                      className="ml-2 text-xs font-semibold text-muted underline-offset-2 hover:text-brand hover:underline disabled:opacity-50">
                       {jumping === `${d.date}|${it.exercise}` ? "跳轉中…" : "修改"}
                     </button>
                   )}

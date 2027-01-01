@@ -53,7 +53,7 @@ export function PainReportCard() {
       <div className="flex items-center justify-between gap-2">
         <div>
           <h2 className="font-bold">身體不適回報</h2>
-          <p className="text-xs text-muted">哪裡痛、痠到影響動作就記一下。連續 {PERSIST_DAYS} 天會提醒教練。</p>
+          <p className="text-xs text-muted">痛或痠到影響動作就記一下，連續 {PERSIST_DAYS} 天會通知教練。</p>
         </div>
         {!open && <Btn variant="ghost" onClick={() => { setOpen(true); setMsg(""); }} className="shrink-0">＋ 回報</Btn>}
       </div>
