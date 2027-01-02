@@ -931,6 +931,8 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
       studentId,
       exercise: name,
       week,
+      dayNo: dayIdx + 1,
+      dayDate: day.date,
       livePrescription: {
         dayNo: dayIdx + 1,
         date: day.date,
@@ -1405,7 +1407,11 @@ function PlanEditor({ studentId, week, cycle, initial: rawInitial, lib, embedded
         onCancel={() => setPendingEdit(null)}
       />
       <ExerciseQuickSheet
-        key={previewTarget ? `${previewTarget.studentId}|${previewTarget.exercise}|${previewTarget.week ?? ""}` : "quick-closed"}
+        key={
+          previewTarget
+            ? `${previewTarget.studentId}|${previewTarget.exercise}|${previewTarget.week ?? ""}|${previewTarget.dayNo ?? ""}|${previewTarget.dayDate ?? ""}`
+            : "quick-closed"
+        }
         target={previewTarget}
         onClose={() => setPreviewTarget(null)}
       />
