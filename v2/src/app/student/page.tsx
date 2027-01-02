@@ -10,6 +10,7 @@ import { SaveStatus, type SaveState } from "@/components/save-status";
 import { SetPlanList } from "@/components/set-plan-list";
 import { ShareCardModal } from "@/components/share-card-modal";
 import { ErrorList, inputCls, Skeleton } from "@/components/shell";
+import { ExerciseHistorySheet, LastWeekButton } from "@/components/exercise-history-sheet";
 import { EDGE_PX } from "@/components/student-drawer";
 import { LogModeExerciseCard } from "@/components/student-log-mode";
 import {
@@ -47,6 +48,7 @@ import {
 import type { Reminder } from "@/lib/last-time";
 import { sendOrQueue } from "@/lib/outbox";
 import type { PrEvent } from "@/lib/pr";
+import type { ExerciseHistory } from "@/lib/exercise-history";
 import { cancelRestPush, enableRestPush, scheduleRestPush, useRestPush } from "@/lib/push-client";
 import { forgetSent, mergeSentSets, rememberSent, useSentSets, verifySentSets } from "@/lib/sent-sets";
 import { missingSetNos } from "@/lib/set-insert";
@@ -98,6 +100,7 @@ interface DayData {
   nextWeekDayId?: string | null;
   videos?: Record<string, RxVideos>;
   lastTime?: Record<string, Reminder | null>;
+  history?: Record<string, ExerciseHistory>;
   weekPlan?: ContextWeekPlanDay[];
   substitutions?: { id: string; prescriptionId: string; exercise: string }[];
   /** 教練設的重量級距（每個動作）；null 表示教練沒設 */
@@ -176,6 +179,9 @@ export default function StudentToday() {
   }, []);
 
   const [rest, setRest] = useState<Rest | null>(null);
+  // 長按「看上週」打開的面板：記在這一層，記組後卡片重新掛載也不會被關掉
+  const [historyRxId, setHistoryRxId] = useState<string | null>(null);
+  const closeHistory = useCallback(() => setHistoryRxId(null), []);
 
   // 正在做的動作 = 第一個還沒做滿正式組數的；做完一個動作後自動捲到下一個
   const currentRxId =
@@ -303,6 +309,7 @@ export default function StudentToday() {
                 substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
                 coachStep={data.loadSteps?.[rx.id] ?? null}
                 isCurrent={isCurrent}
+                onShowHistory={() => setHistoryRxId(rx.id)}
                 onLogged={(isMain) => {
                   setDayId(day.id);
                   setRest(startRest(isMain));
@@ -333,6 +340,7 @@ export default function StudentToday() {
                   reminder={data.lastTime?.[rx.id] ?? null}
                   substitution={(data.substitutions ?? []).find((x) => x.prescriptionId === rx.id) ?? null}
                   coachStep={data.loadSteps?.[rx.id] ?? null}
+                  onShowHistory={() => setHistoryRxId(rx.id)}
                   onLogged={(isMain) => {
                     setDayId(day.id);
                     setRest(startRest(isMain));
@@ -370,6 +378,17 @@ export default function StudentToday() {
       </div>
 
       <RestTimer rest={rest} onChange={setRest} />
+
+      {historyRxId && data.history?.[historyRxId] && (
+        <ExerciseHistorySheet
+          exercise={
+            (data.substitutions ?? []).find((x) => x.prescriptionId === historyRxId)?.exercise ||
+            ((data.prescriptions ?? []).find((p) => p.id === historyRxId)?.exercise ?? "")
+          }
+          history={data.history[historyRxId]}
+          onClose={closeHistory}
+        />
+      )}
 
       {finishedDay && finishedDay === day.id && !day.completedAt && !day.skipped && (
         <AllDoneBar onHide={() => setFinishedDay(null)} onOpenComplete={() => openCompleteModal("complete")} />
@@ -1140,6 +1159,7 @@ function ExerciseCard({
   reminder,
   substitution,
   coachStep,
+  onShowHistory,
   onLogged,
   reload,
 }: {
@@ -1150,6 +1170,7 @@ function ExerciseCard({
   reminder: Reminder | null;
   substitution: { exercise: string } | null;
   coachStep: number | null;
+  onShowHistory: () => void;
   onLogged: (isMain: boolean) => void;
   reload: () => void;
 }) {
@@ -1514,8 +1535,8 @@ function ExerciseCard({
               </div>
             );
           })}
-          {lastWeekMatch && working && (
-            <div className="flex justify-end pt-0.5">
+          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 pt-0.5">
+            {lastWeekMatch && working && (
               <button
                 type="button"
                 onClick={applyLastWeek}
@@ -1524,8 +1545,9 @@ function ExerciseCard({
               >
                 {sameAsLastWeek ? `已帶入上週 ${kg(lastWeekMatch.loadKg)}` : `照上週 ${kg(lastWeekMatch.loadKg)}`}
               </button>
-            </div>
-          )}
+            )}
+            <LastWeekButton exercise={subName || rx.exercise} onOpen={onShowHistory} />
+          </div>
         </div>
       ) : (
         <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[13px] tabular-nums">
@@ -1536,16 +1558,19 @@ function ExerciseCard({
             {rxLines[0].loadText ? ` · ${rxLines[0].loadText.replace(/ kg/g, "\u00A0kg")}` : ""}
             {rxLines[0].extraText ? ` · ${rxLines[0].extraText}` : ""}
           </p>
-          {lastWeekMatch && working && (
-            <button
-              type="button"
-              onClick={applyLastWeek}
-              disabled={sameAsLastWeek}
-              className="ml-auto shrink-0 whitespace-nowrap font-mono text-xs font-medium text-[var(--text-primary)] underline decoration-[var(--rule-strong)] underline-offset-4 hover:text-[var(--accent)] disabled:text-[var(--text-muted)] disabled:no-underline"
-            >
-              {sameAsLastWeek ? `已帶入上週 ${kg(lastWeekMatch.loadKg)}` : `照上週 ${kg(lastWeekMatch.loadKg)}`}
-            </button>
-          )}
+          <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-1">
+            {lastWeekMatch && working && (
+              <button
+                type="button"
+                onClick={applyLastWeek}
+                disabled={sameAsLastWeek}
+                className="shrink-0 whitespace-nowrap font-mono text-xs font-medium text-[var(--text-primary)] underline decoration-[var(--rule-strong)] underline-offset-4 hover:text-[var(--accent)] disabled:text-[var(--text-muted)] disabled:no-underline"
+              >
+                {sameAsLastWeek ? `已帶入上週 ${kg(lastWeekMatch.loadKg)}` : `照上週 ${kg(lastWeekMatch.loadKg)}`}
+              </button>
+            )}
+            <LastWeekButton exercise={subName || rx.exercise} onOpen={onShowHistory} />
+          </div>
         </div>
       )}
 

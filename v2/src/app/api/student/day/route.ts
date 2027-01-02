@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { cycleWeekOf } from "@/lib/cycles";
 import { readDb } from "@/lib/db";
 import { fail } from "@/lib/http";
+import { exerciseHistory } from "@/lib/exercise-history";
 import { reminderFor } from "@/lib/last-time";
 import { adjacentWeekDay, dayStatus, displayDayTitle, openingDay, programLabel, sameWeekDays, trainingDayNo } from "@/lib/program";
 import { dayTiming } from "@/lib/session-timing";
@@ -76,6 +77,11 @@ export async function GET(req: Request) {
       substitutions: (db.substitutions ?? []).filter((x) => ids.has(x.prescriptionId) && x.studentId === sid),
       /** 每個動作的提醒：上週同一天（上週第 n 個訓練日）做的重量與次數；那天沒做這個動作才退回最近一次（kind 標明） */
       lastTime: Object.fromEntries(prescriptions.map((p) => [p.id, reminderFor(db, sid, p.exercise, day.date)])),
+      /** 長按「看上週」用：現在實際在做的動作（含替代）上週每一組 */
+      history: Object.fromEntries(prescriptions.map((p) => {
+        const subbed = (db.substitutions ?? []).find((x) => x.prescriptionId === p.id && x.studentId === sid);
+        return [p.id, exerciseHistory(db, sid, subbed?.exercise || p.exercise, day.date)];
+      })),
       /** 整週預覽：這週每一天排了哪些動作（唯讀，不給日期） */
       weekPlan: sameWeekDays(db, sid, day.date).map((d, i) => ({
         id: d.id,

@@ -13,6 +13,8 @@ export interface UseLongPressOptions {
   delayMs?: number;
   moveTolerancePx?: number;
   disabled?: boolean;
+  /** 手勢直接綁在按鈕上時設 true */
+  allowInteractive?: boolean;
 }
 
 /**
@@ -26,6 +28,7 @@ export function useLongPress({
   delayMs = DEFAULT_LONG_PRESS_MS,
   moveTolerancePx = DEFAULT_MOVE_TOLERANCE_PX,
   disabled = false,
+  allowInteractive = false,
 }: UseLongPressOptions) {
   const [pressing, setPressing] = useState(false);
   const cbRef = useRef(onLongPress);
@@ -41,6 +44,7 @@ export function useLongPress({
       delayMs,
       moveTolerancePx,
       disabled,
+      allowInteractive,
       onPressingChange: setPressing,
     });
     controllerRef.current = ctrl;
@@ -52,7 +56,7 @@ export function useLongPress({
       ctrl.cancel();
       if (controllerRef.current === ctrl) controllerRef.current = null;
     };
-  }, [delayMs, moveTolerancePx, disabled]);
+  }, [delayMs, moveTolerancePx, disabled, allowInteractive]);
 
   const handlers = {
     onPointerDown: (e: React.PointerEvent) =>
