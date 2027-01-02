@@ -52,7 +52,10 @@ export function reminderFor(db: Database, studentId: string, exercise: string, d
 
 export interface ReviewItem {
   exercise: string; isMain: boolean; sets: number; reps: number; effort: Effort; targetRpe: number; targetRir: number | null;
-  loadMinKg: number; loadMaxKg: number; logged: PastSet[];
+  loadMinKg: number; loadMaxKg: number; plannedKg?: number;
+  volumeMode?: import("@/lib/rules").VolumeMode; maxExtraSets?: number;
+  scheme?: import("@/lib/types").PrescriptionScheme; topSetReps?: number | null; backoffPct?: number | null; backoffRpe?: number | null;
+  logged: PastSet[];
 }
 export interface ReviewDay { dayId: string; isDone: boolean; date: string; label: string; title: string; items: ReviewItem[]; note: string }
 
@@ -68,7 +71,9 @@ export function reviewLastWeek(db: Database, studentId: string, date: string): {
       date: d.date, label: programLabel(db, studentId, d.date), title: d.title, note: d.studentNote ?? "",
       items: db.prescriptions.filter((p) => p.dayId === d.id).sort((a, b) => a.order - b.order).map((p) => ({
         exercise: p.exercise, isMain: p.isMain, sets: p.sets, reps: p.reps, effort: p.effort ?? "rpe", targetRpe: p.targetRpe,
-        targetRir: p.targetRir ?? null, loadMinKg: p.loadMinKg, loadMaxKg: p.loadMaxKg,
+        targetRir: p.targetRir ?? null, loadMinKg: p.loadMinKg, loadMaxKg: p.loadMaxKg, plannedKg: p.plannedKg,
+        volumeMode: p.volumeMode, maxExtraSets: p.maxExtraSets,
+        scheme: p.scheme ?? "straight", topSetReps: p.topSetReps ?? null, backoffPct: p.backoffPct ?? null, backoffRpe: p.backoffRpe ?? null,
         logged: db.sets.filter((s) => s.prescriptionId === p.id).sort((a, b) => a.setNo - b.setNo).map(toPast),
       })),
     })),

@@ -6,15 +6,22 @@ import { PrCelebrate } from "@/components/pr-celebrate";
 import { InsertSetRow, RIR_OPTIONS, RPE_OPTIONS, SetEditRow } from "@/components/student-set-controls";
 import { ErrorList } from "@/components/shell";
 import { api, ApiError, kg } from "@/lib/client";
-import { pastSetLabel, targetLabel } from "@/lib/effort";
+import { pastSetLabel } from "@/lib/effort";
 import { haptic } from "@/lib/haptics";
 import { rpeDefinition, validateLoadKg, validateReps, validateRir, validateRpe } from "@/lib/input-validation";
 import type { Reminder } from "@/lib/last-time";
 import type { PrEvent } from "@/lib/pr";
-import { backoffKg } from "@/lib/progression";
 import { forgetSent, rememberSent } from "@/lib/sent-sets";
 import { missingSetNos } from "@/lib/set-insert";
 import { enqueueSet, isNetworkError, newClientId, usePendingSets } from "@/lib/set-queue";
+import {
+  describeCurrentSet,
+  describeSetProgress,
+  formatStudentPrescriptionCompact,
+  formatStudentPrescriptionLines,
+  isTopSetRx,
+  workingSetBadge,
+} from "@/lib/student-prescription";
 import type { Prescription, SetLog } from "@/lib/types";
 
 /**
@@ -79,24 +86,26 @@ export function LogModeExerciseCard({
   const lastWarmups = lastTime?.sets.filter((x) => !x.isWorking) ?? [];
   const lastPast = lastWorking[lastWorking.length - 1] ?? lastTime?.sets[lastTime.sets.length - 1];
 
-  const isTop = rx.scheme === "topset" && rx.isMain;
-  const isTopNext = isTop && done === 0;
-  const topKgLogged = workingSets[0]?.loadKg;
-  const backoffSuggest = isTop && rx.backoffPct ? backoffKg(topKgLogged ?? rx.plannedKg, rx.backoffPct, coachStep ?? undefined) : null;
-  const last = visibleSets[visibleSets.length - 1];
-  const rpeDefault = isTop && !isTopNext ? String(rx.backoffRpe ?? rx.targetRpe) : String(last?.rpe ?? rx.targetRpe);
+  const isTop = isTopSetRx(rx);
+  const topKgLogged = workingSets[0]?.loadKg ?? null;
+  const lastWorkingSet = workingSets[workingSets.length - 1];
+  const pendingWorkingCount = pending.filter((p) => p.body.isWorking !== false).length;
+  const currentSet = describeCurrentSet(rx, workingSets, { coachStep, pendingWorkingCount });
+  const progress = describeSetProgress(rx, done);
+  const rxLines = formatStudentPrescriptionLines(rx, { topKgLogged, coachStep });
+  const rpeDefault = isTop ? String(currentSet.targetRpe) : String(lastWorkingSet?.rpe ?? rx.targetRpe);
+  const lastPastInRange =
+    lastPast && hasRange ? lastPast.loadKg >= rx.loadMinKg && lastPast.loadKg <= rx.loadMaxKg : Boolean(lastPast);
   const startKg = isTop
-    ? isTopNext
-      ? (lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null))
-      : backoffSuggest
-    : last?.loadKg ?? lastPast?.loadKg ?? (hasRange ? rx.plannedKg : null);
+    ? (currentSet.suggestedLoadKg ?? lastWorking[0]?.loadKg ?? null)
+    : lastWorkingSet?.loadKg ?? (lastPastInRange ? lastPast?.loadKg : null) ?? (hasRange ? currentSet.suggestedLoadKg ?? rx.plannedKg : lastPast?.loadKg ?? null);
 
   const [load, setLoad] = useState(startKg === null ? "" : String(startKg));
-  const [reps, setReps] = useState(String(isTop && isTopNext ? rx.topSetReps ?? rx.reps : isTop ? rx.reps : last?.reps ?? rx.reps));
+  const [reps, setReps] = useState(String(isTop ? currentSet.targetReps : lastWorkingSet?.reps ?? rx.reps));
   const [rpe, setRpe] = useState(rpeDefault);
   const [rpePicked, setRpePicked] = useState(false);
-  const [rir, setRir] = useState(String(last?.rir ?? rx.targetRir ?? 2));
-  const [mrs, setMrs] = useState<boolean>(last?.mrs ?? true);
+  const [rir, setRir] = useState(String(lastWorkingSet?.rir ?? rx.targetRir ?? 2));
+  const [mrs, setMrs] = useState<boolean>(lastWorkingSet?.mrs ?? true);
   const [working, setWorking] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -108,9 +117,10 @@ export function LogModeExerciseCard({
   const effortError = effort === "rir" ? validateRir(rir) : effort === "mrs" ? undefined : validateRpe(rpe);
   const canRecord = !loadError && !repsError && !effortError;
 
-  const activeWorkNo = done + optimistic + pending.filter((p) => p.body.isWorking !== false).length + 1;
+  const activeWorkNo = done + optimistic + pendingWorkingCount + 1;
   const plannedNextSets = Math.max(0, need - activeWorkNo);
-  const targetRpe = isTop && !isTopNext ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe;
+  const targetRpe = currentSet.targetRpe;
+  const targetRpeFor = (s: SetLog) => (isTop && workingSets[0]?.id !== s.id ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe);
   const compactDef = effort === "rpe" && rpe !== "" ? rpeDefinition(Number(rpe))?.split("\n")[0] : undefined;
 
   const applyLastWeekSet = (t?: { loadKg: number; reps: number; rpe: number; rir: number | null; mrs: boolean | null }) => {
@@ -211,12 +221,12 @@ export function LogModeExerciseCard({
               {subName || rx.exercise}
             </span>
             {rx.isMain && <span className="shrink-0 font-mono text-[10.5px] font-semibold text-[var(--accent)]">主項</span>}
-            <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-muted)]">
-              {rx.sets}×{rx.reps} · {targetLabel(effort, rx.targetRpe, rx.targetRir)}
+            <span className="min-w-0 truncate font-mono text-xs tabular-nums text-[var(--text-muted)]">
+              {formatStudentPrescriptionCompact(rx)}
             </span>
           </div>
           <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-[var(--text-muted)]">
-            {done}/{need} 組 ▾
+            {progress.primaryLabel} ▾
           </span>
         </button>
         {lastWorking.length > 0 && done < need && (
@@ -248,28 +258,42 @@ export function LogModeExerciseCard({
       {pr && <PrCelebrate pr={pr} onClose={() => setPr(null)} />}
 
       {/* 動作標題列 */}
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-1.5">
             <h2 className="text-base font-extrabold text-ink">
               {index + 1}. {subName || rx.exercise}
             </h2>
-            <span className="text-[11px] tabular-nums text-muted">
-              {rx.sets}×{rx.reps}・{targetLabel(effort, rx.targetRpe, rx.targetRir)}
-              {hasRange ? `・${kg(rx.loadMinKg)} 至 ${kg(rx.loadMaxKg)} kg` : ""}
-            </span>
+            {rx.isMain && <span className="font-mono text-[10.5px] font-semibold text-[var(--accent)]">主項</span>}
+          </div>
+          <div className="mt-1 space-y-0.5 text-[11.5px] leading-relaxed tabular-nums text-muted">
+            {rxLines.map((line) => (
+              <p key={line.key} className="break-words">
+                {line.text}
+              </p>
+            ))}
           </div>
           {rx.note && <p className="mt-0.5 text-[11px] text-muted">教練提醒：{rx.note}</p>}
         </div>
-        <LastWeekButton exercise={subName || rx.exercise} onOpen={onShowHistory} className="ml-auto self-start" />
         <button
           type="button"
           onClick={() => setExpanded(false)}
-          className="shrink-0 text-xs font-extrabold tabular-nums text-brand"
+          className="shrink-0 text-right text-xs font-extrabold tabular-nums text-brand"
         >
-          {done}/{need} ▴
+          <span>{progress.primaryLabel} ▴</span>
+          {progress.breakdownLabel && (
+            <span className="mt-0.5 block font-mono text-[10.5px] font-normal text-muted">
+              {progress.breakdownLabel}
+            </span>
+          )}
         </button>
       </div>
+      <div className="mt-1.5 flex justify-end">
+        <LastWeekButton exercise={subName || rx.exercise} onOpen={onShowHistory} />
+      </div>
+      <p className="mt-1.5 text-[11.5px] font-semibold text-ink">
+        {working ? currentSet.headerLabel : "熱身組輸入"}
+      </p>
 
       {/* 高密度專業表格：所有已做組數 + 當前輸入列 + 後續組數預覽 */}
       <div className="mt-2 overflow-x-auto">
@@ -287,7 +311,7 @@ export function LogModeExerciseCard({
           <tbody>
             {visibleSets.map((s) => {
               const prevMatch = s.isWorking ? lastWorking[workCounter++] : lastWarmups[warmupCounter++];
-              const dispNo = s.isWorking ? workCounter : "熱";
+              const dispNo = s.isWorking ? workingSetBadge(rx, workCounter) : "熱";
               if (editingId === s.id) {
                 return (
                   <tr key={s.id}>
@@ -308,7 +332,7 @@ export function LogModeExerciseCard({
                   </tr>
                 );
               }
-              const rpeHigh = s.isWorking && effort === "rpe" && s.rpe > targetRpe;
+              const rpeHigh = s.isWorking && effort === "rpe" && s.rpe > targetRpeFor(s);
               return (
                 <tr
                   key={s.id}
@@ -351,7 +375,9 @@ export function LogModeExerciseCard({
 
             {/* 當前輸入列 */}
             <tr className="border-b border-brand/40 bg-brand-soft/60">
-              <td className="py-2 pr-1 font-black text-brand">{working ? activeWorkNo : "熱"}</td>
+              <td className="whitespace-nowrap py-2 pr-1 font-black text-brand">
+                {working ? workingSetBadge(rx, activeWorkNo) : "熱"}
+              </td>
               <td className="py-2 pr-1 text-[11px]">
                 {(() => {
                   const m = working ? lastWorking[activeWorkNo - 1] ?? lastPast : lastWarmups[0];
@@ -413,13 +439,17 @@ export function LogModeExerciseCard({
             {Array.from({ length: plannedNextSets }, (_, i) => {
               const setIdx = activeWorkNo + i + 1;
               const prev = lastWorking[setIdx - 1] ?? lastPast;
+              const rowRpe = isTop && setIdx > 1 ? rx.backoffRpe ?? rx.targetRpe : rx.targetRpe;
+              const rowLoad = isTop && setIdx > 1
+                ? (currentSet.calculatedBackoffKg !== null ? kg(currentSet.calculatedBackoffKg) : `頂組 ${rx.backoffPct ?? 85}%`)
+                : (load || (hasRange ? kg(rx.plannedKg) : "自選"));
               return (
                 <tr key={`plan-${setIdx}`} className="border-b border-line/50 text-muted/75">
-                  <td className="py-1.5 pr-1 font-bold">{setIdx}</td>
+                  <td className="whitespace-nowrap py-1.5 pr-1 font-bold">{workingSetBadge(rx, setIdx)}</td>
                   <td className="py-1.5 pr-1 text-[11px]">{prev ? `${kg(prev.loadKg)}×${prev.reps}` : "無"}</td>
-                  <td className="py-1.5 pr-1">{load || (hasRange ? kg(rx.plannedKg) : "自選")}</td>
+                  <td className="py-1.5 pr-1">{rowLoad}</td>
                   <td className="py-1.5 pr-1">{rx.reps}</td>
-                  <td className="py-1.5 pr-1">{effort === "rpe" ? targetRpe : effort === "rir" ? (rx.targetRir ?? 2) : "力竭"}</td>
+                  <td className="py-1.5 pr-1">{effort === "rpe" ? rowRpe : effort === "rir" ? (rx.targetRir ?? 2) : "力竭"}</td>
                   <td className="py-1.5 text-center">
                     <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-line bg-sub text-[11px] font-bold text-muted">
                       {setIdx}

@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ReviewWeek } from "@/components/review-week";
-import { api, kg, useRemote } from "@/lib/client";
+import { api, useRemote } from "@/lib/client";
 import { daysBetween, nextCompetition, phaseOf } from "@/lib/competitions";
 import { todayTaipei } from "@/lib/dates";
-import { targetLabel } from "@/lib/effort";
 import type { ReadinessLight } from "@/lib/readiness-light";
+import type { VolumeMode } from "@/lib/rules";
+import { formatStudentPrescriptionLines } from "@/lib/student-prescription";
 import type { Competition, Effort, Readiness } from "@/lib/types";
 
 export interface ContextWeekPlanItem {
@@ -24,6 +25,9 @@ export interface ContextWeekPlanItem {
   backoffRpe?: number | null;
   loadMinKg: number;
   loadMaxKg: number;
+  plannedKg?: number;
+  volumeMode?: VolumeMode;
+  maxExtraSets?: number;
 }
 
 export interface ContextWeekPlanDay {
@@ -43,20 +47,12 @@ const LIGHT_DOT: Record<ReadinessLight["color"], { dot: string; label: string }>
   red: { dot: "bg-[var(--status-alert)]", label: "紅燈" },
 };
 
+export function planItemLines(x: ContextWeekPlanItem): string[] {
+  return formatStudentPrescriptionLines(x).map((line) => line.text);
+}
+
 export function planItemLine(x: ContextWeekPlanItem): string {
-  const isTop = x.scheme === "topset" && x.isMain && x.sets >= 2;
-  const scheme = isTop
-    ? `Top ${x.topSetReps ?? x.reps} 下＋回拉 ${x.sets - 1}×${x.reps}${x.backoffPct ? `（${x.backoffPct}%）` : ""}`
-    : `${x.sets}×${x.reps}`;
-  const backoff =
-    isTop && x.effort === "rpe" && x.backoffRpe !== undefined && x.backoffRpe !== null && x.backoffRpe !== x.targetRpe
-      ? `／回拉 RPE ${x.backoffRpe}`
-      : "";
-  const load =
-    x.loadMaxKg > 0
-      ? `・${x.loadMinKg === x.loadMaxKg ? kg(x.loadMinKg) : `${kg(x.loadMinKg)} 至 ${kg(x.loadMaxKg)}`} kg`
-      : "";
-  return `${scheme}・${targetLabel(x.effort, x.targetRpe, x.targetRir)}${backoff}${load}`;
+  return planItemLines(x).join(" ／ ");
 }
 
 /**
@@ -218,13 +214,31 @@ export function TodayContextStrip({
                         </span>
                       </button>
                       {d.items.length > 0 && (
-                        <ul className="mt-1.5 space-y-1 text-[11.5px] text-[var(--text-muted)]">
-                          {d.items.map((x, idx) => (
-                            <li key={idx} className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                              <span className={`shrink-0 ${x.isMain ? "font-medium text-[var(--text-primary)]" : ""}`}>{x.exercise}</span>
-                              <span className="min-w-0 break-words font-mono text-[11px]">{planItemLine(x)}</span>
-                            </li>
-                          ))}
+                        <ul className="mt-1.5 space-y-1.5 text-[11.5px] text-[var(--text-muted)]">
+                          {d.items.map((x, idx) => {
+                            const lines = planItemLines(x);
+                            return (
+                              <li key={idx} className="space-y-0.5">
+                                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                                  <span className={`shrink-0 ${x.isMain ? "font-medium text-[var(--text-primary)]" : ""}`}>
+                                    {x.exercise}
+                                  </span>
+                                  {lines.length === 1 && (
+                                    <span className="min-w-0 break-words font-mono text-[11px]">{lines[0]}</span>
+                                  )}
+                                </div>
+                                {lines.length > 1 && (
+                                  <div className="space-y-0.5 pl-2 font-mono text-[11px] leading-relaxed">
+                                    {lines.map((line, lineIdx) => (
+                                      <p key={lineIdx} className="break-words">
+                                        {line}
+                                      </p>
+                                    ))}
+                                  </div>
+                                )}
+                              </li>
+                            );
+                          })}
                         </ul>
                       )}
                     </li>
