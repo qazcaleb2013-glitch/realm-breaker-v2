@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LastWeekButton } from "@/components/exercise-history-sheet";
 import { PrCelebrate } from "@/components/pr-celebrate";
 import { InsertSetRow, RIR_OPTIONS, RPE_OPTIONS, SetEditRow } from "@/components/student-set-controls";
 import { ErrorList } from "@/components/shell";
@@ -30,6 +31,7 @@ export function LogModeExerciseCard({
   substitution,
   coachStep,
   isCurrent,
+  onShowHistory,
   onLogged,
   reload,
 }: {
@@ -40,6 +42,7 @@ export function LogModeExerciseCard({
   substitution: { exercise: string } | null;
   coachStep: number | null;
   isCurrent: boolean;
+  onShowHistory: () => void;
   onLogged: (isMain: boolean) => void;
   reload: () => void;
 }) {
@@ -258,6 +261,7 @@ export function LogModeExerciseCard({
           </div>
           {rx.note && <p className="mt-0.5 text-[11px] text-muted">教練提醒：{rx.note}</p>}
         </div>
+        <LastWeekButton exercise={subName || rx.exercise} onOpen={onShowHistory} className="ml-auto self-start" />
         <button
           type="button"
           onClick={() => setExpanded(false)}

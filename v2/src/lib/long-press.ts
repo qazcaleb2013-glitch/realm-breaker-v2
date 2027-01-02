@@ -33,6 +33,8 @@ export interface LongPressOptions {
   moveTolerancePx?: number;
   clickSuppressMs?: number;
   disabled?: boolean;
+  /** 綁在按鈕本身時要開：預設按到 button 等互動元件不算長按 */
+  allowInteractive?: boolean;
   onPressingChange?: (pressing: boolean) => void;
   vibrate?: (pattern: number | number[]) => void;
   now?: () => number;
@@ -109,7 +111,7 @@ export function createLongPressController(options: LongPressOptions): LongPressC
     if (options.disabled) return;
     // 滑鼠僅允許主鍵（左鍵），觸控與手寫筆 button 為 0 或 undefined
     if (typeof e.button === "number" && e.button !== 0) return;
-    if (isInteractiveTarget(e.target)) return;
+    if (!options.allowInteractive && isInteractiveTarget(e.target)) return;
 
     cancel();
     activePointerId = e.pointerId ?? 0;
